@@ -60,3 +60,11 @@ def test_candidate_fields(name):
     assert c.dollar_volume > 0
     assert c.signal_date == bars.index[-1].date()
     assert all(isinstance(v, bool) for v in c.checks.values()) and c.checks
+
+
+@pytest.mark.parametrize("name", sorted(SETUPS))
+def test_batched_candidates_match_single(name):
+    bars = lookahead_bars(name, "stocks")
+    idx = [int(i) for i in SETUPS[name].signals(bars, "stocks").to_numpy().nonzero()[0][:5]]
+    batch = SETUPS[name].candidates(bars, idx, "S", "stocks")
+    assert batch == [SETUPS[name].candidate(bars, i, "S", "stocks") for i in idx]

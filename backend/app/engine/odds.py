@@ -4,8 +4,8 @@ Idea credited to day-trader-skill (MIT); reimplemented here on daily bars.
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
-from typing import Iterable
+from collections.abc import Iterable
+from datetime import timedelta
 
 import numpy as np
 import pandas as pd
@@ -28,7 +28,7 @@ def simulate_from_levels(
     trigger_bars: int = 3,
     cost: float = 0.001,
 ) -> TradeOutcome:
-    o, h, l, c = (after[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+    o, h, lo_, c = (after[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     n = len(after)
     if n == 0:
         return TradeOutcome("pending")
@@ -47,9 +47,9 @@ def simulate_from_levels(
     hi, lo = entry, entry
     for t in range(e, min(n, e + max_bars)):
         first = t == e
-        hi, lo = max(hi, h[t]), min(lo, l[t])
+        hi, lo = max(hi, h[t]), min(lo, lo_[t])
         exit_px = state = None
-        if l[t] <= stop:
+        if lo_[t] <= stop:
             state, exit_px = "stop", (o[t] if (not first and o[t] <= stop) else stop)
         elif h[t] >= target:
             state, exit_px = "target", (o[t] if (not first and o[t] >= target) else target)
@@ -87,10 +87,12 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
     trades: list[dict] = []
     not_triggered = 0
     busy_until = -1
-    for i in np.flatnonzero(sig):
-        if i < busy_until or b.index[i] < first_day:
+    positions = [int(i) for i in np.flatnonzero(sig) if b.index[i] >= first_day]
+    cands = dict(zip(positions, setup.candidates(b, positions, "", market), strict=True))
+    for i in positions:
+        if i < busy_until:
             continue
-        cand = setup.candidate(b, int(i), "", market)
+        cand = cands[i]
         stop = compute_stop(cand.entry_ref, cand.structure_low, cand.atr)
         trigger = cand.entry_ref if cand.entry_type == "buy_stop" else None
         out = simulate_from_levels(b.iloc[i + 1:], cand.entry_type, trigger, stop, **kw)

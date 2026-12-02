@@ -70,13 +70,23 @@ class BaseSetup:
         return out
 
     def candidate(self, bars: pd.DataFrame, i: int, symbol: str, market: Market) -> Candidate:
+        return self.candidates(bars, [i], symbol, market)[0]
+
+    def candidates(self, bars: pd.DataFrame, indices: list[int], symbol: str, market: Market
+                   ) -> list[Candidate]:
+        """Candidates for several bar positions, computing indicators once."""
         b = clean(bars)
-        ts = bars.index[i]
-        j = int(b.index.searchsorted(ts, side="right")) - 1
         f = self._frame(b, market)
+        atr_s = atr(b)
+        dv_s = (b["close"] * b["volume"]).rolling(20, min_periods=1).mean()
+        out = []
+        for i in indices:
+            j = int(b.index.searchsorted(bars.index[i], side="right")) - 1
+            out.append(self._make(b, f, j, symbol, market, atr_s.iloc[j], dv_s.iloc[j]))
+        return out
+
+    def _make(self, b, f, j, symbol, market, a, dv) -> Candidate:
         entry_ref, structure_low, quality, checks = self._details(b, f, j, market)
-        a = atr(b).iloc[j]
-        dv = (b["close"] * b["volume"]).rolling(20, min_periods=1).mean().iloc[j]
         return Candidate(
             symbol=symbol, market=market, setup=self.name, signal_date=b.index[j].date(),
             entry_type=self.entry_type, entry_ref=float(entry_ref), structure_low=float(structure_low),

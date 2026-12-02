@@ -24,24 +24,24 @@ export function AppShell() {
         <div className="bg-amber-500/15 py-1 text-center text-xs font-medium text-amber-300">DATE DEMO — semnale fictive, doar pentru test</div>
       )}
       <header className="sticky top-0 z-10 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
-          <div className="flex items-center gap-2 font-semibold tracking-tight text-zinc-100">
-            <Activity className="size-5 text-emerald-400" /> TRADING-V2
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6">
+          <div className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-zinc-100">
+            <Activity className="size-5 text-emerald-400" /> <span className="hidden sm:inline">TRADING-V2</span>
           </div>
-          <nav className="flex gap-1">
+          <nav className="flex min-w-0 gap-0.5 sm:gap-1">
             {links.map((l) => (
               <NavLink key={l.to} to={l.to} end
-                className={({ isActive }) => clsx('rounded-md px-3 py-1.5 text-sm transition',
-                  isActive ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+                className={({ isActive }) => clsx('rounded-md py-1.5 text-sm transition',
+                  isActive ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200', 'px-2 sm:px-3')}>
                 {l.label}
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-3">
             <span title={failing.length ? failing.map((s) => `${s.name}: ${s.last_error}`).join('\n') : 'Toate sursele răspund'}
               className={clsx('hidden items-center gap-1.5 text-xs sm:flex', failing.length ? 'text-amber-400' : 'text-zinc-500')}>
               <span className={clsx('size-2 rounded-full', failing.length ? 'bg-amber-400' : 'bg-emerald-500')} />
-              {failing.length ? `${failing.length} surse cu probleme` : 'Surse OK'}
+              {failing.length ? `${failing.length} ${failing.length === 1 ? 'sursă' : 'surse'} cu probleme` : 'Surse OK'}
             </span>
             <RunButton running={runs.data?.running} />
           </div>

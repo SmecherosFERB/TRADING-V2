@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import io
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 
@@ -54,8 +54,8 @@ def parse_yahoo_chart(payload: dict) -> pd.DataFrame:
 
 
 def fetch_yahoo_chart(yahoo_sym: str, start: date) -> pd.DataFrame:
-    p1 = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
-    p2 = int(datetime.now(timezone.utc).timestamp()) + 86400
+    p1 = int(datetime(start.year, start.month, start.day, tzinfo=UTC).timestamp())
+    p2 = int(datetime.now(UTC).timestamp()) + 86400
     r = http.get(
         YAHOO_CHART.format(symbol=yahoo_sym),
         params={

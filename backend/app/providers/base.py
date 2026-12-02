@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Callable, TypeVar
+from datetime import UTC, datetime
 
 import pandas as pd
-
-T = TypeVar("T")
 
 
 class SourceError(Exception):
@@ -28,7 +26,7 @@ _lock = threading.Lock()
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def record_success(name: str) -> None:
@@ -54,7 +52,7 @@ def _is_empty(result: object) -> bool:
     return result is None or (hasattr(result, "__len__") and len(result) == 0)  # type: ignore[arg-type]
 
 
-def first_ok(fetchers: list[tuple[str, Callable[[], T]]]) -> tuple[T, str]:
+def first_ok[T](fetchers: list[tuple[str, Callable[[], T]]]) -> tuple[T, str]:
     errors: list[str] = []
     for name, fn in fetchers:
         try:

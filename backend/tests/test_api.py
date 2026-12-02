@@ -107,3 +107,13 @@ def test_settings_validation_rejects_risk_over_5(setup):
     assert ok.status_code == 200
     s = client.get("/api/settings").json()
     assert s["capital"] == 5000 and s["watchlist_crypto"] == ["SOL", "PEPE"] and s["risk_pct"] == 1.0
+
+
+def test_stats_zone_uses_latest_regime_on_or_before_signal(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("ZZZ", d=date(2026, 12, 1)))
+    db.save_regime(conn, RegimeResult("stocks", date(2026, 11, 27), 40, "Prudent", 24, "reduced", "high", {}))
+    db.save_regime(conn, RegimeResult("stocks", date(2026, 12, 3), 80, "Risk-on", 88, "yes", "high", {}))
+    db.update_outcome(conn, sid, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 3), 95, -1.02, 0, -1, 2))
+    assert set(client.get("/api/stats").json()["by_zone"]) == {"Prudent"}

@@ -7,7 +7,7 @@ import os
 import re
 from collections import defaultdict
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -69,7 +69,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     static = Path(static_dir or os.environ.get("TV2_STATIC_DIR") or DEFAULT_STATIC)
 
     def ctx_factory(market: str) -> Context:
-        return Context(store=store, conn=db.connect(db_path), now=datetime.now(timezone.utc))
+        return Context(store=store, conn=db.connect(db_path), now=datetime.now(UTC))
 
     run_ctl = runner or Runner(ctx_factory)
 
@@ -81,7 +81,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             sched.start()
             conn = db.connect(db_path)
             try:
-                catch_up(run_ctl, conn, datetime.now(timezone.utc))
+                catch_up(run_ctl, conn, datetime.now(UTC))
             finally:
                 conn.close()
         yield
@@ -139,7 +139,15 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     @app.get("/api/stats")
     def stats(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
         rows = db.closed_outcomes(conn, market, setup)
-        zones = db.regime_zones(conn)
+        zones = sorted(db.regime_zones(conn).items())
+
+        def zone_for(market: str, day: str) -> str:
+            best = "necunoscut"
+            for (m, as_of), z in zones:
+                if m == market and as_of <= day:
+                    best = z
+            return best
+
         closed = [r for r in rows if r["state"] in CLOSED]
         overall = _agg(closed)
         overall["not_triggered"] = sum(r["state"] == "not_triggered" for r in rows)
@@ -149,7 +157,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         for r in closed:
             groups["by_setup"][r["setup"]].append(r)
             groups["by_market"][r["market"]].append(r)
-            groups["by_zone"][zones.get((r["market"], r["signal_date"]), "necunoscut")].append(r)
+            groups["by_zone"][zone_for(r["market"], r["signal_date"])].append(r)
         cum, equity = 0.0, []
         for r in sorted(closed, key=lambda x: x["exit_date"] or ""):
             cum += r["r"]

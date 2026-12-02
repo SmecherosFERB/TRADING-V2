@@ -26,7 +26,7 @@ export default function Today() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         <RegimeCard market="stocks" regime={regime.data?.stocks} loading={regime.isLoading} />
         <RegimeCard market="crypto" regime={regime.data?.crypto} loading={regime.isLoading} />
       </div>

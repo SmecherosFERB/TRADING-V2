@@ -90,7 +90,7 @@ def test_pipeline_survives_partial_fetch_failures(tmp_path):
 def test_pipeline_records_failed_run(tmp_path):
     c = ctx(tmp_path)
     c.universe_fn = fail
-    with pytest.raises(Exception):
+    with pytest.raises(SourceError):
         run_market("stocks", c)
     runs = c.conn.execute("select status from runs").fetchall()
     assert [r[0] for r in runs] == ["failed"]

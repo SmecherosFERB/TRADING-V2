@@ -22,9 +22,9 @@ export function RunButton({ running }: { running: Record<Market, boolean> | unde
   const go = (market: Market) => { setOpen(false); m.mutate(market) }
   return (
     <div className="relative">
-      <Button onClick={() => setOpen((o) => !o)} disabled={m.isPending}>
+      <Button onClick={() => setOpen((o) => !o)} disabled={m.isPending} aria-label="Rulează acum">
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-        {busy ? 'Rulează…' : 'Rulează acum'}
+        <span className="hidden sm:inline">{busy ? 'Rulează…' : 'Rulează acum'}</span>
         <ChevronDown className="size-3.5" />
       </Button>
       {open && (

@@ -8,7 +8,7 @@ const SOURCE_LABEL: Record<string, string> = {
   yahoo: 'Yahoo Finance', stooq: 'Stooq', binance: 'Binance', binance_mirror: 'Binance (oglindă)',
   tradingview: 'TradingView scanner', static: 'Listă statică acțiuni', coingecko: 'CoinGecko',
   coingecko_global: 'CoinGecko (dominanță)', breadth_csv: 'Breadth (CSV public)', uptrend_csv: 'Uptrend ratio (CSV public)',
-  fred: 'FRED (VIX)', binance_funding: 'Funding Binance', okx_funding: 'Funding OKX',
+  fred: 'FRED (VIX)', yahoo_vix: 'Yahoo (VIX, rezervă)', binance_funding: 'Funding Binance', okx_funding: 'Funding OKX',
 }
 
 export function SourcesCard({ info }: { info: RunsInfo | undefined }) {

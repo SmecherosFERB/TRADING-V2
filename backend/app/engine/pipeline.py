@@ -4,11 +4,11 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import ModuleType, SimpleNamespace
-from typing import Callable
 
 import pandas as pd
 
@@ -135,7 +135,7 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
                          benchmark, ctx: Context) -> bool:
     updated = db.setup_stats_updated(ctx.conn, market)
     max_age = timedelta(days=get_param("odds.setup_stats_max_age_days"))
-    if updated is not None and datetime.now(timezone.utc) - updated < max_age:
+    if updated is not None and datetime.now(UTC) - updated < max_age:
         return False
     histories = [(s, bars[s]) for s in universe if s in bars]
     for name in SETUPS:

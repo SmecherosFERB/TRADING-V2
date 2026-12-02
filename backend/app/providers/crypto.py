@@ -1,7 +1,7 @@
 """Daily crypto bars: Binance spot klines (main host, then public mirror), then Yahoo -USD."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pandas as pd
 
@@ -13,7 +13,7 @@ BINANCE_HOSTS = {"binance": "https://api.binance.com", "binance_mirror": "https:
 
 
 def fetch_binance(host: str, base: str, start: date, page_limit: int = 1000) -> pd.DataFrame:
-    start_ms = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp() * 1000)
+    start_ms = int(datetime(start.year, start.month, start.day, tzinfo=UTC).timestamp() * 1000)
     rows: list[list] = []
     while True:
         r = http.get(

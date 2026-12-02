@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import io
+from datetime import date, timedelta
 
 import pandas as pd
 
 from app.providers import http
 from app.providers.base import first_ok, record_failure, record_success
+from app.providers.stocks import fetch_yahoo_chart
 
 BREADTH_URL = "https://tradermonty.github.io/market-breadth-analysis/market_breadth_data.csv"
 UPTREND_URL = (
@@ -49,7 +51,10 @@ def fetch_vix() -> pd.Series:
         s.index = pd.DatetimeIndex(pd.to_datetime(df[date_col]), name="date")
         return s.dropna().sort_index()
 
-    return first_ok([("fred", go)])[0]
+    def yahoo():
+        return fetch_yahoo_chart("^VIX", date.today() - timedelta(days=60))["close"]
+
+    return first_ok([("fred", go), ("yahoo_vix", yahoo)])[0]
 
 
 def fetch_btc_dominance() -> float:
