@@ -92,7 +92,8 @@ news:
   lookback_days: 7
   dilution_lookback_days: 30
   earnings_veto_days: 5
-  veto_enabled: {earnings: true, dilution: true, investigation: true, hack: true, delisting: true}
+  event_veto_days: 5
+  veto_enabled: {earnings: true, event: true, dilution: true, investigation: true, hack: true, delisting: true}
   veto: {stocks: [dilution, investigation], crypto: [hack, delisting]}
   tags:
     earnings: [earnings, quarterly results, eps]

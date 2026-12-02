@@ -149,3 +149,16 @@ def test_sizing_roundtrip_and_missing(tmp_path):
     assert db.get_signal(conn, old)["sizing"] is None
     cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
     assert "sizing_json" in cols
+
+
+def test_events_crud(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    a = db.add_event(conn, "stocks", "ABSI", date(2026, 12, 8), "clinical", "Phase 1 readout at ASH", True)
+    db.add_event(conn, "stocks", "NVDA", date(2026, 12, 20), "conference", "CES keynote", False)
+    db.add_event(conn, "crypto", "SOL", date(2026, 11, 1), "other", "past", True)
+    ev = db.list_events(conn, symbol="ABSI", market="stocks")
+    assert ev == [{"id": a, "market": "stocks", "symbol": "ABSI", "day": "2026-12-08", "kind": "clinical",
+                   "note": "Phase 1 readout at ASH", "block": True, "created_at": ev[0]["created_at"]}]
+    assert [e["symbol"] for e in db.list_events(conn, start=date(2026, 12, 1))] == ["ABSI", "NVDA"]
+    assert [e["symbol"] for e in db.list_events(conn, end=date(2026, 12, 10))] == ["SOL", "ABSI"]
+    assert db.delete_event(conn, a) is True and db.delete_event(conn, a) is False

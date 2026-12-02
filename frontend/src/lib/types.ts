@@ -168,3 +168,7 @@ export interface Insiders {
   summary: { buys_3m: number; sells_3m: number; buys_12m: number; sells_12m: number; net_shares_3m: number; net_shares_12m: number }
   trades: InsiderTrade[]
 }
+
+export type EventKind = 'clinical' | 'conference' | 'regulatory' | 'other'
+export interface CatalystEvent { id: number; market: Market; symbol: string; day: string; kind: EventKind; note: string; block: boolean; created_at?: string }
+export type CatalystEventIn = Omit<CatalystEvent, 'id' | 'created_at'>

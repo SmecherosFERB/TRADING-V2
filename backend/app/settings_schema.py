@@ -57,6 +57,8 @@ SCHEMA: list[Field] = [
     F("news.lookback_days", "News & sentiment", "News lookback", "Headlines older than this are ignored.", "int", 1, 30, "days"),
     F("news.earnings_veto_days", "News & sentiment", "Earnings veto window", "Block stock signals with earnings within this many trading days (0 = off).", "int", 0, 20, "days"),
     F("news.veto_enabled.earnings", "News & sentiment", "Veto: upcoming earnings", "Block stock signals before earnings.", "bool"),
+    F("news.event_veto_days", "News & sentiment", "Catalyst event veto window", "Block signals with a blocking catalyst-calendar event within this many trading days, signal day included.", "int", 0, 20, "days"),
+    F("news.veto_enabled.event", "News & sentiment", "Veto: catalyst calendar", "Block signals before events you marked as blocking (Settings → Catalyst calendar).", "bool"),
     F("news.veto_enabled.dilution", "News & sentiment", "Veto: dilution / offering", "Block stocks with recent share-offering news.", "bool"),
     F("news.veto_enabled.investigation", "News & sentiment", "Veto: investigation / fraud", "Block stocks with recent investigation, lawsuit or fraud news.", "bool"),
     F("news.veto_enabled.hack", "News & sentiment", "Veto: hack / exploit", "Block coins with recent hack or exploit news.", "bool"),

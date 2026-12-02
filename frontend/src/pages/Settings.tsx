@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getSettings, putSettings } from '../lib/api'
 import { useToast } from '../components/Toast'
 import { Button, Card, CardHeader, Skeleton } from '../components/ui'
+import { EventsCard } from '../components/EventsCard'
 
 const parseList = (s: string) => [...new Set(s.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))]
 
@@ -53,7 +54,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl space-y-5">
       <Card>
         <CardHeader title="Account & risk" sub="Used to size positions in new signals." />
         {settings.isLoading ? <div className="p-4"><Skeleton className="h-40" /></div> : (
@@ -75,6 +76,7 @@ export default function Settings() {
           </form>
         )}
       </Card>
+      <EventsCard />
     </div>
   )
 }

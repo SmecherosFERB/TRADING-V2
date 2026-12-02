@@ -202,3 +202,34 @@ def test_insiders_endpoint(setup, monkeypatch):
     crun = db.start_run(conn, "crypto", date(2026, 12, 1))
     cid = db.upsert_signal(conn, crun, make_signal("SOL", market="crypto"))
     assert client.get(f"/api/signals/{cid}/insiders").status_code == 404
+
+
+def test_events_api_crud_and_validation(setup):
+    client, conn, *_ = setup
+    r = client.post("/api/events", json={"market": "stocks", "symbol": "absi", "day": "2099-12-08",
+                                         "kind": "clinical", "note": "ASH readout", "block": True})
+    assert r.status_code == 200 and r.json()["symbol"] == "ABSI"
+    eid = r.json()["id"]
+    client.post("/api/events", json={"market": "stocks", "symbol": "OLD", "day": "2020-01-01", "kind": "other",
+                                     "note": "past", "block": False})
+    assert [e["symbol"] for e in client.get("/api/events?upcoming=1").json()] == ["ABSI"]
+    assert len(client.get("/api/events").json()) == 2
+    assert [e["id"] for e in client.get("/api/events?symbol=ABSI&market=stocks").json()] == [eid]
+    for bad in ({"kind": "earnings"}, {"note": "x" * 201}, {"symbol": "BAD SYMBOL!"}, {"market": "forex"}):
+        body = {"market": "stocks", "symbol": "ABSI", "day": "2099-12-08", "kind": "clinical", "note": "n", **bad}
+        assert client.post("/api/events", json=body).status_code == 422
+    assert client.delete(f"/api/events/{eid}").status_code == 200
+    assert client.delete(f"/api/events/{eid}").status_code == 404
+
+
+def test_event_added_after_signal_does_not_change_status(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("EVT"))
+    before = client.get(f"/api/signals/{sid}").json()
+    client.post("/api/events", json={"market": "stocks", "symbol": "EVT", "day": "2026-12-02", "kind": "clinical",
+                                     "note": "readout", "block": True})
+    after = client.get(f"/api/signals/{sid}").json()
+    assert after["status"] == before["status"] and after["vetoed"] == before["vetoed"]
+    md = client.get(f"/api/signals/{sid}/export.md").text
+    assert "readout" in md

@@ -16,7 +16,7 @@ import pandas as pd
 
 from app import db
 from app.config import get_param
-from app.engine.context import build_context
+from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
 from app.engine.regime_crypto import compute_crypto_regime
@@ -206,12 +206,18 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
         baseline, days = db.sentiment_baseline(ctx.conn, market, sym, session)
         per_symbol[sym] = {"news": news, "sentiment": sentiment, "baseline": baseline, "days": days,
                            "unavailable": unavailable}
+    try:
+        events = db.list_events(ctx.conn, market=market, start=session,
+                                end=session + timedelta(days=EVENT_HORIZON_DAYS))
+    except Exception as e:  # noqa: BLE001
+        log.warning("catalyst calendar unavailable: %s", e)
+        events = []
     out = {}
     for item in shortlist:
         c = item["cand"]
         d = per_symbol[c.symbol]
         out[(c.symbol, c.setup)] = build_context(c, earnings.get(c.symbol), d["news"], d["sentiment"],
-                                                 d["baseline"], d["days"], d["unavailable"])
+                                                 d["baseline"], d["days"], d["unavailable"], events)
     return out
 
 

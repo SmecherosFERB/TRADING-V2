@@ -287,3 +287,13 @@ def test_pick_setup_odds_labels_bucket_and_legacy_rows_are_stale(tmp_path):
     assert db.setup_stats_has_legacy(conn, "stocks") is True
     row = conn.execute("select json from setup_stats where bucket='all'").fetchone()[0]
     assert "bucket" not in json.loads(row) or json.loads(row)["bucket"] is None
+
+
+
+def test_pipeline_applies_event_veto(tmp_path):
+    c = ctx(tmp_path)
+    db.add_event(c.conn, "stocks", "BRK", date(2026, 12, 2), "regulatory", "FDA decision", True)
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    assert s["vetoed"] is True and s["reasons"][0].startswith("Event: regulatory — FDA decision on Dec 2")
+    assert s["context"]["events"][0]["note"] == "FDA decision"

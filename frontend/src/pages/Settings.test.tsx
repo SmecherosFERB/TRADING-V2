@@ -8,6 +8,7 @@ import { ToastProvider } from '../components/Toast'
 
 function setup() {
   vi.spyOn(api, 'getSettings').mockResolvedValue({ capital: 10000, risk_pct: 1, watchlist_stocks: [], watchlist_crypto: [] })
+  vi.spyOn(api, 'getEvents').mockResolvedValue([])
   vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
   const put = vi.spyOn(api, 'putSettings').mockImplementation(async (p) => ({ capital: 10000, risk_pct: 1, watchlist_stocks: [], watchlist_crypto: [], ...p }))
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><Settings /></ToastProvider></QueryClientProvider>)

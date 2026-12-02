@@ -7,8 +7,9 @@ import os
 import re
 from collections import defaultdict
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from app import db
 from app.admin_api import make_admin_router
 from app.config import set_overrides
+from app.engine.context import EVENT_HORIZON_DAYS
 from app.engine.insights import insights
 from app.engine.pipeline import Context
 from app.engine.plan import resize
@@ -36,6 +38,28 @@ DEFAULT_STATIC = Path(__file__).resolve().parent.parent.parent / "frontend" / "d
 SYMBOL_RE = re.compile(r"^[A-Z0-9.\-]{1,15}$")
 CLOSED = ("target", "stop", "expired")
 LEGACY_ZONES = {"Neutru": "Neutral", "Prudent": "Cautious", "necunoscut": "unknown"}
+
+
+class EventIn(BaseModel):
+    market: Literal["stocks", "crypto"]
+    symbol: str
+    day: date
+    kind: Literal["clinical", "conference", "regulatory", "other"]
+    note: str = Field(min_length=1, max_length=200)
+    block: bool = True
+
+    @field_validator("symbol")
+    @classmethod
+    def _symbol(cls, v: str) -> str:
+        v = v.strip().upper()
+        if not SYMBOL_RE.match(v):
+            raise ValueError(f"Invalid symbol: {v}")
+        return v
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, v: str) -> str:
+        return " ".join(v.split())
 
 
 class SettingsPatch(BaseModel):
@@ -147,6 +171,24 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
         return s
 
+    @app.get("/api/events")
+    def events_list(symbol: str | None = None, market: str | None = None, upcoming: int = 0,
+                    conn=Depends(get_conn)):
+        start = datetime.now(UTC).date() if upcoming else None
+        return db.list_events(conn, symbol=symbol.upper() if symbol else None, market=market, start=start)
+
+    @app.post("/api/events")
+    def events_add(body: EventIn, conn=Depends(get_conn)):
+        eid = db.add_event(conn, body.market, body.symbol, body.day, body.kind, body.note, body.block)
+        log.info("catalyst event added: %s %s %s %s", body.symbol, body.day, body.kind, body.note)
+        return next(e for e in db.list_events(conn, symbol=body.symbol, market=body.market) if e["id"] == eid)
+
+    @app.delete("/api/events/{event_id}")
+    def events_delete(event_id: int, conn=Depends(get_conn)):
+        if not db.delete_event(conn, event_id):
+            raise HTTPException(404, "Event not found")
+        return {"deleted": event_id}
+
     @app.get("/api/signals/{signal_id}/insiders")
     def signal_insiders(signal_id: int, conn=Depends(get_conn)):
         s = db.get_signal(conn, signal_id)
@@ -193,8 +235,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         except Exception:  # noqa: BLE001 - enrichment is best effort
             log.exception("export enrichment failed")
             enrichment = None
+        sig_day = date.fromisoformat(s["signal_date"])
+        events = db.list_events(conn, symbol=s["symbol"], market=s["market"], start=sig_day,
+                                end=max(sig_day, now.date()) + timedelta(days=EVENT_HORIZON_DAYS))
         md = render_signal_markdown(s, bars, regime, now, os.environ.get("TV2_VERSION", "dev"),
-                                    db.get_settings(conn), enrichment)
+                                    db.get_settings(conn), enrichment, events=events)
         return Response(md, media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{export_filename(s)}"'})
 

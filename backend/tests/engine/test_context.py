@@ -68,7 +68,7 @@ def test_sentiment_points():
 def test_context_shape_and_unavailable():
     s = {"bullish": 12, "bearish": 8, "tagged": 20, "messages": 30, "msgs_per_hour": 4.0}
     ctx, vetoes, pts = build_context(cand(), None, None, s, 5.0, 6, ["news"])
-    assert set(ctx) == {"earnings_date", "earnings_in_days", "news", "sentiment", "vetoed", "unavailable"}
+    assert set(ctx) == {"earnings_date", "earnings_in_days", "news", "sentiment", "vetoed", "unavailable", "events"}
     assert ctx["unavailable"] == ["news"] and ctx["news"] == [] and pts == 0
     assert ctx["sentiment"]["bullish_pct"] == 0.6 and ctx["sentiment"]["label"] == "neutral"
 
@@ -100,3 +100,30 @@ def test_dilution_lookback_30_days_other_tags_7():
     assert v1 and "dilution" in v1[0]
     _, v2, _ = build_context(cand(), None, news("SEC investigation into accounting", old), None, None, 0, [])
     assert v2 == []
+
+
+
+def ev(day, block=True, kind="clinical", note="Phase 1 readout", symbol="X"):
+    return {"id": 1, "market": "stocks", "symbol": symbol, "day": day.isoformat(), "kind": kind, "note": note,
+            "block": block}
+
+
+def test_event_veto_window_includes_signal_day():
+    for day, n in ((D, "today"), (date(2026, 12, 11), "in 5 trading days")):
+        _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], events=[ev(day)])
+        assert vetoes == [f"Event: clinical — Phase 1 readout on {day.strftime('%b')} {day.day} ({n})"]
+
+
+def test_event_outside_window_or_not_blocking_is_not_a_veto():
+    for e in (ev(date(2026, 12, 3)), ev(date(2026, 12, 14)), ev(date(2026, 12, 8), block=False)):
+        ctx, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], events=[e])
+        assert vetoes == []
+    ctx, _, _ = build_context(cand(), None, [], None, None, 0, [],
+                              events=[ev(date(2026, 12, 3)), ev(date(2026, 12, 14)), ev(date(2027, 3, 1))])
+    assert [e["day"] for e in ctx["events"]] == ["2026-12-14"]  # past and > 60 days hidden
+
+
+def test_event_veto_can_be_disabled():
+    set_overrides({"news.veto_enabled.event": False})
+    _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], events=[ev(D)])
+    assert vetoes == []

@@ -10,6 +10,7 @@ import { OddsCard } from '../components/OddsCard'
 import { NewsCard } from '../components/NewsCard'
 import { WarningsCard } from '../components/WarningsCard'
 import { InsidersCard } from '../components/InsidersCard'
+import { EventsCard } from '../components/EventsCard'
 import { ChecklistCard, OutcomeCard, PlanCard, ScoreCard } from '../components/SignalCards'
 import { StatusBadge } from '../components/StatusBadge'
 import { Card, EmptyState, Skeleton } from '../components/ui'
@@ -58,6 +59,7 @@ export default function SignalDetail() {
         </div>
         <div className="space-y-5">
           <NewsCard context={s.context} market={s.market} />
+          <EventsCard symbol={s.symbol} market={s.market} />
           {s.market === 'stocks' && <InsidersCard signalId={s.id} />}
           <ScoreCard s={s} />
           <ChecklistCard s={s} />

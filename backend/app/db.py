@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logs(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, level TEXT NOT NULL, logger TEXT,
   message TEXT, market TEXT, run_id INTEGER, traceback TEXT);
+CREATE TABLE IF NOT EXISTS events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, market TEXT NOT NULL, symbol TEXT NOT NULL, day TEXT NOT NULL,
+  kind TEXT NOT NULL, note TEXT NOT NULL, block INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS events_day ON events(day);
 CREATE INDEX IF NOT EXISTS logs_ts ON logs(ts);
 CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id);
 """
@@ -432,3 +436,29 @@ def sentiment_baseline(conn, market: str, symbol: str, before: date) -> tuple[fl
     n = len(rows)
     median = rows[n // 2] if n % 2 else (rows[n // 2 - 1] + rows[n // 2]) / 2
     return float(median), n
+
+
+# ---- catalyst calendar ----------------------------------------------------------------------
+def add_event(conn, market: str, symbol: str, day: date, kind: str, note: str, block: bool) -> int:
+    cur = conn.execute("INSERT INTO events(market, symbol, day, kind, note, block, created_at) VALUES(?,?,?,?,?,?,?)",
+                       (market, symbol, day.isoformat(), kind, note, int(block), _now()))
+    conn.commit()
+    return cur.lastrowid
+
+
+def list_events(conn, symbol: str | None = None, market: str | None = None, start: date | None = None,
+                end: date | None = None) -> list[dict]:
+    q, args = "SELECT * FROM events WHERE 1=1", []
+    for cond, val in (("symbol = ?", symbol), ("market = ?", market),
+                      ("day >= ?", start.isoformat() if start else None), ("day <= ?", end.isoformat() if end else None)):
+        if val is not None:
+            q += f" AND {cond}"
+            args.append(val)
+    rows = conn.execute(q + " ORDER BY day, id", args).fetchall()
+    return [{**dict(r), "block": bool(r["block"])} for r in rows]
+
+
+def delete_event(conn, event_id: int) -> bool:
+    n = conn.execute("DELETE FROM events WHERE id = ?", (event_id,)).rowcount
+    conn.commit()
+    return n > 0

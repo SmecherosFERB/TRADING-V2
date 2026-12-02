@@ -21,6 +21,9 @@ def tag_headline(title: str, market: Market) -> list[str]:
             if any(_pattern(w).search(text) for w in words)]
 
 
+EVENT_HORIZON_DAYS = 60  # calendar days of upcoming user events kept in a signal's context
+
+
 def trading_days_until(start: date, target: date, market: Market) -> int:
     if target <= start:
         return (target - start).days
@@ -65,8 +68,8 @@ def _fmt_day(d: date) -> str:
 
 
 def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, sentiment: dict | None,
-                  baseline: float | None, history_days: int, unavailable: list[str]
-                  ) -> tuple[dict, list[str], float]:
+                  baseline: float | None, history_days: int, unavailable: list[str],
+                  events: list[dict] | None = None) -> tuple[dict, list[str], float]:
     cfg = get_param("news")
     enabled = cfg["veto_enabled"]
     vetoes: list[str] = []
@@ -76,6 +79,19 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
             and enabled.get("earnings", True)):
         when = "today" if in_days == 0 else f"in {in_days} trading days"
         vetoes.append(f"Earnings on {_fmt_day(earnings)} ({when})")
+
+    upcoming = []
+    for e in events or []:
+        if e["symbol"] != c.symbol or e["market"] != c.market:
+            continue
+        day = date.fromisoformat(e["day"])
+        if not 0 <= (day - c.signal_date).days <= EVENT_HORIZON_DAYS:
+            continue
+        upcoming.append({k: e[k] for k in ("id", "day", "kind", "note", "block")})
+        n = trading_days_until(c.signal_date, day, c.market)
+        if e["block"] and 0 <= n <= cfg["event_veto_days"] and enabled.get("event", True):
+            when = "today" if n == 0 else f"in {n} trading day{'s' if n != 1 else ''}"
+            vetoes.append(f"Event: {e['kind']} — {e['note']} on {_fmt_day(day)} ({when})")
 
     tagged = [{**n, "tags": tag_headline(n["title"], c.market)} for n in (news or [])]
     for tag in cfg["veto"][c.market]:
@@ -94,5 +110,6 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
                 "tagged": sentiment["tagged"], "msgs_per_hour": sentiment["msgs_per_hour"],
                 "baseline": baseline, "crowded": crowded, "label": label}
     ctx = {"earnings_date": earnings.isoformat() if earnings else None, "earnings_in_days": in_days,
-           "news": tagged[:10], "sentiment": sent, "vetoed": bool(vetoes), "unavailable": list(unavailable)}
+           "news": tagged[:10], "sentiment": sent, "vetoed": bool(vetoes), "unavailable": list(unavailable),
+           "events": upcoming}
     return ctx, vetoes, points
