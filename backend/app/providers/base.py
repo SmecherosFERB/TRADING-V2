@@ -1,12 +1,11 @@
 """Fallback chains and a process-wide registry of data-source health."""
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-
-import logging
 
 import pandas as pd
 
