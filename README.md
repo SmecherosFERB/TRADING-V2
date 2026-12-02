@@ -86,6 +86,8 @@ All times can be changed in **Admin → Settings**.
 - The simulation includes costs (0.1% stocks, 0.2% crypto), exits at the stop, the 2R target or after 20 days; if stop and target are both hit on the same day it counts as a stop.
 - Universe history is slightly optimistic (today's list has no delisted names). **The Stats page is the source of truth.**
 
+**Get a second opinion from Claude:** on any signal page, **Download .md** saves a self-contained Markdown file (request, signal, plan, odds, outcome, regime, news & sentiment, key levels, last 120 daily bars and how the app works). Attach it to a Claude chat and send.
+
 ## News, sentiment & vetoes
 
 Before a signal is stored, the app checks (for that signal only):

@@ -57,3 +57,4 @@ export const resetAllAdminSettings = () => req<AdminField[]>('/admin/settings', 
 export const getSystem = () => req<SystemInfo>('/admin/system')
 export const recomputeSetupStats = (market: string) =>
   req<{ started: boolean }>(`/admin/setup-stats/recompute?market=${market}`, { method: 'POST' })
+export const signalExportUrl = (id: number | string) => `/api/signals/${id}/export.md`

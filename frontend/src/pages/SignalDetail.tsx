@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { ApiError, getBars, getSignal } from '../lib/api'
+import { ArrowLeft, Download } from 'lucide-react'
+import { ApiError, getBars, getSignal, signalExportUrl } from '../lib/api'
 import { MARKET_LABEL, SETUP_LABEL } from '../lib/labels'
 import { fmtDate } from '../lib/format'
 import { PriceChart, type Level } from '../components/PriceChart'
@@ -37,6 +37,11 @@ export default function SignalDetail() {
         <h1 className="text-2xl font-semibold text-zinc-50">{s.symbol}</h1>
         <StatusBadge status={s.status} />
         <span className="text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {MARKET_LABEL[s.market]} · {fmtDate(s.signal_date)}</span>
+        <a href={signalExportUrl(s.id)} download
+          title="Download everything about this signal as Markdown, to attach in a Claude chat"
+          className="ml-auto inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-1.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800">
+          <Download className="size-4" />Download .md
+        </a>
       </div>
       <Card className="p-2">
         {bars.data ? <PriceChart bars={bars.data} levels={levels} markerDate={s.signal_date} /> : <Skeleton className="h-[420px]" />}
