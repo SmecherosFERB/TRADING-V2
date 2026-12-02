@@ -79,3 +79,15 @@ def test_outcome_update_and_dominance_and_setup_stats(tmp_path):
     assert db.get_setup_stats(conn, "stocks", "vcp", "all").n == 40
     assert db.get_setup_stats(conn, "stocks", "vcp", "bull") is None
     assert db.setup_stats_updated(conn, "stocks") is not None
+
+
+def test_rescale_open_signal_levels(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("AAA"))
+    closed = db.upsert_signal(conn, run, make_signal("AAA", d=date(2026, 11, 1)))
+    db.update_outcome(conn, closed, TradeOutcome("stop", date(2026, 11, 2), 100, date(2026, 11, 3), 94.9, -1.02, 0, -1, 2))
+    assert db.rescale_open_signals(conn, "stocks", "AAA", 0.25) == 1
+    s = db.get_signal(conn, sid)
+    assert s["entry"] == 25.0 and abs(s["stop"] - 94.9 / 4) < 1e-9 and s["qty"] == 19 * 4
+    assert db.get_signal(conn, closed)["entry"] == 100.0

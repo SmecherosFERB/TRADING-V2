@@ -94,3 +94,33 @@ def test_pipeline_records_failed_run(tmp_path):
         run_market("stocks", c)
     runs = c.conn.execute("select status from runs").fetchall()
     assert [r[0] for r in runs] == ["failed"]
+
+
+def test_open_outcome_symbol_outside_universe_is_still_tracked(tmp_path):
+    from tests.test_db import make_signal
+
+    c = ctx(tmp_path)
+    old = _end_at_session(make_bars([12.0] * 40 + [12.0, 9.0, 9.0]))  # gaps through the stop
+    SERIES["OLD"] = old
+    try:
+        run = db.start_run(c.conn, "stocks", date(2026, 11, 20))
+        sig = make_signal("OLD", d=old.index[-3].date(), entry_type="next_open")
+        sig.plan.entry, sig.plan.stop, sig.plan.target_2r = 12.0, 11.0, 14.0
+        sid = db.upsert_signal(c.conn, run, sig)
+        run_market("stocks", c)
+        assert db.get_signal(c.conn, sid)["outcome"]["state"] == "stop"
+    finally:
+        del SERIES["OLD"]
+
+
+def test_split_rescales_open_signal_levels(tmp_path):
+    from tests.test_db import make_signal
+
+    c = ctx(tmp_path)
+    pre_split = SERIES["AAA"].copy()
+    pre_split[["open", "high", "low", "close"]] *= 4
+    c.store.save("stocks", "AAA", pre_split.iloc[:-2])
+    run = db.start_run(c.conn, "stocks", date(2026, 11, 20))
+    sid = db.upsert_signal(c.conn, run, make_signal("AAA", d=SESSION))
+    run_market("stocks", c)
+    assert db.get_signal(c.conn, sid)["entry"] == pytest.approx(25.0)

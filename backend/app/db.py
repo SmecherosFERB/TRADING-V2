@@ -193,7 +193,8 @@ def get_signal(conn, signal_id: int) -> dict | None:
 
 def open_outcomes(conn) -> list[dict]:
     rows = conn.execute(
-        "SELECT o.signal_id, o.state, s.market, s.symbol, s.signal_date, s.entry_type, s.entry, s.stop "
+        "SELECT o.signal_id, o.state, s.market, s.symbol, s.signal_date, s.entry_type, s.entry, s.stop, "
+        "s.target_2r "
         "FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE o.state IN ('pending', 'open')"
     ).fetchall()
     return [dict(r) for r in rows]
@@ -212,8 +213,21 @@ def update_outcome(conn, signal_id: int, o: TradeOutcome) -> None:
     conn.commit()
 
 
+def rescale_open_signals(conn, market: str, symbol: str, factor: float) -> int:
+    """After a split/re-adjustment, move still-tracked signals' price levels to the new scale."""
+    ids = [r["id"] for r in conn.execute(
+        "SELECT s.id FROM signals s JOIN outcomes o ON o.signal_id = s.id "
+        "WHERE s.market=? AND s.symbol=? AND o.state IN ('pending', 'open')", (market, symbol))]
+    for sid in ids:
+        conn.execute("UPDATE signals SET entry=entry*?, stop=stop*?, target_2r=target_2r*?, "
+                     "target_3r=target_3r*?, qty=qty/? WHERE id=?",
+                     (factor, factor, factor, factor, factor, sid))
+    conn.commit()
+    return len(ids)
+
+
 def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -> list[dict]:
-    sql = ("SELECT s.id, s.market, s.setup, s.signal_date, o.state, o.r, o.exit_date FROM outcomes o "
+    sql = ("SELECT s.id, s.market, s.setup, s.status, s.signal_date, o.state, o.r, o.exit_date FROM outcomes o "
            "JOIN signals s ON s.id = o.signal_id WHERE 1=1")
     args: list = []
     if market:

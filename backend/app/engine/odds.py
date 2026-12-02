@@ -27,7 +27,10 @@ def simulate_from_levels(
     max_bars: int = 20,
     trigger_bars: int = 3,
     cost: float = 0.001,
+    target: float | None = None,
 ) -> TradeOutcome:
+    """Simulate one trade. `target` is a fixed price (the plan's 2R level); if omitted it is
+    entry-relative (entry + target_r * risk)."""
     o, h, lo_, c = (after[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     n = len(after)
     if n == 0:
@@ -40,10 +43,11 @@ def simulate_from_levels(
             return TradeOutcome("not_triggered" if n >= trigger_bars else "pending")
         entry = max(o[e], trigger)
     entry_date = after.index[e].date()
-    if entry <= stop:
+    if target is None:
+        target = entry + target_r * (entry - stop)
+    if entry <= stop or entry >= target:
         return TradeOutcome("not_triggered", entry_date=entry_date, entry_price=float(entry))
     risk = entry - stop
-    target = entry + target_r * risk
     hi, lo = entry, entry
     for t in range(e, min(n, e + max_bars)):
         first = t == e
@@ -95,7 +99,8 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
         cand = cands[i]
         stop = compute_stop(cand.entry_ref, cand.structure_low, cand.atr)
         trigger = cand.entry_ref if cand.entry_type == "buy_stop" else None
-        out = simulate_from_levels(b.iloc[i + 1:], cand.entry_type, trigger, stop, **kw)
+        target = cand.entry_ref + kw["target_r"] * (cand.entry_ref - stop)
+        out = simulate_from_levels(b.iloc[i + 1:], cand.entry_type, trigger, stop, target=target, **kw)
         if out.state in ("pending", "open"):
             continue
         if out.state == "not_triggered":

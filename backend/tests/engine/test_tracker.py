@@ -1,6 +1,7 @@
 from datetime import date
 
 import pandas as pd
+import pytest
 
 from app import db
 from app.engine.tracker import update_outcomes
@@ -37,3 +38,15 @@ def test_tracker_ignores_missing_bars(tmp_path):
     run = db.start_run(conn, "stocks", date(2026, 11, 27))
     db.upsert_signal(conn, run, make_signal("ZZZ", d=date(2026, 11, 27)))
     assert update_outcomes(conn, BarStore(tmp_path / "bars"), {"stocks": 0.001, "crypto": 0.002}) == 0
+
+
+def test_tracker_uses_plan_target_price(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    store = BarStore(tmp_path / "bars")
+    run = db.start_run(conn, "stocks", date(2026, 11, 27))
+    # plan: entry 100, stop 94.9, target_2r 110.2. Next open 103 -> entry-relative target would be 119.2
+    sid = db.upsert_signal(conn, run, make_signal("AAA", d=date(2026, 11, 27), entry_type="next_open"))
+    store.save("stocks", "AAA", _bars([(99, 100, 98, 99), (103, 104, 102, 103), (103, 111, 102, 110)]))
+    update_outcomes(conn, store, {"stocks": 0.001, "crypto": 0.002})
+    o = db.get_signal(conn, sid)["outcome"]
+    assert o["state"] == "target" and o["exit_price"] == pytest.approx(110.2)

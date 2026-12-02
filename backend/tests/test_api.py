@@ -117,3 +117,15 @@ def test_stats_zone_uses_latest_regime_on_or_before_signal(setup):
     db.save_regime(conn, RegimeResult("stocks", date(2026, 12, 3), 80, "Risk-on", 88, "yes", "high", {}))
     db.update_outcome(conn, sid, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 3), 95, -1.02, 0, -1, 2))
     assert set(client.get("/api/stats").json()["by_zone"]) == {"Prudent"}
+
+
+def test_stats_by_status_separates_confirmed_and_watch(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    a = db.upsert_signal(conn, run, make_signal("AAA", "confirmed"))
+    b = db.upsert_signal(conn, run, make_signal("BBB", "watch"))
+    db.update_outcome(conn, a, TradeOutcome("target", date(2026, 12, 2), 100, date(2026, 12, 4), 110, 1.98, 2, 0, 3))
+    db.update_outcome(conn, b, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 4), 95, -1.02, 0, -1, 3))
+    s = client.get("/api/stats").json()
+    assert s["by_status"]["confirmed"]["win_rate"] == 1.0
+    assert s["by_status"]["watch"]["win_rate"] == 0.0

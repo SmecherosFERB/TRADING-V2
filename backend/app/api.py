@@ -77,7 +77,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     async def lifespan(app: FastAPI):
         sched = None
         if start_scheduler:
-            sched = setup_scheduler(run_ctl)
+            sched = setup_scheduler(run_ctl, lambda: db.connect(db_path))
             sched.start()
             conn = db.connect(db_path)
             try:
@@ -153,10 +153,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         overall["not_triggered"] = sum(r["state"] == "not_triggered" for r in rows)
         overall["open"] = sum(r["state"] in ("pending", "open") for r in rows)
         groups: dict[str, dict[str, list]] = {"by_setup": defaultdict(list), "by_market": defaultdict(list),
-                                              "by_zone": defaultdict(list)}
+                                              "by_zone": defaultdict(list), "by_status": defaultdict(list)}
         for r in closed:
             groups["by_setup"][r["setup"]].append(r)
             groups["by_market"][r["market"]].append(r)
+            groups["by_status"][r["status"]].append(r)
             groups["by_zone"][zone_for(r["market"], r["signal_date"])].append(r)
         cum, equity = 0.0, []
         for r in sorted(closed, key=lambda x: x["exit_date"] or ""):

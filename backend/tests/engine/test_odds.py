@@ -115,3 +115,16 @@ def test_setup_stats_splits_bull_bear():
     assert out["bull"].n > 0 and out["bear"].n > 0
     assert out["all"].n == 2 * symbol_history(b, "pullback", "stocks").n
     assert out["all"].cases == []
+
+
+def test_fixed_target_price_is_used_when_given():
+    # next open gaps up to 103; plan target fixed at 110 (from close 100, stop 95)
+    rows = [(103, 104, 102, 103), (103, 110.5, 102, 110)]
+    o = simulate_from_levels(bars(rows), "next_open", None, 95, target=110, cost=0.0)
+    assert o.state == "target" and o.exit_price == 110
+    assert o.r == pytest.approx((110 - 103) / (103 - 95))
+
+
+def test_gap_beyond_fixed_target_voids_plan():
+    o = simulate_from_levels(bars([(111, 112, 110, 111)]), "next_open", None, 95, target=110)
+    assert o.state == "not_triggered"

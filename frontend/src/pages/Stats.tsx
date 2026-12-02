@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getStats } from '../lib/api'
 import type { Agg } from '../lib/types'
 import { fmtPct, fmtR } from '../lib/format'
-import { MARKET_LABEL, SETUP_LABEL } from '../lib/labels'
+import { MARKET_LABEL, SETUP_LABEL, STATUS_LABEL } from '../lib/labels'
 import { EquityChart } from '../components/EquityChart'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, Stat } from '../components/ui'
 
@@ -73,7 +73,8 @@ export default function Stats() {
           ) : (
             <>
               <Card><CardHeader title="R cumulat în timp" /><div className="p-2"><EquityChart data={s.equity} /></div></Card>
-              <div className="grid gap-5 lg:grid-cols-3">
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Breakdown title="Pe status (Confirmat vs Urmărit)" rows={s.by_status} label={(k) => STATUS_LABEL[k] ?? k} />
                 <Breakdown title="Pe setup" rows={s.by_setup} label={(k) => SETUP_LABEL[k] ?? k} />
                 <Breakdown title="Pe piață" rows={s.by_market} label={(k) => MARKET_LABEL[k] ?? k} />
                 <Breakdown title="Pe regimul pieței" rows={s.by_zone} label={(k) => k} />

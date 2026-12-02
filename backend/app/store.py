@@ -17,6 +17,7 @@ NY = ZoneInfo("America/New_York")
 UTC = ZoneInfo("UTC")
 CLOSE_GRACE = timedelta(minutes=15)
 OVERLAP_DAYS = 5
+ADJUST_TOLERANCE = 0.005  # overlap closes differing by more than this => vendor re-adjusted history
 
 Fetch = Callable[[date | None], tuple[pd.DataFrame, str]]
 
@@ -45,6 +46,19 @@ def drop_incomplete(df: pd.DataFrame, market: Market, now: datetime) -> pd.DataF
     return df[df.index <= cutoff]
 
 
+def _adjustment_factor(cached: pd.DataFrame | None, fresh: pd.DataFrame) -> float | None:
+    """Median fresh/cached close ratio on overlapping days, if history was re-adjusted."""
+    if cached is None or cached.empty or fresh.empty:
+        return None
+    common = cached.index.intersection(fresh.index)
+    if len(common) == 0:
+        return None
+    ratio = fresh.loc[common, "close"] / cached.loc[common, "close"]
+    if ((ratio - 1).abs() > ADJUST_TOLERANCE).any():
+        return float(ratio.median())
+    return None
+
+
 def _safe(symbol: str) -> str:
     return symbol.replace(".", "_").replace("/", "_")
 
@@ -54,6 +68,8 @@ class BarStore:
         self.root = Path(root)
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
+        # (market, symbol) -> new/old price factor detected on the last update (split, etc.)
+        self.adjustments: dict[tuple[str, str], float] = {}
 
     def path(self, market: Market, symbol: str) -> Path:
         return self.root / market / f"{_safe(symbol)}.parquet"
@@ -84,6 +100,11 @@ class BarStore:
             if cached is not None and not cached.empty:
                 start = (cached.index[-1] - pd.Timedelta(days=OVERLAP_DAYS)).date()
             fresh, _source = fetch(start)
+            factor = _adjustment_factor(cached, fresh)
+            if factor is not None:
+                fresh, _source = fetch(None)
+                cached = None
+                self.adjustments[(market, symbol)] = factor
             if cached is not None and not cached.empty:
                 merged = pd.concat([cached, fresh])
                 merged = merged[~merged.index.duplicated(keep="last")].sort_index()

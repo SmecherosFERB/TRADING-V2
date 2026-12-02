@@ -47,3 +47,14 @@ def test_runner_rejects_concurrent_start():
     time.sleep(0.1)
     assert runner.running() == {"stocks": False, "crypto": False}
     assert sorted(calls) == ["crypto", "stocks"]
+
+
+def test_scheduler_has_hourly_catch_up_job(tmp_path):
+    from app.scheduler import setup_scheduler
+
+    r = FakeRunner()
+    sched = setup_scheduler(r, lambda: db.connect(tmp_path / "t.db"))
+    jobs = {j.id: j for j in sched.get_jobs()}
+    assert set(jobs) == {"stocks", "crypto", "catch_up"}
+    jobs["catch_up"].func(*jobs["catch_up"].args)
+    assert sorted(r.started) == ["crypto", "stocks"]  # empty db -> both stale

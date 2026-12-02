@@ -17,3 +17,8 @@ test('flags low sample', () => {
   render(<OddsCard symbol={odds({ n: 4, low_sample: true })} setup={null} />)
   expect(screen.getByText('Eșantion mic')).toBeInTheDocument()
 })
+
+test('warns that universe history has survivorship bias', () => {
+  render(<OddsCard symbol={odds({})} setup={odds({ n: 155 })} />)
+  expect(screen.getByText(/supraviețuitori/i)).toBeInTheDocument()
+})

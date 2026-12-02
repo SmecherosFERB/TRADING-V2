@@ -21,7 +21,8 @@ def update_outcomes(conn: sqlite3.Connection, store: BarStore, costs: dict[str, 
         after = bars[bars.index > pd.Timestamp(row["signal_date"])]
         trigger = row["entry"] if row["entry_type"] == "buy_stop" else None
         out = simulate_from_levels(after, row["entry_type"], trigger, row["stop"], p["target_r"],
-                                   p["max_bars"], p["trigger_bars"], costs[row["market"]])
+                                   p["max_bars"], p["trigger_bars"], costs[row["market"]],
+                                   target=row["target_2r"])
         if out.state == "pending" and row["state"] == "pending":
             continue
         db.update_outcome(conn, row["signal_id"], out)

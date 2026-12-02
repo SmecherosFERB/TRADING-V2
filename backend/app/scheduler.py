@@ -8,6 +8,7 @@ from datetime import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
 from app import db
 from app.config import get_param
@@ -68,11 +69,23 @@ def _stocks_job(runner: Runner) -> None:
         runner.start("stocks")
 
 
-def setup_scheduler(runner: Runner) -> BackgroundScheduler:
+def _catch_up_job(runner, conn_factory: Callable) -> None:
+    from datetime import timezone
+
+    conn = conn_factory()
+    try:
+        catch_up(runner, conn, datetime.now(timezone.utc))
+    finally:
+        conn.close()
+
+
+def setup_scheduler(runner: Runner, conn_factory: Callable) -> BackgroundScheduler:
     sched = BackgroundScheduler()
     s, c = get_param("schedule.stocks"), get_param("schedule.crypto")
     sched.add_job(_stocks_job, CronTrigger(day_of_week="mon-fri", hour=s["hour"], minute=s["minute"],
                                            timezone=s["timezone"]), args=[runner], id="stocks")
     sched.add_job(runner.start, CronTrigger(hour=c["hour"], minute=c["minute"], timezone=c["timezone"]),
                   args=["crypto"], id="crypto")
+    # Recovers sessions whose scheduled run was skipped (e.g. another run was still in progress).
+    sched.add_job(_catch_up_job, IntervalTrigger(hours=1), args=[runner, conn_factory], id="catch_up")
     return sched

@@ -72,6 +72,7 @@ export interface Stats {
   by_setup: Record<string, Agg>
   by_market: Record<string, Agg>
   by_zone: Record<string, Agg>
+  by_status: Record<string, Agg>
   equity: { date: string; cum_r: number }[]
 }
 

@@ -154,8 +154,13 @@ def run_market(market: Market, ctx: Context) -> dict:
         benchmarks = get_param(f"universe.benchmarks.{market}")
         summary.update(universe=len(universe), universe_source=source)
 
-        bars, failed = _update_bars(market, sorted(set(universe) | set(benchmarks)), ctx)
+        tracked = {o["symbol"] for o in db.open_outcomes(ctx.conn) if o["market"] == market}
+        bars, failed = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked), ctx)
         summary.update(updated=len(bars), failed_symbols=failed)
+        for (mk, sym), factor in list(ctx.store.adjustments.items()):
+            if mk == market:
+                db.rescale_open_signals(ctx.conn, mk, sym, factor)
+                ctx.store.adjustments.pop((mk, sym))
 
         regime = _regime(market, bars, universe, ctx, session)
         db.save_regime(ctx.conn, regime)

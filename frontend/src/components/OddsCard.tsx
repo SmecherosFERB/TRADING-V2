@@ -5,7 +5,7 @@ import { fmtDate, fmtPct, fmtR } from '../lib/format'
 import { OUTCOME_LABEL } from '../lib/labels'
 import { Badge, Card, CardHeader, Stat } from './ui'
 
-function Column({ title, odds, showMc }: { title: string; odds: Odds | null; showMc?: boolean }) {
+function Column({ title, odds, showMc, note }: { title: string; odds: Odds | null; showMc?: boolean; note?: string }) {
   if (!odds || odds.n === 0)
     return (
       <div className="space-y-1">
@@ -27,6 +27,7 @@ function Column({ title, odds, showMc }: { title: string; odds: Odds | null; sho
         {showMc && <Stat label="Șansă țintă înainte de stop" value={fmtPct(odds.mc_target_first)} hint="Monte Carlo, 10.000 de simulări" />}
         <Stat label="Neactivate" value={odds.not_triggered} />
       </div>
+      {note && <p className="text-xs text-amber-300/80">{note}</p>}
     </div>
   )
 }
@@ -39,7 +40,8 @@ export function OddsCard({ symbol, setup }: { symbol: Odds; setup: Odds | null }
         sub="Toate dățile din ultimii 10 ani când a apărut același setup, simulate cu aceleași reguli (costuri incluse)." />
       <div className="grid gap-6 p-4 md:grid-cols-2">
         <Column title="Pe acest simbol" odds={symbol} showMc />
-        <Column title="Setup pe tot universul" odds={setup} />
+        <Column title="Setup pe tot universul" odds={setup}
+          note="Atenție: calculat pe acțiunile/monedele de azi (supraviețuitori). Firmele delistate lipsesc, deci cifra e ușor optimistă." />
       </div>
       {symbol.cases.length > 0 && (
         <div className="border-t border-zinc-800 px-4 py-2">
