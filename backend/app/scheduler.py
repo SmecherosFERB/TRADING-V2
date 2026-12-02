@@ -1,0 +1,78 @@
+"""Background run control (one run per market at a time) and daily schedules with catch-up."""
+from __future__ import annotations
+
+import logging
+import threading
+from datetime import datetime
+from typing import Callable
+
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from app import db
+from app.config import get_param
+from app.models import MARKETS, Market
+from app.store import NY, _nyse, last_completed_session
+
+log = logging.getLogger(__name__)
+
+
+class Runner:
+    def __init__(self, ctx_factory: Callable, work: Callable[[str], object] | None = None):
+        self.ctx_factory = ctx_factory
+        self._work = work or self._run
+        self._locks = {m: threading.Lock() for m in MARKETS}
+
+    def _run(self, market: Market) -> None:
+        from app.engine.pipeline import run_market
+
+        ctx = self.ctx_factory(market)
+        try:
+            run_market(market, ctx)
+        finally:
+            ctx.conn.close()
+
+    def start(self, market: Market) -> bool:
+        lock = self._locks[market]
+        if not lock.acquire(blocking=False):
+            return False
+
+        def target():
+            try:
+                self._work(market)
+            except Exception:  # noqa: BLE001 - recorded in runs table by the pipeline
+                log.exception("run failed for %s", market)
+            finally:
+                lock.release()
+
+        threading.Thread(target=target, name=f"run-{market}", daemon=True).start()
+        return True
+
+    def running(self) -> dict[str, bool]:
+        return {m: lock.locked() for m, lock in self._locks.items()}
+
+
+def catch_up(runner, conn, now: datetime) -> list[str]:
+    started = []
+    for market in MARKETS:
+        last = db.last_ok_run(conn, market)
+        if last is None or last["session_date"] < last_completed_session(market, now):
+            if runner.start(market):
+                started.append(market)
+    return started
+
+
+def _stocks_job(runner: Runner) -> None:
+    today = datetime.now(NY).date()
+    if len(_nyse().schedule(start_date=today, end_date=today)):
+        runner.start("stocks")
+
+
+def setup_scheduler(runner: Runner) -> BackgroundScheduler:
+    sched = BackgroundScheduler()
+    s, c = get_param("schedule.stocks"), get_param("schedule.crypto")
+    sched.add_job(_stocks_job, CronTrigger(day_of_week="mon-fri", hour=s["hour"], minute=s["minute"],
+                                           timezone=s["timezone"]), args=[runner], id="stocks")
+    sched.add_job(runner.start, CronTrigger(hour=c["hour"], minute=c["minute"], timezone=c["timezone"]),
+                  args=["crypto"], id="crypto")
+    return sched

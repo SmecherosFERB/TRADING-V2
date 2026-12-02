@@ -1,0 +1,49 @@
+import threading
+import time
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from app import db
+from app.scheduler import Runner, catch_up
+
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=ZoneInfo("UTC"))
+
+
+class FakeRunner:
+    def __init__(self):
+        self.started = []
+
+    def start(self, market):
+        self.started.append(market)
+        return True
+
+
+def test_catch_up_starts_stale_market_only(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    rid = db.start_run(conn, "stocks", date(2026, 12, 1))  # last completed NYSE session at NOW
+    db.finish_run(conn, rid, "ok", {})
+    rid = db.start_run(conn, "crypto", date(2026, 11, 29))  # stale: should be 2026-12-01
+    db.finish_run(conn, rid, "ok", {})
+    r = FakeRunner()
+    catch_up(r, conn, NOW)
+    assert r.started == ["crypto"]
+
+
+def test_runner_rejects_concurrent_start():
+    gate = threading.Event()
+    calls = []
+
+    def work(market):
+        calls.append(market)
+        gate.wait(2)
+
+    runner = Runner(lambda market: None, work=work)
+    assert runner.start("stocks") is True
+    time.sleep(0.05)
+    assert runner.running()["stocks"] is True
+    assert runner.start("stocks") is False
+    assert runner.start("crypto") is True
+    gate.set()
+    time.sleep(0.1)
+    assert runner.running() == {"stocks": False, "crypto": False}
+    assert sorted(calls) == ["crypto", "stocks"]

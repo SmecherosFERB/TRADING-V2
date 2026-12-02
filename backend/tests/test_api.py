@@ -1,0 +1,109 @@
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.api import create_app
+from app.models import RegimeResult, TradeOutcome
+from app.scheduler import Runner
+from app.store import BarStore
+from tests.factories import make_bars
+from tests.test_db import make_signal
+
+
+@pytest.fixture
+def setup(tmp_path):
+    runner = Runner(lambda market: None)
+    app = create_app(data_dir=tmp_path, start_scheduler=False, runner=runner)
+    conn = db.connect(tmp_path / "trading.db")
+    return TestClient(app), conn, runner, tmp_path
+
+
+def seed(conn):
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    ids = [db.upsert_signal(conn, run, make_signal(s, d=date(2026, 12, 1))) for s in ("AAA", "BBB", "CCC")]
+    db.save_regime(conn, RegimeResult("stocks", date(2026, 12, 1), 72, "Risk-on", 75.2, "yes", "high", {}))
+    return ids
+
+
+def test_health(setup):
+    client, *_ = setup
+    assert client.get("/api/health").json() == {"ok": True, "demo": False}
+
+
+def test_signals_list_and_detail(setup):
+    client, conn, _, tmp = setup
+    ids = seed(conn)
+    BarStore(tmp / "bars").save("stocks", "AAA", make_bars(list(range(1, 301)), start="2025-09-01"))
+    lst = client.get("/api/signals").json()
+    assert {s["symbol"] for s in lst} == {"AAA", "BBB", "CCC"}
+    assert lst[0]["outcome"]["state"] == "pending"
+    d = client.get(f"/api/signals/{ids[0]}").json()
+    assert d["symbol"] == "AAA" and d["checks"] == {"tight_last": True}
+    bars = client.get(f"/api/signals/{ids[0]}/bars?days=60").json()
+    assert len(bars) == 60 and set(bars[0]) == {"time", "open", "high", "low", "close", "volume"}
+    assert bars[0]["time"] < bars[-1]["time"]
+    assert client.get("/api/signals?status=no_buy").json() == []
+
+
+def test_signal_404(setup):
+    client, *_ = setup
+    assert client.get("/api/signals/12345").status_code == 404
+
+
+def test_regime(setup):
+    client, conn, *_ = setup
+    seed(conn)
+    r = client.get("/api/regime").json()
+    assert r["stocks"]["zone"] == "Risk-on" and r["crypto"] is None
+
+
+def test_stats_aggregates(setup):
+    client, conn, *_ = setup
+    a, b, c = seed(conn)
+    for sid, st, r in ((a, "target", 1.98), (b, "target", 1.98), (c, "stop", -1.02)):
+        db.update_outcome(conn, sid, TradeOutcome(st, date(2026, 12, 2), 100, date(2026, 12, 4), 101, r, 0, 0, 3))
+    s = client.get("/api/stats").json()
+    assert s["overall"]["n"] == 3
+    assert s["overall"]["win_rate"] == pytest.approx(0.667, abs=1e-3)
+    assert s["overall"]["expectancy"] == pytest.approx(0.98)
+    assert s["by_setup"]["vcp"]["n"] == 3
+    assert s["by_zone"]["Risk-on"]["n"] == 3
+    assert s["equity"][-1]["cum_r"] == pytest.approx(2.94)
+
+
+def test_post_run_409_when_running(setup):
+    client, _, runner, _ = setup
+    runner._locks["stocks"].acquire()
+    try:
+        assert client.post("/api/runs/stocks").status_code == 409
+    finally:
+        runner._locks["stocks"].release()
+    assert client.post("/api/runs/forex").status_code == 422
+
+
+def test_post_run_202(setup, monkeypatch):
+    client, _, runner, _ = setup
+    started = []
+    monkeypatch.setattr(runner, "start", lambda m: started.append(m) or True)
+    assert client.post("/api/runs/crypto").status_code == 202 and started == ["crypto"]
+
+
+def test_runs_listing(setup):
+    client, conn, *_ = setup
+    seed(conn)
+    r = client.get("/api/runs").json()
+    assert r["runs"][0]["market"] == "stocks"
+    assert r["running"] == {"stocks": False, "crypto": False}
+    assert isinstance(r["sources"], list)
+
+
+def test_settings_validation_rejects_risk_over_5(setup):
+    client, *_ = setup
+    assert client.put("/api/settings", json={"risk_pct": 6}).status_code == 422
+    assert client.put("/api/settings", json={"capital": -1}).status_code == 422
+    ok = client.put("/api/settings", json={"capital": 5000, "watchlist_crypto": [" sol ", "pepe"]})
+    assert ok.status_code == 200
+    s = client.get("/api/settings").json()
+    assert s["capital"] == 5000 and s["watchlist_crypto"] == ["SOL", "PEPE"] and s["risk_pct"] == 1.0

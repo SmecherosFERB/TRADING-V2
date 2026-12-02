@@ -1,0 +1,191 @@
+"""FastAPI app: REST API for the dashboard + static frontend."""
+from __future__ import annotations
+
+import dataclasses
+import logging
+import os
+import re
+from collections import defaultdict
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+from app import db
+from app.engine.pipeline import Context
+from app.models import MARKETS
+from app.providers.base import source_status
+from app.scheduler import Runner, catch_up, setup_scheduler
+from app.store import BarStore
+
+log = logging.getLogger(__name__)
+DEFAULT_DATA = Path(__file__).resolve().parent.parent / "var"
+DEFAULT_STATIC = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+SYMBOL_RE = re.compile(r"^[A-Z0-9.\-]{1,15}$")
+CLOSED = ("target", "stop", "expired")
+
+
+class SettingsPatch(BaseModel):
+    capital: float | None = Field(default=None, gt=0)
+    risk_pct: float | None = Field(default=None, gt=0, le=5)
+    watchlist_stocks: list[str] | None = None
+    watchlist_crypto: list[str] | None = None
+
+    @field_validator("watchlist_stocks", "watchlist_crypto")
+    @classmethod
+    def _symbols(cls, v):
+        if v is None:
+            return v
+        out = []
+        for s in v:
+            s = s.strip().upper()
+            if not s:
+                continue
+            if not SYMBOL_RE.match(s):
+                raise ValueError(f"Simbol invalid: {s}")
+            if s not in out:
+                out.append(s)
+        return out
+
+
+def _agg(items: list[dict]) -> dict:
+    rs = [i["r"] for i in items if i["r"] is not None]
+    wins = [r for r in rs if r > 0]
+    n = len(rs)
+    return {"n": n, "wins": len(wins), "win_rate": round(len(wins) / n, 4) if n else None,
+            "expectancy": round(sum(rs) / n, 4) if n else None,
+            "avg_r": round(sum(wins) / len(wins), 4) if wins else None}
+
+
+def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runner: Runner | None = None,
+               static_dir: Path | None = None) -> FastAPI:
+    data = Path(data_dir or os.environ.get("TV2_DATA_DIR") or DEFAULT_DATA)
+    db_path = data / "trading.db"
+    store = BarStore(data / "bars")
+    db.connect(db_path).close()
+    static = Path(static_dir or os.environ.get("TV2_STATIC_DIR") or DEFAULT_STATIC)
+
+    def ctx_factory(market: str) -> Context:
+        return Context(store=store, conn=db.connect(db_path), now=datetime.now(timezone.utc))
+
+    run_ctl = runner or Runner(ctx_factory)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        sched = None
+        if start_scheduler:
+            sched = setup_scheduler(run_ctl)
+            sched.start()
+            conn = db.connect(db_path)
+            try:
+                catch_up(run_ctl, conn, datetime.now(timezone.utc))
+            finally:
+                conn.close()
+        yield
+        if sched:
+            sched.shutdown(wait=False)
+
+    app = FastAPI(title="TRADING-V2", lifespan=lifespan)
+
+    def get_conn():
+        conn = db.connect(db_path)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "demo": os.environ.get("TV2_DEMO") == "1"}
+
+    @app.get("/api/regime")
+    def regime(conn=Depends(get_conn)):
+        return {m: db.latest_regime(conn, m) for m in MARKETS}
+
+    @app.get("/api/signals")
+    def signals(market: str | None = None, status: str | None = None, date_: date | None = Query(None, alias="date"),
+                conn=Depends(get_conn)):
+        markets = [market] if market else list(MARKETS)
+        out = []
+        for m in markets:
+            d = date_ or db.latest_signal_date(conn, m)
+            if d is None:
+                continue
+            out += db.list_signals(conn, market=m, status=status, signal_date=d)
+        return sorted(out, key=lambda s: -(s["score"] or 0))
+
+    @app.get("/api/signals/{signal_id}")
+    def signal(signal_id: int, conn=Depends(get_conn)):
+        s = db.get_signal(conn, signal_id)
+        if s is None:
+            raise HTTPException(404, "Semnal inexistent")
+        return s
+
+    @app.get("/api/signals/{signal_id}/bars")
+    def signal_bars(signal_id: int, days: int = Query(250, ge=10, le=2000), conn=Depends(get_conn)):
+        s = db.get_signal(conn, signal_id)
+        if s is None:
+            raise HTTPException(404, "Semnal inexistent")
+        df = store.load(s["market"], s["symbol"])
+        if df is None:
+            return []
+        df = df.iloc[-days:]
+        return [{"time": ts.date().isoformat(), "open": r.open, "high": r.high, "low": r.low,
+                 "close": r.close, "volume": r.volume} for ts, r in df.iterrows()]
+
+    @app.get("/api/stats")
+    def stats(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
+        rows = db.closed_outcomes(conn, market, setup)
+        zones = db.regime_zones(conn)
+        closed = [r for r in rows if r["state"] in CLOSED]
+        overall = _agg(closed)
+        overall["not_triggered"] = sum(r["state"] == "not_triggered" for r in rows)
+        overall["open"] = sum(r["state"] in ("pending", "open") for r in rows)
+        groups: dict[str, dict[str, list]] = {"by_setup": defaultdict(list), "by_market": defaultdict(list),
+                                              "by_zone": defaultdict(list)}
+        for r in closed:
+            groups["by_setup"][r["setup"]].append(r)
+            groups["by_market"][r["market"]].append(r)
+            groups["by_zone"][zones.get((r["market"], r["signal_date"]), "necunoscut")].append(r)
+        cum, equity = 0.0, []
+        for r in sorted(closed, key=lambda x: x["exit_date"] or ""):
+            cum += r["r"]
+            equity.append({"date": r["exit_date"], "cum_r": round(cum, 4)})
+        return {"overall": overall, **{k: {g: _agg(v) for g, v in d.items()} for k, d in groups.items()},
+                "equity": equity}
+
+    @app.get("/api/runs")
+    def runs(conn=Depends(get_conn)):
+        return {"runs": db.recent_runs(conn), "running": run_ctl.running(),
+                "sources": [dataclasses.asdict(s) for s in source_status()]}
+
+    @app.post("/api/runs/{market}", status_code=202)
+    def start_run(market: str):
+        if market not in MARKETS:
+            raise HTTPException(422, "Piață necunoscută")
+        if not run_ctl.start(market):
+            raise HTTPException(409, "O rulare pentru această piață este deja în curs")
+        return {"started": True}
+
+    @app.get("/api/settings")
+    def get_settings(conn=Depends(get_conn)):
+        return db.get_settings(conn)
+
+    @app.put("/api/settings")
+    def put_settings(patch: SettingsPatch, conn=Depends(get_conn)):
+        return db.put_settings(conn, patch.model_dump(exclude_none=True))
+
+    if static.is_dir() and (static / "index.html").exists():
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            if path.startswith("api/"):
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+            f = (static / path).resolve()
+            if path and f.is_file() and static.resolve() in f.parents:
+                return FileResponse(f)
+            return FileResponse(static / "index.html")
+
+    return app
