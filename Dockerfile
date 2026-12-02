@@ -14,7 +14,9 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY backend/ ./
 COPY --from=web /web/dist /app/static
-ENV TV2_STATIC_DIR=/app/static \
+ARG TV2_VERSION=dev
+ENV TV2_VERSION=$TV2_VERSION \
+    TV2_STATIC_DIR=/app/static \
     TV2_DATA_DIR=/data \
     PATH="/app/.venv/bin:$PATH"
 VOLUME ["/data"]

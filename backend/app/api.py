@@ -15,6 +15,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app import db
+from app.admin_api import make_admin_router
+from app.config import set_overrides
+from app.logs import install_logging
 from app.engine.pipeline import Context
 from app.models import MARKETS
 from app.providers.base import source_status
@@ -65,7 +68,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     data = Path(data_dir or os.environ.get("TV2_DATA_DIR") or DEFAULT_DATA)
     db_path = data / "trading.db"
     store = BarStore(data / "bars")
-    db.connect(db_path).close()
+    boot = db.connect(db_path)
+    set_overrides(db.get_overrides(boot))
+    db.prune_logs(boot)
+    boot.close()
+    install_logging(db_path)
     static = Path(static_dir or os.environ.get("TV2_STATIC_DIR") or DEFAULT_STATIC)
 
     def ctx_factory(market: str) -> Context:
@@ -79,6 +86,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if start_scheduler:
             sched = setup_scheduler(run_ctl, lambda: db.connect(db_path))
             sched.start()
+            app.state.sched = sched
             conn = db.connect(db_path)
             try:
                 catch_up(run_ctl, conn, datetime.now(UTC))
@@ -89,6 +97,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             sched.shutdown(wait=False)
 
     app = FastAPI(title="TRADING-V2", lifespan=lifespan)
+    app.state.sched = None
+    app.include_router(make_admin_router(db_path, store, run_ctl, lambda: app.state.sched))
 
     def get_conn():
         conn = db.connect(db_path)

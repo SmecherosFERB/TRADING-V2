@@ -1,0 +1,140 @@
+"""/api/admin: logs, advanced settings, system info."""
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+from pathlib import Path
+
+from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi.responses import PlainTextResponse
+
+from app import db
+from app.config import set_overrides
+from app.models import MARKETS
+from app.scheduler import Runner, reschedule
+from app.settings_schema import STATS_PREFIXES, current, validate
+from app.store import BarStore
+
+
+def _dir_size(p: Path) -> int:
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.exists() else 0
+
+
+def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
+                      get_scheduler: Callable[[], object | None]) -> APIRouter:
+    r = APIRouter(prefix="/api/admin")
+
+    def conn():
+        return db.connect(db_path)
+
+    def apply(c, changed: list[str]) -> list[dict]:
+        ov = db.get_overrides(c)
+        set_overrides(ov)
+        if any(k.startswith("schedule.") for k in changed) and get_scheduler() is not None:
+            reschedule(get_scheduler())
+        if any(k.startswith(STATS_PREFIXES) for k in changed):
+            db.mark_setup_stats_stale(c)
+        return current(ov)
+
+    @r.get("/logs")
+    def logs(level: str | None = None, market: str | None = None, run_id: int | None = None,
+             q: str | None = None, before_id: int | None = None, limit: int = Query(200, ge=1, le=1000)):
+        c = conn()
+        try:
+            return db.query_logs(c, level, market, run_id, q, before_id, limit)
+        finally:
+            c.close()
+
+    @r.get("/logs/export", response_class=PlainTextResponse)
+    def export(level: str | None = None, market: str | None = None, run_id: int | None = None,
+               q: str | None = None):
+        c = conn()
+        try:
+            rows = db.query_logs(c, level, market, run_id, q, None, 100_000)
+        finally:
+            c.close()
+        lines = []
+        for row in reversed(rows):
+            tag = f" [{row['market']}#{row['run_id']}]" if row["market"] else ""
+            lines.append(f"{row['ts']} {row['level']:<8} {row['logger']}{tag} {row['message']}")
+            if row["traceback"]:
+                lines += ["    " + ln for ln in row["traceback"].rstrip().splitlines()]
+        return PlainTextResponse("\n".join(lines) + "\n",
+                                 headers={"Content-Disposition": 'attachment; filename="trading-v2-logs.txt"'})
+
+    @r.get("/settings")
+    def get_settings():
+        c = conn()
+        try:
+            return current(db.get_overrides(c))
+        finally:
+            c.close()
+
+    @r.put("/settings")
+    def put_settings(patch: dict = Body(...)):
+        c = conn()
+        try:
+            cleaned, errors = validate(patch, db.get_overrides(c))
+            if errors:
+                raise HTTPException(422, {"errors": errors})
+            db.put_overrides(c, cleaned)
+            return apply(c, list(cleaned))
+        finally:
+            c.close()
+
+    @r.delete("/settings/{key}")
+    def reset_one(key: str):
+        c = conn()
+        try:
+            db.delete_overrides(c, [key])
+            return apply(c, [key])
+        finally:
+            c.close()
+
+    @r.delete("/settings")
+    def reset_all():
+        c = conn()
+        try:
+            changed = list(db.get_overrides(c))
+            db.delete_overrides(c, None)
+            return apply(c, changed)
+        finally:
+            c.close()
+
+    @r.get("/system")
+    def system():
+        c = conn()
+        try:
+            stats = {m: (u.isoformat() if (u := db.setup_stats_updated(c, m)) else None) for m in MARKETS}
+        finally:
+            c.close()
+        sched = get_scheduler()
+        next_runs = {}
+        for job_id in ("stocks", "crypto", "catch_up"):
+            job = sched.get_job(job_id) if sched is not None else None
+            nrt = getattr(job, "next_run_time", None) if job else None
+            next_runs[job_id] = nrt.isoformat() if nrt else None
+        return {
+            "version": os.environ.get("TV2_VERSION", "dev"),
+            "data_dir_bytes": _dir_size(db_path.parent),
+            "db_bytes": db_path.stat().st_size if db_path.exists() else 0,
+            "cached_symbols": {m: len(list((store.root / m).glob("*.parquet"))) for m in MARKETS},
+            "setup_stats_updated": stats,
+            "next_runs": next_runs,
+            "running": runner.running(),
+        }
+
+    @r.post("/setup-stats/recompute", status_code=202)
+    def recompute(market: str):
+        if market not in MARKETS:
+            raise HTTPException(422, "Unknown market")
+        c = conn()
+        try:
+            db.mark_setup_stats_stale(c)
+        finally:
+            c.close()
+        if not runner.start(market):
+            raise HTTPException(409, "A run for this market is already in progress")
+        return {"started": True}
+
+    return r

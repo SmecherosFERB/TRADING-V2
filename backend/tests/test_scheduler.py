@@ -58,3 +58,14 @@ def test_scheduler_has_hourly_catch_up_job(tmp_path):
     assert set(jobs) == {"stocks", "crypto", "catch_up"}
     jobs["catch_up"].func(*jobs["catch_up"].args)
     assert sorted(r.started) == ["crypto", "stocks"]  # empty db -> both stale
+
+
+def test_reschedule_moves_job_time(tmp_path):
+    from app.config import set_overrides
+    from app.scheduler import reschedule, setup_scheduler
+
+    sched = setup_scheduler(FakeRunner(), lambda: db.connect(tmp_path / "t.db"))
+    set_overrides({"schedule.crypto.hour": 3, "schedule.crypto.minute": 7})
+    reschedule(sched)
+    trig = str(sched.get_job("crypto").trigger)
+    assert "hour='3'" in trig and "minute='7'" in trig

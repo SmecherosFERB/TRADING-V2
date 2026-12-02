@@ -1,0 +1,94 @@
+import logging
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.api import create_app
+from app.config import get_param
+from app.logs import run_context
+from app.models import OddsResult
+from app.scheduler import Runner
+
+
+@pytest.fixture
+def setup(tmp_path):
+    runner = Runner(lambda market: None)
+    app = create_app(data_dir=tmp_path, start_scheduler=False, runner=runner)
+    yield TestClient(app), db.connect(tmp_path / "trading.db"), runner
+    from app.logs import DbLogHandler
+
+    root = logging.getLogger()
+    for h in list(root.handlers):
+        if isinstance(h, DbLogHandler):
+            root.removeHandler(h)
+
+
+def test_logs_endpoint_filters_and_export(setup):
+    client, *_ = setup
+    with run_context("stocks", 3):
+        logging.getLogger("app.pipeline").warning("bars failed for XYZ: timeout")
+    logging.getLogger("app.pipeline").info("hello")
+    rows = client.get("/api/admin/logs?level=WARNING").json()
+    assert [r["message"] for r in rows] == ["bars failed for XYZ: timeout"]
+    assert client.get("/api/admin/logs?run_id=3").json()[0]["market"] == "stocks"
+    exp = client.get("/api/admin/logs/export?q=xyz")
+    assert exp.headers["content-type"].startswith("text/plain")
+    assert "WARNING" in exp.text and "XYZ" in exp.text and "[stocks#3]" in exp.text
+
+
+def test_settings_get_put_reset(setup):
+    client, conn, _ = setup
+    fields = client.get("/api/admin/settings").json()
+    assert any(f["key"] == "odds.max_bars" and f["value"] == 20 for f in fields)
+    r = client.put("/api/admin/settings", json={"odds.max_bars": 30})
+    assert r.status_code == 200 and get_param("odds.max_bars") == 30
+    assert db.get_overrides(conn) == {"odds.max_bars": 30}
+    assert client.delete("/api/admin/settings/odds.max_bars").status_code == 200
+    assert get_param("odds.max_bars") == 20
+    client.put("/api/admin/settings", json={"odds.target_r": 3})
+    client.delete("/api/admin/settings")
+    assert get_param("odds.target_r") == 2.0
+
+
+def test_settings_put_422_has_field_errors(setup):
+    client, conn, _ = setup
+    r = client.put("/api/admin/settings", json={"odds.max_bars": 999, "costs.stocks": 0.002})
+    assert r.status_code == 422
+    assert "odds.max_bars" in r.json()["detail"]["errors"]
+    assert db.get_overrides(conn) == {}
+
+
+def test_stats_keys_mark_setup_stats_stale(setup):
+    client, conn, _ = setup
+    db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(40, 0.5, 1.9, 0.3, False)})
+    client.put("/api/admin/settings", json={"universe.crypto_top_n": 50})
+    assert db.setup_stats_updated(conn, "stocks") is not None
+    client.put("/api/admin/settings", json={"costs.stocks": 0.002})
+    assert db.setup_stats_updated(conn, "stocks") is None
+
+
+def test_overrides_loaded_at_startup(tmp_path):
+    conn = db.connect(tmp_path / "trading.db")
+    db.put_overrides(conn, {"odds.max_bars": 45})
+    create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None))
+    assert get_param("odds.max_bars") == 45
+
+
+def test_system_info(setup):
+    client, *_ = setup
+    s = client.get("/api/admin/system").json()
+    assert s["version"] == "dev"
+    assert set(s["cached_symbols"]) == {"stocks", "crypto"}
+    assert s["db_bytes"] > 0 and "next_runs" in s
+
+
+def test_recompute_409_when_running(setup):
+    client, conn, runner = setup
+    runner._locks["crypto"].acquire()
+    try:
+        assert client.post("/api/admin/setup-stats/recompute?market=crypto").status_code == 409
+    finally:
+        runner._locks["crypto"].release()
+    assert client.post("/api/admin/setup-stats/recompute?market=forex").status_code == 422

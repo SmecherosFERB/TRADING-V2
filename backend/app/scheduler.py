@@ -88,3 +88,12 @@ def setup_scheduler(runner: Runner, conn_factory: Callable) -> BackgroundSchedul
     # Recovers sessions whose scheduled run was skipped (e.g. another run was still in progress).
     sched.add_job(_catch_up_job, IntervalTrigger(hours=1), args=[runner, conn_factory], id="catch_up")
     return sched
+
+
+def reschedule(sched) -> None:
+    """Apply current schedule settings to the running scheduler's jobs."""
+    s, c = get_param("schedule.stocks"), get_param("schedule.crypto")
+    sched.reschedule_job("stocks", trigger=CronTrigger(day_of_week="mon-fri", hour=s["hour"],
+                                                       minute=s["minute"], timezone=s["timezone"]))
+    sched.reschedule_job("crypto", trigger=CronTrigger(hour=c["hour"], minute=c["minute"],
+                                                       timezone=c["timezone"]))
