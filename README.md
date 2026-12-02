@@ -86,6 +86,19 @@ All times can be changed in **Admin → Settings**.
 - The simulation includes costs (0.1% stocks, 0.2% crypto), exits at the stop, the 2R target or after 20 days; if stop and target are both hit on the same day it counts as a stop.
 - Universe history is slightly optimistic (today's list has no delisted names). **The Stats page is the source of truth.**
 
+## News, sentiment & vetoes
+
+Before a signal is stored, the app checks (for that signal only):
+
+- **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
+- **Headlines from the last 7 days** — Yahoo Finance RSS (fallback: Google News), tagged by keywords: earnings, guidance, M&A, FDA, upgrade/downgrade, and the **veto tags**: *dilution/offering* and *investigation/fraud* for stocks, *hack/exploit* and *delisting* for crypto. A veto quotes the headline so you can judge it.
+- **StockTwits sentiment** — share of bullish messages and message rate vs normal. Crowded (≥ 85% bullish and ≥ 3× the usual rate) → −10 points; bearish (< 35% bullish) → −5. Sentiment never adds points.
+
+The Signal page shows a **News & sentiment** card; the Today table marks upcoming earnings and vetoed signals.
+Vetoed signals are still tracked, and **Stats → Vetoed vs not vetoed** shows whether the vetoes actually help.
+If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
+All windows, thresholds and each veto can be changed in **Admin → Settings → News & sentiment**.
+
 ## Admin page
 
 **Admin** (top menu) gives you:

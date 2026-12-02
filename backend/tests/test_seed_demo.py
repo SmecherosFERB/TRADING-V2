@@ -16,3 +16,5 @@ def test_seed_demo_produces_regimes_signals_and_outcomes(tmp_path):
     assert len(closed) >= 3
     assert summary["signals"] == len(sigs)
     assert len(db.query_logs(conn)) > 0
+    assert any(s["vetoed"] and s["context"] for s in sigs)
+    assert any((s["context"] or {}).get("sentiment", {}) and s["context"]["sentiment"]["crowded"] for s in sigs)
