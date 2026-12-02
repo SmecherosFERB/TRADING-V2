@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router'
+import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import { SETUP_LABEL } from '../lib/labels'
 import { fmtPrice, fmtR } from '../lib/format'
@@ -31,7 +32,13 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
               <tr key={s.id} onClick={() => nav(`/signal/${s.id}`)}
                 className="cursor-pointer border-b border-zinc-800/60 transition hover:bg-zinc-800/40">
                 <td className="px-4 py-2.5">
-                  <div className="font-semibold text-zinc-100">{s.symbol}</div>
+                  <div className="flex items-center gap-1.5 font-semibold text-zinc-100">
+                    {s.symbol}
+                    {s.context?.earnings_in_days != null && s.context.earnings_in_days > 0 && s.context.earnings_in_days <= 10 && (
+                      <span title={`Earnings in ${s.context.earnings_in_days} trading days`}><CalendarClock className="size-3.5 text-amber-400" /></span>
+                    )}
+                    {s.vetoed && <span title="Vetoed"><ShieldAlert className="size-3.5 text-rose-400" /></span>}
+                  </div>
                   <div className="text-xs text-zinc-500">{s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>
                 </td>
                 <td className="px-2 py-2.5 text-zinc-300">{SETUP_LABEL[s.setup] ?? s.setup}</td>

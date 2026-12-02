@@ -78,6 +78,8 @@ export default function Stats() {
                 <Breakdown title="By setup" rows={s.by_setup} label={(k) => SETUP_LABEL[k] ?? k} />
                 <Breakdown title="By market" rows={s.by_market} label={(k) => MARKET_LABEL[k] ?? k} />
                 <Breakdown title="By market regime" rows={s.by_zone} label={(k) => k} />
+                <Breakdown title="Vetoed vs not vetoed" rows={s.by_veto ?? {}}
+                  label={(k) => (k === 'vetoed' ? 'Vetoed (would have)' : 'Not vetoed')} />
               </div>
             </>
           )}

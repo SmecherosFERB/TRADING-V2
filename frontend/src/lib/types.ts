@@ -38,6 +38,24 @@ export interface Outcome {
   updated_at: string | null
 }
 
+export interface NewsItem { title: string; link: string; source: string; published: string; tags: string[] }
+export interface SentimentInfo {
+  bullish_pct: number | null
+  tagged: number
+  msgs_per_hour: number | null
+  baseline: number | null
+  crowded: boolean
+  label: string
+}
+export interface SignalContext {
+  earnings_date: string | null
+  earnings_in_days: number | null
+  news: NewsItem[]
+  sentiment: SentimentInfo | null
+  vetoed: boolean
+  unavailable: string[]
+}
+
 export interface Signal {
   id: number
   run_id: number
@@ -62,6 +80,8 @@ export interface Signal {
   reasons: string[]
   created_at: string
   outcome: Outcome | null
+  context: SignalContext | null
+  vetoed: boolean
 }
 
 export interface Bar { time: string; open: number; high: number; low: number; close: number; volume: number }
@@ -73,6 +93,7 @@ export interface Stats {
   by_market: Record<string, Agg>
   by_zone: Record<string, Agg>
   by_status: Record<string, Agg>
+  by_veto: Record<'vetoed' | 'not_vetoed', Agg>
   equity: { date: string; cum_r: number }[]
 }
 

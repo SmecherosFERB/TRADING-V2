@@ -7,6 +7,7 @@ import { MARKET_LABEL, SETUP_LABEL } from '../lib/labels'
 import { fmtDate } from '../lib/format'
 import { PriceChart, type Level } from '../components/PriceChart'
 import { OddsCard } from '../components/OddsCard'
+import { NewsCard } from '../components/NewsCard'
 import { ChecklistCard, OutcomeCard, PlanCard, ScoreCard } from '../components/SignalCards'
 import { StatusBadge } from '../components/StatusBadge'
 import { Card, EmptyState, Skeleton } from '../components/ui'
@@ -47,6 +48,7 @@ export default function SignalDetail() {
           <OutcomeCard s={s} />
         </div>
         <div className="space-y-5">
+          <NewsCard context={s.context} market={s.market} />
           <ScoreCard s={s} />
           <ChecklistCard s={s} />
         </div>
