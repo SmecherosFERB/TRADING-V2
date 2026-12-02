@@ -270,7 +270,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 if not sig.iloc[-1]:
                     continue
                 cand = setup.candidate(df, len(df) - 1, sym, market)
-                plan = build_plan(cand, regime, settings["capital"], settings["risk_pct"])
+                plan, sizing = build_plan(cand, regime, settings["capital"], settings["risk_pct"])
                 odds_sym = symbol_history(df, name, market)
                 odds_sym.mc_target_first = monte_carlo(df, plan.entry, plan.stop, plan.target_2r,
                                                        p["max_bars"], p["mc_paths"], p["mc_lookback"],
@@ -282,7 +282,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 if pre_status is None:
                     continue
                 shortlist.append({"cand": cand, "plan": plan, "odds_sym": odds_sym, "odds_setup": odds_setup,
-                                  "chosen": chosen, "rs": rs.get(sym, 0.0), "pre_status": pre_status})
+                                  "chosen": chosen, "rs": rs.get(sym, 0.0), "pre_status": pre_status,
+                                  "sizing": sizing})
 
         contexts = _gather_context(market, shortlist, ctx, session)
         for item in shortlist:
@@ -299,7 +300,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             context["vetoed"] = counted
             db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
                                                       score, breakdown, status, reasons, context=context,
-                                                      vetoed=counted))
+                                                      vetoed=counted, sizing=item["sizing"]))
             log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
                      " (vetoed)" if counted else "")
             counts[status] += 1

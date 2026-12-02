@@ -87,3 +87,4 @@ class Signal:
     reasons: list[str]
     context: dict | None = None
     vetoed: bool = False
+    sizing: dict | None = None

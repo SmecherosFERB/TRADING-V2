@@ -166,3 +166,13 @@ def test_stats_by_veto_and_overall_excludes_vetoed(setup):
     assert s["by_veto"]["vetoed"]["n"] == 1 and s["by_veto"]["vetoed"]["win_rate"] == 0.0
     assert s["by_veto"]["not_vetoed"]["n"] == 1
     assert "no_buy" not in s["by_status"]
+
+
+def test_signal_detail_has_plan_now(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("PN"))
+    db.put_settings(conn, {"capital": 1000, "risk_pct": 2.0})
+    d = client.get(f"/api/signals/{sid}").json()
+    assert d["plan_now"]["qty"] == 2  # risk allows 3, but max position 25% of 1000 = 250 -> 2 at 100
+    assert d["plan_now"]["effective_risk_pct"] == 2.0

@@ -58,9 +58,16 @@ export function PlanCard({ s }: { s: Signal }) {
         <Stat label="Total risk" value={fmtMoney(s.risk_amount)} />
         <Stat label="Position value" value={fmtMoney(s.position_value)} />
       </div>
-      <p className="border-t border-zinc-800 px-4 py-2 text-xs text-zinc-500">
-        Exit at the stop, at the 2R target or after 20 days. The decision to enter is yours.
-      </p>
+      <div className="space-y-1 border-t border-zinc-800 px-4 py-2 text-xs text-zinc-500">
+        {s.sizing && (
+          <p>Sized on signal date with capital {fmtMoney(s.sizing.capital)}, risk {s.sizing.risk_pct}%
+            {s.sizing.effective_risk_pct !== s.sizing.risk_pct ? ` (effective ${s.sizing.effective_risk_pct}% — reduced regime)` : ''}.</p>
+        )}
+        {s.plan_now && s.plan_now.qty !== s.qty && (
+          <p className="text-amber-300">With your current settings: {fmtQty(s.plan_now.qty, s.market)} units, risk {fmtMoney(s.plan_now.risk_amount)}, value {fmtMoney(s.plan_now.position_value)}.</p>
+        )}
+        <p>Exit at the stop, at the 2R target or after 20 days. The decision to enter is yours.</p>
+      </div>
     </Card>
   )
 }

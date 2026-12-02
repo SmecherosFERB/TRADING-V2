@@ -49,6 +49,7 @@ setups:
     min_range_pos: 0.70
 
 plan:
+  reduced_risk_mult: 0.5   # risk multiplier when the regime allows only reduced (or no) entries
   stop_buffer: 0.001
   min_atr_mult: 1.5
   max_atr_mult: 3.0

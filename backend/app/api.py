@@ -18,6 +18,7 @@ from app import db
 from app.admin_api import make_admin_router
 from app.config import set_overrides
 from app.engine.pipeline import Context
+from app.engine.plan import resize
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
 from app.models import MARKETS
@@ -138,6 +139,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s = db.get_signal(conn, signal_id)
         if s is None:
             raise HTTPException(404, "Signal not found")
+        s["plan_now"] = resize(s, db.get_settings(conn))
         return s
 
     @app.get("/api/signals/{signal_id}/bars")

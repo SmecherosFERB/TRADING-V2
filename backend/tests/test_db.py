@@ -135,3 +135,17 @@ def test_sentiment_baseline_median(tmp_path):
     assert db.sentiment_baseline(conn, "stocks", "AAA", date(2026, 12, 1)) == (3.0, 5)
     assert db.sentiment_baseline(conn, "stocks", "AAA", date(2026, 11, 22)) == (1.5, 2)
     assert db.sentiment_baseline(conn, "stocks", "ZZZ", date(2026, 12, 1)) == (None, 0)
+
+
+def test_sizing_roundtrip_and_missing(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    s = make_signal("SZ")
+    s.sizing = {"capital": 10000, "risk_pct": 1.0, "effective_risk_pct": 0.5, "exposure_ceiling": 29.0,
+                "entries": "reduced"}
+    sid = db.upsert_signal(conn, run, s)
+    assert db.get_signal(conn, sid)["sizing"]["effective_risk_pct"] == 0.5
+    old = db.upsert_signal(conn, run, make_signal("OLD2"))
+    assert db.get_signal(conn, old)["sizing"] is None
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
+    assert "sizing_json" in cols

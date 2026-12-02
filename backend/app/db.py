@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS signals(
   breakdown_json TEXT, entry_type TEXT, entry REAL, stop REAL, target_2r REAL, target_3r REAL,
   qty REAL, risk_amount REAL, position_value REAL, odds_symbol_json TEXT, odds_setup_json TEXT,
   checks_json TEXT, reasons_json TEXT, created_at TEXT, context_json TEXT, vetoed INTEGER DEFAULT 0,
+  sizing_json TEXT,
   UNIQUE(market, symbol, setup, signal_date));
 CREATE TABLE IF NOT EXISTS sentiment_history(
   market TEXT NOT NULL, symbol TEXT NOT NULL, day TEXT NOT NULL, msgs_per_hour REAL NOT NULL,
@@ -83,7 +84,7 @@ def connect(path: Path) -> sqlite3.Connection:
 def _migrate(conn) -> None:
     """Add columns introduced after the first release to existing databases."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
-    for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0")):
+    for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0"), ("sizing_json", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
     conn.commit()
@@ -162,6 +163,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
         odds_setup_json=dumps(s.odds_setup) if s.odds_setup else None,
         checks_json=dumps(c.checks), reasons_json=dumps(s.reasons), created_at=_now(),
         context_json=dumps(s.context) if s.context is not None else None, vetoed=int(bool(s.vetoed)),
+        sizing_json=dumps(s.sizing) if s.sizing is not None else None,
     )
     cols = ", ".join(vals)
     qs = ", ".join("?" for _ in vals)
@@ -181,7 +183,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
 
 def _signal_row(r: sqlite3.Row) -> dict:
     d = dict(r)
-    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context"):
+    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context", "sizing"):
         d[k] = _loads(d.pop(f"{k}_json"))
     d["vetoed"] = bool(d.get("vetoed"))
     outcome_keys = ("state", "entry_date", "entry_price", "exit_date", "exit_price", "r", "mfe_r",

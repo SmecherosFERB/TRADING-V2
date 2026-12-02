@@ -82,6 +82,8 @@ export interface Signal {
   outcome: Outcome | null
   context: SignalContext | null
   vetoed: boolean
+  sizing?: { capital: number; risk_pct: number; effective_risk_pct: number; exposure_ceiling: number; entries: string } | null
+  plan_now?: { qty: number; risk_amount: number; position_value: number; effective_risk_pct: number; capital: number; risk_pct: number }
 }
 
 export interface Bar { time: string; open: number; high: number; low: number; close: number; volume: number }

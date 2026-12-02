@@ -171,3 +171,16 @@ def test_filename_sanitized_and_headlines_escaped(tmp_path):
                                  "published": "2026-11-30T10:00:00+00:00", "tags": []}]
     md = _md(tmp_path, weird)
     assert "[Deal \\[update\\] now](https://e/x%281%29)" in md
+
+
+def test_export_shows_both_sizings(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s["sizing"] = {"capital": 10000, "risk_pct": 1.0, "effective_risk_pct": 0.5, "exposure_ceiling": 29.0,
+                   "entries": "reduced"}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", {"capital": 1000, "risk_pct": 2.0})
+    assert "Sized on the signal date with capital 10,000, risk 1.0% (effective 0.5% — regime: reduced entries)" in md
+    assert "With your current settings (capital 1,000, risk 2.0%" in md
+    s["sizing"] = None
+    md2 = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", {"capital": 1000, "risk_pct": 2.0})
+    assert "unknown (signal predates sizing records)" in md2

@@ -108,9 +108,22 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
            f"- **Quantity:** {s['qty']:g} · **Risk amount:** {s['risk_amount']:,.2f} · "
            f"**Position value:** {s['position_value']:,.2f}",
            f"- **Exit rule:** stop, 2R target, or close after {get_param('odds.max_bars')} bars, whichever comes first"]
+    sz = s.get("sizing")
+    if sz:
+        regime_txt = {"yes": "entries allowed", "reduced": "reduced entries", "no": "no new entries"}.get(
+            sz.get("entries"), sz.get("entries"))
+        out.append(f"- **Sized on the signal date with capital {sz['capital']:,.0f}, risk {sz['risk_pct']:.1f}% "
+                   f"(effective {sz['effective_risk_pct']:.1f}% — regime: {regime_txt})**, position capped at "
+                   f"{sz['exposure_ceiling']:.0f}% of capital by the regime")
+    else:
+        out.append("- **Sized on the signal date with:** unknown (signal predates sizing records)")
     if settings:
-        out.append(f"- **Account settings used for sizing:** capital {settings['capital']:,.0f}, "
-                   f"risk {settings['risk_pct']}% per trade (current settings)")
+        from app.engine.plan import resize
+
+        now = resize(s, settings)
+        out.append(f"- **With your current settings (capital {float(settings['capital']):,.0f}, risk "
+                   f"{float(settings['risk_pct']):.1f}%, effective {now['effective_risk_pct']:.1f}%):** "
+                   f"{now['qty']:g} units, risk {now['risk_amount']:,.2f}, position value {now['position_value']:,.2f}")
     return out + [""]
 
 

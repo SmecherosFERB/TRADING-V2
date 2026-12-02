@@ -38,6 +38,7 @@ SCHEMA: list[Field] = [
     F("setups.vcp.max_last_contraction", "Setups", "VCP last contraction (stocks)", "Maximum depth of the last contraction.", "float", 0.02, 0.3),
     F("crypto_overrides.setups.vcp.max_last_contraction", "Setups", "VCP last contraction (crypto)", "Maximum depth of the last contraction.", "float", 0.02, 0.4),
     F("setups.pullback.min_pullback", "Setups", "Pullback minimum depth", "Distance from the prior 20-day high.", "float", 0.01, 0.3),
+    F("plan.reduced_risk_mult", "Plan", "Risk in a reduced regime", "Multiplier on your risk per trade when the regime allows only reduced (or no) entries.", "float", 0, 1, "×"),
     F("plan.min_atr_mult", "Plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
     F("plan.max_atr_mult", "Plan", "Maximum stop distance", "Stop at most this many ATRs below entry.", "float", 1, 10, "ATR"),
     F("plan.max_position_pct", "Plan", "Maximum position size", "Cap per position as % of capital.", "float", 1, 100, "%"),

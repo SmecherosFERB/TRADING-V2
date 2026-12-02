@@ -28,10 +28,32 @@ def size_position(entry: float, stop: float, capital: float, risk_pct: float,
     return qty, round(qty * per_unit, 2), round(qty * entry, 2)
 
 
-def build_plan(c: Candidate, regime: RegimeResult, capital: float, risk_pct: float) -> TradePlan:
+def effective_risk_pct(risk_pct: float, entries: str) -> float:
+    """Risk per trade after the regime adjustment (reduced/no entries → × plan.reduced_risk_mult)."""
+    if entries in ("reduced", "no"):
+        return round(risk_pct * float(get_param("plan.reduced_risk_mult")), 4)
+    return risk_pct
+
+
+def build_plan(c: Candidate, regime: RegimeResult, capital: float, risk_pct: float
+               ) -> tuple[TradePlan, dict]:
     entry = c.entry_ref
     stop = compute_stop(entry, c.structure_low, c.atr)
     r = entry - stop
-    qty, risk_amount, value = size_position(entry, stop, capital, risk_pct, regime.exposure_ceiling,
-                                            c.market)
-    return TradePlan(entry, stop, entry + 2 * r, entry + 3 * r, qty, risk_amount, value)
+    eff = effective_risk_pct(risk_pct, regime.entries)
+    qty, risk_amount, value = size_position(entry, stop, capital, eff, regime.exposure_ceiling, c.market)
+    sizing = {"capital": capital, "risk_pct": risk_pct, "effective_risk_pct": eff,
+              "exposure_ceiling": regime.exposure_ceiling, "entries": regime.entries}
+    return TradePlan(entry, stop, entry + 2 * r, entry + 3 * r, qty, risk_amount, value), sizing
+
+
+def resize(signal: dict, settings: dict) -> dict:
+    """The stored plan re-sized with the current account settings (stored plans are never rewritten)."""
+    sz = signal.get("sizing") or {}
+    entries = sz.get("entries", "yes")
+    eff = effective_risk_pct(float(settings["risk_pct"]), entries)
+    qty, risk_amount, value = size_position(float(signal["entry"]), float(signal["stop"]),
+                                            float(settings["capital"]), eff,
+                                            float(sz.get("exposure_ceiling", 100.0)), signal["market"])
+    return {"qty": qty, "risk_amount": risk_amount, "position_value": value, "effective_risk_pct": eff,
+            "capital": settings["capital"], "risk_pct": settings["risk_pct"]}

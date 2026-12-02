@@ -41,9 +41,49 @@ def test_crypto_fractional_qty():
 
 
 def test_plan_targets_are_2r_3r():
-    p = build_plan(_cand(), _regime(), 10_000, 1.0)
+    p, _ = build_plan(_cand(), _regime(), 10_000, 1.0)
     risk = p.entry - p.stop
     assert p.entry == 100.0
     assert p.target_2r == pytest.approx(100 + 2 * risk)
     assert p.target_3r == pytest.approx(100 + 3 * risk)
     assert p.qty > 0 and p.risk_amount <= 100.0 + 1e-9
+
+
+def _reg(entries):
+    return RegimeResult("stocks", date(2026, 12, 1), 45, "Neutral", 32.0, entries, "high", {})
+
+
+def test_reduced_regime_halves_risk():
+    from app.engine.plan import effective_risk_pct
+
+    assert effective_risk_pct(1.0, "reduced") == 0.5
+    assert effective_risk_pct(1.0, "no") == 0.5
+    assert effective_risk_pct(1.0, "yes") == 1.0
+    p, sizing = build_plan(_cand(entry=100, low=96, atr=2), _reg("reduced"), 10_000, 1.0)
+    assert p.risk_amount <= 50.0 + 1e-9 and sizing["effective_risk_pct"] == 0.5
+
+
+def test_build_plan_returns_sizing():
+    _, sizing = build_plan(_cand(), _regime(80.0), 10_000, 1.0)
+    assert sizing == {"capital": 10_000, "risk_pct": 1.0, "effective_risk_pct": 1.0, "exposure_ceiling": 80.0,
+                      "entries": "yes"}
+
+
+def test_resize_uses_current_settings():
+    from app.engine.plan import resize
+
+    sig = {"market": "stocks", "entry": 28.0, "stop": 23.87,
+           "sizing": {"capital": 10_000, "risk_pct": 1.0, "effective_risk_pct": 1.0, "exposure_ceiling": 29.0,
+                      "entries": "yes"}}
+    now = resize(sig, {"capital": 1000, "risk_pct": 2.0})
+    assert now["qty"] == 4 and now["effective_risk_pct"] == 2.0
+    assert now["risk_amount"] == pytest.approx(4 * 4.13, abs=0.01)
+
+
+def test_resize_tiny_capital_and_zero_risk():
+    from app.engine.plan import resize
+
+    sig = {"market": "stocks", "entry": 28.0, "stop": 28.0, "sizing": None}
+    assert resize(sig, {"capital": 1000, "risk_pct": 2.0})["qty"] == 0
+    sig2 = {"market": "stocks", "entry": 500.0, "stop": 400.0, "sizing": None}
+    assert resize(sig2, {"capital": 10, "risk_pct": 1.0})["qty"] == 0

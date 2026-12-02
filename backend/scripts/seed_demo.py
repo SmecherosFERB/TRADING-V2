@@ -120,7 +120,7 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
                 for i in np.flatnonzero(sig[-LOOKBACK_SIGNALS:]) + len(df) - LOOKBACK_SIGNALS:
                     hist = df.iloc[: i + 1]
                     cand = setup.candidate(hist, len(hist) - 1, sym, market)
-                    plan = build_plan(cand, regime, settings["capital"], settings["risk_pct"])
+                    plan, sizing = build_plan(cand, regime, settings["capital"], settings["risk_pct"])
                     odds_sym = symbol_history(hist, name, market)
                     odds_sym.mc_target_first = monte_carlo(hist, plan.entry, plan.stop, plan.target_2r,
                                                            p["max_bars"], 2000, p["mc_lookback"], p["mc_seed"])
@@ -133,7 +133,8 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
                     if status is None:
                         continue
                     db.upsert_signal(conn, run_id, Signal(cand, plan, odds_sym, odds_setup, score, br, status,
-                                                          reasons, context=context, vetoed=bool(vetoes)))
+                                                          reasons, context=context, vetoed=bool(vetoes),
+                                                          sizing=sizing))
                     total += 1
         db.finish_run(conn, run_id, "ok", {"session_date": session.isoformat(), "universe": len(DEMO[market]),
                                            "failed_symbols": ["DEMOFAIL"], "demo": True})
