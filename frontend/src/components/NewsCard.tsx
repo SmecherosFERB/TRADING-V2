@@ -30,7 +30,8 @@ export function NewsCard({ context, market }: { context: SignalContext | null; m
     )
   const s = context.sentiment
   const label = LABEL[s?.label ?? 'unavailable'] ?? LABEL.unavailable
-  const soon = context.earnings_in_days != null && context.earnings_in_days > 0 && context.earnings_in_days <= 5
+  const soon = context.earnings_in_days != null && context.earnings_in_days >= 0 && context.earnings_in_days <= 5
+  const earningsDown = context.unavailable.includes('earnings')
   return (
     <Card>
       <CardHeader title="News & sentiment" right={context.vetoed ? <Badge tone="red">Vetoed</Badge> : undefined} />
@@ -39,8 +40,8 @@ export function NewsCard({ context, market }: { context: SignalContext | null; m
           <div className={clsx('flex items-center gap-2 text-sm', soon ? 'text-amber-300' : 'text-zinc-400')}>
             <CalendarClock className="size-4" />
             {context.earnings_date
-              ? <span>Earnings {fmtDate(context.earnings_date)}{context.earnings_in_days != null && context.earnings_in_days > 0 ? ` · in ${context.earnings_in_days} trading days` : ''}</span>
-              : <span>No upcoming earnings found</span>}
+              ? <span>Earnings {fmtDate(context.earnings_date)}{context.earnings_in_days === 0 ? ' · today' : context.earnings_in_days != null && context.earnings_in_days > 0 ? ` · in ${context.earnings_in_days} trading days` : ''}</span>
+              : <span>{earningsDown ? 'Earnings date unavailable' : 'No upcoming earnings found'}</span>}
           </div>
         )}
         <div>
@@ -81,7 +82,7 @@ export function NewsCard({ context, market }: { context: SignalContext | null; m
           <p className="text-sm text-zinc-500">No recent headlines.</p>
         )}
         {context.unavailable.length > 0 && (
-          <p className="text-xs text-amber-300/80">News unavailable from: {context.unavailable.join(', ')}. No veto was applied for missing data.</p>
+          <p className="text-xs text-amber-300/80">Data unavailable from: {context.unavailable.join(', ')}. No veto was applied for missing data.</p>
         )}
       </div>
     </Card>

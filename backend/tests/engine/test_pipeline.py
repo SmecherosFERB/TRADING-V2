@@ -213,3 +213,35 @@ def test_pipeline_stocktwits_429_stops_calls(tmp_path):
     summary = run_market("stocks", c)
     assert len(calls) == 1
     assert db.last_ok_run(c.conn, "stocks") is not None and summary["signals"]
+
+
+def test_already_no_buy_candidates_are_not_counted_as_vetoed(tmp_path):
+    down = _end_at_session(make_bars([300 * 0.997**i for i in range(400)]))
+    old_spy, old_qqq = SERIES["SPY"], SERIES["QQQ"]
+    SERIES["SPY"] = SERIES["QQQ"] = down
+    try:
+        c = ctx(tmp_path, macro=fake_macro(ok=False), earnings=lambda s, t: {"BRK": date(2026, 12, 3)})
+        run_market("stocks", c)
+        assert db.latest_regime(c.conn, "stocks")["entries"] == "no"
+        s = db.get_signal(c.conn, _brk(c)["id"])
+        assert s["status"] == "no_buy" and s["vetoed"] is False and s["outcome"] is None
+    finally:
+        SERIES["SPY"], SERIES["QQQ"] = old_spy, old_qqq
+
+
+def test_news_breaker_after_three_consecutive_failures(tmp_path):
+    from app.engine.pipeline import _gather_context
+    from app.models import Candidate
+
+    calls = []
+
+    def bad_news(symbol, market, now, lookback):
+        calls.append(symbol)
+        raise RuntimeError("timeout")
+
+    c = ctx(tmp_path, news=bad_news)
+    items = [{"cand": Candidate(f"S{i}", "stocks", "vcp", SESSION, "buy_stop", 100, 95, 2, 0.8, {}, 5e7)}
+             for i in range(6)]
+    out = _gather_context("stocks", items, c, SESSION)
+    assert len(calls) == 3
+    assert all("news" in v[0]["unavailable"] for v in out.values())

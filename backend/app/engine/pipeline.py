@@ -157,16 +157,24 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
             earnings_down = True
     per_symbol: dict[str, dict] = {}
     stocktwits_off = False
+    news_failures = 0  # consecutive; after 3 the news sources are skipped for the rest of the run
     for k, sym in enumerate(symbols):
         if k and ctx.context_delay:
             time.sleep(ctx.context_delay)
         unavailable = ["earnings"] if earnings_down else []
-        try:
-            news = ctx.fetch_news(sym, market, ctx.now, lookback)
-        except Exception as e:  # noqa: BLE001
-            log.warning("news unavailable for %s: %s", sym, e)
-            news = None
+        news = None
+        if news_failures >= 3:
             unavailable.append("news")
+        else:
+            try:
+                news = ctx.fetch_news(sym, market, ctx.now, lookback)
+                news_failures = 0
+            except Exception as e:  # noqa: BLE001
+                news_failures += 1
+                unavailable.append("news")
+                log.warning("news unavailable for %s: %s", sym, e)
+                if news_failures == 3:
+                    log.warning("news sources failing repeatedly; skipping them for the rest of the run")
         sentiment = None
         if stocktwits_off:
             unavailable.append("stocktwits")
@@ -270,25 +278,30 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 odds_setup = db.get_setup_stats(ctx.conn, market, name, bucket)
                 chosen = pick_odds(odds_sym, odds_setup)
                 score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market)
-                status, _ = decide_status(score, chosen, regime, vetoes=[])
-                if status is None:
+                pre_status, _ = decide_status(score, chosen, regime, vetoes=[])
+                if pre_status is None:
                     continue
                 shortlist.append({"cand": cand, "plan": plan, "odds_sym": odds_sym, "odds_setup": odds_setup,
-                                  "chosen": chosen, "rs": rs.get(sym, 0.0)})
+                                  "chosen": chosen, "rs": rs.get(sym, 0.0), "pre_status": pre_status})
 
         contexts = _gather_context(market, shortlist, ctx, session)
         for item in shortlist:
             cand = item["cand"]
             context, vetoes, points = contexts[(cand.symbol, cand.setup)]
             score, breakdown = score_signal(cand, item["rs"], item["chosen"], regime, market, sentiment=points)
-            status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes)
+            # A veto only "counts" (and is tracked) if it blocked a trade the app would otherwise allow.
+            counted = bool(vetoes) and item["pre_status"] in ("confirmed", "watch")
+            status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes if counted else [])
             if status is None:
                 continue
+            if vetoes and not counted:
+                reasons = reasons + vetoes
+            context["vetoed"] = counted
             db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
                                                       score, breakdown, status, reasons, context=context,
-                                                      vetoed=bool(vetoes)))
+                                                      vetoed=counted))
             log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
-                     " (vetoed)" if vetoes else "")
+                     " (vetoed)" if counted else "")
             counts[status] += 1
         summary["signals"] = counts
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}

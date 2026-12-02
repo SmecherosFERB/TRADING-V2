@@ -90,8 +90,8 @@ All times can be changed in **Admin → Settings**.
 
 Before a signal is stored, the app checks (for that signal only):
 
-- **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
-- **Headlines from the last 7 days** — Yahoo Finance RSS (fallback: Google News), tagged by keywords: earnings, guidance, M&A, FDA, upgrade/downgrade, and the **veto tags**: *dilution/offering* and *investigation/fraud* for stocks, *hack/exploit* and *delisting* for crypto. A veto quotes the headline so you can judge it.
+- **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings today or within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
+- **Headlines from the last 7 days** — Yahoo Finance RSS (fallback: Google News), tagged by keywords: earnings, guidance, M&A, FDA, upgrade/downgrade, legal (lawsuits — informational only), and the **veto tags**: *share offering/dilution* and *investigation/fraud* for stocks, *hacked/exploited* and *delisting* for crypto (a crypto veto needs the coin's ticker in the headline, since crypto feeds carry industry-wide news). A veto quotes the headline so you can judge it.
 - **StockTwits sentiment** — share of bullish messages and message rate vs normal. Crowded (≥ 85% bullish and ≥ 3× the usual rate) → −10 points; bearish (< 35% bullish) → −5. Sentiment never adds points.
 
 The Signal page shows a **News & sentiment** card; the Today table marks upcoming earnings and vetoed signals.

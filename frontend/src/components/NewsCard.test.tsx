@@ -27,5 +27,17 @@ test('handles signals without recorded context', () => {
 
 test('notes unavailable sources', () => {
   render(<NewsCard context={{ ...ctx, sentiment: null, news: [], unavailable: ['news', 'stocktwits'] }} market="stocks" />)
-  expect(screen.getByText(/News unavailable/)).toBeInTheDocument()
+  expect(screen.getByText(/Data unavailable from/)).toBeInTheDocument()
+})
+
+test('says the earnings date is unknown when the earnings source failed', () => {
+  render(<NewsCard context={{ ...ctx, earnings_date: null, earnings_in_days: null, unavailable: ['earnings'] }} market="stocks" />)
+  expect(screen.getByText('Earnings date unavailable')).toBeInTheDocument()
+  expect(screen.queryByText('No upcoming earnings found')).not.toBeInTheDocument()
+  expect(screen.getByText(/Data unavailable from: earnings/)).toBeInTheDocument()
+})
+
+test('flags earnings on the signal day', () => {
+  render(<NewsCard context={{ ...ctx, earnings_in_days: 0 }} market="stocks" />)
+  expect(screen.getByText(/today/)).toBeInTheDocument()
 })

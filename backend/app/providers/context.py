@@ -110,4 +110,4 @@ def fetch_sentiment(symbol: str, market: Market) -> dict:
     times = [datetime.fromisoformat(m["created_at"].replace("Z", "+00:00")) for m in msgs if m.get("created_at")]
     span_h = (max(times) - min(times)).total_seconds() / 3600 if len(times) > 1 else 0.0
     return {"bullish": bull, "bearish": bear, "tagged": bull + bear, "messages": len(msgs),
-            "msgs_per_hour": round(len(msgs) / max(1.0, span_h), 3)}
+            "msgs_per_hour": round(len(msgs) / max(1 / 60, span_h), 3)}

@@ -97,9 +97,10 @@ news:
     fda: [fda, approval, clinical trial]
     upgrade: [upgrade, upgraded, raises price target, outperform]
     downgrade: [downgrade, downgraded, cuts price target, underperform]
-    dilution: [offering, dilution, convertible notes, share sale, atm program]
-    investigation: [investigation, subpoena, sec probe, fraud, class action, lawsuit, short report]
-    hack: [hack, hacked, exploit, exploited, drained, stolen funds]
+    dilution: [share offering, stock offering, secondary offering, public offering of common, common stock offering, at-the-market offering, atm program, dilution, dilutive, convertible notes]
+    investigation: [investigation, subpoena, sec probe, sec charges, fraud, short report]
+    legal: [lawsuit, class action, sued, sues]
+    hack: [hacked, exploited, drained, stolen funds, security breach]
     delisting: [delist, delisting, delisted]
 
 sentiment:

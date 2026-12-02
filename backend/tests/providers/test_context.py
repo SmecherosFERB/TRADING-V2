@@ -94,3 +94,13 @@ def test_sentiment_404_raises():
                   body=json.dumps({"response": {"status": 404}}))
     with pytest.raises(requests.HTTPError):
         context.fetch_sentiment("NOPE", "stocks")
+
+
+@responses.activate
+def test_sentiment_rate_not_capped_by_one_hour_floor():
+    now = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+    msgs = [{"id": i, "created_at": (now - timedelta(seconds=12 * i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "entities": {"sentiment": {"basic": "Bullish"}}} for i in range(30)]
+    responses.add(responses.GET, re.compile(r"https://api\.stocktwits\.com/.*"), json={"messages": msgs})
+    s = context.fetch_sentiment("MEME", "stocks")
+    assert s["msgs_per_hour"] > 200  # 30 messages in ~6 minutes

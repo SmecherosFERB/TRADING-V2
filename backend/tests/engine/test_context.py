@@ -38,7 +38,7 @@ def test_earnings_veto_window():
 
 
 def test_news_veto_quotes_headline():
-    title = "Company says no plans for an offering"
+    title = "Company says no plans for a share offering"
     ctx, vetoes, _ = build_context(cand(), None, news(title), None, None, 0, [])
     assert any(title in v for v in vetoes)
     assert "dilution" in ctx["news"][0]["tags"]
@@ -46,7 +46,7 @@ def test_news_veto_quotes_headline():
 
 def test_crypto_does_not_veto_dilution():
     assert build_context(cand("crypto"), None, news("Token unlock dilution fears"), None, None, 0, [])[1] == []
-    assert build_context(cand("crypto"), None, news("Protocol exploited, $50M drained"), None, None, 0, [])[1]
+    assert build_context(cand("crypto"), None, news("X protocol exploited, $50M drained"), None, None, 0, [])[1]
 
 
 def test_veto_toggle_disables():
@@ -71,3 +71,24 @@ def test_context_shape_and_unavailable():
     assert set(ctx) == {"earnings_date", "earnings_in_days", "news", "sentiment", "vetoed", "unavailable"}
     assert ctx["unavailable"] == ["news"] and ctx["news"] == [] and pts == 0
     assert ctx["sentiment"]["bullish_pct"] == 0.6 and ctx["sentiment"]["label"] == "neutral"
+
+
+def test_earnings_on_signal_day_is_vetoed():
+    ctx, vetoes, _ = build_context(cand(), D, [], None, None, 0, [])
+    assert vetoes and vetoes[0] == "Earnings on Dec 4 (today)"
+    assert ctx["earnings_in_days"] == 0
+
+
+def test_narrowed_keywords():
+    assert "dilution" not in tag_headline("Apple expands cloud offering", "stocks")
+    assert "dilution" not in tag_headline("Company completes public offering of senior notes", "stocks")
+    assert "dilution" in tag_headline("Company announces secondary offering of common stock", "stocks")
+    assert "investigation" not in tag_headline("Microsoft faces lawsuit over AI", "stocks")
+    assert "legal" in tag_headline("Microsoft faces lawsuit over AI", "stocks")
+    assert "hack" not in tag_headline("Traders exploit volatility in BTC", "crypto")
+
+
+def test_crypto_veto_requires_symbol_in_headline():
+    c = Candidate("BTC", "crypto", "vcp", D, "buy_stop", 100, 95, 2, 0.8, {}, 5e7)
+    assert build_context(c, None, news("Bybit hacked, $1.5B drained"), None, None, 0, [])[1] == []
+    assert build_context(c, None, news("BTC bridge exploited, funds drained"), None, None, 0, [])[1]

@@ -34,7 +34,7 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-1.5 font-semibold text-zinc-100">
                     {s.symbol}
-                    {s.context?.earnings_in_days != null && s.context.earnings_in_days > 0 && s.context.earnings_in_days <= 10 && (
+                    {s.context?.earnings_in_days != null && s.context.earnings_in_days >= 0 && s.context.earnings_in_days <= 10 && (
                       <span title={`Earnings in ${s.context.earnings_in_days} trading days`}><CalendarClock className="size-3.5 text-amber-400" /></span>
                     )}
                     {s.vetoed && <span title="Vetoed"><ShieldAlert className="size-3.5 text-rose-400" /></span>}

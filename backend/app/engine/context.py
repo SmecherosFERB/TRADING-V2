@@ -46,6 +46,13 @@ def sentiment_points(s: dict | None, baseline: float | None, history_days: int) 
     return 0, False, "neutral"
 
 
+def _about(title: str, c: Candidate) -> bool:
+    """Crypto feeds carry industry-wide news: a coin veto needs the coin's ticker in the headline."""
+    if c.market != "crypto":
+        return True
+    return bool(_pattern(c.symbol).search(title.lower()))
+
+
 def _fmt_day(d: date) -> str:
     return f"{d.strftime('%b')} {d.day}"
 
@@ -58,15 +65,16 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
     vetoes: list[str] = []
 
     in_days = trading_days_until(c.signal_date, earnings, c.market) if earnings else None
-    if (c.market == "stocks" and in_days is not None and 0 < in_days <= cfg["earnings_veto_days"]
+    if (c.market == "stocks" and in_days is not None and 0 <= in_days <= cfg["earnings_veto_days"]
             and enabled.get("earnings", True)):
-        vetoes.append(f"Earnings on {_fmt_day(earnings)} (in {in_days} trading days)")
+        when = "today" if in_days == 0 else f"in {in_days} trading days"
+        vetoes.append(f"Earnings on {_fmt_day(earnings)} ({when})")
 
     tagged = [{**n, "tags": tag_headline(n["title"], c.market)} for n in (news or [])]
     for tag in cfg["veto"][c.market]:
         if not enabled.get(tag, True):
             continue
-        hit = next((n for n in tagged if tag in n["tags"]), None)  # news is newest first
+        hit = next((n for n in tagged if tag in n["tags"] and _about(n["title"], c)), None)  # newest first
         if hit:
             vetoes.append(f'News: {tag} — "{hit["title"]}"')
 
