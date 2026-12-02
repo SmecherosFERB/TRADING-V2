@@ -124,3 +124,20 @@ def test_split_rescales_open_signal_levels(tmp_path):
     sid = db.upsert_signal(c.conn, run, make_signal("AAA", d=SESSION))
     run_market("stocks", c)
     assert db.get_signal(c.conn, sid)["entry"] == pytest.approx(25.0)
+
+
+def test_pipeline_run_logs_are_tagged(tmp_path):
+    import logging
+
+    from app.logs import install_logging
+
+    h = install_logging(tmp_path / "t.db")
+    try:
+        c = ctx(tmp_path)
+        run_market("stocks", c)
+        run_id = c.conn.execute("select max(id) from runs").fetchone()[0]
+        msgs = [r["message"] for r in db.query_logs(c.conn, run_id=run_id, limit=1000)]
+        assert any(m.startswith("run finished") for m in msgs)
+        assert any(m.startswith("signal BRK high52") for m in msgs)
+    finally:
+        logging.getLogger().removeHandler(h)

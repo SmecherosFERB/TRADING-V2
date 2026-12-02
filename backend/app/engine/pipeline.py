@@ -1,6 +1,7 @@
 """Daily run for one market: universe → bars → regime → setups → odds → plan → score → store → track."""
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import sqlite3
@@ -13,6 +14,7 @@ from types import ModuleType, SimpleNamespace
 import pandas as pd
 
 from app import db
+from app.logs import run_context
 from app.config import get_param
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
@@ -49,7 +51,7 @@ def _safe(fn, *a):
     try:
         return fn(*a)
     except Exception as e:  # noqa: BLE001 - a missing input lowers regime confidence, never fails the run
-        log.warning("input unavailable: %s", e)
+        log.warning("input unavailable: %s: %s", getattr(fn, "__name__", fn), e)
         return None
 
 
@@ -78,7 +80,7 @@ def _update_bars(market: Market, symbols: list[str], ctx: Context) -> tuple[dict
         return ctx.store.update(market, sym, lambda start: fetch(sym, start), ctx.now)
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(one, s): s for s in symbols}
+        futs = {ex.submit(contextvars.copy_context().run, one, s): s for s in symbols}
         for f in as_completed(futs):
             sym = futs[f]
             try:
@@ -88,7 +90,7 @@ def _update_bars(market: Market, symbols: list[str], ctx: Context) -> tuple[dict
                 else:
                     failed.append(sym)
             except Exception as e:  # noqa: BLE001
-                log.info("bars failed for %s: %s", sym, e)
+                log.warning("bars failed for %s: %s", sym, e)
                 failed.append(sym)
     return bars, sorted(failed)
 
@@ -146,13 +148,20 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
 def run_market(market: Market, ctx: Context) -> dict:
     session = last_completed_session(market, ctx.now)
     run_id = db.start_run(ctx.conn, market, session)
+    with run_context(market, run_id):
+        return _run(market, ctx, session, run_id)
+
+
+def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
     summary: dict = {"session_date": session.isoformat()}
+    log.info("run started: %s session %s", market, session)
     try:
         settings = db.get_settings(ctx.conn)
         watchlist = settings.get(f"watchlist_{market}", [])
         universe, source = _universe(market, ctx, watchlist)
         benchmarks = get_param(f"universe.benchmarks.{market}")
         summary.update(universe=len(universe), universe_source=source)
+        log.info("universe: %d symbols from %s", len(universe), source)
 
         tracked = {o["symbol"] for o in db.open_outcomes(ctx.conn) if o["market"] == market}
         bars, failed = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked), ctx)
@@ -195,13 +204,17 @@ def run_market(market: Market, ctx: Context) -> dict:
                     continue
                 db.upsert_signal(ctx.conn, run_id, Signal(cand, plan, odds_sym, odds_setup, score,
                                                           breakdown, status, reasons))
+                log.info("signal %s %s %s score %.1f", sym, name, status, score)
                 counts[status] += 1
         summary["signals"] = counts
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
         db.finish_run(ctx.conn, run_id, "ok", summary)
+        log.info("run finished: %s", summary)
+        db.prune_logs(ctx.conn)
         return summary
     except Exception as e:
         summary["error"] = f"{type(e).__name__}: {e}"
         db.finish_run(ctx.conn, run_id, "failed", summary)
+        log.exception("run failed: %s", summary["error"])
         raise

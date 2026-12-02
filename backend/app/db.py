@@ -33,7 +33,13 @@ CREATE TABLE IF NOT EXISTS setup_stats(
   updated_at TEXT NOT NULL, PRIMARY KEY(market, setup, bucket));
 CREATE TABLE IF NOT EXISTS dominance_history(as_of TEXT PRIMARY KEY, value REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, level TEXT NOT NULL, logger TEXT,
+  message TEXT, market TEXT, run_id INTEGER, traceback TEXT);
+CREATE INDEX IF NOT EXISTS logs_ts ON logs(ts);
+CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id);
 """
+LEVELS = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40, "CRITICAL": 50}
 
 TRACKED = ("confirmed", "watch")
 
@@ -288,3 +294,36 @@ def put_settings(conn, patch: dict) -> dict:
         conn.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (k, json.dumps(v)))
     conn.commit()
     return get_settings(conn)
+
+
+# ---- logs ------------------------------------------------------------------------------------
+def query_logs(conn, level: str | None = None, market: str | None = None, run_id: int | None = None,
+               q: str | None = None, before_id: int | None = None, limit: int = 200) -> list[dict]:
+    where, args = [], []
+    if level:
+        allowed = [k for k, v in LEVELS.items() if v >= LEVELS.get(level.upper(), 0)]
+        where.append(f"level IN ({','.join('?' for _ in allowed)})")
+        args += allowed
+    if market:
+        where.append("market=?")
+        args.append(market)
+    if run_id is not None:
+        where.append("run_id=?")
+        args.append(run_id)
+    if q:
+        where.append("(LOWER(message) LIKE ? OR LOWER(logger) LIKE ?)")
+        args += [f"%{q.lower()}%"] * 2
+    if before_id is not None:
+        where.append("id < ?")
+        args.append(before_id)
+    sql = "SELECT * FROM logs" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC LIMIT ?"
+    return [dict(r) for r in conn.execute(sql, [*args, limit])]
+
+
+def prune_logs(conn, days: int = 30) -> int:
+    from datetime import timedelta
+
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+    cur = conn.execute("DELETE FROM logs WHERE ts < ?", (cutoff,))
+    conn.commit()
+    return cur.rowcount
