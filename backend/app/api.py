@@ -170,6 +170,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         now = datetime.now(UTC)
 
         def etf_bars(sym: str):
+            cached = store.load("stocks", sym)
+            if cached is not None and not cached.empty and cached.index[-1].date().isoformat() >= s["signal_date"]:
+                return cached
             return store.update("stocks", sym, lambda start: fetch_stock_daily(sym, start), now)
 
         try:

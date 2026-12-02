@@ -25,11 +25,12 @@ def get_session() -> requests.Session:
 
 def _request(method: str, url: str, **kw) -> requests.Response:
     kw.setdefault("timeout", TIMEOUT)
+    retries = min(int(kw.pop("retries", len(BACKOFF))), len(BACKOFF))
     last_exc: Exception | None = None
-    for attempt in range(len(BACKOFF) + 1):
+    for attempt in range(retries + 1):
         try:
             r = get_session().request(method, url, **kw)
-            if r.status_code in RETRY_STATUS and attempt < len(BACKOFF):
+            if r.status_code in RETRY_STATUS and attempt < retries:
                 time.sleep(BACKOFF[attempt])
                 continue
             r.raise_for_status()
@@ -38,7 +39,7 @@ def _request(method: str, url: str, **kw) -> requests.Response:
             raise
         except requests.RequestException as e:
             last_exc = e
-            if attempt < len(BACKOFF):
+            if attempt < retries:
                 time.sleep(BACKOFF[attempt])
     assert last_exc is not None
     raise last_exc

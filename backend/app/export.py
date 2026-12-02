@@ -76,7 +76,9 @@ def _request(s: dict) -> list[str]:
             "4. What would invalidate the setup?",
             "5. Would you adjust the entry, stop or target? Why?",
             "6. What should I watch at the next open?",
-            "", "The data is end-of-day (as of the signal date). Say clearly if something important is missing.", ""]
+            "", "Setup data is end-of-day, as of the signal date. Lines marked \"as of export time\" (float, short "
+                "interest, pre-market) are snapshots taken when this file was generated; outside pre-market hours "
+                "the pre-market value is the previous session's. Say clearly if something important is missing.", ""]
 
 
 def _signal(s: dict) -> list[str]:
@@ -113,8 +115,8 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
         regime_txt = {"yes": "entries allowed", "reduced": "reduced entries", "no": "no new entries"}.get(
             sz.get("entries"), sz.get("entries"))
         out.append(f"- **Sized on the signal date with capital {sz['capital']:,.0f}, risk {sz['risk_pct']:.1f}% "
-                   f"(effective {sz['effective_risk_pct']:.1f}% — regime: {regime_txt})**, position capped at "
-                   f"{sz['exposure_ceiling']:.0f}% of capital by the regime")
+                   f"(effective {sz['effective_risk_pct']:.1f}% — regime: {regime_txt})**; regime cap "
+                   f"{sz['exposure_ceiling']:.0f}% of capital ({'binding' if _cap_binding(s, sz) else 'not binding'})")
     else:
         out.append("- **Sized on the signal date with:** unknown (signal predates sizing records)")
     if settings:
@@ -125,6 +127,15 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
                    f"{float(settings['risk_pct']):.1f}%, effective {now['effective_risk_pct']:.1f}%):** "
                    f"{now['qty']:g} units, risk {now['risk_amount']:,.2f}, position value {now['position_value']:,.2f}")
     return out + [""]
+
+
+def _cap_binding(s: dict, sz: dict) -> bool:
+    per_unit = s["entry"] - s["stop"]
+    if per_unit <= 0:
+        return False
+    risk_qty = sz["capital"] * sz["effective_risk_pct"] / 100 / per_unit
+    risk_qty = int(risk_qty) if s["market"] == "stocks" else risk_qty * 0.999
+    return s["qty"] < risk_qty
 
 
 def _odds_block(title: str, o: dict | None, mc: bool) -> list[str]:
@@ -169,7 +180,7 @@ def _odds(s: dict, bars=None) -> list[str]:
     bucket_txt = {"bull": "the same market state as the signal day (benchmark SPY/BTC above its 200-day average)",
                   "bear": "the same market state as the signal day (benchmark SPY/BTC below its 200-day average)",
                   "all": "all market states (the same-state sample was too small or unavailable)"}
-    out += [f"- Universe history covers {bucket_txt.get(uni.get('bucket'), 'the same market state as the signal day')}.",
+    out += [f"- Universe history covers {bucket_txt.get(uni.get('bucket'), 'a market state not recorded (statistics predate bucket labels)')}.",
             "- Caveat: universe history uses today's symbols (survivors); delisted names are missing, so it is "
             "slightly optimistic.", ""]
     if sym.get("n", 0) >= min_sym:

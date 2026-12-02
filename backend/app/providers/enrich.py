@@ -1,7 +1,9 @@
 """Export-time company/sector context (best effort): profile, short interest, sector ETF, big moves."""
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime
 
 import pandas as pd
@@ -14,6 +16,7 @@ from app.providers.base import record_failure, record_success
 TV_SCAN = "https://scanner.tradingview.com/america/scan"
 NASDAQ_SHORT = "https://api.nasdaq.com/api/quote/{sym}/short-interest"
 EXCHANGES = ("NASDAQ", "NYSE", "AMEX")
+FAST_TIMEOUT = 5  # seconds per request; the export waits at most `budget` seconds overall
 SECTOR_ETF = {
     "Technology Services": "XLK", "Electronic Technology": "XLK", "Health Technology": "XLV", "Health Services": "XLV",
     "Finance": "XLF", "Energy Minerals": "XLE", "Utilities": "XLU", "Consumer Non-Durables": "XLP",
@@ -37,7 +40,8 @@ def fetch_profile(symbol: str) -> dict:
     tickers = [f"{ex}:{symbol}" for ex in EXCHANGES]
     try:
         r = http.post(TV_SCAN, json={"symbols": {"tickers": tickers}, "columns": [
-            "name", "sector", "industry", "float_shares_outstanding", "premarket_close", "premarket_change"]})
+            "name", "sector", "industry", "float_shares_outstanding", "premarket_close", "premarket_change"]},
+            timeout=FAST_TIMEOUT, retries=0)
         rows = r.json().get("data", [])
         if not rows:
             raise ValueError("symbol not found")
@@ -53,7 +57,8 @@ def fetch_profile(symbol: str) -> dict:
 def fetch_short_interest(symbol: str) -> dict:
     try:
         r = http.get(NASDAQ_SHORT.format(sym=symbol.replace(".", "%5E")), params={"assetClass": "stocks"},
-                     headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+                     headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"},
+                     timeout=FAST_TIMEOUT, retries=0)
         row = r.json()["data"]["shortInterestTable"]["rows"][0]
     except Exception as e:
         record_failure("nasdaq_short_interest", f"{symbol}: {e}")
@@ -96,29 +101,56 @@ def big_moves(bars: pd.DataFrame | None, signal_date, news: list[dict] | None = 
 
 
 def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Callable = fetch_profile,
-                     fetch_short: Callable = fetch_short_interest, fetch_bars: Callable | None = None) -> dict:
+                     fetch_short: Callable = fetch_short_interest, fetch_bars: Callable | None = None,
+                     budget: float = 10.0) -> dict:
+    """Profile, short interest and sector ETF fetched in parallel; whatever is not back within `budget`
+    seconds is reported as unavailable (the export never waits longer)."""
     news = (signal.get("context") or {}).get("news") or []
     out = {"profile": None, "short": None, "etf": None,
            "big_moves": big_moves(bars, signal["signal_date"], news), "unavailable": []}
     if signal["market"] != "stocks":
         return out
+    sym = signal["symbol"]
+    deadline = time.monotonic() + budget
+    pool = ThreadPoolExecutor(max_workers=3)
     try:
-        out["profile"] = fetch_profile(signal["symbol"])
-    except Exception:  # noqa: BLE001
-        out["unavailable"].append("profile")
+        f_prof = pool.submit(fetch_profile, sym)
+        f_short = pool.submit(fetch_short, sym)
+
+        def etf_job():
+            try:
+                p = f_prof.result(timeout=max(0.0, deadline - time.monotonic()))
+            except Exception:  # noqa: BLE001
+                p = {}
+            if fetch_bars is None:
+                raise RuntimeError("no bar fetcher")
+            etf_sym = sector_etf(p.get("sector", ""), p.get("industry", ""))
+            return etf_sym, fetch_bars(etf_sym)
+
+        f_etf = pool.submit(etf_job)
+        wait([f_prof, f_short, f_etf], timeout=max(0.0, deadline - time.monotonic()))
+
+        def get(f):
+            return f.result() if f.done() and f.exception() is None else None
+
+        out["profile"] = get(f_prof)
+        if out["profile"] is None:
+            out["unavailable"].append("profile")
+        sh = get(f_short)
+        if sh is not None:
+            flt = (out["profile"] or {}).get("float_shares")
+            sh["pct_float"] = round(sh["shares"] / flt, 4) if flt else None
+            out["short"] = sh
+        else:
+            out["unavailable"].append("short_interest")
+        etf_res = get(f_etf)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     try:
-        sh = fetch_short(signal["symbol"])
-        flt = (out["profile"] or {}).get("float_shares")
-        sh["pct_float"] = round(sh["shares"] / flt, 4) if flt else None
-        out["short"] = sh
-    except Exception:  # noqa: BLE001
-        out["unavailable"].append("short_interest")
-    p = out["profile"] or {}
-    etf_sym = sector_etf(p.get("sector", ""), p.get("industry", ""))
-    try:
-        if fetch_bars is None:
-            raise RuntimeError("no bar fetcher")
-        e = clean(fetch_bars(etf_sym))
+        if etf_res is None:
+            raise RuntimeError("sector ETF not available in time")
+        etf_sym, etf_bars = etf_res
+        e = clean(etf_bars)
         e = e[e.index <= pd.Timestamp(signal["signal_date"])]
         if e.empty:
             raise ValueError("no ETF bars up to the signal date")

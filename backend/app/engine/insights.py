@@ -44,12 +44,15 @@ def insights(signal: dict, bars: pd.DataFrame | None) -> dict:
     rs = [c["r"] for c in sym.get("cases") or [] if c.get("r") is not None]
     warnings: list[dict] = []
 
-    wr, mc, n = sym.get("win_rate"), sym.get("mc_target_first"), sym.get("n", 0)
-    if wr is not None and mc is not None and n >= 5 and abs(wr - mc) >= get_param("odds.mc_mismatch"):
-        warnings.append({"code": "mc_mismatch", "text":
-                         f"History says {wr:.0%} wins over {n} cases, but Monte Carlo on this symbol's own daily moves "
-                         f"says {mc:.0%} target-before-stop. Treat the higher figure with caution — samples this "
-                         f"small are noisy."})
+    mc = sym.get("mc_target_first")
+    states = [c.get("state") for c in sym.get("cases") or [] if c.get("state")]
+    if mc is not None and len(states) >= 5:
+        hit = sum(1 for st in states if st == "target") / len(states)
+        if abs(hit - mc) >= get_param("odds.mc_mismatch"):
+            warnings.append({"code": "mc_mismatch", "text":
+                             f"In history the target was hit first in {hit:.0%} of {len(states)} cases, but Monte "
+                             f"Carlo on this symbol's own daily moves says {mc:.0%}. Treat the higher figure with "
+                             f"caution — samples this small are noisy."})
 
     if bars is not None and not bars.empty:
         b = clean(bars)

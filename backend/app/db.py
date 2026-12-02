@@ -285,6 +285,14 @@ def get_setup_stats(conn, market: str, setup: str, bucket: str) -> OddsResult | 
     return None if r is None else OddsResult(**json.loads(r["json"]))
 
 
+def setup_stats_has_legacy(conn, market: str) -> bool:
+    """Rows written before buckets were recorded need a recompute."""
+    for r in conn.execute("SELECT json FROM setup_stats WHERE market=?", (market,)):
+        if not json.loads(r["json"]).get("bucket"):
+            return True
+    return False
+
+
 def setup_stats_counts(conn) -> dict:
     out: dict = {}
     for r in conn.execute("SELECT market, setup, bucket, json FROM setup_stats ORDER BY market, setup, bucket"):

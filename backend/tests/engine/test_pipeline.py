@@ -270,3 +270,19 @@ def test_pick_setup_odds_both_small_returns_larger(tmp_path):
     db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(12, 0.5, 1.8, 0.3, False, bucket="all"),
                                                 "bull": OddsResult(5, 0.5, 1.8, 0.3, True, bucket="bull")})
     assert pick_setup_odds(conn, "stocks", "vcp", "bull").n == 12
+
+
+def test_pick_setup_odds_labels_bucket_and_legacy_rows_are_stale(tmp_path):
+    import json
+
+    from app.engine.pipeline import pick_setup_odds
+    from app.models import OddsResult
+
+    conn = db.connect(tmp_path / "t.db")
+    db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(40, 0.5, 1.8, 0.3, False),
+                                                "bull": OddsResult(0, None, None, None, True)})
+    picked = pick_setup_odds(conn, "stocks", "vcp", "bull")
+    assert picked.n == 40 and picked.bucket == "all"
+    assert db.setup_stats_has_legacy(conn, "stocks") is True
+    row = conn.execute("select json from setup_stats where bucket='all'").fetchone()[0]
+    assert "bucket" not in json.loads(row) or json.loads(row)["bucket"] is None

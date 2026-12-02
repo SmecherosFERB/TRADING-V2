@@ -205,9 +205,13 @@ def pick_setup_odds(conn, market: Market, setup: str, bucket: str):
     """Market-state bucket if it has enough cases, else all states; else the larger of the two."""
     need = get_param("odds.min_setup_cases")
     own = db.get_setup_stats(conn, market, setup, bucket)
+    if own is not None:
+        own.bucket = own.bucket or bucket
     if own is not None and own.n >= need:
         return own
     every = db.get_setup_stats(conn, market, setup, "all") if bucket != "all" else None
+    if every is not None:
+        every.bucket = "all"
     if every is not None and every.n >= need:
         return every
     cands = [x for x in (own, every) if x is not None]
@@ -225,7 +229,8 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
                          benchmark, ctx: Context) -> bool:
     updated = db.setup_stats_updated(ctx.conn, market)
     max_age = timedelta(days=get_param("odds.setup_stats_max_age_days"))
-    if updated is not None and datetime.now(UTC) - updated < max_age:
+    if (updated is not None and datetime.now(UTC) - updated < max_age
+            and not db.setup_stats_has_legacy(ctx.conn, market)):
         return False
     histories = [(s, bars[s]) for s in universe if s in bars]
     names = enabled_setups()

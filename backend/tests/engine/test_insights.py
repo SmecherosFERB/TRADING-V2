@@ -37,8 +37,18 @@ def test_expectancy_ci():
 
 
 def test_mc_mismatch_warning():
-    w = insights(sig(), bars())["warnings"]
-    assert any(x["code"] == "mc_mismatch" and "78%" in x["text"] and "37%" in x["text"] for x in w)
+    cases = [{"state": s, "r": r} for s, r in (("target", 2), ("target", 2), ("target", 2), ("stop", -1),
+                                               ("expired", 0.8), ("target", 2), ("target", 2), ("expired", 0.7),
+                                               ("stop", -1))]
+    s = sig()
+    s["odds_symbol"]["cases"] = cases
+    # 5/9 = 56% hit the target first vs MC 37%: within 25 points once compared like-for-like -> no warning
+    assert not any(x["code"] == "mc_mismatch" for x in insights(s, bars())["warnings"])
+    s["odds_symbol"]["mc_target_first"] = 0.2
+    mm = [x for x in insights(s, bars())["warnings"] if x["code"] == "mc_mismatch"]
+    assert mm and "56%" in mm[0]["text"] and "20%" in mm[0]["text"]
+    s["odds_symbol"]["mc_target_first"] = 0.5
+    assert not any(x["code"] == "mc_mismatch" for x in insights(s, bars())["warnings"])
 
 
 def test_target_above_52w_high_warning():

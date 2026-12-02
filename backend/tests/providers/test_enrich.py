@@ -94,3 +94,32 @@ def test_big_moves_volatile_stock_keeps_the_largest_five():
     assert len(moves) <= 5
     assert str(b.index[-8].date()) in [m["date"] for m in moves]
     assert [m["date"] for m in moves] == sorted(m["date"] for m in moves)
+
+
+def test_enrichment_runs_in_parallel_within_budget():
+    import threading
+    import time
+
+    def pause(sec):
+        threading.Event().wait(sec)  # time.sleep is patched to a no-op by the module fixture
+
+    def slow_profile(sym):
+        pause(0.4)
+        return {"sector": "Finance", "industry": "Major Banks", "float_shares": 1e8, "premarket_close": None,
+                "premarket_change": None}
+
+    def slow_short(sym):
+        pause(0.4)
+        return {"shares": 1e6, "days_to_cover": 1.0, "settlement_date": "2026-11-13"}
+
+    def hang(sym):
+        pause(3)
+        return _bars()
+
+    t = time.time()
+    out = enrich.build_enrichment({"symbol": "X", "market": "stocks", "signal_date": "2026-12-01", "context": None},
+                                  _bars(), fetch_profile=slow_profile, fetch_short=slow_short, fetch_bars=hang,
+                                  budget=1.0)
+    assert time.time() - t < 1.8
+    assert out["profile"] is not None and out["short"] is not None
+    assert "sector_etf" in out["unavailable"]

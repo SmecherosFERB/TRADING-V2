@@ -220,3 +220,25 @@ def test_export_enrichment_unavailable_and_crypto(tmp_path):
     c = stored_signal(db.connect(tmp_path / "c.db"), "SOL", "crypto")
     mdc = render_signal_markdown(c, bars_until("2026-12-01"), None, NOW, "dev", None, None)
     assert "Not applicable for crypto" in mdc
+
+
+def test_export_time_note_and_cap_binding_wording(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s["sizing"] = {"capital": 10000, "risk_pct": 1.0, "effective_risk_pct": 1.0, "exposure_ceiling": 29.0,
+                   "entries": "yes"}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    assert "as of export time" in md.split("## Signal")[0]
+    assert "(not binding)" in md
+    s["qty"], s["position_value"] = 10, 1000.0  # risk allowed 19 → cap limited it
+    s["sizing"]["exposure_ceiling"] = 10.0
+    assert "(binding)" in render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+
+
+def test_export_unknown_bucket_text(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s["odds_setup"] = {"n": 400, "win_rate": 0.42, "avg_r": 1.5, "expectancy": 0.1, "low_sample": False,
+                       "not_triggered": 0, "cases": [], "mc_target_first": None}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    assert "market state not recorded" in md
