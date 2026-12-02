@@ -1,0 +1,94 @@
+"""Parquet cache of daily bars with incremental updates and an incomplete-bar guard."""
+from __future__ import annotations
+
+import threading
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
+from typing import Callable
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import pandas_market_calendars as mcal
+
+from app.models import Market
+
+NY = ZoneInfo("America/New_York")
+UTC = ZoneInfo("UTC")
+CLOSE_GRACE = timedelta(minutes=15)
+OVERLAP_DAYS = 5
+
+Fetch = Callable[[date | None], tuple[pd.DataFrame, str]]
+
+
+@lru_cache(maxsize=1)
+def _nyse():
+    return mcal.get_calendar("XNYS")
+
+
+def last_completed_session(market: Market, now: datetime) -> date:
+    if market == "crypto":
+        return (now.astimezone(UTC) - timedelta(days=1)).date()
+    ny_now = now.astimezone(NY)
+    sched = _nyse().schedule(
+        start_date=(ny_now - timedelta(days=14)).date(), end_date=ny_now.date()
+    )
+    closes = sched["market_close"]
+    done = closes[closes + CLOSE_GRACE <= pd.Timestamp(now)]
+    return done.index[-1].date()
+
+
+def drop_incomplete(df: pd.DataFrame, market: Market, now: datetime) -> pd.DataFrame:
+    if df.empty:
+        return df
+    cutoff = pd.Timestamp(last_completed_session(market, now))
+    return df[df.index <= cutoff]
+
+
+def _safe(symbol: str) -> str:
+    return symbol.replace(".", "_").replace("/", "_")
+
+
+class BarStore:
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self._locks: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def path(self, market: Market, symbol: str) -> Path:
+        return self.root / market / f"{_safe(symbol)}.parquet"
+
+    def _lock(self, key: str) -> threading.Lock:
+        with self._guard:
+            return self._locks.setdefault(key, threading.Lock())
+
+    def load(self, market: Market, symbol: str) -> pd.DataFrame | None:
+        p = self.path(market, symbol)
+        if not p.exists():
+            return None
+        df = pd.read_parquet(p)
+        df.index.name = "date"
+        return df
+
+    def save(self, market: Market, symbol: str, df: pd.DataFrame) -> None:
+        p = self.path(market, symbol)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        df.to_parquet(tmp)
+        tmp.replace(p)
+
+    def update(self, market: Market, symbol: str, fetch: Fetch, now: datetime) -> pd.DataFrame:
+        with self._lock(f"{market}:{symbol}"):
+            cached = self.load(market, symbol)
+            start = None
+            if cached is not None and not cached.empty:
+                start = (cached.index[-1] - pd.Timedelta(days=OVERLAP_DAYS)).date()
+            fresh, _source = fetch(start)
+            if cached is not None and not cached.empty:
+                merged = pd.concat([cached, fresh])
+                merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+            else:
+                merged = fresh.sort_index()
+            merged = drop_incomplete(merged, market, now)
+            self.save(market, symbol, merged)
+            return merged
