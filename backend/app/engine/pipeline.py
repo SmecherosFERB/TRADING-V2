@@ -14,7 +14,6 @@ from types import ModuleType, SimpleNamespace
 import pandas as pd
 
 from app import db
-from app.logs import run_context
 from app.config import get_param
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
@@ -24,6 +23,7 @@ from app.engine.scoring import decide_status, pick_odds, score_signal
 from app.engine.setups import SETUPS
 from app.engine.tracker import update_outcomes
 from app.indicators import sma
+from app.logs import run_context
 from app.models import Market, RegimeResult, Signal
 from app.providers import macro as macro_module
 from app.providers.crypto import fetch_crypto_daily

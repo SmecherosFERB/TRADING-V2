@@ -1,30 +1,48 @@
 # TRADING-V2
 
-Aplicație personală de **semnale swing** (ținere zile–săptămâni) pentru **acțiuni din SUA** și **crypto**,
-doar pe **date gratuite**. În fiecare zi după închiderea pieței:
+A personal **swing-trading signal** app (holding days to weeks) for **US stocks** and **crypto**,
+built on **free data only**. Every day after the close it:
 
-1. evaluează **regimul pieței** (acțiuni și crypto): scor 0–100, expunere maximă, dacă sunt permise intrări noi;
-2. caută 4 setup-uri: **VCP**, **momentum burst**, **pullback în trend**, **breakout la maximul pe 52 de săptămâni**;
-3. atașează fiecărui semnal **probabilitatea istorică** („Time Machine”: toate aparițiile din ultimii 10 ani + 10.000 de simulări Monte Carlo);
-4. calculează **planul de trade**: intrare, stop, ținte 2R/3R, mărimea poziției după capitalul și riscul tău;
-5. **urmărește automat** fiecare semnal până la rezultat — pagina *Statistici* arată acuratețea reală.
+1. scores the **market regime** (stocks and crypto): 0–100 score, maximum exposure, whether new entries are allowed;
+2. scans for 4 setups: **VCP**, **momentum burst**, **trend pullback**, **52-week high breakout**;
+3. attaches **historical odds** to each signal ("Time Machine": every occurrence in the last 10 years + 10,000 Monte Carlo simulations);
+4. builds a **trade plan**: entry, stop, 2R/3R targets, position size from your capital and risk;
+5. **tracks every signal automatically** to its outcome — the *Stats* page shows the real accuracy.
 
-> ⚠️ Nu este consultanță financiară și nu plasează ordine. Rezultatele istorice nu garantează rezultate viitoare.
-> Decizia de a intra într-un trade îți aparține.
+> ⚠️ Not financial advice, and it never places orders. Past results do not guarantee future results.
+> The decision to enter a trade is yours.
 
-## Pornire rapidă
+## Quick start
 
-### Cu Docker (recomandat)
+### With Docker (recommended)
 
 ```bash
 docker compose up -d --build
 ```
 
-Deschide <http://localhost:8000>. Datele (istoric de prețuri, semnale, setări) se păstrează în folderul `data/`.
+Open <http://localhost:8000>. Data (price history, signals, settings) is kept in the `data/` folder.
 
-### Fără Docker
+To run it from Dockge or any compose UI without cloning, build straight from GitHub:
 
-Ai nevoie de [uv](https://docs.astral.sh/uv/) și Node 22.
+```yaml
+services:
+  trading:
+    build:
+      context: https://github.com/SmecherosFERB/TRADING-V2.git#claude/youthful-fermat-24c0bv
+    image: trading-v2:latest
+    container_name: trading-v2
+    ports:
+      - "8000:8000"   # change only the left side, e.g. "3445:8000"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: Europe/Bucharest
+    restart: unless-stopped
+```
+
+### Without Docker
+
+You need [uv](https://docs.astral.sh/uv/) and Node 22.
 
 ```bash
 cd frontend && npm install && npm run build && cd ..
@@ -32,76 +50,90 @@ cd backend && uv sync
 uv run uvicorn app.api:create_app --factory --port 8000
 ```
 
-Pentru dezvoltare: `make dev` (backend cu reload pe :8000 + frontend Vite pe :5173).
+For development: `make dev` (backend with reload on :8000 + Vite frontend on :5173).
 
-### Date demo (fără internet)
+### Demo data (no internet)
 
 ```bash
 make demo
 ```
 
-Generează semnale **fictive** cu motorul real, pe prețuri sintetice. Interfața afișează banda „DATE DEMO”.
+Generates **fictional** signals with the real engine on synthetic prices. The UI shows a "DEMO DATA" banner.
 
-## Prima rulare
+## First run
 
-La prima pornire, aplicația descarcă **10 ani de istoric** pentru ~1.800 de acțiuni și 100 de monede.
-Durează de la câteva minute la o oră, în funcție de limitele surselor gratuite. Rulările următoare sunt
-incrementale. Poți porni manual o rulare din butonul **Rulează acum**.
+On first start the app downloads **10 years of history** for ~1,800 stocks and 100 coins. This takes from a
+few minutes up to an hour depending on the free sources' rate limits. Later runs are incremental.
+You can start a run manually with **Run now**.
 
-Rulări automate (cât timp aplicația e pornită):
-- **Acțiuni:** luni–vineri, 16:20 ora New York (~23:20 ora României), doar în zilele de bursă;
-- **Crypto:** zilnic la 00:15 UTC;
-- la pornire, dacă ultima rulare e mai veche decât ultima ședință închisă, rulează imediat.
+Automatic runs (while the app is running):
+- **Stocks:** Mon–Fri, 16:20 New York time, trading days only;
+- **Crypto:** daily at 00:15 UTC;
+- on startup and every hour, any session missed since the last successful run is caught up.
 
-## Cum citești un semnal
+All times can be changed in **Admin → Settings**.
 
-| Status | Înseamnă |
+## Reading a signal
+
+| Status | Meaning |
 |---|---|
-| **Confirmat** | scor ≥ 70, regimul permite intrări, istoric pozitiv pe un eșantion suficient |
-| **Urmărit** | scor 50–69, sau regim cu intrări reduse, sau eșantion istoric prea mic |
-| **Nu cumpăra** | regimul nu permite intrări sau istoricul setup-ului e negativ |
+| **Confirmed** | score ≥ 70, regime allows entries, positive history on a large enough sample |
+| **Watch** | score 50–69, or regime allows only reduced entries, or the historical sample is too small |
+| **No buy** | regime allows no new entries, or the setup's history is negative |
 
-- **Istoric**: rata de câștig din aparițiile trecute ale setup-ului (pe simbol dacă are ≥ 10 cazuri, altfel pe tot universul, ≥ 30 de cazuri).
-- **Expectanță**: câștigul mediu per trade, în multipli de risc (R). +0,5R = în medie câștigi jumătate din cât riști.
-- Simularea include costuri (0,1% acțiuni, 0,2% crypto), ieșire la stop, la ținta de 2R sau după 20 de zile; dacă stopul și ținta sunt atinse în aceeași zi, se consideră stop.
-- Istoricul pe univers e ușor optimist (lista de azi nu conține firmele delistate). **Sursa de adevăr este pagina Statistici.**
+- **History**: win rate from past occurrences of the setup (on the symbol if it has ≥ 10 cases, otherwise across the universe with ≥ 30 cases).
+- **Expectancy**: average result per trade in multiples of risk (R). +0.5R = on average you make half of what you risk.
+- The simulation includes costs (0.1% stocks, 0.2% crypto), exits at the stop, the 2R target or after 20 days; if stop and target are both hit on the same day it counts as a stop.
+- Universe history is slightly optimistic (today's list has no delisted names). **The Stats page is the source of truth.**
 
-## Surse de date (gratuite, neoficiale)
+## Admin page
 
-| Date | Sursă principală | Rezervă |
+**Admin** (top menu) gives you:
+- **Logs** — everything the app logged, filterable by level, market, run and text, with full error tracebacks, live refresh during a run and export to `.txt`. Kept 30 days.
+- **Runs** — full summary of every run, failed symbols and errors.
+- **Sources** — status and last error of every data source.
+- **Settings** — advanced, validated settings: schedule, universe filters, which setups are enabled and their thresholds, stop/target/holding rules, score thresholds, costs. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
+- **System** — version, disk usage, cached symbols, next scheduled runs and a "Recompute universe stats" button.
+
+There is no login: run it on your home network only.
+
+## Data sources (free, unofficial)
+
+| Data | Primary | Fallback |
 |---|---|---|
-| Lumânări acțiuni | Yahoo Finance | Stooq |
-| Lumânări crypto | Binance | oglinda Binance (data-api.binance.vision) → Yahoo |
-| Lista de acțiuni | TradingView scanner | listă salvată în `backend/app/data/us_static_universe.csv` |
-| Lista crypto | CoinGecko (top 100, fără stablecoins) | simbolurile deja descărcate |
-| Breadth / uptrend ratio | CSV-uri publice TraderMonty | — (componenta lipsește, scade încrederea) |
-| VIX | FRED | — |
-| Dominanță BTC | CoinGecko | — (se acumulează zilnic) |
+| Stock candles | Yahoo Finance | Stooq |
+| Crypto candles | Binance | Binance mirror (data-api.binance.vision) → Yahoo |
+| Stock list | TradingView scanner | saved list in `backend/app/data/us_static_universe.csv` |
+| Crypto list | CoinGecko (top 100, no stablecoins) | symbols already downloaded |
+| Breadth / uptrend ratio | TraderMonty public CSVs | — (component missing, confidence drops) |
+| VIX | FRED | Yahoo (^VIX) |
+| BTC dominance | CoinGecko | — (builds up daily) |
 | Funding | Binance Futures | OKX |
 
-Sursele sunt neoficiale și se pot schimba sau bloca. Starea fiecăreia apare în *Setări → Surse de date*.
-Dacă o componentă a regimului lipsește, scorul se calculează din celelalte, iar încrederea scade
-(cu încredere scăzută, intrările sunt cel mult „reduse”).
+Sources are unofficial and can change or block requests. Their status is in **Admin → Sources**.
+If a regime component is missing, the score is computed from the rest and confidence drops
+(with low confidence, entries are at most "reduced").
 
-## Configurare
+## Configuration
 
-- Capital, risc pe trade și watchlist-uri: pagina **Setări**.
-- Toate pragurile (setup-uri, ponderi scor, costuri, programări): `backend/app/defaults.yaml`.
-- Variabile de mediu: `TV2_DATA_DIR` (folderul de date), `TV2_STATIC_DIR` (frontend construit),
-  `TV2_UNIVERSE_LIMIT` (limitează universul, util pentru teste), `TV2_DEMO=1` (banda demo).
+- Capital, risk per trade and watchlists: **Settings** page.
+- Advanced thresholds: **Admin → Settings** (defaults live in `backend/app/defaults.yaml`).
+- Environment variables: `TV2_DATA_DIR` (data folder), `TV2_STATIC_DIR` (built frontend),
+  `TV2_UNIVERSE_LIMIT` (cap the universe, overrides the setting), `TV2_DEMO=1` (demo banner),
+  `TV2_VERSION` (shown in Admin → System; also a Docker build arg).
 
-## Teste
+## Tests
 
 ```bash
 make test
 ```
 
-## Structură
+## Layout
 
 ```
-backend/   FastAPI, motorul de semnale (providers, store, engine, db, scheduler, api)
-frontend/  React + TypeScript + Tailwind, grafice lightweight-charts și Recharts
-docs/      design și plan de implementare
+backend/   FastAPI, signal engine (providers, store, engine, db, logs, scheduler, api, admin_api)
+frontend/  React + TypeScript + Tailwind, lightweight-charts and Recharts
+docs/      designs and implementation plans
 ```
 
-Atribuiri pentru proiectele open-source folosite: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Credits for the open-source projects used: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

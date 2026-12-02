@@ -15,3 +15,4 @@ def test_seed_demo_produces_regimes_signals_and_outcomes(tmp_path):
     closed = [r for r in db.closed_outcomes(conn) if r["state"] in ("target", "stop", "expired")]
     assert len(closed) >= 3
     assert summary["signals"] == len(sigs)
+    assert len(db.query_logs(conn)) > 0

@@ -17,8 +17,8 @@ from pydantic import BaseModel, Field, field_validator
 from app import db
 from app.admin_api import make_admin_router
 from app.config import set_overrides
-from app.logs import install_logging
 from app.engine.pipeline import Context
+from app.logs import install_logging
 from app.models import MARKETS
 from app.providers.base import source_status
 from app.scheduler import Runner, catch_up, setup_scheduler

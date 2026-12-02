@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import traceback
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 RUN_CONTEXT: ContextVar[dict | None] = ContextVar("run_context", default=None)
@@ -40,7 +40,7 @@ class DbLogHandler(logging.Handler):
         try:
             ctx = RUN_CONTEXT.get() or {}
             tb = "".join(traceback.format_exception(*record.exc_info)) if record.exc_info else None
-            row = (datetime.fromtimestamp(record.created, timezone.utc).isoformat(timespec="milliseconds"),
+            row = (datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
                    record.levelname, record.name, record.getMessage(), ctx.get("market"), ctx.get("run_id"), tb)
             with self._lock_db:
                 conn = self._connection()

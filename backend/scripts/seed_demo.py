@@ -16,6 +16,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import logging  # noqa: E402
+
 from app import db  # noqa: E402
 from app.config import get_param  # noqa: E402
 from app.engine.odds import monte_carlo, setup_stats, symbol_history  # noqa: E402
@@ -25,6 +27,7 @@ from app.engine.regime_stocks import compute_stock_regime  # noqa: E402
 from app.engine.scoring import decide_status, pick_odds, score_signal  # noqa: E402
 from app.engine.setups import SETUPS  # noqa: E402
 from app.engine.tracker import update_outcomes  # noqa: E402
+from app.logs import install_logging, run_context  # noqa: E402
 from app.models import Signal  # noqa: E402
 from app.store import BarStore  # noqa: E402
 
@@ -52,6 +55,8 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
     conn = db.connect(data_dir / "trading.db")
     rng = np.random.default_rng(rng_seed)
     settings = db.get_settings(conn)
+    handler = install_logging(data_dir / "trading.db")
+    log = logging.getLogger("app.pipeline")
     total = 0
     for market, freq in (("stocks", "B"), ("crypto", "D")):
         session = today if market == "stocks" else today - timedelta(days=1)
@@ -75,6 +80,10 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
                                            as_of=session)
         db.save_regime(conn, regime)
         run_id = db.start_run(conn, market, session)
+        ctx = run_context(market, run_id)
+        ctx.__enter__()
+        log.info("run started: %s session %s (DEMO)", market, session)
+        log.warning("bars failed for DEMOFAIL: HTTPError 429 Too Many Requests (demo)")
         histories = [(s, bars[s]) for s in DEMO[market]]
         for name in SETUPS:
             db.save_setup_stats(conn, market, name, setup_stats(histories, name, market, bars[bench_names[0]]))
@@ -100,9 +109,12 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
                                                           reasons))
                     total += 1
         db.finish_run(conn, run_id, "ok", {"session_date": session.isoformat(), "universe": len(DEMO[market]),
-                                           "failed_symbols": [], "demo": True})
+                                           "failed_symbols": ["DEMOFAIL"], "demo": True})
+        log.info("run finished: %s (DEMO)", market)
+        ctx.__exit__(None, None, None)
     update_outcomes(conn, store, {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")})
     conn.close()
+    logging.getLogger().removeHandler(handler)
     return {"signals": total}
 
 

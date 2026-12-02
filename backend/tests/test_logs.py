@@ -1,6 +1,6 @@
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -38,7 +38,7 @@ def test_level_is_minimum_and_search(tmp_path, handler):
 
 def test_traceback_stored_for_exceptions(tmp_path, handler):
     try:
-        1 / 0
+        raise ZeroDivisionError("division by zero")
     except ZeroDivisionError:
         logging.getLogger("t").exception("failed")
     row = db.query_logs(db.connect(tmp_path / "t.db"), level="ERROR")[0]
@@ -71,7 +71,7 @@ def test_handler_never_raises_on_db_error(tmp_path, monkeypatch):
 def test_prune_removes_old_rows(tmp_path, handler):
     logging.getLogger("t").info("new")
     conn = db.connect(tmp_path / "t.db")
-    old = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat()
+    old = (datetime.now(UTC) - timedelta(days=40)).isoformat()
     conn.execute("INSERT INTO logs(ts, level, logger, message) VALUES (?, 'INFO', 't', 'old')", (old,))
     conn.commit()
     assert db.prune_logs(conn, 30) == 1

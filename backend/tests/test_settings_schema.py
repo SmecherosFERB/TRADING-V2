@@ -1,4 +1,3 @@
-from datetime import date
 
 from app import db
 from app.settings_schema import SCHEMA, current, validate

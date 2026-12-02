@@ -1,12 +1,11 @@
 """Defaults loading. All thresholds live in defaults.yaml."""
 from __future__ import annotations
 
+import copy
+import threading
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
-
-import copy
-import threading
 
 import yaml
 

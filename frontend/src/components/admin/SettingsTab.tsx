@@ -79,7 +79,7 @@ export function SettingsTab() {
                       min={f.min ?? undefined} max={f.max ?? undefined} value={String(draft[f.key] ?? '')}
                       onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
                   )}
-                  <span className="w-12 text-xs text-zinc-500">{f.type !== 'bool' ? f.unit : ''}</span>
+                  <span className="w-16 whitespace-nowrap text-xs text-zinc-500">{f.type !== 'bool' ? f.unit : ''}</span>
                   <button type="button" title="Reset to default" aria-label={`Reset ${f.label}`} disabled={!f.overridden}
                     onClick={() => reset.mutate(f.key)} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:invisible">
                     <RotateCcw className="size-4" />
@@ -90,7 +90,7 @@ export function SettingsTab() {
           </div>
         </Card>
       ))}
-      <div className="sticky bottom-4 flex justify-end gap-2">
+      <div className="sticky bottom-4 z-10 ml-auto flex w-fit items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-xl backdrop-blur">
         <Button type="button" variant="ghost" onClick={() => window.confirm('Reset all advanced settings to defaults?') && resetAll.mutate()}>Reset all</Button>
         <Button type="submit" disabled={save.isPending}>Save</Button>
       </div>
