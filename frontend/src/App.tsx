@@ -7,6 +7,7 @@ import Today from './pages/Today'
 const SignalDetail = lazy(() => import('./pages/SignalDetail'))
 const Stats = lazy(() => import('./pages/Stats'))
 const Settings = lazy(() => import('./pages/Settings'))
+const Admin = lazy(() => import('./pages/Admin'))
 
 const wrap = (el: React.ReactNode) => <Suspense fallback={<Skeleton className="h-96" />}>{el}</Suspense>
 
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/signal/:id" element={wrap(<SignalDetail />)} />
           <Route path="/stats" element={wrap(<Stats />)} />
           <Route path="/settings" element={wrap(<Settings />)} />
+          <Route path="/admin" element={wrap(<Admin />)} />
         </Route>
       </Routes>
     </BrowserRouter>

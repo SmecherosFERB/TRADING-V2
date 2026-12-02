@@ -96,3 +96,38 @@ export interface Settings {
 }
 
 export interface Health { ok: boolean; demo: boolean }
+
+export interface LogRow {
+  id: number
+  ts: string
+  level: 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL'
+  logger: string
+  message: string
+  market: Market | null
+  run_id: number | null
+  traceback: string | null
+}
+
+export interface AdminField {
+  key: string
+  group: string
+  label: string
+  help: string
+  type: 'int' | 'float' | 'bool' | 'time'
+  min: number | null
+  max: number | null
+  unit: string
+  value: number | boolean | string
+  default: number | boolean | string
+  overridden: boolean
+}
+
+export interface SystemInfo {
+  version: string
+  data_dir_bytes: number
+  db_bytes: number
+  cached_symbols: Record<Market, number>
+  setup_stats_updated: Record<Market, string | null>
+  next_runs: Record<'stocks' | 'crypto' | 'catch_up', string | null>
+  running: Record<Market, boolean>
+}

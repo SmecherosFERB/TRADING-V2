@@ -1,0 +1,58 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { getRuns } from '../../lib/api'
+import { fmtDateTime } from '../../lib/format'
+import { MARKET_LABEL } from '../../lib/labels'
+import type { Run } from '../../lib/types'
+import { Badge, Card, CardHeader, EmptyState } from '../ui'
+
+function RunRow({ r, onLogs }: { r: Run; onLogs: (id: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const dur = r.finished_at ? Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000) : null
+  const failed = (r.summary?.failed_symbols as string[] | undefined) ?? []
+  const error = r.summary?.error as string | undefined
+  return (
+    <>
+      <tr className="cursor-pointer border-b border-zinc-800/60 hover:bg-zinc-800/40" onClick={() => setOpen((o) => !o)}>
+        <td className="px-4 py-2 text-zinc-400">#{r.id}</td>
+        <td className="px-2 text-zinc-200">{MARKET_LABEL[r.market]}</td>
+        <td className="px-2 text-zinc-400">{r.session_date}</td>
+        <td className="px-2 text-zinc-400">{fmtDateTime(r.started_at)}</td>
+        <td className="num px-2 text-zinc-400">{dur == null ? '—' : dur < 120 ? `${dur}s` : `${Math.round(dur / 60)} min`}</td>
+        <td className="px-2"><Badge tone={r.status === 'ok' ? 'green' : r.status === 'failed' ? 'red' : 'amber'}>{r.status === 'ok' ? 'Succeeded' : r.status === 'failed' ? 'Failed' : 'Running'}</Badge></td>
+        <td className="num px-2 text-zinc-400">{failed.length}</td>
+        <td className="px-4 text-right"><button onClick={(e) => { e.stopPropagation(); onLogs(r.id) }} className="text-xs text-emerald-400 hover:underline">View logs</button></td>
+      </tr>
+      {open && (
+        <tr className="border-b border-zinc-800/60 bg-zinc-950/60">
+          <td colSpan={8} className="space-y-2 px-4 py-3 text-xs">
+            {error && <div className="text-rose-300">Error: {error}</div>}
+            {failed.length > 0 && <div className="text-zinc-400"><span className="text-zinc-300">Failed symbols:</span> {failed.join(', ')}</div>}
+            <pre className="overflow-x-auto rounded-md bg-zinc-900 p-3 font-mono text-[11px] text-zinc-300">{JSON.stringify(r.summary, null, 2)}</pre>
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
+
+export function RunsTab({ onLogs }: { onLogs: (id: number) => void }) {
+  const runs = useQuery({ queryKey: ['runs'], queryFn: getRuns })
+  return (
+    <Card>
+      <CardHeader title="Runs" sub="Click a run for its full summary." />
+      {!runs.data?.runs.length ? <EmptyState title="No runs yet" /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
+              <th className="px-4 py-2 font-medium">Run</th><th className="px-2 font-medium">Market</th>
+              <th className="px-2 font-medium">Session</th><th className="px-2 font-medium">Started</th>
+              <th className="px-2 font-medium">Duration</th><th className="px-2 font-medium">Status</th>
+              <th className="px-2 font-medium">Failed</th><th className="px-4" /></tr></thead>
+            <tbody>{runs.data.runs.map((r) => <RunRow key={r.id} r={r} onLogs={onLogs} />)}</tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  )
+}

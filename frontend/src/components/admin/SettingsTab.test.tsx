@@ -1,0 +1,41 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { vi } from 'vitest'
+import * as api from '../../lib/api'
+import type { AdminField } from '../../lib/types'
+import { SettingsTab } from './SettingsTab'
+
+const fields: AdminField[] = [
+  { key: 'odds.max_bars', group: 'Tracking', label: 'Maximum holding period', help: 'Exit after N bars.', type: 'int', min: 3, max: 120, unit: 'bars', value: 20, default: 20, overridden: false },
+  { key: 'setups.enabled.vcp', group: 'Setups', label: 'VCP enabled', help: 'VCP.', type: 'bool', min: null, max: null, unit: '', value: true, default: true, overridden: false },
+]
+
+function setup() {
+  vi.spyOn(api, 'getAdminSettings').mockResolvedValue(fields)
+  render(<QueryClientProvider client={new QueryClient()}><SettingsTab /></QueryClientProvider>)
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+test('saves only changed keys', async () => {
+  const put = vi.spyOn(api, 'putAdminSettings').mockResolvedValue(fields)
+  setup()
+  const input = await screen.findByLabelText('Maximum holding period')
+  await userEvent.clear(input)
+  await userEvent.type(input, '30')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledWith({ 'odds.max_bars': 30 }))
+})
+
+test('shows field errors from the server', async () => {
+  vi.spyOn(api, 'putAdminSettings').mockRejectedValue(
+    new api.ApiError(422, 'invalid', { errors: { 'odds.max_bars': 'Must be between 3 and 120' } }),
+  )
+  setup()
+  const input = await screen.findByLabelText('Maximum holding period')
+  await userEvent.clear(input)
+  await userEvent.type(input, '500')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Must be between 3 and 120')).toBeInTheDocument()
+})

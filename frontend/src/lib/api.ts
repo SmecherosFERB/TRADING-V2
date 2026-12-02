@@ -1,10 +1,12 @@
-import type { Bar, Health, Regime, RunsInfo, Settings, Signal, Stats } from './types'
+import type { AdminField, Bar, Health, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  detail: unknown
+  constructor(status: number, message: string, detail?: unknown) {
     super(message)
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -15,11 +17,13 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!r.ok) {
     let msg = r.statusText
+    let detail: unknown
     try {
       const body = await r.json()
+      detail = body.detail
       msg = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
     } catch { /* keep statusText */ }
-    throw new ApiError(r.status, msg)
+    throw new ApiError(r.status, msg, detail)
   }
   return r.json() as Promise<T>
 }
@@ -41,3 +45,15 @@ export const startRun = (market: string) => req<{ started: boolean }>(`/runs/${m
 export const getSettings = () => req<Settings>('/settings')
 export const putSettings = (patch: Partial<Settings>) =>
   req<Settings>('/settings', { method: 'PUT', body: JSON.stringify(patch) })
+
+export interface LogParams { level?: string; market?: string; run_id?: string; q?: string; before_id?: string; limit?: string }
+export const getLogs = (p: LogParams = {}) => req<LogRow[]>(`/admin/logs${qs({ ...p })}`)
+export const logsExportUrl = (p: LogParams = {}) => `/api/admin/logs/export${qs({ ...p })}`
+export const getAdminSettings = () => req<AdminField[]>('/admin/settings')
+export const putAdminSettings = (patch: Record<string, unknown>) =>
+  req<AdminField[]>('/admin/settings', { method: 'PUT', body: JSON.stringify(patch) })
+export const resetAdminSetting = (key: string) => req<AdminField[]>(`/admin/settings/${encodeURIComponent(key)}`, { method: 'DELETE' })
+export const resetAllAdminSettings = () => req<AdminField[]>('/admin/settings', { method: 'DELETE' })
+export const getSystem = () => req<SystemInfo>('/admin/system')
+export const recomputeSetupStats = (market: string) =>
+  req<{ started: boolean }>(`/admin/setup-stats/recompute?market=${market}`, { method: 'POST' })
