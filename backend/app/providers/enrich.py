@@ -81,12 +81,11 @@ def big_moves(bars: pd.DataFrame | None, signal_date, news: list[dict] | None = 
     b = b[b.index <= pd.Timestamp(signal_date)]
     ret = b["close"].pct_change()
     vol_ratio = b["volume"] / b["volume"].rolling(20, min_periods=5).mean().shift(1)
-    recent = ret.iloc[-window:]
-    threshold = max(0.05, 2.5 * float(recent.abs().median() or 0))
+    recent = ret.iloc[-window:].dropna()
+    big = recent[recent.abs() >= 0.05]
+    top = big.reindex(big.abs().sort_values(ascending=False).index[:5]).sort_index()  # 5 largest, by date
     out = []
-    for ts, r in recent.items():
-        if pd.isna(r) or abs(r) < threshold:
-            continue
+    for ts, r in top.items():
         d = ts.date()
         heads = [n["title"] for n in news or []
                  if abs((date.fromisoformat(n["published"][:10]) - d).days) <= 1]

@@ -86,7 +86,11 @@ All times can be changed in **Admin → Settings**.
 - The simulation includes costs (0.1% stocks, 0.2% crypto), exits at the stop, the 2R target or after 20 days; if stop and target are both hit on the same day it counts as a stop.
 - Universe history is slightly optimistic (today's list has no delisted names). **The Stats page is the source of truth.**
 
-**Get a second opinion from Claude:** on any signal page, **Download .md** saves a self-contained Markdown file (request, signal, plan, odds, outcome, regime, news & sentiment, key levels, last 120 daily bars and how the app works). Attach it to a Claude chat and send.
+**Position size.** Each signal stores the capital, risk and regime it was sized with. When the regime allows only reduced (or no) entries, risk per trade is halved (Admin → Settings → *Risk in a reduced regime*). If you change your capital or risk later, the signal page shows the plan re-sized with your current settings next to the original.
+
+**Uncertainty & warnings.** Win rates come with a 95% range (9 cases at 78% really means ~45–94%). The signal page warns when history and Monte Carlo disagree, when the 2R target is above the 52-week high, and when the stop is wider than 10% of entry (setting). Universe history uses the same market state as the signal day when it has enough cases, otherwise all market states — the page says which.
+
+**Get a second opinion from Claude:** on any signal page, **Download .md** saves a self-contained Markdown file (request, signal, plan, odds, outcome, regime, news & sentiment, key levels, last 120 daily bars and how the app works). For stocks it also includes sector/industry, float, short interest, a pre-market snapshot, the sector ETF's trend as of the signal date and the biggest recent moves. Attach it to a Claude chat and send.
 
 ## News, sentiment & vetoes
 

@@ -298,7 +298,7 @@ def _company(s: dict, enr: dict | None) -> list[str]:
 def _big_moves_lines(moves: list[dict]) -> list[str]:
     if not moves:
         return ["", "Big moves in the last 60 bars: none."]
-    out = ["", "Big moves in the last 60 bars (|move| ≥ max(5%, 2.5× the median daily move)):"]
+    out = ["", "Biggest moves in the last 60 bars (up to 5 days with |move| ≥ 5%):"]
     for m in moves:
         vr = f", volume {m['volume_ratio']:.1f}× its 20-day average" if m.get("volume_ratio") else ""
         why = "; ".join(m["headlines"]) if m.get("headlines") else "cause not in the free news feed"

@@ -77,3 +77,20 @@ def test_build_enrichment_etf_as_of_signal_date():
     assert out["etf"]["symbol"] == "XBI" and out["etf"]["as_of"] == "2026-12-01"
     assert out["etf"]["ret_3m"] == pytest.approx(0.0) and out["etf"]["rs_3m"] > 0
     assert out["short"]["pct_float"] == pytest.approx(0.2)
+
+
+def test_big_moves_volatile_stock_keeps_the_largest_five():
+    import numpy as np
+
+    rng = np.random.default_rng(3)
+    closes = [10.0]
+    for _ in range(299):
+        closes.append(closes[-1] * (1 + rng.choice([-0.06, 0.06])))  # median |move| 6%
+    b = make_bars(closes)
+    b.index = pd.bdate_range(end="2026-12-01", periods=300, name="date")
+    b.iloc[-8, b.columns.get_loc("close")] = b["close"].iloc[-9] * 0.885   # -11.5%
+    b.iloc[-5, b.columns.get_loc("close")] = b["close"].iloc[-6] * 1.129   # +12.9%
+    moves = enrich.big_moves(b, "2026-12-01")
+    assert len(moves) <= 5
+    assert str(b.index[-8].date()) in [m["date"] for m in moves]
+    assert [m["date"] for m in moves] == sorted(m["date"] for m in moves)
