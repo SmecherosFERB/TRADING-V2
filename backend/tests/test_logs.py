@@ -10,7 +10,7 @@ from app.logs import DbLogHandler, install_logging, run_context
 
 @pytest.fixture
 def handler(tmp_path):
-    install_logging(tmp_path / "t.db")
+    h = install_logging(tmp_path / "t.db")
     yield h
     logging.getLogger().removeHandler(h)
 
