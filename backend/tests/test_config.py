@@ -18,3 +18,27 @@ def test_crypto_override_dict_is_deep_merged():
     vcp = get_param("setups.vcp", "crypto")
     assert vcp["max_last_contraction"] == 0.15
     assert vcp["base_bars"] == 40
+
+
+def test_override_changes_get_param():
+    from app.config import set_overrides
+
+    set_overrides({"odds.max_bars": 30})
+    assert get_param("odds.max_bars") == 30
+    set_overrides({})
+    assert get_param("odds.max_bars") == 20
+
+
+def test_unknown_override_key_ignored():
+    from app.config import set_overrides
+
+    set_overrides({"nope.x": 1, "odds.gone.y": 2})
+    assert get_param("odds.max_bars") == 20
+
+
+def test_crypto_override_key():
+    from app.config import set_overrides
+
+    set_overrides({"crypto_overrides.setups.vcp.max_last_contraction": 0.2})
+    assert get_param("setups.vcp.max_last_contraction", "crypto") == 0.2
+    assert get_param("setups.vcp.max_last_contraction", "stocks") == 0.08

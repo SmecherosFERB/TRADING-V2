@@ -5,10 +5,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+import copy
+import threading
+
 import yaml
 
 DEFAULTS_PATH = Path(__file__).with_name("defaults.yaml")
 _MISSING = object()
+_overrides: dict[str, Any] = {}
+_effective: dict | None = None
+_lock = threading.Lock()
 
 
 @lru_cache(maxsize=1)
@@ -35,8 +41,39 @@ def _merge(base: Any, over: Any) -> Any:
     return over
 
 
+def apply_overrides(base: dict, flat: dict[str, Any]) -> dict:
+    """Deep copy of base with dotted-key overrides set; keys not present in base are ignored."""
+    out = copy.deepcopy(base)
+    for key, value in flat.items():
+        parts = key.split(".")
+        cur = out
+        for part in parts[:-1]:
+            if not isinstance(cur, dict) or part not in cur:
+                cur = None
+                break
+            cur = cur[part]
+        if isinstance(cur, dict) and parts[-1] in cur and not isinstance(cur[parts[-1]], dict):
+            cur[parts[-1]] = value
+    return out
+
+
+def set_overrides(flat: dict[str, Any]) -> None:
+    global _overrides, _effective
+    with _lock:
+        _overrides = dict(flat)
+        _effective = None
+
+
+def effective_defaults() -> dict:
+    global _effective
+    with _lock:
+        if _effective is None:
+            _effective = apply_overrides(load_defaults(), _overrides)
+        return _effective
+
+
 def get_param(path: str, market: str | None = None) -> Any:
-    d = load_defaults()
+    d = effective_defaults()
     v = _lookup(d, path)
     if market == "crypto":
         o = _lookup(d.get("crypto_overrides", {}), path)

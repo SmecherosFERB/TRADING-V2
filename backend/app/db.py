@@ -282,11 +282,44 @@ def default_settings() -> dict:
             "watchlist_crypto": []}
 
 
+OVERRIDES_KEY = "overrides"
+
+
 def get_settings(conn) -> dict:
     s = default_settings()
-    for r in conn.execute("SELECT key, json FROM settings"):
+    for r in conn.execute("SELECT key, json FROM settings WHERE key != ?", (OVERRIDES_KEY,)):
         s[r["key"]] = json.loads(r["json"])
     return s
+
+
+def get_overrides(conn) -> dict:
+    r = conn.execute("SELECT json FROM settings WHERE key=?", (OVERRIDES_KEY,)).fetchone()
+    return json.loads(r["json"]) if r else {}
+
+
+def _save_overrides(conn, ov: dict) -> dict:
+    conn.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (OVERRIDES_KEY, json.dumps(ov)))
+    conn.commit()
+    return ov
+
+
+def put_overrides(conn, flat: dict) -> dict:
+    return _save_overrides(conn, {**get_overrides(conn), **flat})
+
+
+def delete_overrides(conn, keys: list[str] | None) -> dict:
+    if keys is None:
+        return _save_overrides(conn, {})
+    ov = get_overrides(conn)
+    for k in keys:
+        for kk in (k, f"{k}.hour", f"{k}.minute"):
+            ov.pop(kk, None)
+    return _save_overrides(conn, ov)
+
+
+def mark_setup_stats_stale(conn) -> None:
+    conn.execute("DELETE FROM setup_stats")
+    conn.commit()
 
 
 def put_settings(conn, patch: dict) -> dict:

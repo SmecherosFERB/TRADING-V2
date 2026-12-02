@@ -141,3 +141,12 @@ def test_pipeline_run_logs_are_tagged(tmp_path):
         assert any(m.startswith("signal BRK high52") for m in msgs)
     finally:
         logging.getLogger().removeHandler(h)
+
+
+def test_disabled_setup_is_skipped(tmp_path):
+    from app.config import set_overrides
+
+    set_overrides({"setups.enabled.high52": False})
+    c = ctx(tmp_path)
+    run_market("stocks", c)
+    assert not any(s["setup"] == "high52" for s in db.list_signals(c.conn))

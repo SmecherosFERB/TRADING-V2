@@ -1,0 +1,118 @@
+"""Editable advanced settings: schema, current values and validation of overrides."""
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
+from app.config import _lookup, apply_overrides, load_defaults
+
+
+@dataclass(frozen=True)
+class Field:
+    key: str
+    group: str
+    label: str
+    help: str
+    type: Literal["int", "float", "bool", "time"]
+    min: float | None = None
+    max: float | None = None
+    unit: str = ""
+
+
+F = Field
+SCHEMA: list[Field] = [
+    F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
+    F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("universe.min_price", "Universe", "Minimum stock price", "Stocks below this price are not scanned.", "float", 1, 1000, "$"),
+    F("universe.min_dollar_volume", "Universe", "Minimum daily dollar volume", "Average 30-day volume × price.", "float", 1e6, 1e9, "$"),
+    F("universe.crypto_top_n", "Universe", "Number of coins", "Top coins by market cap (stablecoins excluded).", "int", 10, 250),
+    F("universe.symbol_limit", "Universe", "Symbol limit", "Scan only the first N symbols (0 = no limit). Useful for testing.", "int", 0, 5000),
+    F("setups.enabled.vcp", "Setups", "VCP enabled", "Volatility contraction pattern.", "bool"),
+    F("setups.enabled.momentum_burst", "Setups", "Momentum burst enabled", "Big up day on volume out of a tight base.", "bool"),
+    F("setups.enabled.pullback", "Setups", "Pullback enabled", "Pullback to a rising EMA in an uptrend.", "bool"),
+    F("setups.enabled.high52", "Setups", "52-week high breakout enabled", "Close above the 52-week high on volume.", "bool"),
+    F("setups.high52.volume_mult", "Setups", "Breakout volume multiple", "Breakout-day volume vs 50-day average.", "float", 1, 5, "×"),
+    F("setups.momentum_burst.min_return", "Setups", "Momentum burst min move (stocks)", "Minimum one-day gain.", "float", 0.01, 0.2),
+    F("crypto_overrides.setups.momentum_burst.min_return", "Setups", "Momentum burst min move (crypto)", "Minimum one-day gain (also scales with volatility).", "float", 0.01, 0.3),
+    F("setups.vcp.max_last_contraction", "Setups", "VCP last contraction (stocks)", "Maximum depth of the last contraction.", "float", 0.02, 0.3),
+    F("crypto_overrides.setups.vcp.max_last_contraction", "Setups", "VCP last contraction (crypto)", "Maximum depth of the last contraction.", "float", 0.02, 0.4),
+    F("setups.pullback.min_pullback", "Setups", "Pullback minimum depth", "Distance from the prior 20-day high.", "float", 0.01, 0.3),
+    F("plan.min_atr_mult", "Plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
+    F("plan.max_atr_mult", "Plan", "Maximum stop distance", "Stop at most this many ATRs below entry.", "float", 1, 10, "ATR"),
+    F("plan.max_position_pct", "Plan", "Maximum position size", "Cap per position as % of capital.", "float", 1, 100, "%"),
+    F("odds.max_bars", "Tracking", "Maximum holding period", "Trades exit at the close after this many bars.", "int", 3, 120, "bars"),
+    F("odds.target_r", "Tracking", "Target", "Profit target as a multiple of risk.", "float", 1, 10, "R"),
+    F("odds.min_cases", "Tracking", "Min cases (symbol)", "History on one symbol counts only above this sample.", "int", 3, 100),
+    F("odds.min_setup_cases", "Tracking", "Min cases (universe)", "Universe history counts only above this sample.", "int", 10, 500),
+    F("scoring.confirm_min_score", "Scoring", "Confirmed threshold", "Minimum score for Confirmed.", "int", 0, 100),
+    F("scoring.watch_min_score", "Scoring", "Watch threshold", "Minimum score for Watch.", "int", 0, 100),
+    F("costs.stocks", "Costs", "Round-trip cost (stocks)", "Commissions + slippage, as a fraction (0.001 = 0.1%).", "float", 0, 0.02),
+    F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
+]
+BY_KEY = {f.key: f for f in SCHEMA}
+STATS_PREFIXES = ("setups.", "crypto_overrides.setups.", "plan.", "odds.", "costs.")
+TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
+
+
+def _read(d: dict, f: Field) -> Any:
+    v = _lookup(d, f.key)
+    if f.type == "time":
+        return f"{int(v['hour']):02d}:{int(v['minute']):02d}"
+    return v
+
+
+def current(overrides: dict[str, Any]) -> list[dict]:
+    base = load_defaults()
+    eff = apply_overrides(base, overrides)
+    out = []
+    for f in SCHEMA:
+        value, default = _read(eff, f), _read(base, f)
+        out.append({**asdict(f), "value": value, "default": default, "overridden": value != default})
+    return out
+
+
+def _coerce(f: Field, raw: Any) -> tuple[dict[str, Any], str | None]:
+    if f.type == "time":
+        m = TIME_RE.match(str(raw).strip())
+        if not m or int(m[1]) > 23 or int(m[2]) > 59:
+            return {}, "Use HH:MM (24h)"
+        return {f"{f.key}.hour": int(m[1]), f"{f.key}.minute": int(m[2])}, None
+    if f.type == "bool":
+        if not isinstance(raw, bool):
+            return {}, "Must be true or false"
+        return {f.key: raw}, None
+    try:
+        num = float(raw)
+    except (TypeError, ValueError):
+        return {}, "Must be a number"
+    if f.type == "int":
+        if num != int(num):
+            return {}, "Must be a whole number"
+        num = int(num)
+    if (f.min is not None and num < f.min) or (f.max is not None and num > f.max):
+        return {}, f"Must be between {f.min:g} and {f.max:g}"
+    return {f.key: num}, None
+
+
+def validate(patch: dict[str, Any], overrides: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    cleaned: dict[str, Any] = {}
+    errors: dict[str, str] = {}
+    for key, raw in patch.items():
+        f = BY_KEY.get(key)
+        if f is None:
+            errors[key] = "Unknown setting"
+            continue
+        vals, err = _coerce(f, raw)
+        if err:
+            errors[key] = err
+        else:
+            cleaned.update(vals)
+    if not errors:
+        eff = apply_overrides(load_defaults(), {**overrides, **cleaned})
+        rules = (("scoring.watch_min_score", "scoring.confirm_min_score", "Watch threshold must be below the Confirmed threshold"),
+                 ("plan.min_atr_mult", "plan.max_atr_mult", "Minimum stop distance must be below the maximum"))
+        for low, high, msg in rules:
+            if _lookup(eff, low) >= _lookup(eff, high):
+                errors[low if low in patch or high not in patch else high] = msg
+    return cleaned, errors

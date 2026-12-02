@@ -15,6 +15,7 @@ universe:
   min_price: 10
   min_dollar_volume: 20000000
   crypto_top_n: 100
+  symbol_limit: 0          # 0 = no limit; env TV2_UNIVERSE_LIMIT wins
   benchmarks:
     stocks: [SPY, QQQ]
     crypto: [BTC]
@@ -26,6 +27,7 @@ regime:
     weights: {btc_trend: 25, alt_breadth: 20, dominance: 15, funding: 15, drawdown_vol: 15, momentum: 10}
 
 setups:
+  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true}
   lookback_52w: 252
   high52:
     volume_mult: 1.5

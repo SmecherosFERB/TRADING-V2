@@ -47,6 +47,11 @@ class Context:
     max_workers: int = 8
 
 
+def enabled_setups() -> list[str]:
+    flags = get_param("setups.enabled")
+    return [n for n in SETUPS if flags.get(n, True)]
+
+
 def _safe(fn, *a):
     try:
         return fn(*a)
@@ -63,8 +68,8 @@ def _universe(market: Market, ctx: Context, watchlist: list[str]) -> tuple[list[
         if not cached:
             raise
         syms, source = cached, "cache"
-    limit = os.environ.get("TV2_UNIVERSE_LIMIT")
-    if limit:
+    limit = os.environ.get("TV2_UNIVERSE_LIMIT") or get_param("universe.symbol_limit") or None
+    if limit and int(limit) > 0:
         keep = {w.upper() for w in watchlist}
         syms = sorted(set(syms[: int(limit)]) | (keep & set(syms)))
     return syms, source
@@ -140,7 +145,7 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
     if updated is not None and datetime.now(UTC) - updated < max_age:
         return False
     histories = [(s, bars[s]) for s in universe if s in bars]
-    for name in SETUPS:
+    for name in enabled_setups():
         db.save_setup_stats(ctx.conn, market, name, setup_stats(histories, name, market, benchmark))
     return True
 
@@ -186,7 +191,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             df = bars.get(sym)
             if df is None or df.empty or df.index[-1].date() != session:
                 continue
-            for name, setup in SETUPS.items():
+            for name in enabled_setups():
+                setup = SETUPS[name]
                 sig = setup.signals(df, market)
                 if not sig.iloc[-1]:
                     continue
