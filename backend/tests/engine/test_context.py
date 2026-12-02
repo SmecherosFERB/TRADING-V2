@@ -127,3 +127,10 @@ def test_event_veto_can_be_disabled():
     set_overrides({"news.veto_enabled.event": False})
     _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], events=[ev(D)])
     assert vetoes == []
+
+
+
+def test_anti_dilution_is_not_a_dilution_tag():
+    assert "dilution" not in tag_headline("Rail Vision eliminates toxic warrants with anti-dilution provisions", "stocks")
+    assert "dilution" not in tag_headline("Warrants with antidilution protection removed", "stocks")
+    assert "dilution" in tag_headline("Company warns of dilution from new warrants", "stocks")

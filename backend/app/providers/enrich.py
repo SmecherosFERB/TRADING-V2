@@ -198,31 +198,18 @@ def big_moves(bars: pd.DataFrame | None, signal_date, news: list[dict] | None = 
     return out
 
 
-def _dated_headlines(moves: list[dict], sym: str, market: str, fetch_dated: Callable, deadline: float) -> None:
-    pool = ThreadPoolExecutor(max_workers=5)
-    try:
-        futs = {}
-        for m in moves:
-            d = date.fromisoformat(m["date"])
-            futs[pool.submit(fetch_dated, sym, market, d - timedelta(days=1), d + timedelta(days=2))] = m
-        wait(list(futs), timeout=max(0.0, min(deadline - time.monotonic(), 6.0)))
-        for f, m in futs.items():
-            if f.done() and f.exception() is None:
-                m["search_headlines"] = [n["title"] for n in f.result()][:5]
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+def _submit_dated(pool, moves: list[dict], sym: str, market: str, fetch_dated: Callable) -> dict:
+    futs = {}
+    for m in moves:
+        d = date.fromisoformat(m["date"])
+        futs[pool.submit(fetch_dated, sym, market, d - timedelta(days=1), d + timedelta(days=2))] = m
+    return futs
 
 
-def _session(out: dict, fetch_session: Callable, sym: str, signal: dict, deadline: float) -> None:
-    pool = ThreadPoolExecutor(max_workers=1)
-    try:
-        f = pool.submit(fetch_session, sym, date.fromisoformat(signal["signal_date"]), signal["market"])
-        wait([f], timeout=max(0.0, deadline - time.monotonic()))
-        out["session"] = f.result() if f.done() and f.exception() is None else None
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
-    if out["session"] is None:
-        out["unavailable"].append("session")
+def _collect_dated(futs: dict) -> None:
+    for f, m in futs.items():
+        if f.done() and f.exception() is None:
+            m["search_headlines"] = [n["title"] for n in f.result()][:5]
 
 
 def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Callable = fetch_profile,
@@ -237,18 +224,28 @@ def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Cal
            "big_moves": big_moves(bars, signal["signal_date"], news), "unavailable": []}
     sym = signal["symbol"]
     deadline = time.monotonic() + budget
-    if fetch_dated is not None and out["big_moves"]:
-        _dated_headlines(out["big_moves"], sym, signal["market"], fetch_dated, deadline)
     if fetch_levels is not None:
         try:
             out["market_levels"] = fetch_levels(signal["signal_date"])
         except Exception:  # noqa: BLE001
             out["unavailable"].append("market_levels")
+    # One pool and one deadline for every network fetch, so a slow source cannot starve the others.
+    pool = ThreadPoolExecutor(max_workers=10)
+    dated = (_submit_dated(pool, out["big_moves"], sym, signal["market"], fetch_dated)
+             if fetch_dated is not None and out["big_moves"] else {})
     if signal["market"] != "stocks":
-        if fetch_session is not None:
-            _session(out, fetch_session, sym, signal, deadline)
+        try:
+            f_sess = (pool.submit(fetch_session, sym, date.fromisoformat(signal["signal_date"]), signal["market"])
+                      if fetch_session is not None else None)
+            wait([f for f in [*dated, f_sess] if f is not None], timeout=max(0.0, deadline - time.monotonic()))
+            _collect_dated(dated)
+            if f_sess is not None:
+                out["session"] = f_sess.result() if f_sess.done() and f_sess.exception() is None else None
+                if out["session"] is None:
+                    out["unavailable"].append("session")
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
         return out
-    pool = ThreadPoolExecutor(max_workers=5)
     try:
         f_prof = pool.submit(fetch_profile, sym)
         f_short = pool.submit(fetch_short, sym)
@@ -267,7 +264,9 @@ def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Cal
             return etf_sym, fetch_bars(etf_sym)
 
         f_etf = pool.submit(etf_job)
-        wait([f for f in (f_prof, f_short, f_etf, f_ins, f_sess) if f is not None], timeout=max(0.0, deadline - time.monotonic()))
+        wait([f for f in (f_prof, f_short, f_etf, f_ins, f_sess, *dated) if f is not None],
+             timeout=max(0.0, deadline - time.monotonic()))
+        _collect_dated(dated)
 
         def get(f):
             return f.result() if f.done() and f.exception() is None else None

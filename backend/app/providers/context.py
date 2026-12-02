@@ -1,6 +1,7 @@
 """Signal context sources: next earnings dates, recent headlines, StockTwits sentiment."""
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -131,13 +132,27 @@ def fetch_news_between(symbol: str, market: Market, start: date, end: date, limi
     return sorted(items, key=lambda i: i["published"])[:limit]
 
 
+def mentions_ticker(title: str, symbol: str) -> bool:
+    """The ticker as an upper-case word ("ON", "(NASDAQ:ON)", "$ON"); lower-case words like "on" and parts of
+    names like "E.ON" do not count. In an all-caps headline only "EXCHANGE:SYM" or "$SYM" counts."""
+    sym = re.escape(symbol)
+    tagged = rf"(?:\$|\b(?:NASDAQ|NYSE|AMEX|NYSE ?AMERICAN|OTC)\s*:\s*){sym}(?![A-Za-z0-9])"
+    if re.search(tagged, title):
+        return True
+    if not re.search(r"[a-z]", title):  # all caps: a bare word is not evidence
+        return False
+    return re.search(rf"(?<![A-Za-z0-9.]){sym}(?![A-Za-z0-9])", title) is not None
+
+
 def fetch_dilution_news(symbol: str, now: datetime) -> list[dict]:
-    """Share offerings / shelf registrations over the last 30 days (stocks)."""
+    """Share offerings / shelf registrations over the last 30 days (stocks). Google's results include other
+    companies' offerings, so only headlines that name the ticker are kept (they can veto the signal)."""
     try:
-        items = _google(f'{symbol} (offering OR "shelf registration" OR dilution) when:30d')
+        items = _google(f'"{symbol}" (offering OR "shelf registration" OR dilution) when:30d')
     except Exception as e:
         record_failure("google_news_dilution", f"{symbol}: {e}")
         raise
     record_success("google_news_dilution")
     cutoff = now.astimezone(UTC) - timedelta(days=30)
-    return [i for i in items if datetime.fromisoformat(i["published"]) >= cutoff][:MAX_ITEMS]
+    return [i for i in items if datetime.fromisoformat(i["published"]) >= cutoff
+            and mentions_ticker(i["title"], symbol)][:MAX_ITEMS]

@@ -246,3 +246,25 @@ def test_enrichment_adds_levels_and_session():
     out2 = enrich.build_enrichment(dict(sig, market="crypto"), _bars(), fetch_profile=boom, fetch_short=boom,
                                    fetch_levels=boom, fetch_session=boom)
     assert out2["session"] is None and {"session", "market_levels"} <= set(out2["unavailable"])
+
+
+
+def test_dated_search_runs_alongside_other_sources():
+    """A slow news search must not starve the other export sources of the shared time budget."""
+    import threading
+
+    sig = {"symbol": "X", "market": "stocks", "signal_date": "2026-12-01", "context": None}
+    b = _bars(start=10.0)
+    b.iloc[-8, b.columns.get_loc("close")] = 8.7
+
+    def slow_dated(*a):
+        threading.Event().wait(2.5)
+        return []
+
+    def slowish(sym):
+        threading.Event().wait(1.5)
+        return {"shares": 100, "days_to_cover": 1.0, "settlement_date": "2026-11-13"}
+
+    out = enrich.build_enrichment(sig, b, fetch_profile=lambda s: {}, fetch_short=slowish, fetch_bars=None,
+                                  budget=3.0, fetch_dated=slow_dated)
+    assert out["short"] is not None and "short_interest" not in out["unavailable"]

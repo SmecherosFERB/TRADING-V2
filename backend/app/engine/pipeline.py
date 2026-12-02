@@ -164,6 +164,7 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
     per_symbol: dict[str, dict] = {}
     stocktwits_off = False
     news_failures = 0  # consecutive; after 3 the news sources are skipped for the rest of the run
+    dilution_failures = 0  # same, for the separate 30-day dilution search
     for k, sym in enumerate(symbols):
         if k and ctx.context_delay:
             time.sleep(ctx.context_delay)
@@ -181,14 +182,19 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
                 log.warning("news unavailable for %s: %s", sym, e)
                 if news_failures == 3:
                     log.warning("news sources failing repeatedly; skipping them for the rest of the run")
-        if market == "stocks" and ctx.fetch_dilution_news is not None and news_failures < 3:
+        if (market == "stocks" and ctx.fetch_dilution_news is not None and news_failures < 3
+                and dilution_failures < 3):
             try:
                 extra = ctx.fetch_dilution_news(sym, ctx.now)
+                dilution_failures = 0
                 seen = {n["title"] for n in news or []}
                 news = sorted((news or []) + [n for n in extra if n["title"] not in seen],
                               key=lambda n: n["published"], reverse=True)
             except Exception as e:  # noqa: BLE001
+                dilution_failures += 1
                 log.warning("dilution news unavailable for %s: %s", sym, e)
+                if dilution_failures == 3:
+                    log.warning("dilution search failing repeatedly; skipping it for the rest of the run")
         sentiment = None
         if stocktwits_off:
             unavailable.append("stocktwits")

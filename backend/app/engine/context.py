@@ -15,8 +15,11 @@ def _pattern(phrase: str) -> re.Pattern:
     return re.compile(r"(?<![a-z0-9])" + re.escape(phrase.lower()) + r"(?![a-z0-9])")
 
 
+ANTI_DILUTION = re.compile(r"anti-?dilut\w*")  # warrant "anti-dilution provisions" are not an offering
+
+
 def tag_headline(title: str, market: Market) -> list[str]:
-    text = title.lower()
+    text = ANTI_DILUTION.sub(" ", title.lower())
     return [tag for tag, words in get_param("news.tags").items()
             if any(_pattern(w).search(text) for w in words)]
 

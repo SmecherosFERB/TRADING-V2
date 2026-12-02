@@ -297,3 +297,23 @@ def test_pipeline_applies_event_veto(tmp_path):
     s = db.get_signal(c.conn, _brk(c)["id"])
     assert s["vetoed"] is True and s["reasons"][0].startswith("Event: regulatory — FDA decision on Dec 2")
     assert s["context"]["events"][0]["note"] == "FDA decision"
+
+
+
+def test_dilution_search_breaker_after_repeated_failures(tmp_path):
+    calls = []
+
+    def boom(symbol, now):
+        calls.append(symbol)
+        raise RuntimeError("google 429")
+
+    c = ctx(tmp_path)
+    c.fetch_dilution_news = boom
+    syms = [f"S{i}" for i in range(6)]
+    from app.engine.pipeline import _gather_context
+    from app.models import Candidate
+
+    short = [{"cand": Candidate(s, "stocks", "vcp", date(2026, 12, 1), "buy_stop", 10, 9, 1, 0.5, {}, 1e7)}
+             for s in syms]
+    _gather_context("stocks", short, c, date(2026, 12, 1))
+    assert len(calls) == 3

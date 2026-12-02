@@ -123,3 +123,33 @@ def test_dilution_news_query():
     context.fetch_dilution_news("ABSI", datetime(2026, 12, 1, tzinfo=UTC))
     q = responses.calls[0].request.url
     assert "shelf" in q and "offering" in q and "when%3A30d" in q
+
+
+
+def _rss(titles):
+    items = "".join(f"<item><title>{t}</title><link>https://e/{i}</link><pubDate>Wed, 25 Nov 2026 10:00:00 GMT"
+                    f"</pubDate><source>Src</source></item>" for i, t in enumerate(titles))
+    return f'<?xml version="1.0"?><rss version="2.0"><channel>{items}</channel></rss>'
+
+
+@responses.activate
+def test_dilution_news_keeps_only_headlines_about_the_symbol():
+    responses.add(responses.GET, re.compile(r"https://news\.google\.com/.*"), body=_rss([
+        "Salesforce (CRM) Files Share Offering for Employee Plan",
+        "Keurig Dr Pepper raises $2 billion stock offering",
+        "Tracer Dilution Gauging guidance on rivers",
+        "ON Semiconductor (NASDAQ:ON) prices $1.5 billion convertible notes offering",
+        "onsemi stock offering? on second thought",
+    ]))
+    items = context.fetch_dilution_news("ON", datetime(2026, 12, 1, tzinfo=UTC))
+    assert [i["title"] for i in items] == ["ON Semiconductor (NASDAQ:ON) prices $1.5 billion convertible notes offering"]
+    assert "%22ON%22" in responses.calls[0].request.url  # symbol quoted
+
+
+def test_mentions_ticker_edge_cases():
+    m = context.mentions_ticker
+    assert m("ON Semiconductor prices offering", "ON") and m("Shares of (NASDAQ: ON) fall", "ON")
+    assert not m("E.ON and BMW expand V2G offering", "ON")
+    assert not m("SEABOURN ANNOUNCES SALE OFFERING BENEFITS ON NEARLY ALL VOYAGES", "ALL")
+    assert m("XYZ CORP (NYSE:ALL) ANNOUNCES PUBLIC OFFERING OF COMMON STOCK", "ALL")
+    assert m("$ALL PRICES SECONDARY OFFERING", "ALL")
