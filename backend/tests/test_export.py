@@ -242,3 +242,13 @@ def test_export_unknown_bucket_text(tmp_path):
                        "not_triggered": 0, "cases": [], "mc_target_first": None}
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
     assert "market state not recorded" in md
+
+
+def test_export_big_moves_search_headlines(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    enr = {"profile": None, "short": None, "etf": None, "unavailable": [],
+           "big_moves": [{"date": "2026-11-16", "change": -0.115, "volume_ratio": 1.9, "headlines": [],
+                          "search_headlines": ["Absci Gets Downgraded"]}]}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
+    assert "Absci Gets Downgraded" in md and "search results" in md

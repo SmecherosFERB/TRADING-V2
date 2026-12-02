@@ -104,3 +104,22 @@ def test_sentiment_rate_not_capped_by_one_hour_floor():
     responses.add(responses.GET, re.compile(r"https://api\.stocktwits\.com/.*"), json={"messages": msgs})
     s = context.fetch_sentiment("MEME", "stocks")
     assert s["msgs_per_hour"] > 200  # 30 messages in ~6 minutes
+
+
+@responses.activate
+def test_news_between_uses_date_window():
+    responses.add(responses.GET, re.compile(r"https://news\.google\.com/.*"),
+                  body=(FIX / "google_rss_dated.xml").read_text())
+    items = context.fetch_news_between("ABSI", "stocks", date(2026, 11, 15), date(2026, 11, 18))
+    q = responses.calls[0].request.url
+    assert "after%3A2026-11-15" in q and "before%3A2026-11-18" in q and "%22ABSI%22" in q
+    assert 0 < len(items) <= 5
+
+
+@responses.activate
+def test_dilution_news_query():
+    responses.add(responses.GET, re.compile(r"https://news\.google\.com/.*"),
+                  body=(FIX / "google_rss_dated.xml").read_text())
+    context.fetch_dilution_news("ABSI", datetime(2026, 12, 1, tzinfo=UTC))
+    q = responses.calls[0].request.url
+    assert "shelf" in q and "offering" in q and "when%3A30d" in q

@@ -92,3 +92,11 @@ def test_crypto_veto_requires_symbol_in_headline():
     c = Candidate("BTC", "crypto", "vcp", D, "buy_stop", 100, 95, 2, 0.8, {}, 5e7)
     assert build_context(c, None, news("Bybit hacked, $1.5B drained"), None, None, 0, [])[1] == []
     assert build_context(c, None, news("BTC bridge exploited, funds drained"), None, None, 0, [])[1]
+
+
+def test_dilution_lookback_30_days_other_tags_7():
+    old = "2026-11-14T10:00:00+00:00"  # 20 days before the Dec 4 signal
+    _, v1, _ = build_context(cand(), None, news("Company files shelf registration for $200M", old), None, None, 0, [])
+    assert v1 and "dilution" in v1[0]
+    _, v2, _ = build_context(cand(), None, news("SEC investigation into accounting", old), None, None, 0, [])
+    assert v2 == []

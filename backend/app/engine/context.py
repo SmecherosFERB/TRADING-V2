@@ -53,6 +53,13 @@ def _about(title: str, c: Candidate) -> bool:
     return bool(_pattern(c.symbol).search(title.lower()))
 
 
+def _age_days(n: dict, day: date) -> int:
+    try:
+        return (day - date.fromisoformat(str(n["published"])[:10])).days
+    except ValueError:
+        return 0
+
+
 def _fmt_day(d: date) -> str:
     return f"{d.strftime('%b')} {d.day}"
 
@@ -74,7 +81,9 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
     for tag in cfg["veto"][c.market]:
         if not enabled.get(tag, True):
             continue
-        hit = next((n for n in tagged if tag in n["tags"] and _about(n["title"], c)), None)  # newest first
+        window = cfg.get("dilution_lookback_days", 30) if tag == "dilution" else cfg["lookback_days"]
+        hit = next((n for n in tagged if tag in n["tags"] and _about(n["title"], c)
+                    and _age_days(n, c.signal_date) <= window), None)  # newest first
         if hit:
             vetoes.append(f'News: {tag} — "{hit["title"]}"')
 

@@ -28,7 +28,12 @@ from app.indicators import sma
 from app.logs import run_context
 from app.models import Market, RegimeResult, Signal
 from app.providers import macro as macro_module
-from app.providers.context import fetch_earnings_dates, fetch_news, fetch_sentiment
+from app.providers.context import (
+    fetch_dilution_news,
+    fetch_earnings_dates,
+    fetch_news,
+    fetch_sentiment,
+)
 from app.providers.crypto import fetch_crypto_daily
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
@@ -51,6 +56,7 @@ class Context:
     fetch_earnings: Callable = fetch_earnings_dates
     fetch_news: Callable = fetch_news
     fetch_sentiment: Callable = fetch_sentiment
+    fetch_dilution_news: Callable | None = fetch_dilution_news
     context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
 
@@ -175,6 +181,14 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
                 log.warning("news unavailable for %s: %s", sym, e)
                 if news_failures == 3:
                     log.warning("news sources failing repeatedly; skipping them for the rest of the run")
+        if market == "stocks" and ctx.fetch_dilution_news is not None and news_failures < 3:
+            try:
+                extra = ctx.fetch_dilution_news(sym, ctx.now)
+                seen = {n["title"] for n in news or []}
+                news = sorted((news or []) + [n for n in extra if n["title"] not in seen],
+                              key=lambda n: n["published"], reverse=True)
+            except Exception as e:  # noqa: BLE001
+                log.warning("dilution news unavailable for %s: %s", sym, e)
         sentiment = None
         if stocktwits_off:
             unavailable.append("stocktwits")

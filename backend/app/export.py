@@ -312,7 +312,12 @@ def _big_moves_lines(moves: list[dict]) -> list[str]:
     out = ["", "Biggest moves in the last 60 bars (up to 5 days with |move| ≥ 5%):"]
     for m in moves:
         vr = f", volume {m['volume_ratio']:.1f}× its 20-day average" if m.get("volume_ratio") else ""
-        why = "; ".join(m["headlines"]) if m.get("headlines") else "cause not in the free news feed"
+        if m.get("headlines"):
+            why = "; ".join(m["headlines"])
+        elif m.get("search_headlines"):
+            why = "news search results (may be unrelated): " + "; ".join(m["search_headlines"])
+        else:
+            why = "cause not in the free news feed"
         out.append(f"- {m['date']}: {m['change'] * 100:+.1f}%{vr} — {why}")
     return out
 

@@ -123,3 +123,19 @@ def test_enrichment_runs_in_parallel_within_budget():
     assert time.time() - t < 1.8
     assert out["profile"] is not None and out["short"] is not None
     assert "sector_etf" in out["unavailable"]
+
+
+def test_big_moves_get_dated_headlines():
+    b = _bars(start=10.0)
+    b.iloc[-8, b.columns.get_loc("close")] = 8.7
+    calls = []
+
+    def dated(symbol, market, start, end):
+        calls.append((start, end))
+        return [{"title": "Analyst downgrade", "published": "2026-11-20T10:00:00+00:00", "link": "x", "source": "G"}]
+
+    out = enrich.build_enrichment({"symbol": "ABSI", "market": "stocks", "signal_date": "2026-12-01", "context": None},
+                                  b, fetch_profile=lambda s: {}, fetch_short=lambda s: {"shares": 1, "days_to_cover": 1,
+                                  "settlement_date": "2026-11-13"}, fetch_bars=None, fetch_dated=dated)
+    mv = next(m for m in out["big_moves"] if m["date"] == str(b.index[-8].date()))
+    assert mv["search_headlines"] == ["Analyst downgrade"] and calls

@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
@@ -100,18 +100,35 @@ def big_moves(bars: pd.DataFrame | None, signal_date, news: list[dict] | None = 
     return out
 
 
+def _dated_headlines(moves: list[dict], sym: str, market: str, fetch_dated: Callable, deadline: float) -> None:
+    pool = ThreadPoolExecutor(max_workers=5)
+    try:
+        futs = {}
+        for m in moves:
+            d = date.fromisoformat(m["date"])
+            futs[pool.submit(fetch_dated, sym, market, d - timedelta(days=1), d + timedelta(days=2))] = m
+        wait(list(futs), timeout=max(0.0, min(deadline - time.monotonic(), 6.0)))
+        for f, m in futs.items():
+            if f.done() and f.exception() is None:
+                m["search_headlines"] = [n["title"] for n in f.result()][:5]
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Callable = fetch_profile,
                      fetch_short: Callable = fetch_short_interest, fetch_bars: Callable | None = None,
-                     budget: float = 10.0) -> dict:
+                     budget: float = 10.0, fetch_dated: Callable | None = None) -> dict:
     """Profile, short interest and sector ETF fetched in parallel; whatever is not back within `budget`
     seconds is reported as unavailable (the export never waits longer)."""
     news = (signal.get("context") or {}).get("news") or []
     out = {"profile": None, "short": None, "etf": None,
            "big_moves": big_moves(bars, signal["signal_date"], news), "unavailable": []}
-    if signal["market"] != "stocks":
-        return out
     sym = signal["symbol"]
     deadline = time.monotonic() + budget
+    if fetch_dated is not None and out["big_moves"]:
+        _dated_headlines(out["big_moves"], sym, signal["market"], fetch_dated, deadline)
+    if signal["market"] != "stocks":
+        return out
     pool = ThreadPoolExecutor(max_workers=3)
     try:
         f_prof = pool.submit(fetch_profile, sym)

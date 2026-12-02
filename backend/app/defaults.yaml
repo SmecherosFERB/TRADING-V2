@@ -90,6 +90,7 @@ crypto_overrides:
 
 news:
   lookback_days: 7
+  dilution_lookback_days: 30
   earnings_veto_days: 5
   veto_enabled: {earnings: true, dilution: true, investigation: true, hack: true, delisting: true}
   veto: {stocks: [dilution, investigation], crypto: [hack, delisting]}
@@ -100,7 +101,7 @@ news:
     fda: [fda, approval, clinical trial]
     upgrade: [upgrade, upgraded, raises price target, outperform]
     downgrade: [downgrade, downgraded, cuts price target, underperform]
-    dilution: [share offering, stock offering, secondary offering, public offering of common, common stock offering, at-the-market offering, atm program, dilution, dilutive, convertible notes]
+    dilution: [share offering, stock offering, secondary offering, public offering of common, common stock offering, at-the-market offering, atm program, dilution, dilutive, convertible notes, shelf registration, shelf filing, s-3]
     investigation: [investigation, subpoena, sec probe, sec charges, fraud, short report]
     legal: [lawsuit, class action, sued, sues]
     hack: [hacked, exploited, drained, stolen funds, security breach]

@@ -111,3 +111,33 @@ def fetch_sentiment(symbol: str, market: Market) -> dict:
     span_h = (max(times) - min(times)).total_seconds() / 3600 if len(times) > 1 else 0.0
     return {"bullish": bull, "bearish": bear, "tagged": bull + bear, "messages": len(msgs),
             "msgs_per_hour": round(len(msgs) / max(1 / 60, span_h), 3)}
+
+
+def _google(query: str) -> list[dict]:
+    r = http.get(GOOGLE_RSS, params={"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"},
+                 timeout=8, retries=0)
+    return _parse_rss(r.text, "Google News")
+
+
+def fetch_news_between(symbol: str, market: Market, start: date, end: date, limit: int = 5) -> list[dict]:
+    """Google News search restricted to a date window (used to explain big moves)."""
+    extra = " crypto" if market == "crypto" else ""
+    try:
+        items = _google(f'"{symbol}"{extra} after:{start.isoformat()} before:{end.isoformat()}')
+    except Exception as e:
+        record_failure("google_news_dated", f"{symbol}: {e}")
+        raise
+    record_success("google_news_dated")
+    return sorted(items, key=lambda i: i["published"])[:limit]
+
+
+def fetch_dilution_news(symbol: str, now: datetime) -> list[dict]:
+    """Share offerings / shelf registrations over the last 30 days (stocks)."""
+    try:
+        items = _google(f'{symbol} (offering OR "shelf registration" OR dilution) when:30d')
+    except Exception as e:
+        record_failure("google_news_dilution", f"{symbol}: {e}")
+        raise
+    record_success("google_news_dilution")
+    cutoff = now.astimezone(UTC) - timedelta(days=30)
+    return [i for i in items if datetime.fromisoformat(i["published"]) >= cutoff][:MAX_ITEMS]

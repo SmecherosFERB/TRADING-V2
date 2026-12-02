@@ -69,6 +69,7 @@ def ctx(tmp_path, fetch=fake_fetch_stock, macro=None, earnings=no_earnings, news
         fetch_stock=fetch, universe_fn=lambda m, wl: (["AAA", "BBB", "BRK", "CCC"], "fake"),
         macro=macro or fake_macro(), max_workers=2,
         fetch_earnings=earnings, fetch_news=news, fetch_sentiment=sentiment, context_delay=0,
+        fetch_dilution_news=None,
     )
 
 
