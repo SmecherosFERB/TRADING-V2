@@ -93,7 +93,12 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
         upcoming.append({k: e[k] for k in ("id", "day", "kind", "note", "block")})
         n = trading_days_until(c.signal_date, day, c.market)
         if e["block"] and 0 <= n <= cfg["event_veto_days"] and enabled.get("event", True):
-            when = "today" if n == 0 else f"in {n} trading day{'s' if n != 1 else ''}"
+            if day == c.signal_date:
+                when = "today"
+            elif n == 0:  # weekend or holiday right after the signal day
+                when = "before the next session"
+            else:
+                when = f"in {n} trading day{'s' if n != 1 else ''}"
             vetoes.append(f"Event: {e['kind']} — {e['note']} on {_fmt_day(day)} ({when})")
 
     tagged = [{**n, "tags": tag_headline(n["title"], c.market)} for n in (news or [])]
@@ -102,7 +107,7 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
             continue
         window = cfg.get("dilution_lookback_days", 30) if tag == "dilution" else cfg["lookback_days"]
         hit = next((n for n in tagged if tag in n["tags"] and _about(n["title"], c)
-                    and _age_days(n, c.signal_date) <= window), None)  # newest first
+                    and -1 <= _age_days(n, c.signal_date) <= window), None)  # newest first; -1 = after hours (UTC)
         if hit:
             vetoes.append(f'News: {tag} — "{hit["title"]}"')
 

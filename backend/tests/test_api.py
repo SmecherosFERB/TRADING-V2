@@ -233,3 +233,24 @@ def test_event_added_after_signal_does_not_change_status(setup):
     assert after["status"] == before["status"] and after["vetoed"] == before["vetoed"]
     md = client.get(f"/api/signals/{sid}/export.md").text
     assert "readout" in md
+
+
+
+def test_events_upcoming_uses_new_york_date(setup, monkeypatch):
+    from datetime import UTC, datetime
+
+    import app.api as api_mod
+
+    assert api_mod.today_ny(datetime(2026, 12, 2, 2, 0, tzinfo=UTC)) == date(2026, 12, 1)  # 21:00 NY on Dec 1
+    client, conn, *_ = setup
+    db.add_event(conn, "stocks", "AAA", date(2026, 12, 1), "other", "today in NY", True)
+    db.add_event(conn, "stocks", "AAA", date(2026, 11, 30), "other", "yesterday", True)
+    monkeypatch.setattr(api_mod, "today_ny", lambda now=None: date(2026, 12, 1))
+    assert [e["note"] for e in client.get("/api/events?upcoming=1").json()] == ["today in NY"]
+
+
+def test_events_list_strips_symbol_and_validates_market(setup):
+    client, conn, *_ = setup
+    db.add_event(conn, "stocks", "AAA", date(2099, 1, 1), "other", "x", True)
+    assert len(client.get("/api/events?symbol=%20aaa%20").json()) == 1
+    assert client.get("/api/events?market=forex").status_code == 422

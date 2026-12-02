@@ -30,3 +30,18 @@ def test_compare_rules_one_row_per_variant(tmp_path):
     base = rows[0]
     assert base["variant"] == "baseline" and all(r["n"] <= base["n"] + 2 for r in rows)
     assert effective_defaults() == before  # overrides restored
+
+
+
+def test_cli_loads_saved_overrides_from_db(tmp_path):
+    from app import db
+    from app.config import get_overrides, set_overrides
+    from scripts.compare_rules import load_saved_overrides
+
+    conn = db.connect(tmp_path / "trading.db")
+    db.put_overrides(conn, {"odds.max_bars": 30})
+    try:
+        load_saved_overrides(tmp_path / "trading.db")
+        assert get_overrides() == {"odds.max_bars": 30}
+    finally:
+        set_overrides({})

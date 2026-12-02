@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -38,6 +39,11 @@ DEFAULT_STATIC = Path(__file__).resolve().parent.parent.parent / "frontend" / "d
 SYMBOL_RE = re.compile(r"^[A-Z0-9.\-]{1,15}$")
 CLOSED = ("target", "stop", "expired")
 LEGACY_ZONES = {"Neutru": "Neutral", "Prudent": "Cautious", "necunoscut": "unknown"}
+
+
+def today_ny(now: datetime | None = None) -> date:
+    """Calendar date in New York: an event dated today stays "upcoming" until midnight there, not UTC."""
+    return (now or datetime.now(UTC)).astimezone(ZoneInfo("America/New_York")).date()
 
 
 class EventIn(BaseModel):
@@ -172,10 +178,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         return s
 
     @app.get("/api/events")
-    def events_list(symbol: str | None = None, market: str | None = None, upcoming: int = 0,
-                    conn=Depends(get_conn)):
-        start = datetime.now(UTC).date() if upcoming else None
-        return db.list_events(conn, symbol=symbol.upper() if symbol else None, market=market, start=start)
+    def events_list(symbol: str | None = None, market: Literal["stocks", "crypto"] | None = None,
+                    upcoming: int = 0, conn=Depends(get_conn)):
+        start = today_ny() if upcoming else None
+        sym = symbol.strip().upper() if symbol and symbol.strip() else None
+        return db.list_events(conn, symbol=sym, market=market, start=start)
 
     @app.post("/api/events")
     def events_add(body: EventIn, conn=Depends(get_conn)):

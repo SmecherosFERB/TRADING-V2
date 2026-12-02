@@ -35,13 +35,13 @@ def setup_rule(name: str, market: str) -> str:
         p = get_param("setups.pullback", market)
         extra = []
         if p.get("max_depth_pct"):
-            extra.append(f"pullback at most {p['max_depth_pct'] * 100:.0f}% below the 20-day high")
+            extra.append(f"pullback at most {p['max_depth_pct'] * 100:g}% below the 20-day high")
         if p.get("max_depth_atr"):
             extra.append(f"pullback at most {p['max_depth_atr']:g} ATR below the 20-day high")
         if p.get("require_close_above_sma20"):
             extra.append("close above SMA20")
         if extra:
-            txt += " Optional filters on: " + "; ".join(extra) + "."
+            txt += " Optional filters on (current settings): " + "; ".join(extra) + "."
     return txt
 
 

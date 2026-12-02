@@ -11,6 +11,8 @@ import { Badge, Button, Card, CardHeader, Skeleton } from './ui'
 const KINDS: EventKind[] = ['clinical', 'conference', 'regulatory', 'other']
 const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500'
 const label = 'mb-1 block text-xs text-zinc-400'
+// Same calendar day the server uses for "upcoming" (New York), as YYYY-MM-DD.
+const todayNY = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
 
 /** Catalyst calendar. With `symbol`/`market` it shows and adds events for that symbol only (Signal page);
  * without them it lists every upcoming event and the form asks for the symbol (Settings page). */
@@ -33,13 +35,18 @@ export function EventsCard({ symbol, market }: { symbol?: string; market?: Marke
     onSuccess: () => { setNote(''); setDay(''); setError(null); toast('Event added'); refresh() },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'Could not add the event'),
   })
-  const del = useMutation({ mutationFn: (id: number) => deleteEvent(id), onSuccess: refresh })
+  const del = useMutation({
+    mutationFn: (id: number) => deleteEvent(id),
+    onSuccess: refresh,
+    onError: (e) => toast(`Could not delete the event: ${e.message}`, 'error'),
+  })
 
   function submit(ev: FormEvent) {
     ev.preventDefault()
     const s = scoped ? symbol! : sym.trim().toUpperCase()
     if (!s) return setError('Symbol is required')
     if (!day) return setError('Date is required')
+    if (day < todayNY()) return setError('That date is in the past — only upcoming events are listed and can block signals')
     if (!note.trim()) return setError('Note is required')
     add.mutate({ market: scoped ? market! : mkt, symbol: s, day, kind, note: note.trim(), block })
   }

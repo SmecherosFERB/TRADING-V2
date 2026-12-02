@@ -311,3 +311,13 @@ def test_how_section_mentions_event_and_dilution_windows(tmp_path):
     how = md.split("## How this app works")[1]
     assert "catalyst-calendar events marked as blocking within 5 trading days" in how
     assert "dilution looks back 30 days, other tags 7 days" in how and "Nasdaq (insider trades" in how
+
+
+
+def test_pullback_rule_text_says_current_settings_and_keeps_decimals():
+    from app.config import set_overrides
+    from app.export import setup_rule
+
+    set_overrides({"setups.pullback.max_depth_pct": 0.025})
+    txt = setup_rule("pullback", "stocks")
+    assert "at most 2.5%" in txt and "current settings" in txt

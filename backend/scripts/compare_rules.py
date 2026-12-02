@@ -3,6 +3,7 @@
 Usage:  uv run python scripts/compare_rules.py --bars ../data/bars [--market stocks] [--years 10]
 Prints cases, win rate (95% Wilson range), expectancy (95% range) and buy stops that never triggered per
 variant. Same simulation as the app's universe odds (non-overlapping trades, costs, 2R target, time stop).
+"baseline" is the yaml defaults, or your saved Admin settings with --db ../data/trading.db.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app import db  # noqa: E402
 from app.config import get_overrides, get_param, set_overrides  # noqa: E402
 from app.engine.insights import expectancy_ci, wilson  # noqa: E402
 from app.engine.odds import _trades  # noqa: E402
@@ -24,6 +26,15 @@ DEFAULT_VARIANTS: dict[str, dict] = {
     "sma20": {"setups.pullback.require_close_above_sma20": True},
     "depth20+sma20": {"setups.pullback.max_depth_pct": 0.20, "setups.pullback.require_close_above_sma20": True},
 }
+
+
+def load_saved_overrides(db_path: Path) -> None:
+    """Use the settings saved in the app's database (Admin → Settings) as the baseline."""
+    conn = db.connect(Path(db_path))
+    try:
+        set_overrides(db.get_overrides(conn))
+    finally:
+        conn.close()
 
 
 def _symbols(store: BarStore, market: str) -> list[str]:
@@ -74,7 +85,10 @@ def main() -> None:
     ap.add_argument("--bars", required=True, help="bar cache root (contains stocks/ and crypto/)")
     ap.add_argument("--market", default="stocks", choices=["stocks", "crypto"])
     ap.add_argument("--years", type=int, default=None)
+    ap.add_argument("--db", default=None, help="app database whose saved settings become the baseline")
     a = ap.parse_args()
+    if a.db:
+        load_saved_overrides(Path(a.db))
     rows = run(BarStore(Path(a.bars)), a.market, DEFAULT_VARIANTS, years=a.years)
     print(f"{rows[0]['symbols'] if rows else 0} symbols, market {a.market}\n")
     print(_fmt(rows))

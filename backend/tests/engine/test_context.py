@@ -134,3 +134,17 @@ def test_anti_dilution_is_not_a_dilution_tag():
     assert "dilution" not in tag_headline("Rail Vision eliminates toxic warrants with anti-dilution provisions", "stocks")
     assert "dilution" not in tag_headline("Warrants with antidilution protection removed", "stocks")
     assert "dilution" in tag_headline("Company warns of dilution from new warrants", "stocks")
+
+
+
+def test_event_on_non_trading_day_after_signal_is_labelled_next_session():
+    sat = date(2026, 12, 5)  # D is Friday
+    _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], events=[ev(sat)])
+    assert vetoes == ["Event: clinical — Phase 1 readout on Dec 5 (before the next session)"]
+
+
+def test_news_look_back_rejects_headlines_from_after_the_next_day():
+    for published, vetoed in (("2026-12-05T01:00:00+00:00", True), ("2026-12-07T10:00:00+00:00", False)):
+        _, vetoes, _ = build_context(cand(), None, news("Company prices $500M share offering", published),
+                                     None, None, 0, [])
+        assert bool(vetoes) is vetoed, published

@@ -95,7 +95,7 @@ def fetch_insiders(symbol: str) -> dict:
         summary = {"buys_3m": int(_num(buys["months3"])), "sells_3m": int(_num(sells["months3"])),
                    "buys_12m": int(_num(buys["months12"])), "sells_12m": int(_num(sells["months12"])),
                    "net_shares_3m": int(_num(net["months3"])), "net_shares_12m": int(_num(net["months12"]))}
-        rows = (d.get("transactionTable") or {}).get("table", {}).get("rows") or []
+        rows = ((d.get("transactionTable") or {}).get("table") or {}).get("rows") or []
         out = []
         for t in rows[:10]:
             price = str(t.get("lastPrice") or "").strip()
@@ -158,12 +158,12 @@ def fetch_session(symbol: str, day: date, market: str = "stocks") -> dict:
         local = df.index.tz_convert(NY)
         t = local.time
         df = df[(local.date == day) & (t >= dtime(9, 30)) & (t < dtime(16, 0))]
-    df = df[df["volume"] > 0]
-    if df.empty:
+    traded = df[df["volume"] > 0]  # VWAP needs volume; the range and close use every bar
+    if traded.empty:
         raise ValueError(f"no intraday bars for {symbol} on {day}")
-    tp = (df["high"] + df["low"] + df["close"]) / 3
-    vol = float(df["volume"].sum())
-    return {"vwap": float((tp * df["volume"]).sum() / vol), "high": float(df["high"].max()),
+    tp = (traded["high"] + traded["low"] + traded["close"]) / 3
+    vol = float(traded["volume"].sum())
+    return {"vwap": float((tp * traded["volume"]).sum() / vol), "high": float(df["high"].max()),
             "low": float(df["low"].min()), "volume": vol, "close": float(df["close"].iloc[-1]), "bars": len(df)}
 
 

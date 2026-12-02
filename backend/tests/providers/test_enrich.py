@@ -268,3 +268,37 @@ def test_dated_search_runs_alongside_other_sources():
     out = enrich.build_enrichment(sig, b, fetch_profile=lambda s: {}, fetch_short=slowish, fetch_bars=None,
                                   budget=3.0, fetch_dated=slow_dated)
     assert out["short"] is not None and "short_interest" not in out["unavailable"]
+
+
+
+@responses.activate
+def test_session_range_includes_zero_volume_bars():
+    import json
+    from datetime import date
+
+    raw = json.loads((FIX / "yahoo_5m.json").read_text())
+    r = raw["chart"]["result"][0]
+    q = r["indicators"]["quote"][0]
+    # zero the volume of the bar with the day's highest high (Dec 1 regular session)
+    from datetime import UTC, datetime, time
+    from zoneinfo import ZoneInfo
+
+    ny = ZoneInfo("America/New_York")
+    idx = [i for i, t in enumerate(r["timestamp"])
+           if (lt := datetime.fromtimestamp(t, UTC).astimezone(ny)).date() == date(2026, 12, 1)
+           and time(9, 30) <= lt.time() < time(16, 0) and q["high"][i] is not None]
+    top = max(idx, key=lambda i: q["high"][i])
+    q["volume"][top] = 0
+    responses.add(responses.GET, re.compile(r"https://query1\.finance\.yahoo\.com/.*"), json=raw)
+    s = enrich.fetch_session("ABSI", date(2026, 12, 1))
+    assert s["high"] == q["high"][top]
+
+
+@responses.activate
+def test_insiders_null_table_means_no_trades():
+    import json
+
+    raw = json.loads((FIX / "nasdaq_insiders.json").read_text())
+    raw["data"]["transactionTable"] = {"table": None}
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/.*"), json=raw)
+    assert enrich.fetch_insiders("ABSI")["trades"] == []
