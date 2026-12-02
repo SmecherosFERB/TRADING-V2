@@ -90,20 +90,30 @@ All times can be changed in **Admin → Settings**.
 
 **Uncertainty & warnings.** Win rates come with a 95% range (9 cases at 78% really means ~45–94%). The signal page warns when history and Monte Carlo disagree, when the 2R target is above the 52-week high, and when the stop is wider than 10% of entry (setting). Universe history uses the same market state as the signal day when it has enough cases, otherwise all market states — the page says which.
 
-**Get a second opinion from Claude:** on any signal page, **Download .md** saves a self-contained Markdown file (request, signal, plan, odds, outcome, regime, news & sentiment, key levels, last 120 daily bars and how the app works). For stocks it also includes sector/industry, float, short interest, a pre-market snapshot, the sector ETF's trend as of the signal date and the biggest recent moves. Attach it to a Claude chat and send.
+**Get a second opinion from Claude:** on any signal page, **Download .md** saves a self-contained Markdown file (request, signal, plan, odds, outcome, regime, news & sentiment, key levels, last 120 daily bars and how the app works). For stocks it also includes sector/industry, float, short interest, a pre-market snapshot, insider transactions (Nasdaq: 3/12-month buys and sells, net shares, latest trades) and the sector ETF's trend as of the signal date. For every signal: SPY/QQQ levels (vs SMA50/200 and the 52-week high, as of the signal date), the signal day's VWAP and range from 5-minute bars (Yahoo keeps these ~60 days), your catalyst-calendar events, and the biggest recent moves with dated news search results for each move (labelled "may be unrelated"). Attach it to a Claude chat and send.
 
 ## News, sentiment & vetoes
 
 Before a signal is stored, the app checks (for that signal only):
 
 - **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings today or within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
+- **Catalyst calendar** — events you enter yourself (clinical readout, conference, regulatory date, other) on the Signal page or **Settings → Catalyst calendar**. An event marked *Block signals* within 5 trading days of the signal (signal day included) → **No buy**. Events added later show on the Signal page right away but never change a signal that is already stored.
+- **Dilution in the last 30 days** (stocks) — an extra Google News search for offerings, shelf registrations and dilution; the dilution veto looks back 30 days, the other news tags 7 days.
 - **Headlines from the last 7 days** — Yahoo Finance RSS (fallback: Google News), tagged by keywords: earnings, guidance, M&A, FDA, upgrade/downgrade, legal (lawsuits — informational only), and the **veto tags**: *share offering/dilution* and *investigation/fraud* for stocks, *hacked/exploited* and *delisting* for crypto (a crypto veto needs the coin's ticker in the headline, since crypto feeds carry industry-wide news). A veto quotes the headline so you can judge it.
 - **StockTwits sentiment** — share of bullish messages and message rate vs normal. Crowded (≥ 85% bullish and ≥ 3× the usual rate) → −10 points; bearish (< 35% bullish) → −5. Sentiment never adds points.
 
-The Signal page shows a **News & sentiment** card; the Today table marks upcoming earnings and vetoed signals.
+The Signal page shows a **News & sentiment** card, a **Catalyst calendar** card and (stocks) **Insider transactions**; the Today table marks upcoming earnings and vetoed signals.
 Vetoed signals are still tracked, and **Stats → Vetoed vs not vetoed** shows whether the vetoes actually help.
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
 All windows, thresholds and each veto can be changed in **Admin → Settings → News & sentiment**.
+
+## Optional pullback filters
+
+**Admin → Settings → Setups** has three optional pullback rules, off by default: maximum depth below the 20-day
+high (%), maximum depth in ATR, and close above SMA20. Measured over 317 large/mid caps and 10 years they did not
+clearly improve results. Close > SMA20 was slightly worse, and depth ≤ 2.5 ATR was marginally better but halved the
+number of trades. See [docs/research/2026-12-03-pullback-rules.md](docs/research/2026-12-03-pullback-rules.md). Re-run
+the comparison on your own cache with `cd backend && uv run python scripts/compare_rules.py --bars ../data/bars`.
 
 ## Admin page
 
@@ -128,6 +138,9 @@ There is no login: run it on your home network only.
 | VIX | FRED | Yahoo (^VIX) |
 | BTC dominance | CoinGecko | — (builds up daily) |
 | Funding | Binance Futures | OKX |
+| News | Yahoo Finance RSS | Google News RSS (also dated search for big moves, 30-day dilution search) |
+| Insider trades, short interest | Nasdaq | — (shown as unavailable) |
+| Intraday (VWAP) | Yahoo 5-minute bars | — |
 
 Sources are unofficial and can change or block requests. Their status is in **Admin → Sources**.
 If a regime component is missing, the score is computed from the rest and confidence drops

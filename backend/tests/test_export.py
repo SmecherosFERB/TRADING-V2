@@ -303,3 +303,11 @@ def test_export_pullback_rule_text_reflects_options():
     set_overrides({})
     txt = setup_rule("pullback", "stocks")
     assert "Optional filters" not in txt and "close above SMA20" not in txt
+
+
+def test_how_section_mentions_event_and_dilution_windows(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    md = render_signal_markdown(stored_signal(conn), bars_until("2026-12-01"), None, NOW, "dev")
+    how = md.split("## How this app works")[1]
+    assert "catalyst-calendar events marked as blocking within 5 trading days" in how
+    assert "dilution looks back 30 days, other tags 7 days" in how and "Nasdaq (insider trades" in how

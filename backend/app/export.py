@@ -449,7 +449,8 @@ def _how(market: str) -> list[str]:
     out = ["## How this app works", "",
            "- **Data:** free end-of-day data — Yahoo Finance/Stooq (stocks), Binance/Yahoo (crypto), TradingView "
            "scanner (universe, earnings dates), FRED/Yahoo (VIX), public breadth CSVs, CoinGecko, Binance/OKX "
-           "funding, Yahoo/Google News RSS, StockTwits. Signals are computed after the daily close.",
+           "funding, Yahoo/Google News RSS, StockTwits, Nasdaq (insider trades, short interest), Yahoo 5-minute bars "
+           "(VWAP). Signals are computed after the daily close.",
            "- **Setups:**"] + [f"  - *{SETUP_NAMES[k]}*: {setup_rule(k, market)}" for k in SETUP_RULES]
     out += [f"- **Score (0–100):** setup quality {w['setup']}, relative strength vs SPY/BTC (63-day) "
             f"{w['relative_strength']}, historical expectancy {w['history']}, liquidity {w['liquidity']}, market "
@@ -464,8 +465,10 @@ def _how(market: str) -> list[str]:
             f"counts as a stop; max holding {get_param('odds.max_bars')} bars; a buy stop not triggered within "
             f"{get_param('odds.trigger_bars')} bars expires; target {get_param('odds.target_r')}R; gaps exit at the open.",
             f"- **Vetoes:** stock earnings within {news['earnings_veto_days']} trading days (including the signal day); "
-            f"headline tags {', '.join(news['veto']['stocks'])} (stocks) and {', '.join(news['veto']['crypto'])} "
-            f"(crypto, ticker must appear); keyword-based, not AI. StockTwits crowded (≥ "
+            f"catalyst-calendar events marked as blocking within {news['event_veto_days']} trading days (entered by "
+            f"the user); headline tags {', '.join(news['veto']['stocks'])} (stocks) and "
+            f"{', '.join(news['veto']['crypto'])} (crypto, ticker must appear) — dilution looks back "
+            f"{news['dilution_lookback_days']} days, other tags {news['lookback_days']} days; keyword-based, not AI. StockTwits crowded (≥ "
             f"{sent['crowded_bullish'] * 100:.0f}% bullish and ≥ {sent['crowded_rate_mult']}× normal rate) costs "
             f"{abs(sent['crowded_points'])} points; bearish (< {sent['bearish_below'] * 100:.0f}% bullish) costs "
             f"{abs(sent['bearish_points'])}.",
