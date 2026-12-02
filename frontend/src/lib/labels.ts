@@ -72,6 +72,8 @@ export const CHECK_LABEL: Record<string, string> = {
   ema_touch: 'Touched EMA 20/50',
   reversal_candle: 'Reversal candle',
   real_pullback: 'Pullback of at least 5%',
+  not_too_deep: 'Pullback not too deep',
+  above_sma20: 'Close above 20-day average',
   trend_template: 'Minervini trend template',
   contractions: 'Shrinking contractions',
   tight_last: 'Tight last contraction',

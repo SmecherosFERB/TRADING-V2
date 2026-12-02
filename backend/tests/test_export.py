@@ -291,3 +291,15 @@ def test_export_market_levels_and_session(tmp_path):
     enr["session"] = {"vwap": 10.1234, "high": 10.5, "low": 9.8, "volume": 1234567, "close": 10.2, "bars": 78}
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
     assert "VWAP 10.12" in md.split("## Market levels & last session")[1]
+
+
+def test_export_pullback_rule_text_reflects_options():
+    from app.config import set_overrides
+    from app.export import setup_rule
+
+    set_overrides({"setups.pullback.max_depth_pct": 0.2, "setups.pullback.require_close_above_sma20": True})
+    txt = setup_rule("pullback", "stocks")
+    assert "at most 20%" in txt and "close above SMA20" in txt
+    set_overrides({})
+    txt = setup_rule("pullback", "stocks")
+    assert "Optional filters" not in txt and "close above SMA20" not in txt

@@ -38,6 +38,9 @@ setups:
     min_range_pos: 0.5
     min_pullback: 0.05
     structure_lookback: 3
+    max_depth_pct: 0          # optional: max distance below the prior 20-day high (0.20 = 20%; 0 = off)
+    max_depth_atr: 0          # optional: same, in ATR(14) multiples (0 = off)
+    require_close_above_sma20: false
   vcp:
     base_bars: 40
     max_last_contraction: 0.08

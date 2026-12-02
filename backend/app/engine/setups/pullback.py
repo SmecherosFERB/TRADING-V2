@@ -5,7 +5,7 @@ import pandas as pd
 
 from app.config import get_param
 from app.engine.setups.base import BaseSetup, range_pos, unit
-from app.indicators import ema, sma
+from app.indicators import atr, ema, sma
 from app.models import Market
 
 
@@ -35,6 +35,20 @@ class Pullback(BaseSetup):
         f["real_pullback"] = f["prior_high"] >= (1 + p["min_pullback"]) * b["low"]
         f["signal"] = (f["uptrend"] & f["sma50_rising"] & f["above_sma200"] & f["ema_touch"]
                        & f["reversal_candle"] & f["real_pullback"])
+        # Optional filters (off by default): each is evaluated and listed only when enabled.
+        max_pct, max_atr = p.get("max_depth_pct", 0) or 0, p.get("max_depth_atr", 0) or 0
+        if max_pct > 0 or max_atr > 0:
+            drop = f["prior_high"] - b["low"]
+            ok = pd.Series(True, index=b.index)
+            if max_pct > 0:
+                ok &= drop <= max_pct * f["prior_high"]
+            if max_atr > 0:
+                ok &= drop <= max_atr * atr(b)
+            f["not_too_deep"] = ok
+            f["signal"] &= ok
+        if p.get("require_close_above_sma20"):
+            f["above_sma20"] = c > sma(c, 20)
+            f["signal"] &= f["above_sma20"]
         return f
 
     def _details(self, b, f, j, market):
@@ -45,5 +59,6 @@ class Pullback(BaseSetup):
         depth = 1 - b["low"].iloc[j] / ph if ph == ph and ph > 0 else 0.0
         quality = (0.4 * unit(f["rp"].iloc[j]) + 0.3 * unit(depth / 0.15)
                    + 0.3 * (1.0 if f["touch20"].iloc[j] else 0.6))
-        keys = ("uptrend", "sma50_rising", "above_sma200", "ema_touch", "reversal_candle", "real_pullback")
-        return entry, lo, quality, {k: f[k].iloc[j] for k in keys}
+        keys = ("uptrend", "sma50_rising", "above_sma200", "ema_touch", "reversal_candle", "real_pullback",
+                "not_too_deep", "above_sma20")
+        return entry, lo, quality, {k: f[k].iloc[j] for k in keys if k in f}

@@ -104,3 +104,14 @@ def test_system_reports_counts(setup):
                                                 "bull": OddsResult(30, 0.5, 1.9, 0.3, False)})
     s = client.get("/api/admin/system").json()
     assert s["setup_stats_counts"]["stocks"]["vcp"] == {"all": 40, "bull": 30}
+
+
+
+def test_pullback_rule_marks_stats_stale(setup):
+    client, conn, _ = setup
+    db.save_setup_stats(conn, "stocks", "pullback", {"all": OddsResult(40, 0.5, 1.9, 0.3, False)})
+    r = client.put("/api/admin/settings", json={"setups.pullback.max_depth_pct": 0.2,
+                                                "setups.pullback.max_depth_atr": 2.5,
+                                                "setups.pullback.require_close_above_sma20": True})
+    assert r.status_code == 200
+    assert db.setup_stats_updated(conn, "stocks").year == 1970

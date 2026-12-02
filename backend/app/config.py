@@ -63,6 +63,11 @@ def set_overrides(flat: dict[str, Any]) -> None:
         _effective = None
 
 
+def get_overrides() -> dict[str, Any]:
+    with _lock:
+        return dict(_overrides)
+
+
 def effective_defaults() -> dict:
     global _effective
     with _lock:

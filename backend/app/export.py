@@ -26,6 +26,25 @@ SETUP_RULES = {
     "high52": "Close above the prior 52-week high on volume > 1.5× the 50-day average, closing in the top 25% of the "
               "day's range. Entry: next open.",
 }
+
+
+def setup_rule(name: str, market: str) -> str:
+    """Rule text for a setup, including optional filters that are switched on."""
+    txt = SETUP_RULES[name]
+    if name == "pullback":
+        p = get_param("setups.pullback", market)
+        extra = []
+        if p.get("max_depth_pct"):
+            extra.append(f"pullback at most {p['max_depth_pct'] * 100:.0f}% below the 20-day high")
+        if p.get("max_depth_atr"):
+            extra.append(f"pullback at most {p['max_depth_atr']:g} ATR below the 20-day high")
+        if p.get("require_close_above_sma20"):
+            extra.append("close above SMA20")
+        if extra:
+            txt += " Optional filters on: " + "; ".join(extra) + "."
+    return txt
+
+
 CHECK_LABELS = {
     "new_high": "Close above the 52-week high", "volume_expansion": "Above-average volume",
     "strong_close": "Close near the high of the day", "uptrend": "50-day average above 200-day",
@@ -34,6 +53,7 @@ CHECK_LABELS = {
     "trend_template": "Minervini trend template", "contractions": "Shrinking contractions",
     "tight_last": "Tight last contraction", "near_pivot": "Near the pivot", "volume_dry_up": "Volume drying up",
     "big_move": "Big one-day gain", "tight_base": "Tight base beforehand",
+    "not_too_deep": "Pullback not too deep", "above_sma20": "Close above 20-day average",
 }
 STATUS = {"confirmed": "Confirmed", "watch": "Watch", "no_buy": "No buy"}
 BREAKDOWN = {"setup": "Setup quality", "relative_strength": "Relative strength", "history": "History",
@@ -430,7 +450,7 @@ def _how(market: str) -> list[str]:
            "- **Data:** free end-of-day data — Yahoo Finance/Stooq (stocks), Binance/Yahoo (crypto), TradingView "
            "scanner (universe, earnings dates), FRED/Yahoo (VIX), public breadth CSVs, CoinGecko, Binance/OKX "
            "funding, Yahoo/Google News RSS, StockTwits. Signals are computed after the daily close.",
-           "- **Setups:**"] + [f"  - *{SETUP_NAMES[k]}*: {v}" for k, v in SETUP_RULES.items()]
+           "- **Setups:**"] + [f"  - *{SETUP_NAMES[k]}*: {setup_rule(k, market)}" for k in SETUP_RULES]
     out += [f"- **Score (0–100):** setup quality {w['setup']}, relative strength vs SPY/BTC (63-day) "
             f"{w['relative_strength']}, historical expectancy {w['history']}, liquidity {w['liquidity']}, market "
             f"regime {w['regime']}; sentiment adds −10…0. Confirmed ≥ {get_param('scoring.confirm_min_score')} with "
