@@ -138,6 +138,13 @@ def latest_regime(conn, market: str) -> dict | None:
     return None if r is None else json.loads(r["json"])
 
 
+def regime_on(conn, market: str, day) -> dict | None:
+    """Latest stored regime with as_of on or before `day`."""
+    r = conn.execute("SELECT json FROM regimes WHERE market=? AND as_of<=? ORDER BY as_of DESC LIMIT 1",
+                     (market, str(day))).fetchone()
+    return None if r is None else json.loads(r["json"])
+
+
 def regime_zones(conn) -> dict[tuple[str, str], str]:
     return {(r["market"], r["as_of"]): json.loads(r["json"])["zone"]
             for r in conn.execute("SELECT market, as_of, json FROM regimes")}

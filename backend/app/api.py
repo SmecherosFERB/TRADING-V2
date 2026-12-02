@@ -11,13 +11,14 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from app import db
 from app.admin_api import make_admin_router
 from app.config import set_overrides
 from app.engine.pipeline import Context
+from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
 from app.models import MARKETS
 from app.providers.base import source_status
@@ -150,6 +151,19 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         df = df.iloc[-days:]
         return [{"time": ts.date().isoformat(), "open": r.open, "high": r.high, "low": r.low,
                  "close": r.close, "volume": r.volume} for ts, r in df.iterrows()]
+
+    @app.get("/api/signals/{signal_id}/export.md")
+    def signal_export(signal_id: int, conn=Depends(get_conn)):
+        s = db.get_signal(conn, signal_id)
+        if s is None:
+            raise HTTPException(404, "Signal not found")
+        regime = db.regime_on(conn, s["market"], s["signal_date"])
+        if regime:
+            regime["zone"] = LEGACY_ZONES.get(regime["zone"], regime["zone"])
+        md = render_signal_markdown(s, store.load(s["market"], s["symbol"]), regime, datetime.now(UTC),
+                                    os.environ.get("TV2_VERSION", "dev"), db.get_settings(conn))
+        return Response(md, media_type="text/markdown; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{export_filename(s)}"'})
 
     @app.get("/api/stats")
     def stats(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
