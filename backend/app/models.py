@@ -85,3 +85,5 @@ class Signal:
     breakdown: dict[str, float]
     status: Status
     reasons: list[str]
+    context: dict | None = None
+    vetoed: bool = False

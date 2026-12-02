@@ -153,7 +153,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/stats")
     def stats(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
-        rows = db.closed_outcomes(conn, market, setup)
+        all_rows = db.closed_outcomes(conn, market, setup)
+        veto_groups = {"vetoed": [r for r in all_rows if r["vetoed"] and r["state"] in CLOSED],
+                       "not_vetoed": [r for r in all_rows if not r["vetoed"] and r["state"] in CLOSED]}
+        rows = [r for r in all_rows if not r["vetoed"]]
         zones = sorted(db.regime_zones(conn).items())
 
         def zone_for(market: str, day: str) -> str:
@@ -179,7 +182,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             cum += r["r"]
             equity.append({"date": r["exit_date"], "cum_r": round(cum, 4)})
         return {"overall": overall, **{k: {g: _agg(v) for g, v in d.items()} for k, d in groups.items()},
-                "equity": equity}
+                "by_veto": {k: _agg(v) for k, v in veto_groups.items()}, "equity": equity}
 
     @app.get("/api/runs")
     def runs(conn=Depends(get_conn)):

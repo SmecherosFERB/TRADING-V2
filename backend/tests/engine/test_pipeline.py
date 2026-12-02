@@ -50,11 +50,25 @@ def fake_macro(ok=True):
                            fetch_btc_dominance=fail, fetch_funding=lambda bases: {})
 
 
-def ctx(tmp_path, fetch=fake_fetch_stock, macro=None):
+def no_earnings(symbols, today):
+    return {}
+
+
+def no_news(symbol, market, now, lookback):
+    return []
+
+
+def neutral_sentiment(symbol, market):
+    return {"bullish": 12, "bearish": 8, "tagged": 20, "messages": 30, "msgs_per_hour": 4.0}
+
+
+def ctx(tmp_path, fetch=fake_fetch_stock, macro=None, earnings=no_earnings, news=no_news,
+        sentiment=neutral_sentiment):
     return Context(
         store=BarStore(tmp_path / "bars"), conn=db.connect(tmp_path / "t.db"), now=NOW,
         fetch_stock=fetch, universe_fn=lambda m, wl: (["AAA", "BBB", "BRK", "CCC"], "fake"),
         macro=macro or fake_macro(), max_workers=2,
+        fetch_earnings=earnings, fetch_news=news, fetch_sentiment=sentiment, context_delay=0,
     )
 
 
@@ -150,3 +164,52 @@ def test_disabled_setup_is_skipped(tmp_path):
     c = ctx(tmp_path)
     run_market("stocks", c)
     assert not any(s["setup"] == "high52" for s in db.list_signals(c.conn))
+
+
+def _brk(c):
+    return next(x for x in db.list_signals(c.conn) if x["symbol"] == "BRK" and x["setup"] == "high52")
+
+
+def test_pipeline_applies_earnings_veto_and_context(tmp_path):
+    def earnings(symbols, today):
+        return {"BRK": date(2026, 12, 3)}  # 2 trading days after Tue 2026-12-01
+
+    def news(symbol, market, now, lookback):
+        return [{"title": "BRK wins big contract", "link": "https://e/1", "source": "Yahoo Finance",
+                 "published": "2026-11-30T12:00:00+00:00"}]
+
+    c = ctx(tmp_path, earnings=earnings, news=news)
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    assert s["status"] == "no_buy" and s["vetoed"] is True
+    assert s["reasons"][0].startswith("Earnings on Dec 3")
+    assert s["context"]["news"][0]["title"] == "BRK wins big contract"
+    assert s["outcome"]["state"] == "pending"
+
+
+def test_pipeline_context_sources_down_do_not_block(tmp_path):
+    def boom(*a, **k):
+        raise RuntimeError("down")
+
+    c = ctx(tmp_path, earnings=boom, news=boom, sentiment=boom)
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    assert s["vetoed"] is False
+    assert s["context"]["unavailable"] == ["earnings", "news", "stocktwits"]
+
+
+def test_pipeline_stocktwits_429_stops_calls(tmp_path):
+    import requests
+
+    calls = []
+
+    def limited(symbol, market):
+        calls.append(symbol)
+        resp = requests.Response()
+        resp.status_code = 429
+        raise requests.HTTPError("429 Too Many Requests", response=resp)
+
+    c = ctx(tmp_path, sentiment=limited)
+    summary = run_market("stocks", c)
+    assert len(calls) == 1
+    assert db.last_ok_run(c.conn, "stocks") is not None and summary["signals"]

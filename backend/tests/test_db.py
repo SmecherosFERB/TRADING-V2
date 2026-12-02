@@ -91,3 +91,47 @@ def test_rescale_open_signal_levels(tmp_path):
     s = db.get_signal(conn, sid)
     assert s["entry"] == 25.0 and abs(s["stop"] - 94.9 / 4) < 1e-9 and s["qty"] == 19 * 4
     assert db.get_signal(conn, closed)["entry"] == 100.0
+
+
+def test_migration_adds_columns_to_phase1_db(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript("""
+    CREATE TABLE signals(id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER, market TEXT NOT NULL, symbol TEXT NOT NULL,
+      setup TEXT NOT NULL, signal_date TEXT NOT NULL, status TEXT NOT NULL, score REAL, breakdown_json TEXT, entry_type TEXT,
+      entry REAL, stop REAL, target_2r REAL, target_3r REAL, qty REAL, risk_amount REAL, position_value REAL,
+      odds_symbol_json TEXT, odds_setup_json TEXT, checks_json TEXT, reasons_json TEXT, created_at TEXT,
+      UNIQUE(market, symbol, setup, signal_date));
+    INSERT INTO signals(market, symbol, setup, signal_date, status, score, breakdown_json, odds_symbol_json, checks_json, reasons_json)
+      VALUES ('stocks','OLD','vcp','2026-11-01','watch',60,'{}','{"n":0}','{}','[]');
+    """)
+    old.commit()
+    old.close()
+    conn = db.connect(path)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
+    assert {"context_json", "vetoed"} <= cols
+    s = db.get_signal(conn, 1)
+    assert s["context"] is None and s["vetoed"] is False
+
+
+def test_vetoed_no_buy_is_tracked(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sig = make_signal("VET", status="no_buy")
+    sig.vetoed, sig.context = True, {"vetoed": True}
+    vid = db.upsert_signal(conn, run, sig)
+    plain = db.upsert_signal(conn, run, make_signal("PLN", status="no_buy"))
+    assert db.get_signal(conn, vid)["outcome"]["state"] == "pending"
+    assert db.get_signal(conn, vid)["context"] == {"vetoed": True}
+    assert db.get_signal(conn, plain)["outcome"] is None
+
+
+def test_sentiment_baseline_median(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    for i, rate in enumerate([1.0, 2.0, 3.0, 10.0, 4.0]):
+        db.add_sentiment_snapshot(conn, "stocks", "AAA", date(2026, 11, 20 + i), rate)
+    assert db.sentiment_baseline(conn, "stocks", "AAA", date(2026, 12, 1)) == (3.0, 5)
+    assert db.sentiment_baseline(conn, "stocks", "AAA", date(2026, 11, 22)) == (1.5, 2)
+    assert db.sentiment_baseline(conn, "stocks", "ZZZ", date(2026, 12, 1)) == (None, 0)

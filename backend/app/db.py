@@ -22,8 +22,11 @@ CREATE TABLE IF NOT EXISTS signals(
   setup TEXT NOT NULL, signal_date TEXT NOT NULL, status TEXT NOT NULL, score REAL,
   breakdown_json TEXT, entry_type TEXT, entry REAL, stop REAL, target_2r REAL, target_3r REAL,
   qty REAL, risk_amount REAL, position_value REAL, odds_symbol_json TEXT, odds_setup_json TEXT,
-  checks_json TEXT, reasons_json TEXT, created_at TEXT,
+  checks_json TEXT, reasons_json TEXT, created_at TEXT, context_json TEXT, vetoed INTEGER DEFAULT 0,
   UNIQUE(market, symbol, setup, signal_date));
+CREATE TABLE IF NOT EXISTS sentiment_history(
+  market TEXT NOT NULL, symbol TEXT NOT NULL, day TEXT NOT NULL, msgs_per_hour REAL NOT NULL,
+  PRIMARY KEY(market, symbol, day));
 CREATE TABLE IF NOT EXISTS outcomes(
   signal_id INTEGER PRIMARY KEY REFERENCES signals(id), state TEXT NOT NULL, entry_date TEXT,
   entry_price REAL, exit_date TEXT, exit_price REAL, r REAL, mfe_r REAL, mae_r REAL,
@@ -73,7 +76,17 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn) -> None:
+    """Add columns introduced after the first release to existing databases."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
+    for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0")):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
+    conn.commit()
 
 
 # ---- runs -----------------------------------------------------------------------------------
@@ -141,6 +154,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
         position_value=p.position_value, odds_symbol_json=dumps(s.odds_symbol),
         odds_setup_json=dumps(s.odds_setup) if s.odds_setup else None,
         checks_json=dumps(c.checks), reasons_json=dumps(s.reasons), created_at=_now(),
+        context_json=dumps(s.context) if s.context is not None else None, vetoed=int(bool(s.vetoed)),
     )
     cols = ", ".join(vals)
     qs = ", ".join("?" for _ in vals)
@@ -151,7 +165,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
                  tuple(vals.values()))
     sid = conn.execute("SELECT id FROM signals WHERE market=? AND symbol=? AND setup=? AND signal_date=?",
                        (c.market, c.symbol, c.setup, vals["signal_date"])).fetchone()["id"]
-    if s.status in TRACKED:
+    if s.status in TRACKED or s.vetoed:
         conn.execute("INSERT OR IGNORE INTO outcomes(signal_id, state, bars_held, updated_at) "
                      "VALUES (?, 'pending', 0, ?)", (sid, _now()))
     conn.commit()
@@ -160,8 +174,9 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
 
 def _signal_row(r: sqlite3.Row) -> dict:
     d = dict(r)
-    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons"):
+    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context"):
         d[k] = _loads(d.pop(f"{k}_json"))
+    d["vetoed"] = bool(d.get("vetoed"))
     outcome_keys = ("state", "entry_date", "entry_price", "exit_date", "exit_price", "r", "mfe_r",
                     "mae_r", "bars_held", "updated_at")
     o = {k: d.pop(f"o_{k}") for k in outcome_keys}
@@ -233,7 +248,8 @@ def rescale_open_signals(conn, market: str, symbol: str, factor: float) -> int:
 
 
 def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -> list[dict]:
-    sql = ("SELECT s.id, s.market, s.setup, s.status, s.signal_date, o.state, o.r, o.exit_date FROM outcomes o "
+    sql = ("SELECT s.id, s.market, s.setup, s.status, s.vetoed, s.signal_date, o.state, o.r, o.exit_date "
+           "FROM outcomes o "
            "JOIN signals s ON s.id = o.signal_id WHERE 1=1")
     args: list = []
     if market:
@@ -373,3 +389,22 @@ def prune_logs(conn, days: int = 30) -> int:
     cur = conn.execute("DELETE FROM logs WHERE ts < ?", (cutoff,))
     conn.commit()
     return cur.rowcount
+
+
+# ---- sentiment history ----------------------------------------------------------------------
+def add_sentiment_snapshot(conn, market: str, symbol: str, day: date, rate: float) -> None:
+    conn.execute("INSERT OR REPLACE INTO sentiment_history VALUES (?,?,?,?)",
+                 (market, symbol, day.isoformat(), rate))
+    conn.commit()
+
+
+def sentiment_baseline(conn, market: str, symbol: str, before: date) -> tuple[float | None, int]:
+    rows = [r[0] for r in conn.execute(
+        "SELECT msgs_per_hour FROM sentiment_history WHERE market=? AND symbol=? AND day < ? "
+        "ORDER BY day DESC LIMIT 30", (market, symbol, before.isoformat()))]
+    if not rows:
+        return None, 0
+    rows.sort()
+    n = len(rows)
+    median = rows[n // 2] if n % 2 else (rows[n // 2 - 1] + rows[n // 2]) / 2
+    return float(median), n

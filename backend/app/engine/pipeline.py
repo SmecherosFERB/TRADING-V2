@@ -5,6 +5,7 @@ import contextvars
 import logging
 import os
 import sqlite3
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ import pandas as pd
 
 from app import db
 from app.config import get_param
+from app.engine.context import build_context
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
 from app.engine.regime_crypto import compute_crypto_regime
@@ -26,6 +28,7 @@ from app.indicators import sma
 from app.logs import run_context
 from app.models import Market, RegimeResult, Signal
 from app.providers import macro as macro_module
+from app.providers.context import fetch_earnings_dates, fetch_news, fetch_sentiment
 from app.providers.crypto import fetch_crypto_daily
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
@@ -45,6 +48,10 @@ class Context:
     universe_fn: Callable = get_universe
     macro: ModuleType | SimpleNamespace = field(default=macro_module)
     max_workers: int = 8
+    fetch_earnings: Callable = fetch_earnings_dates
+    fetch_news: Callable = fetch_news
+    fetch_sentiment: Callable = fetch_sentiment
+    context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
 
 def enabled_setups() -> list[str]:
@@ -131,6 +138,61 @@ def _rs_percentiles(market: Market, bars: dict[str, pd.DataFrame], universe: lis
     return pd.Series(rets).rank(pct=True).to_dict()
 
 
+def _is_rate_limited(e: Exception) -> bool:
+    resp = getattr(e, "response", None)
+    return getattr(resp, "status_code", None) == 429
+
+
+def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session) -> dict:
+    """Earnings / news / sentiment for the shortlist. Failures never block a signal."""
+    lookback = get_param("news.lookback_days")
+    symbols = sorted({i["cand"].symbol for i in shortlist})
+    earnings: dict = {}
+    earnings_down = False
+    if market == "stocks" and symbols:
+        try:
+            earnings = ctx.fetch_earnings(symbols, session)
+        except Exception as e:  # noqa: BLE001
+            log.warning("earnings unavailable: %s", e)
+            earnings_down = True
+    per_symbol: dict[str, dict] = {}
+    stocktwits_off = False
+    for k, sym in enumerate(symbols):
+        if k and ctx.context_delay:
+            time.sleep(ctx.context_delay)
+        unavailable = ["earnings"] if earnings_down else []
+        try:
+            news = ctx.fetch_news(sym, market, ctx.now, lookback)
+        except Exception as e:  # noqa: BLE001
+            log.warning("news unavailable for %s: %s", sym, e)
+            news = None
+            unavailable.append("news")
+        sentiment = None
+        if stocktwits_off:
+            unavailable.append("stocktwits")
+        else:
+            try:
+                sentiment = ctx.fetch_sentiment(sym, market)
+                db.add_sentiment_snapshot(ctx.conn, market, sym, session, sentiment["msgs_per_hour"])
+            except Exception as e:  # noqa: BLE001
+                unavailable.append("stocktwits")
+                if _is_rate_limited(e):
+                    stocktwits_off = True
+                    log.warning("stocktwits rate limited; skipping it for the rest of the run")
+                else:
+                    log.warning("sentiment unavailable for %s: %s", sym, e)
+        baseline, days = db.sentiment_baseline(ctx.conn, market, sym, session)
+        per_symbol[sym] = {"news": news, "sentiment": sentiment, "baseline": baseline, "days": days,
+                           "unavailable": unavailable}
+    out = {}
+    for item in shortlist:
+        c = item["cand"]
+        d = per_symbol[c.symbol]
+        out[(c.symbol, c.setup)] = build_context(c, earnings.get(c.symbol), d["news"], d["sentiment"],
+                                                 d["baseline"], d["days"], d["unavailable"])
+    return out
+
+
 def _bull_bucket(benchmark: pd.DataFrame | None) -> str:
     if benchmark is None or len(benchmark) < 200:
         return "all"
@@ -188,6 +250,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         rs = _rs_percentiles(market, bars, universe)
         p = get_param("odds")
         counts = {"confirmed": 0, "watch": 0, "no_buy": 0}
+        shortlist: list[dict] = []
 
         for sym in universe:
             df = bars.get(sym)
@@ -206,14 +269,27 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                                                        p["mc_seed"])
                 odds_setup = db.get_setup_stats(ctx.conn, market, name, bucket)
                 chosen = pick_odds(odds_sym, odds_setup)
-                score, breakdown = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market)
-                status, reasons = decide_status(score, chosen, regime, vetoes=[])
+                score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market)
+                status, _ = decide_status(score, chosen, regime, vetoes=[])
                 if status is None:
                     continue
-                db.upsert_signal(ctx.conn, run_id, Signal(cand, plan, odds_sym, odds_setup, score,
-                                                          breakdown, status, reasons))
-                log.info("signal %s %s %s score %.1f", sym, name, status, score)
-                counts[status] += 1
+                shortlist.append({"cand": cand, "plan": plan, "odds_sym": odds_sym, "odds_setup": odds_setup,
+                                  "chosen": chosen, "rs": rs.get(sym, 0.0)})
+
+        contexts = _gather_context(market, shortlist, ctx, session)
+        for item in shortlist:
+            cand = item["cand"]
+            context, vetoes, points = contexts[(cand.symbol, cand.setup)]
+            score, breakdown = score_signal(cand, item["rs"], item["chosen"], regime, market, sentiment=points)
+            status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes)
+            if status is None:
+                continue
+            db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
+                                                      score, breakdown, status, reasons, context=context,
+                                                      vetoed=bool(vetoes)))
+            log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
+                     " (vetoed)" if vetoes else "")
+            counts[status] += 1
         summary["signals"] = counts
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)

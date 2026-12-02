@@ -150,3 +150,19 @@ def test_api_messages_in_english(setup):
     finally:
         runner._locks["stocks"].release()
     assert client.put("/api/settings", json={"watchlist_stocks": ["B@D"]}).status_code == 422
+
+
+def test_stats_by_veto_and_overall_excludes_vetoed(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    a = db.upsert_signal(conn, run, make_signal("AAA", "confirmed"))
+    v = make_signal("VVV", "no_buy")
+    v.vetoed = True
+    b = db.upsert_signal(conn, run, v)
+    db.update_outcome(conn, a, TradeOutcome("target", date(2026, 12, 2), 100, date(2026, 12, 4), 110, 1.98, 2, 0, 3))
+    db.update_outcome(conn, b, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 4), 95, -1.02, 0, -1, 3))
+    s = client.get("/api/stats").json()
+    assert s["overall"]["n"] == 1 and s["overall"]["win_rate"] == 1.0
+    assert s["by_veto"]["vetoed"]["n"] == 1 and s["by_veto"]["vetoed"]["win_rate"] == 0.0
+    assert s["by_veto"]["not_vetoed"]["n"] == 1
+    assert "no_buy" not in s["by_status"]
