@@ -27,7 +27,7 @@ from app.logs import install_logging
 from app.models import MARKETS
 from app.providers.base import source_status
 from app.providers.context import fetch_news_between
-from app.providers.enrich import build_enrichment, fetch_insiders
+from app.providers.enrich import build_enrichment, fetch_insiders, fetch_session, market_levels
 from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
@@ -231,7 +231,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
         try:
             enrichment = build_enrichment(s, bars, fetch_bars=etf_bars, fetch_dated=fetch_news_between,
-                                              fetch_insiders=fetch_insiders)
+                                              fetch_insiders=fetch_insiders,
+                                              fetch_levels=lambda d: market_levels(store, d),
+                                              fetch_session=fetch_session)
         except Exception:  # noqa: BLE001 - enrichment is best effort
             log.exception("export enrichment failed")
             enrichment = None

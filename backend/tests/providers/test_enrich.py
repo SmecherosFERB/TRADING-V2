@@ -172,3 +172,77 @@ def test_enrichment_includes_insiders_or_unavailable():
     out2 = enrich.build_enrichment(sig, _bars(), fetch_profile=boom, fetch_short=boom, fetch_bars=None,
                                    fetch_insiders=boom)
     assert out2["insiders"] is None and "insiders" in out2["unavailable"]
+
+
+
+def test_market_levels_truncated_at_signal_date(tmp_path):
+    from datetime import date
+
+    from app.store import BarStore
+
+    store = BarStore(tmp_path)
+    spy = _bars(n=320, end="2026-12-10", start=400.0, step=0.5)  # continues past the signal date
+    store.save("stocks", "SPY", spy)
+    lv = enrich.market_levels(store, date(2026, 12, 1))
+    upto = spy[spy.index <= "2026-12-01"]["close"]
+    s = lv["SPY"]
+    assert s["as_of"] == "2026-12-01" and s["close"] == pytest.approx(upto.iloc[-1])
+    assert s["sma50"] == pytest.approx(upto.iloc[-50:].mean()) and s["sma200"] == pytest.approx(upto.iloc[-200:].mean())
+    assert s["pct_vs_sma50"] == pytest.approx(upto.iloc[-1] / upto.iloc[-50:].mean() - 1)
+    hi = spy[spy.index <= "2026-12-01"]["high"].iloc[-252:].max()  # intraday highs, not closes
+    assert s["pct_from_52w_high"] == pytest.approx(upto.iloc[-1] / hi - 1)
+    assert "QQQ" not in lv
+
+
+@responses.activate
+def test_fetch_session_vwap_regular_hours():
+    import json
+    from datetime import UTC, date, datetime, time
+    from zoneinfo import ZoneInfo
+
+    raw = json.loads((FIX / "yahoo_5m.json").read_text())
+    responses.add(responses.GET, re.compile(r"https://query1\.finance\.yahoo\.com/v8/finance/chart/ABSI.*"),
+                  json=raw)
+    s = enrich.fetch_session("ABSI", date(2026, 12, 1))
+    r = raw["chart"]["result"][0]
+    q = r["indicators"]["quote"][0]
+    ny = ZoneInfo("America/New_York")
+    num = den = 0.0
+    highs, lows = [], []
+    for i, t in enumerate(r["timestamp"]):
+        ts = datetime.fromtimestamp(t, UTC).astimezone(ny)
+        if ts.date() != date(2026, 12, 1) or not time(9, 30) <= ts.time() < time(16, 0):
+            continue
+        if None in (q["high"][i], q["low"][i], q["close"][i], q["volume"][i]):
+            continue
+        num += (q["high"][i] + q["low"][i] + q["close"][i]) / 3 * q["volume"][i]
+        den += q["volume"][i]
+        highs.append(q["high"][i])
+        lows.append(q["low"][i])
+    assert s["vwap"] == pytest.approx(num / den) and s["high"] == max(highs) and s["low"] == min(lows)
+    assert s["low"] <= s["vwap"] <= s["high"] and s["volume"] == den
+
+
+@responses.activate
+def test_fetch_session_day_outside_data_raises():
+    from datetime import date
+
+    responses.add(responses.GET, re.compile(r"https://query1\.finance\.yahoo\.com/.*"),
+                  body=(FIX / "yahoo_5m.json").read_text())
+    with pytest.raises(ValueError):
+        enrich.fetch_session("ABSI", date(2026, 10, 1))
+
+
+def test_enrichment_adds_levels_and_session():
+    sig = {"symbol": "X", "market": "stocks", "signal_date": "2026-12-01", "context": None}
+
+    def boom(*a, **k):
+        raise RuntimeError("down")
+
+    lv = {"SPY": {"as_of": "2026-12-01", "close": 600.0}}
+    out = enrich.build_enrichment(sig, _bars(), fetch_profile=boom, fetch_short=boom, fetch_bars=None,
+                                  fetch_levels=lambda d: lv, fetch_session=lambda s, d, m: {"vwap": 10.0})
+    assert out["market_levels"] == lv and out["session"] == {"vwap": 10.0}
+    out2 = enrich.build_enrichment(dict(sig, market="crypto"), _bars(), fetch_profile=boom, fetch_short=boom,
+                                   fetch_levels=boom, fetch_session=boom)
+    assert out2["session"] is None and {"session", "market_levels"} <= set(out2["unavailable"])

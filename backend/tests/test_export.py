@@ -275,3 +275,19 @@ def test_export_lists_events(tmp_path):
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, None, events=events)
     sec = md.split("## News & sentiment")[1].split("## Company")[0]
     assert "Catalyst calendar" in sec and "2026-12-08" in sec and "ASH readout" in sec and "blocks signals" in sec
+
+
+def test_export_market_levels_and_session(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    enr = {"profile": None, "short": None, "etf": None, "big_moves": [], "unavailable": ["session"],
+           "market_levels": {"SPY": {"as_of": "2026-12-01", "close": 600.0, "sma50": 580.0, "sma200": 550.0,
+                                     "pct_vs_sma50": 0.0345, "pct_vs_sma200": 0.0909, "pct_from_52w_high": -0.012}},
+           "session": None}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
+    sec = md.split("## Market levels & last session")[1].split("## Price data")[0]
+    assert "SPY" in sec and "+3.5%" in sec and "-1.2%" in sec and "QQQ: not in the local cache" in sec
+    assert "VWAP" in sec and "unavailable" in sec
+    enr["session"] = {"vwap": 10.1234, "high": 10.5, "low": 9.8, "volume": 1234567, "close": 10.2, "bars": 78}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
+    assert "VWAP 10.12" in md.split("## Market levels & last session")[1]

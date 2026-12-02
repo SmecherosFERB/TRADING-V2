@@ -5,6 +5,8 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta
+from datetime import time as dtime
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -108,6 +110,63 @@ def fetch_insiders(symbol: str) -> dict:
     return {"summary": summary, "trades": out}
 
 
+YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
+NY = ZoneInfo("America/New_York")
+
+
+def market_levels(store, signal_date) -> dict[str, dict]:
+    """SPY and QQQ as of the signal date, from the local bar cache (symbols not cached are left out)."""
+    out = {}
+    cutoff = pd.Timestamp(signal_date)
+    for sym in ("SPY", "QQQ"):
+        bars = store.load("stocks", sym)
+        if bars is None or bars.empty:
+            continue
+        b = clean(bars)
+        c = b[b.index <= cutoff]["close"]
+        if c.empty:
+            continue
+        last = float(c.iloc[-1])
+        s50, s200 = sma(c, 50).iloc[-1], sma(c, 200).iloc[-1]
+        hi = float(b[b.index <= cutoff]["high"].iloc[-252:].max())
+        out[sym] = {"as_of": c.index[-1].date().isoformat(), "close": last,
+                    "sma50": None if pd.isna(s50) else float(s50), "sma200": None if pd.isna(s200) else float(s200),
+                    "pct_vs_sma50": None if pd.isna(s50) else last / float(s50) - 1,
+                    "pct_vs_sma200": None if pd.isna(s200) else last / float(s200) - 1,
+                    "pct_from_52w_high": last / hi - 1 if hi else None}
+    return out
+
+
+def fetch_session(symbol: str, day: date, market: str = "stocks") -> dict:
+    """VWAP, high, low and volume of one day from Yahoo 5-minute bars (kept ~60 days). Stocks: the regular
+    session 9:30-16:00 New York time; crypto: the UTC day. Raises ValueError when the day is not in the data."""
+    ysym = f"{symbol}-USD" if market == "crypto" else symbol.replace(".", "-")
+    try:
+        r = http.get(YAHOO_CHART.format(sym=ysym), params={"interval": "5m", "range": "60d", "includePrePost": "false"},
+                     headers={"User-Agent": "Mozilla/5.0"}, timeout=FAST_TIMEOUT, retries=0)
+        res = r.json()["chart"]["result"][0]
+        q = res["indicators"]["quote"][0]
+        df = pd.DataFrame({k: q[k] for k in ("high", "low", "close", "volume")},
+                          index=pd.to_datetime(res["timestamp"], unit="s", utc=True)).dropna()
+    except Exception as e:
+        record_failure("yahoo_intraday", f"{symbol}: {e}")
+        raise
+    record_success("yahoo_intraday")
+    if market == "crypto":
+        df = df[df.index.date == day]
+    else:
+        local = df.index.tz_convert(NY)
+        t = local.time
+        df = df[(local.date == day) & (t >= dtime(9, 30)) & (t < dtime(16, 0))]
+    df = df[df["volume"] > 0]
+    if df.empty:
+        raise ValueError(f"no intraday bars for {symbol} on {day}")
+    tp = (df["high"] + df["low"] + df["close"]) / 3
+    vol = float(df["volume"].sum())
+    return {"vwap": float((tp * df["volume"]).sum() / vol), "high": float(df["high"].max()),
+            "low": float(df["low"].min()), "volume": vol, "close": float(df["close"].iloc[-1]), "bars": len(df)}
+
+
 def _ret(c: pd.Series, months: int) -> float | None:
     if c.empty:
         return None
@@ -154,26 +213,48 @@ def _dated_headlines(moves: list[dict], sym: str, market: str, fetch_dated: Call
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _session(out: dict, fetch_session: Callable, sym: str, signal: dict, deadline: float) -> None:
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        f = pool.submit(fetch_session, sym, date.fromisoformat(signal["signal_date"]), signal["market"])
+        wait([f], timeout=max(0.0, deadline - time.monotonic()))
+        out["session"] = f.result() if f.done() and f.exception() is None else None
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    if out["session"] is None:
+        out["unavailable"].append("session")
+
+
 def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Callable = fetch_profile,
                      fetch_short: Callable = fetch_short_interest, fetch_bars: Callable | None = None,
                      budget: float = 10.0, fetch_dated: Callable | None = None,
-                     fetch_insiders: Callable | None = None) -> dict:
+                     fetch_insiders: Callable | None = None, fetch_levels: Callable | None = None,
+                     fetch_session: Callable | None = None) -> dict:
     """Profile, short interest and sector ETF fetched in parallel; whatever is not back within `budget`
     seconds is reported as unavailable (the export never waits longer)."""
     news = (signal.get("context") or {}).get("news") or []
-    out = {"profile": None, "short": None, "etf": None, "insiders": None,
+    out = {"profile": None, "short": None, "etf": None, "insiders": None, "market_levels": None, "session": None,
            "big_moves": big_moves(bars, signal["signal_date"], news), "unavailable": []}
     sym = signal["symbol"]
     deadline = time.monotonic() + budget
     if fetch_dated is not None and out["big_moves"]:
         _dated_headlines(out["big_moves"], sym, signal["market"], fetch_dated, deadline)
+    if fetch_levels is not None:
+        try:
+            out["market_levels"] = fetch_levels(signal["signal_date"])
+        except Exception:  # noqa: BLE001
+            out["unavailable"].append("market_levels")
     if signal["market"] != "stocks":
+        if fetch_session is not None:
+            _session(out, fetch_session, sym, signal, deadline)
         return out
-    pool = ThreadPoolExecutor(max_workers=4)
+    pool = ThreadPoolExecutor(max_workers=5)
     try:
         f_prof = pool.submit(fetch_profile, sym)
         f_short = pool.submit(fetch_short, sym)
         f_ins = pool.submit(fetch_insiders, sym) if fetch_insiders is not None else None
+        f_sess = (pool.submit(fetch_session, sym, date.fromisoformat(signal["signal_date"]), signal["market"])
+                  if fetch_session is not None else None)
 
         def etf_job():
             try:
@@ -186,7 +267,7 @@ def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Cal
             return etf_sym, fetch_bars(etf_sym)
 
         f_etf = pool.submit(etf_job)
-        wait([f for f in (f_prof, f_short, f_etf, f_ins) if f is not None], timeout=max(0.0, deadline - time.monotonic()))
+        wait([f for f in (f_prof, f_short, f_etf, f_ins, f_sess) if f is not None], timeout=max(0.0, deadline - time.monotonic()))
 
         def get(f):
             return f.result() if f.done() and f.exception() is None else None
@@ -202,10 +283,11 @@ def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Cal
         else:
             out["unavailable"].append("short_interest")
         etf_res = get(f_etf)
-        if f_ins is not None:
-            out["insiders"] = get(f_ins)
-            if out["insiders"] is None:
-                out["unavailable"].append("insiders")
+        for key, f in (("insiders", f_ins), ("session", f_sess)):
+            if f is not None:
+                out[key] = get(f)
+                if out[key] is None:
+                    out["unavailable"].append(key)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
     try:
