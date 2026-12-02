@@ -1,11 +1,13 @@
 """Self-contained Markdown export of one signal, meant to be attached to a Claude chat."""
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 import pandas as pd
 
 from app.config import get_param
+from app.engine.setups.base import clean
 from app.indicators import atr, ema, sma
 
 SETUP_NAMES = {"vcp": "VCP (volatility contraction pattern)", "momentum_burst": "Momentum burst",
@@ -59,7 +61,7 @@ def _r(x: float | None) -> str:
 
 
 def export_filename(signal: dict) -> str:
-    sym = str(signal["symbol"]).replace("/", "-")
+    sym = re.sub(r"[^A-Za-z0-9._-]", "-", str(signal["symbol"]))
     return f"TRADING-V2_{sym}_{signal['setup']}_{signal['signal_date']}.md"
 
 
@@ -86,7 +88,8 @@ def _signal(s: dict) -> list[str]:
            f"- **Score:** {s['score']:.1f}", "", "| Score component | Points | Max |", "|---|---:|---:|"]
     weights = {**get_param("scoring.weights"), "sentiment": 10}
     for k, v in (s.get("breakdown") or {}).items():
-        out.append(f"| {BREAKDOWN.get(k, k)} | {v:.1f} | {'±' if k == 'sentiment' else ''}{weights.get(k, '')} |")
+        mx = "−10…0" if k == "sentiment" else weights.get(k, "")
+        out.append(f"| {BREAKDOWN.get(k, k)} | {v:.1f} | {mx} |")
     out += ["", "**Why the app produced this status:**"] + [f"- {r}" for r in s.get("reasons") or []]
     out += ["", "**Setup rule checklist:**"]
     out += [f"- [{'x' if ok else ' '}] {CHECK_LABELS.get(k, k)}" for k, ok in (s.get("checks") or {}).items()]
@@ -97,7 +100,8 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
     risk = s["entry"] - s["stop"]
     out = ["## Trade plan", "",
            f"- **Entry:** {fmt_px(s['entry'])} — "
-           + ("buy stop: only if price trades up to this level within 3 bars" if s["entry_type"] == "buy_stop"
+           + (f"buy stop: only if price trades up to this level within {get_param('odds.trigger_bars')} bars"
+              if s["entry_type"] == "buy_stop"
               else "at the next open (price shown is the signal-day close, an estimate)"),
            f"- **Stop:** {fmt_px(s['stop'])} (risk {fmt_px(risk)} per unit = {_pct(risk / s['entry'])} of entry)",
            f"- **Target 2R:** {fmt_px(s['target_2r'])} · **Target 3R:** {fmt_px(s['target_3r'])}",
@@ -113,9 +117,9 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
 def _odds_block(title: str, o: dict | None, mc: bool) -> list[str]:
     if not o or not o.get("n"):
         return [f"**{title}:** no historical cases."]
+    nt = f", buy stops not triggered {o.get('not_triggered', 0)}" if mc else ""
     lines = [f"**{title}:** {o['n']} cases{' (small sample)' if o.get('low_sample') else ''} — win rate "
-             f"{_pct(o.get('win_rate'), 0)}, expectancy {_r(o.get('expectancy'))}, average win {_r(o.get('avg_r'))}, "
-             f"not triggered {o.get('not_triggered', 0)}"]
+             f"{_pct(o.get('win_rate'), 0)}, expectancy {_r(o.get('expectancy'))}, average win {_r(o.get('avg_r'))}{nt}"]
     if mc:
         mc_v = o.get("mc_target_first")
         lines.append("- Monte Carlo (10,000 paths from this symbol's own daily moves): target before stop "
@@ -124,13 +128,24 @@ def _odds_block(title: str, o: dict | None, mc: bool) -> list[str]:
 
 
 def _odds(s: dict) -> list[str]:
+    min_sym, min_uni = get_param("odds.min_cases"), get_param("odds.min_setup_cases")
     out = ["## Historical odds", "",
-           "Every past occurrence of the same setup in the last 10 years, simulated with the same entry/stop/target "
-           "rules and costs.", ""]
-    out += _odds_block("On this symbol", s.get("odds_symbol"), True) + [""]
-    out += _odds_block("Across the universe", s.get("odds_setup"), False)
-    out += ["- Caveat: universe history uses today's symbols (survivors); delisted names are missing, so it is "
+           f"Every past occurrence of the same setup in the last {get_param('odds.max_years')} years, simulated with "
+           "the same entry/stop/target rules and costs.", ""]
+    sym, uni = s.get("odds_symbol") or {}, s.get("odds_setup") or {}
+    out += _odds_block("On this symbol", sym, True) + [""]
+    out += _odds_block("Across the universe", uni, False)
+    out += ["- Universe history covers signals taken in the same market state as today (benchmark SPY/BTC above "
+            "or below its 200-day average).",
+            "- Caveat: universe history uses today's symbols (survivors); delisted names are missing, so it is "
             "slightly optimistic.", ""]
+    if sym.get("n", 0) >= min_sym:
+        used = f"symbol history (≥ {min_sym} cases)"
+    elif uni.get("n", 0) >= min_uni:
+        used = f"universe history (the symbol has fewer than {min_sym} cases)"
+    else:
+        used = f"none — both samples are too small (symbol < {min_sym}, universe < {min_uni}), history adds 0 points"
+    out += [f"**Used for the score: {used}.**", ""]
     cases = (s.get("odds_symbol") or {}).get("cases") or []
     if cases:
         out += ["| Past signal | Result | R |", "|---|---|---:|"]
@@ -138,11 +153,27 @@ def _odds(s: dict) -> list[str]:
     return out + [""]
 
 
+OUTCOME = {"pending": "Waiting for entry", "open": "In the trade", "target": "Target hit", "stop": "Stop hit",
+           "expired": "Closed at max holding period", "not_triggered": "Not triggered"}
+
+
 def _outcome(s: dict) -> list[str]:
     o = s.get("outcome")
     if not o:
         return ["## Tracked outcome", "", "Not tracked (only Confirmed, Watch and vetoed signals are tracked).", ""]
+    if o["state"] == "pending":
+        return ["## Tracked outcome", "", "Waiting for entry — nothing has happened after the signal yet.", ""]
     return ["## Tracked outcome", "",
+            "What happened after the signal date is in the **Hindsight** appendix at the end, so it does not bias "
+            "the assessment.", ""]
+
+
+def _hindsight(s: dict) -> list[str]:
+    o = s.get("outcome")
+    if not o or o["state"] == "pending":
+        return []
+    return ["## Hindsight (after the signal date — do not use for the assessment)", "",
+            f"- **State:** {OUTCOME.get(o['state'], o['state'])}",
             f"- **State:** {o['state']} · **Entry:** {fmt_px(o['entry_price'])} ({o['entry_date'] or 'n/a'}) · "
             f"**Exit:** {fmt_px(o['exit_price'])} ({o['exit_date'] or 'n/a'})",
             f"- **R:** {_r(o['r'])} · **MFE:** {_r(o['mfe_r'])} · **MAE:** {_r(o['mae_r'])} · "
@@ -178,9 +209,10 @@ def _news(s: dict) -> list[str]:
             out.append("- **Earnings:** no upcoming report found")
     sent = c.get("sentiment")
     if sent:
+        note = " (crowding not checked yet: no normal-rate history for this symbol)" if not sent.get("baseline") else ""
         out.append(f"- **StockTwits:** {_pct(sent.get('bullish_pct'), 0)} bullish of {sent.get('tagged')} tagged "
                    f"messages; rate {sent.get('msgs_per_hour')} msgs/h vs normal {sent.get('baseline') or 'n/a'}; "
-                   f"label: {sent.get('label')}")
+                   f"label: {sent.get('label')}{note}")
     else:
         out.append("- **StockTwits:** unavailable")
     if c.get("unavailable"):
@@ -189,7 +221,9 @@ def _news(s: dict) -> list[str]:
     out += ["", "**Recent headlines:**" if news else "No recent headlines."]
     for n in news:
         tags = f" [{', '.join(n['tags'])}]" if n.get("tags") else ""
-        out.append(f"- {n['published'][:10]} · {n['source']} · [{n['title']}]({n['link']}){tags}")
+        title = " ".join(str(n["title"]).split()).replace("[", "\\[").replace("]", "\\]")
+        link = str(n["link"]).replace("(", "%28").replace(")", "%29").replace(" ", "%20")
+        out.append(f"- {n['published'][:10]} · {n['source']} · [{title}]({link}){tags}")
     return out + [""]
 
 
@@ -197,7 +231,8 @@ def _prices(s: dict, bars: pd.DataFrame | None) -> list[str]:
     out = ["## Price data", ""]
     if bars is None or bars.empty:
         return out + ["Price history not available (cache empty for this symbol).", ""]
-    b = bars[bars.index <= pd.Timestamp(s["signal_date"])]
+    b = clean(bars)
+    b = b[b.index <= pd.Timestamp(s["signal_date"])]
     if b.empty:
         return out + ["Price history not available for the signal date.", ""]
     c = b["close"]
@@ -208,19 +243,24 @@ def _prices(s: dict, bars: pd.DataFrame | None) -> list[str]:
         v = series.iloc[-1]
         return None if pd.isna(v) else float(v)
 
-    def ret(n):
-        return (last / float(c.iloc[-n - 1]) - 1) if len(c) > n else None
+    def ret(months):
+        past = c.asof(b.index[-1] - pd.DateOffset(months=months))
+        if past is None or pd.isna(past) or past <= 0 or b.index[0] > b.index[-1] - pd.DateOffset(months=months):
+            return None
+        return last / float(past) - 1
 
-    hi, lo = float(b["high"].iloc[-lb:].max()), float(b["low"].iloc[-lb:].min())
+    lows = b["low"].iloc[-lb:]
+    hi, lo = float(b["high"].iloc[-lb:].max()), float(lows[lows > 0].min()) if (lows > 0).any() else None
     a14 = at(atr(b))
     out += [f"Key levels as of {b.index[-1].date()} (signal date):", "",
             f"- Close {fmt_px(last)} · SMA20 {fmt_px(at(sma(c, 20)))} · SMA50 {fmt_px(at(sma(c, 50)))} · "
             f"SMA150 {fmt_px(at(sma(c, 150)))} · SMA200 {fmt_px(at(sma(c, 200)))} · EMA20 {fmt_px(at(ema(c, 20)))}",
             f"- ATR14 {fmt_px(a14)} ({_pct(a14 / last if a14 else None)} of price)",
-            f"- 52-week high {fmt_px(hi)} ({_pct(last / hi - 1)} from it) · low {fmt_px(lo)} ({_pct(last / lo - 1)} above)",
+            f"- 52-week high {fmt_px(hi)} ({_pct(last / hi - 1)} from it) · low {fmt_px(lo)} "
+            f"({_pct(last / lo - 1) if lo else 'n/a'} above)",
             f"- 20-day avg volume {float(b['volume'].iloc[-20:].mean()):,.0f} · avg dollar volume "
             f"{float((b['close'] * b['volume']).iloc[-20:].mean()):,.0f}",
-            f"- Returns: 1M {_pct(ret(21))} · 3M {_pct(ret(63))} · 6M {_pct(ret(126))} · 12M {_pct(ret(252))}",
+            f"- Returns: 1M {_pct(ret(1))} · 3M {_pct(ret(3))} · 6M {_pct(ret(6))} · 12M {_pct(ret(12))}",
             "", f"Last {min(TABLE_BARS, len(b))} daily bars (oldest first):", "",
             "| Date | Open | High | Low | Close | Volume |", "|---|---:|---:|---:|---:|---:|"]
     for ts, r in b.iloc[-TABLE_BARS:].iterrows():
@@ -241,7 +281,10 @@ def _how(market: str) -> list[str]:
             f"{w['relative_strength']}, historical expectancy {w['history']}, liquidity {w['liquidity']}, market "
             f"regime {w['regime']}; sentiment adds −10…0. Confirmed ≥ {get_param('scoring.confirm_min_score')} with "
             f"entries allowed and positive history; Watch ≥ {get_param('scoring.watch_min_score')}.",
-            "- **R** = (exit − entry) / (entry − stop); **expectancy** = average R per trade, after costs.",
+            "- **R** = (exit − entry) / (entry − stop); **expectancy** = average R per trade, after costs. "
+            "Win rate counts trades with R > 0 (including positive exits at the max holding period); buy stops "
+            f"that never triggered are excluded from win rate and expectancy. Symbol history counts from "
+            f"{get_param('odds.min_cases')} cases, universe history from {get_param('odds.min_setup_cases')}.",
             f"- **Simulation:** costs {get_param('costs.stocks') * 100:.1f}% (stocks) / "
             f"{get_param('costs.crypto') * 100:.1f}% (crypto) round trip; if stop and target are hit on the same bar it "
             f"counts as a stop; max holding {get_param('odds.max_bars')} bars; a buy stop not triggered within "
@@ -263,7 +306,7 @@ def render_signal_markdown(signal: dict, bars: pd.DataFrame | None, regime: dict
     s = signal
     lines = [f"# {s['symbol']} — {SETUP_NAMES.get(s['setup'], s['setup'])} signal ({s['signal_date']})", ""]
     lines += _request(s) + _signal(s) + _plan(s, settings) + _odds(s) + _outcome(s) + _regime(regime)
-    lines += _news(s) + _prices(s, bars) + _how(s["market"])
+    lines += _news(s) + _prices(s, bars) + _how(s["market"]) + _hindsight(s)
     lines += ["---", f"*Generated by TRADING-V2 ({version}) on {now.strftime('%Y-%m-%d %H:%M UTC')}. "
                      "Not financial advice.*", ""]
     return "\n".join(lines)

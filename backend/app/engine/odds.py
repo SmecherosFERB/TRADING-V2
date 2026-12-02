@@ -79,17 +79,18 @@ def _params(market: Market) -> dict:
             "cost": get_param(f"costs.{market}")}
 
 
-def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], int]:
+def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], list]:
+    """Completed simulated trades and the signal dates of buy stops that never triggered."""
     b = clean(bars)
     setup = SETUPS[setup_name]
     sig = setup.signals(b, market).to_numpy().copy()
     if len(b) < 2:
-        return [], 0
+        return [], []
     sig[-1] = False
     first_day = pd.Timestamp(b.index[-1].date() - timedelta(days=365 * max_years))
     kw = _params(market)
     trades: list[dict] = []
-    not_triggered = 0
+    not_triggered: list = []
     busy_until = -1
     positions = [int(i) for i in np.flatnonzero(sig) if b.index[i] >= first_day]
     cands = dict(zip(positions, setup.candidates(b, positions, "", market), strict=True))
@@ -104,7 +105,7 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
         if out.state in ("pending", "open"):
             continue
         if out.state == "not_triggered":
-            not_triggered += 1
+            not_triggered.append(b.index[i].date())
             busy_until = i + kw["trigger_bars"] + 1
             continue
         busy_until = int(b.index.get_loc(pd.Timestamp(out.exit_date))) + 1
@@ -131,7 +132,7 @@ def symbol_history(bars: pd.DataFrame, setup_name: str, market: Market, max_year
                    ) -> OddsResult:
     years = max_years or get_param("odds.max_years")
     trades, nt = _trades(bars, setup_name, market, years)
-    return _aggregate(trades, nt, get_param("odds.min_cases"), keep_cases=True)
+    return _aggregate(trades, len(nt), get_param("odds.min_cases"), keep_cases=True)
 
 
 def monte_carlo(bars: pd.DataFrame, entry: float, stop: float, target: float, max_bars: int = 20,
@@ -165,14 +166,22 @@ def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, 
     nts = {"all": 0, "bull": 0, "bear": 0}
     for _sym, bars in histories:
         trades, nt = _trades(bars, setup_name, market, years)
-        nts["all"] += nt
+        nts["all"] += len(nt)
+
+        def bucket_of(day):
+            if bull_flag is None:
+                return None
+            flag = bull_flag.asof(pd.Timestamp(day))
+            if flag is None or (isinstance(flag, float) and np.isnan(flag)):
+                return None
+            return "bull" if bool(flag) else "bear"
+
         for t in trades:
             buckets["all"].append(t)
-            if bull_flag is None:
-                continue
-            flag = bull_flag.asof(pd.Timestamp(t["signal_date"]))
-            if flag is None or (isinstance(flag, float) and np.isnan(flag)):
-                continue
-            buckets["bull" if bool(flag) else "bear"].append(t)
+            if (k := bucket_of(t["signal_date"])) is not None:
+                buckets[k].append(t)
+        for day in nt:
+            if (k := bucket_of(day)) is not None:
+                nts[k] += 1
     min_cases = get_param("odds.min_setup_cases")
     return {k: _aggregate(v, nts[k], min_cases, keep_cases=False) for k, v in buckets.items()}

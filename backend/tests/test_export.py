@@ -94,3 +94,80 @@ def test_export_endpoint(tmp_path):
     assert 'filename="TRADING-V2_NVDA_vcp_2026-12-01.md"' in r.headers["content-disposition"]
     assert "## Price data" in r.text and "| 2026-12-01" in r.text
     assert client.get("/api/signals/9999/export.md").status_code == 404
+
+
+def _md(tmp_path, mutate=None, bars=None, market="stocks", symbol="NVDA"):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn, symbol, market)
+    if mutate:
+        mutate(s)
+    return render_signal_markdown(s, bars if bars is not None else bars_until("2026-12-01"), None, NOW, "dev")
+
+
+def test_closed_outcome_goes_to_hindsight_appendix(tmp_path):
+    def closed(s):
+        s["outcome"] = {"state": "target", "entry_date": "2026-12-02", "entry_price": 100, "exit_date": "2026-12-09",
+                        "exit_price": 110.2, "r": 1.98, "mfe_r": 2.1, "mae_r": -0.3, "bars_held": 6, "updated_at": ""}
+    md = _md(tmp_path, closed)
+    before = md.split("## How this app works")[0]
+    assert "**R:**" not in before and "Target hit" not in before
+    tail = md.split("## How this app works")[1]
+    assert "## Hindsight" in tail and "do not use" in tail.lower() and "+1.98R" in tail
+
+
+def test_score_history_source_named(tmp_path):
+    from app.models import OddsResult  # noqa: F401
+
+    def small(s):
+        s["odds_symbol"]["n"], s["odds_symbol"]["low_sample"] = 4, True
+        s["odds_setup"] = {"n": 400, "win_rate": 0.42, "avg_r": 1.5, "expectancy": 0.1, "low_sample": False,
+                           "not_triggered": 0, "cases": [], "mc_target_first": None}
+    md = _md(tmp_path, small)
+    assert "Used for the score: universe history" in md
+    assert "not triggered" not in md.split("**Across the universe")[1].split("\n")[0]
+
+
+def test_bad_bars_do_not_crash(tmp_path):
+    b = bars_until("2026-12-01")
+    b.iloc[-30, b.columns.get_loc("low")] = 0.0
+    b.iloc[-22, b.columns.get_loc("close")] = 0.0
+    b.iloc[-40] = float("nan")
+    md = _md(tmp_path, bars=b)
+    assert "## Price data" in md and "| 2026-12-01" in md
+
+
+def test_crypto_returns_use_calendar_months(tmp_path):
+    idx = pd.date_range(end="2026-12-01", periods=500, freq="D", name="date")
+    closes = [100 * (1.001 ** i) for i in range(500)]
+    b = make_bars(closes, freq="D")
+    b.index = idx
+    md = _md(tmp_path, bars=b, market="crypto", symbol="SOL")
+    expected = closes[-1] / closes[-1 - 365] - 1
+    assert f"12M {expected * 100:.1f}%" in md
+
+
+def test_settings_values_definitions_and_sentiment_note(tmp_path):
+    from app.config import set_overrides
+
+    set_overrides({"odds.trigger_bars": 5, "odds.max_years": 8})
+
+    def no_baseline(s):
+        s["breakdown"]["sentiment"] = 0.0
+        s["context"]["sentiment"] = {"bullish_pct": 1.0, "tagged": 14, "msgs_per_hour": 0.2, "baseline": None,
+                                     "crowded": False, "label": "neutral"}
+    md = _md(tmp_path, no_baseline)
+    assert "within 5 bars" in md and "last 8 years" in md
+    assert "±10" not in md and "| Sentiment | 0.0 | −10…0 |" in md
+    assert "Win rate counts trades with R > 0" in md
+    assert "crowding not checked yet" in md
+
+
+def test_filename_sanitized_and_headlines_escaped(tmp_path):
+    assert export_filename({"symbol": 'A"B\r\nC', "setup": "vcp", "signal_date": "2026-12-01"}) == \
+        "TRADING-V2_A-B--C_vcp_2026-12-01.md"
+
+    def weird(s):
+        s["context"]["news"] = [{"title": "Deal [update]\nnow", "link": "https://e/x(1)", "source": "Y",
+                                 "published": "2026-11-30T10:00:00+00:00", "tags": []}]
+    md = _md(tmp_path, weird)
+    assert "[Deal \\[update\\] now](https://e/x%281%29)" in md

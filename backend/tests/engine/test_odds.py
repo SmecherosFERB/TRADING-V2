@@ -128,3 +128,13 @@ def test_fixed_target_price_is_used_when_given():
 def test_gap_beyond_fixed_target_voids_plan():
     o = simulate_from_levels(bars([(111, 112, 110, 111)]), "next_open", None, 95, target=110)
     assert o.state == "not_triggered"
+
+
+def test_setup_stats_counts_not_triggered_per_bucket():
+    b = random_walk(700, seed=1, drift=0.002, vol=0.03)
+    bench = b.copy()
+    out = setup_stats([("A", b)], "pullback", "stocks", bench)
+    sym = symbol_history(b, "pullback", "stocks")
+    assert out["all"].not_triggered == sym.not_triggered
+    assert out["bull"].not_triggered + out["bear"].not_triggered <= out["all"].not_triggered
+    assert out["bull"].not_triggered + out["bear"].not_triggered > 0
