@@ -26,13 +26,22 @@ def _lookup(d: dict, path: str) -> Any:
     return cur
 
 
+def _merge(base: Any, over: Any) -> Any:
+    if isinstance(base, dict) and isinstance(over, dict):
+        out = dict(base)
+        for k, v in over.items():
+            out[k] = _merge(base.get(k), v)
+        return out
+    return over
+
+
 def get_param(path: str, market: str | None = None) -> Any:
     d = load_defaults()
-    if market == "crypto":
-        v = _lookup(d.get("crypto_overrides", {}), path)
-        if v is not _MISSING:
-            return v
     v = _lookup(d, path)
+    if market == "crypto":
+        o = _lookup(d.get("crypto_overrides", {}), path)
+        if o is not _MISSING:
+            return _merge(v if v is not _MISSING else None, o)
     if v is _MISSING:
         raise KeyError(path)
     return v

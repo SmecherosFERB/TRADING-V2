@@ -29,3 +29,50 @@ def pullback_series():
     i = b.index[-1]
     b.loc[i, ["open", "low", "close", "high"]] = [e * 0.998, e * 0.995, e * 1.004, e * 1.008]
     return b
+
+
+def vcp_series(w3_low=0.95):
+    closes = [100 * 1.004**i for i in range(260)]
+    P = closes[-1]
+    w1 = list(np.linspace(P, 0.82 * P, 8)) + list(np.linspace(0.84 * P, 0.92 * P, 7))
+    w2 = list(np.linspace(0.92 * P, 0.87 * P, 7)) + list(np.linspace(0.89 * P, 0.96 * P, 8))
+    w3 = [0.96, w3_low, 0.965, 0.955, 0.97, 0.96, 0.975, 0.962, 0.968, 0.97]
+    closes += w1 + w2 + [x * P for x in w3]
+    vols = [1e6] * 260 + [1.5e6] * 15 + [1e6] * 15 + [0.5e6] * 10
+    return make_bars(closes, vols)
+
+
+def burst_series(base_range=0.06, move=0.05, n_trend=80):
+    closes = [100 * 1.002**i for i in range(n_trend)]
+    top = closes[-1]
+    for k in range(10):
+        closes.append(top * (1 + (base_range if k % 2 else 0.0)))
+    closes.append(closes[-1] * (1 + move))
+    vols = [1e6] * (len(closes) - 1) + [2e6]
+    return make_bars(closes, vols)
+
+
+def volatile_crypto_burst(move):
+    closes = [100.0]
+    for i in range(110):
+        closes.append(closes[-1] * (1.05 if i % 2 else 0.95))
+    top = closes[-1]
+    for k in range(10):
+        closes.append(top * (1.01 if k % 2 else 1.0))
+    closes.append(closes[-1] * (1 + move))
+    vols = [1e6] * (len(closes) - 1) + [3e6]
+    return make_bars(closes, vols, freq="D")
+
+
+def lookahead_bars(name, market):
+    """Bars on which the named setup fires at least once, with history after the signal."""
+    freq = "B" if market == "stocks" else "D"
+    if name == "vcp":
+        head = vcp_series()
+        tail = random_walk(120, seed=5, drift=0.001, vol=0.02, freq=freq)
+        scale = head["close"].iloc[-1] / tail["open"].iloc[0]
+        tail = tail * [scale, scale, scale, scale, 1.0]
+        b = pd.concat([head, tail], ignore_index=True)
+        b.index = pd.date_range("2020-01-01", periods=len(b), freq=freq, name="date")
+        return b
+    return random_walk(700, seed=1, drift=0.002, vol=0.03, freq=freq)
