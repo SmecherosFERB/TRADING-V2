@@ -1,0 +1,97 @@
+export type Market = 'stocks' | 'crypto'
+export type Status = 'confirmed' | 'watch' | 'no_buy'
+
+export interface RegimeComponent { score: number | null; weight: number; detail: string }
+export interface Regime {
+  market: Market
+  as_of: string
+  score: number
+  zone: string
+  exposure_ceiling: number
+  entries: 'yes' | 'reduced' | 'no'
+  confidence: 'high' | 'medium' | 'low'
+  components: Record<string, RegimeComponent>
+}
+
+export interface OddsCase { signal_date: string; state: string; r: number }
+export interface Odds {
+  n: number
+  win_rate: number | null
+  avg_r: number | null
+  expectancy: number | null
+  low_sample: boolean
+  not_triggered: number
+  cases: OddsCase[]
+  mc_target_first: number | null
+}
+
+export interface Outcome {
+  state: string
+  entry_date: string | null
+  entry_price: number | null
+  exit_date: string | null
+  exit_price: number | null
+  r: number | null
+  mfe_r: number | null
+  mae_r: number | null
+  bars_held: number | null
+  updated_at: string | null
+}
+
+export interface Signal {
+  id: number
+  run_id: number
+  market: Market
+  symbol: string
+  setup: string
+  signal_date: string
+  status: Status
+  score: number
+  breakdown: Record<string, number>
+  entry_type: 'next_open' | 'buy_stop'
+  entry: number
+  stop: number
+  target_2r: number
+  target_3r: number
+  qty: number
+  risk_amount: number
+  position_value: number
+  odds_symbol: Odds
+  odds_setup: Odds | null
+  checks: Record<string, boolean>
+  reasons: string[]
+  created_at: string
+  outcome: Outcome | null
+}
+
+export interface Bar { time: string; open: number; high: number; low: number; close: number; volume: number }
+
+export interface Agg { n: number; wins: number; win_rate: number | null; expectancy: number | null; avg_r: number | null }
+export interface Stats {
+  overall: Agg & { not_triggered: number; open: number }
+  by_setup: Record<string, Agg>
+  by_market: Record<string, Agg>
+  by_zone: Record<string, Agg>
+  equity: { date: string; cum_r: number }[]
+}
+
+export interface Run {
+  id: number
+  market: Market
+  started_at: string
+  finished_at: string | null
+  status: 'running' | 'ok' | 'failed'
+  session_date: string
+  summary: Record<string, unknown> | null
+}
+export interface Source { name: string; ok: boolean; last_success: string | null; last_error: string | null }
+export interface RunsInfo { runs: Run[]; running: Record<Market, boolean>; sources: Source[] }
+
+export interface Settings {
+  capital: number
+  risk_pct: number
+  watchlist_stocks: string[]
+  watchlist_crypto: string[]
+}
+
+export interface Health { ok: boolean; demo: boolean }

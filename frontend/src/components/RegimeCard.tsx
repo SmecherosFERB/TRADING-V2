@@ -1,0 +1,61 @@
+import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import clsx from 'clsx'
+import type { Market, Regime } from '../lib/types'
+import { COMPONENT_LABEL, CONFIDENCE_LABEL, ENTRIES_LABEL, MARKET_LABEL } from '../lib/labels'
+import { fmtDate } from '../lib/format'
+import { Badge, Card, Skeleton } from './ui'
+import { ScoreRing, scoreColor } from './ScoreRing'
+
+const entriesTone = { yes: 'green', reduced: 'amber', no: 'red' } as const
+
+export function RegimeCard({ market, regime, loading }: { market: Market; regime: Regime | null | undefined; loading?: boolean }) {
+  const [open, setOpen] = useState(false)
+  if (loading) return <Card className="p-4"><Skeleton className="h-20" /></Card>
+  if (!regime)
+    return (
+      <Card className="p-4">
+        <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{MARKET_LABEL[market]}</div>
+        <div className="mt-2 text-sm text-zinc-400">Încă nu există o analiză. Pornește o rulare.</div>
+      </Card>
+    )
+  return (
+    <Card>
+      <div className="flex items-center gap-4 p-4">
+        <ScoreRing score={regime.score} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">{MARKET_LABEL[market]}</span>
+            <span className="text-xs text-zinc-600">· {fmtDate(regime.as_of)}</span>
+          </div>
+          <div className="mt-0.5 text-xl font-semibold" style={{ color: scoreColor(regime.score) }}>{regime.zone}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+            <span>Expunere max <span className="num font-medium text-zinc-200">{Math.round(regime.exposure_ceiling)}%</span></span>
+            <Badge tone={entriesTone[regime.entries]}>{ENTRIES_LABEL[regime.entries]}</Badge>
+            <span className={clsx(regime.confidence === 'low' && 'text-amber-400')}>{CONFIDENCE_LABEL[regime.confidence]}</span>
+          </div>
+        </div>
+        <button onClick={() => setOpen((o) => !o)} aria-label="Detalii regim"
+          className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
+          <ChevronDown className={clsx('size-4 transition', open && 'rotate-180')} />
+        </button>
+      </div>
+      {open && (
+        <ul className="divide-y divide-zinc-800/70 border-t border-zinc-800 px-4 text-sm">
+          {Object.entries(regime.components).map(([k, c]) => (
+            <li key={k} className="flex items-center gap-3 py-2">
+              <div className="w-40 shrink-0 text-zinc-300">{COMPONENT_LABEL[k] ?? k}</div>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                {c.score !== null && (
+                  <div className="h-full rounded-full" style={{ width: `${c.score}%`, background: scoreColor(c.score) }} />
+                )}
+              </div>
+              <div className="num w-10 text-right text-zinc-400">{c.score === null ? '—' : Math.round(c.score)}</div>
+              <div className="hidden w-72 truncate text-xs text-zinc-500 md:block" title={c.detail}>{c.detail}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
