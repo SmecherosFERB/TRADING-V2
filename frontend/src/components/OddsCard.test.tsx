@@ -27,3 +27,8 @@ test('names the universe bucket', () => {
   render(<OddsCard symbol={odds({})} setup={{ ...odds({ n: 400 }), bucket: 'all' } as Odds} />)
   expect(screen.getByText(/all market states/)).toBeInTheDocument()
 })
+
+test('shows the 95% range when provided', () => {
+  render(<OddsCard symbol={odds({})} setup={null} ranges={{ symbol: [0.45, 0.94], setup: null }} />)
+  expect(screen.getByText(/95% range 45–94%/)).toBeInTheDocument()
+})

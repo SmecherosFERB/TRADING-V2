@@ -184,3 +184,11 @@ def test_export_shows_both_sizings(tmp_path):
     s["sizing"] = None
     md2 = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", {"capital": 1000, "risk_pct": 2.0})
     assert "unknown (signal predates sizing records)" in md2
+
+
+def test_export_includes_uncertainty_block(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    block = md.split("## Historical odds")[1].split("## Tracked outcome")[0]
+    assert "**Uncertainty & warnings**" in block and "95% range" in block

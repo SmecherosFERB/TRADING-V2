@@ -49,7 +49,8 @@ setups:
     min_range_pos: 0.70
 
 plan:
-  reduced_risk_mult: 0.5   # risk multiplier when the regime allows only reduced (or no) entries
+  reduced_risk_mult: 0.5
+  wide_stop_pct: 10        # warn when the stop is further than this % below entry   # risk multiplier when the regime allows only reduced (or no) entries
   stop_buffer: 0.001
   min_atr_mult: 1.5
   max_atr_mult: 3.0
@@ -57,6 +58,7 @@ plan:
   trigger_buffer: 0.001
 
 odds:
+  mc_mismatch: 0.25        # warn when history and Monte Carlo win odds differ by this much
   max_bars: 20
   trigger_bars: 3
   target_r: 2.0

@@ -84,6 +84,12 @@ export interface Signal {
   context: SignalContext | null
   vetoed: boolean
   sizing?: { capital: number; risk_pct: number; effective_risk_pct: number; exposure_ceiling: number; entries: string } | null
+  insights?: {
+    winrate_ci_symbol: [number, number] | null
+    winrate_ci_setup: [number, number] | null
+    expectancy_ci_symbol: [number, number] | null
+    warnings: { code: string; text: string }[]
+  }
   plan_now?: { qty: number; risk_amount: number; position_value: number; effective_risk_pct: number; capital: number; risk_pct: number }
 }
 

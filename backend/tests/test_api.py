@@ -176,3 +176,11 @@ def test_signal_detail_has_plan_now(setup):
     d = client.get(f"/api/signals/{sid}").json()
     assert d["plan_now"]["qty"] == 2  # risk allows 3, but max position 25% of 1000 = 250 -> 2 at 100
     assert d["plan_now"]["effective_risk_pct"] == 2.0
+
+
+def test_signal_detail_has_insights(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("INS"))
+    d = client.get(f"/api/signals/{sid}").json()
+    assert "warnings" in d["insights"] and d["insights"]["winrate_ci_symbol"] is not None

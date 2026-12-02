@@ -41,6 +41,7 @@ SCHEMA: list[Field] = [
     F("plan.reduced_risk_mult", "Plan", "Risk in a reduced regime", "Multiplier on your risk per trade when the regime allows only reduced (or no) entries.", "float", 0, 1, "×"),
     F("plan.min_atr_mult", "Plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
     F("plan.max_atr_mult", "Plan", "Maximum stop distance", "Stop at most this many ATRs below entry.", "float", 1, 10, "ATR"),
+    F("plan.wide_stop_pct", "Plan", "Wide-stop warning", "Warn when the stop is further than this below entry.", "float", 1, 50, "%"),
     F("plan.max_position_pct", "Plan", "Maximum position size", "Cap per position as % of capital.", "float", 1, 100, "%"),
     F("odds.max_bars", "Tracking", "Maximum holding period", "Trades exit at the close after this many bars.", "int", 3, 120, "bars"),
     F("odds.target_r", "Tracking", "Target", "Profit target as a multiple of risk.", "float", 1, 10, "R"),

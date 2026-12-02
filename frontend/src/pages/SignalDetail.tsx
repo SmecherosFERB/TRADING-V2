@@ -8,6 +8,7 @@ import { fmtDate } from '../lib/format'
 import { PriceChart, type Level } from '../components/PriceChart'
 import { OddsCard } from '../components/OddsCard'
 import { NewsCard } from '../components/NewsCard'
+import { WarningsCard } from '../components/WarningsCard'
 import { ChecklistCard, OutcomeCard, PlanCard, ScoreCard } from '../components/SignalCards'
 import { StatusBadge } from '../components/StatusBadge'
 import { Card, EmptyState, Skeleton } from '../components/ui'
@@ -48,7 +49,9 @@ export default function SignalDetail() {
       </Card>
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          <OddsCard symbol={s.odds_symbol} setup={s.odds_setup} />
+          <WarningsCard warnings={s.insights?.warnings ?? []} />
+          <OddsCard symbol={s.odds_symbol} setup={s.odds_setup}
+            ranges={{ symbol: s.insights?.winrate_ci_symbol ?? null, setup: s.insights?.winrate_ci_setup ?? null }} />
           <PlanCard s={s} />
           <OutcomeCard s={s} />
         </div>

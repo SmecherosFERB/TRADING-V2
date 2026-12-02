@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 from app import db
 from app.admin_api import make_admin_router
 from app.config import set_overrides
+from app.engine.insights import insights
 from app.engine.pipeline import Context
 from app.engine.plan import resize
 from app.export import export_filename, render_signal_markdown
@@ -140,6 +141,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if s is None:
             raise HTTPException(404, "Signal not found")
         s["plan_now"] = resize(s, db.get_settings(conn))
+        s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
         return s
 
     @app.get("/api/signals/{signal_id}/bars")
