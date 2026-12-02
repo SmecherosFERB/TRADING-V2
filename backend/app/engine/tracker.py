@@ -1,0 +1,29 @@
+"""Forward-track every confirmed/watch signal to its outcome using the same rules as the odds engine."""
+from __future__ import annotations
+
+import sqlite3
+
+import pandas as pd
+
+from app import db
+from app.config import get_param
+from app.engine.odds import simulate_from_levels
+from app.store import BarStore
+
+
+def update_outcomes(conn: sqlite3.Connection, store: BarStore, costs: dict[str, float]) -> int:
+    p = get_param("odds")
+    changed = 0
+    for row in db.open_outcomes(conn):
+        bars = store.load(row["market"], row["symbol"])
+        if bars is None or bars.empty:
+            continue
+        after = bars[bars.index > pd.Timestamp(row["signal_date"])]
+        trigger = row["entry"] if row["entry_type"] == "buy_stop" else None
+        out = simulate_from_levels(after, row["entry_type"], trigger, row["stop"], p["target_r"],
+                                   p["max_bars"], p["trigger_bars"], costs[row["market"]])
+        if out.state == "pending" and row["state"] == "pending":
+            continue
+        db.update_outcome(conn, row["signal_id"], out)
+        changed += 1
+    return changed

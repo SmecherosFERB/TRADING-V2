@@ -1,0 +1,96 @@
+from datetime import date, datetime
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import pytest
+
+from app import db
+from app.engine.pipeline import Context, run_market
+from app.providers.base import SourceError
+from app.store import BarStore
+from tests.engine.setups.helpers import breakout_series
+from tests.factories import make_bars
+
+NOW = datetime(2026, 12, 1, 18, 0, tzinfo=ZoneInfo("America/New_York"))
+SESSION = date(2026, 12, 1)
+
+
+def _end_at_session(df):
+    df = df.copy()
+    df.index = pd.bdate_range(end=SESSION, periods=len(df), name="date")
+    return df
+
+
+SERIES = {
+    "SPY": _end_at_session(make_bars([100 * 1.001**i for i in range(400)])),
+    "QQQ": _end_at_session(make_bars([100 * 1.0012**i for i in range(400)])),
+    "BRK": _end_at_session(breakout_series(2.0)),
+    "AAA": _end_at_session(make_bars([200 * 0.999**i for i in range(300)])),
+    "BBB": _end_at_session(make_bars([150 * 0.9985**i for i in range(300)])),
+    "CCC": _end_at_session(make_bars([80 * 0.998**i for i in range(300)])),
+}
+
+
+def fake_fetch_stock(symbol, start=None):
+    df = SERIES[symbol]
+    return (df if start is None else df[df.index >= pd.Timestamp(start)]), "fake"
+
+
+def fail(*a, **k):
+    raise SourceError("down")
+
+
+def fake_macro(ok=True):
+    if not ok:
+        return SimpleNamespace(fetch_breadth=fail, fetch_uptrend=fail, fetch_vix=fail,
+                               fetch_btc_dominance=fail, fetch_funding=fail)
+    vix = pd.Series([14.0] * 30, index=pd.bdate_range(end=SESSION, periods=30))
+    return SimpleNamespace(fetch_breadth=fail, fetch_uptrend=fail, fetch_vix=lambda: vix,
+                           fetch_btc_dominance=fail, fetch_funding=lambda bases: {})
+
+
+def ctx(tmp_path, fetch=fake_fetch_stock, macro=None):
+    return Context(
+        store=BarStore(tmp_path / "bars"), conn=db.connect(tmp_path / "t.db"), now=NOW,
+        fetch_stock=fetch, universe_fn=lambda m, wl: (["AAA", "BBB", "BRK", "CCC"], "fake"),
+        macro=macro or fake_macro(), max_workers=2,
+    )
+
+
+def test_pipeline_end_to_end_offline(tmp_path):
+    c = ctx(tmp_path)
+    summary = run_market("stocks", c)
+    assert summary["session_date"] == "2026-12-01"
+    assert summary["universe"] == 4 and summary["failed_symbols"] == []
+    stored = db.list_signals(c.conn)
+    assert any(s["symbol"] == "BRK" and s["setup"] == "high52" for s in stored)
+    s = db.get_signal(c.conn, stored[0]["id"])
+    assert s["entry"] > s["stop"] > 0 and s["qty"] >= 0
+    assert "n" in s["odds_symbol"]
+    assert db.last_ok_run(c.conn, "stocks")["session_date"] == SESSION
+    assert db.latest_regime(c.conn, "stocks") is not None
+    assert db.setup_stats_updated(c.conn, "stocks") is not None
+
+
+def test_pipeline_survives_partial_fetch_failures(tmp_path):
+    def flaky(symbol, start=None):
+        if symbol in ("AAA", "QQQ"):
+            raise SourceError("rate limited")
+        return fake_fetch_stock(symbol, start)
+
+    c = ctx(tmp_path, fetch=flaky, macro=fake_macro(ok=False))
+    summary = run_market("stocks", c)
+    assert sorted(summary["failed_symbols"]) == ["AAA", "QQQ"]
+    reg = db.latest_regime(c.conn, "stocks")
+    assert reg["confidence"] == "low" and reg["entries"] != "yes"
+    assert db.last_ok_run(c.conn, "stocks") is not None
+
+
+def test_pipeline_records_failed_run(tmp_path):
+    c = ctx(tmp_path)
+    c.universe_fn = fail
+    with pytest.raises(Exception):
+        run_market("stocks", c)
+    runs = c.conn.execute("select status from runs").fetchall()
+    assert [r[0] for r in runs] == ["failed"]

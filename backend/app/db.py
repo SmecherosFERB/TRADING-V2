@@ -1,0 +1,276 @@
+"""SQLite persistence (stdlib sqlite3). One connection per thread."""
+from __future__ import annotations
+
+import dataclasses
+import json
+import sqlite3
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from app.config import load_defaults
+from app.models import OddsResult, RegimeResult, Signal, TradeOutcome
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, market TEXT NOT NULL, started_at TEXT NOT NULL,
+  finished_at TEXT, status TEXT NOT NULL, session_date TEXT, summary_json TEXT);
+CREATE TABLE IF NOT EXISTS regimes(
+  market TEXT NOT NULL, as_of TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(market, as_of));
+CREATE TABLE IF NOT EXISTS signals(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER, market TEXT NOT NULL, symbol TEXT NOT NULL,
+  setup TEXT NOT NULL, signal_date TEXT NOT NULL, status TEXT NOT NULL, score REAL,
+  breakdown_json TEXT, entry_type TEXT, entry REAL, stop REAL, target_2r REAL, target_3r REAL,
+  qty REAL, risk_amount REAL, position_value REAL, odds_symbol_json TEXT, odds_setup_json TEXT,
+  checks_json TEXT, reasons_json TEXT, created_at TEXT,
+  UNIQUE(market, symbol, setup, signal_date));
+CREATE TABLE IF NOT EXISTS outcomes(
+  signal_id INTEGER PRIMARY KEY REFERENCES signals(id), state TEXT NOT NULL, entry_date TEXT,
+  entry_price REAL, exit_date TEXT, exit_price REAL, r REAL, mfe_r REAL, mae_r REAL,
+  bars_held INTEGER, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS setup_stats(
+  market TEXT NOT NULL, setup TEXT NOT NULL, bucket TEXT NOT NULL, json TEXT NOT NULL,
+  updated_at TEXT NOT NULL, PRIMARY KEY(market, setup, bucket));
+CREATE TABLE IF NOT EXISTS dominance_history(as_of TEXT PRIMARY KEY, value REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, json TEXT NOT NULL);
+"""
+
+TRACKED = ("confirmed", "watch")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _default(o: Any) -> Any:
+    if isinstance(o, (date, datetime)):
+        return o.isoformat()
+    if dataclasses.is_dataclass(o):
+        return dataclasses.asdict(o)
+    return str(o)
+
+
+def dumps(o: Any) -> str:
+    if dataclasses.is_dataclass(o):
+        o = dataclasses.asdict(o)
+    return json.dumps(o, default=_default, ensure_ascii=False)
+
+
+def _loads(s: str | None) -> Any:
+    return None if s is None else json.loads(s)
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+# ---- runs -----------------------------------------------------------------------------------
+def start_run(conn, market: str, session_date: date) -> int:
+    cur = conn.execute(
+        "INSERT INTO runs(market, started_at, status, session_date) VALUES (?,?, 'running', ?)",
+        (market, _now(), session_date.isoformat()),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def finish_run(conn, run_id: int, status: str, summary: dict) -> None:
+    conn.execute("UPDATE runs SET finished_at=?, status=?, summary_json=? WHERE id=?",
+                 (_now(), status, dumps(summary), run_id))
+    conn.commit()
+
+
+def _run_row(r: sqlite3.Row) -> dict:
+    d = dict(r)
+    d["summary"] = _loads(d.pop("summary_json"))
+    return d
+
+
+def last_ok_run(conn, market: str) -> dict | None:
+    r = conn.execute("SELECT * FROM runs WHERE market=? AND status='ok' ORDER BY session_date DESC, id DESC "
+                     "LIMIT 1", (market,)).fetchone()
+    if r is None:
+        return None
+    d = _run_row(r)
+    d["session_date"] = date.fromisoformat(d["session_date"])
+    return d
+
+
+def recent_runs(conn, limit: int = 20) -> list[dict]:
+    return [_run_row(r) for r in conn.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,))]
+
+
+# ---- regimes --------------------------------------------------------------------------------
+def save_regime(conn, r: RegimeResult) -> None:
+    conn.execute("INSERT OR REPLACE INTO regimes(market, as_of, json) VALUES (?,?,?)",
+                 (r.market, r.as_of.isoformat(), dumps(r)))
+    conn.commit()
+
+
+def latest_regime(conn, market: str) -> dict | None:
+    r = conn.execute("SELECT json FROM regimes WHERE market=? ORDER BY as_of DESC LIMIT 1",
+                     (market,)).fetchone()
+    return None if r is None else json.loads(r["json"])
+
+
+def regime_zones(conn) -> dict[tuple[str, str], str]:
+    return {(r["market"], r["as_of"]): json.loads(r["json"])["zone"]
+            for r in conn.execute("SELECT market, as_of, json FROM regimes")}
+
+
+# ---- signals & outcomes ---------------------------------------------------------------------
+def upsert_signal(conn, run_id: int, s: Signal) -> int:
+    c, p = s.candidate, s.plan
+    vals = dict(
+        run_id=run_id, market=c.market, symbol=c.symbol, setup=c.setup,
+        signal_date=c.signal_date.isoformat(), status=s.status, score=s.score,
+        breakdown_json=dumps(s.breakdown), entry_type=c.entry_type, entry=p.entry, stop=p.stop,
+        target_2r=p.target_2r, target_3r=p.target_3r, qty=p.qty, risk_amount=p.risk_amount,
+        position_value=p.position_value, odds_symbol_json=dumps(s.odds_symbol),
+        odds_setup_json=dumps(s.odds_setup) if s.odds_setup else None,
+        checks_json=dumps(c.checks), reasons_json=dumps(s.reasons), created_at=_now(),
+    )
+    cols = ", ".join(vals)
+    qs = ", ".join("?" for _ in vals)
+    upd = ", ".join(f"{k}=excluded.{k}" for k in vals if k not in ("market", "symbol", "setup",
+                                                                      "signal_date", "created_at"))
+    conn.execute(f"INSERT INTO signals({cols}) VALUES ({qs}) "
+                 f"ON CONFLICT(market, symbol, setup, signal_date) DO UPDATE SET {upd}",
+                 tuple(vals.values()))
+    sid = conn.execute("SELECT id FROM signals WHERE market=? AND symbol=? AND setup=? AND signal_date=?",
+                       (c.market, c.symbol, c.setup, vals["signal_date"])).fetchone()["id"]
+    if s.status in TRACKED:
+        conn.execute("INSERT OR IGNORE INTO outcomes(signal_id, state, bars_held, updated_at) "
+                     "VALUES (?, 'pending', 0, ?)", (sid, _now()))
+    conn.commit()
+    return int(sid)
+
+
+def _signal_row(r: sqlite3.Row) -> dict:
+    d = dict(r)
+    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons"):
+        d[k] = _loads(d.pop(f"{k}_json"))
+    outcome_keys = ("state", "entry_date", "entry_price", "exit_date", "exit_price", "r", "mfe_r",
+                    "mae_r", "bars_held", "updated_at")
+    o = {k: d.pop(f"o_{k}") for k in outcome_keys}
+    d["outcome"] = o if o["state"] is not None else None
+    return d
+
+
+_SELECT = """SELECT s.*, o.state o_state, o.entry_date o_entry_date, o.entry_price o_entry_price,
+  o.exit_date o_exit_date, o.exit_price o_exit_price, o.r o_r, o.mfe_r o_mfe_r, o.mae_r o_mae_r,
+  o.bars_held o_bars_held, o.updated_at o_updated_at
+  FROM signals s LEFT JOIN outcomes o ON o.signal_id = s.id"""
+
+
+def list_signals(conn, market: str | None = None, status: str | None = None,
+                 signal_date: date | None = None) -> list[dict]:
+    where, args = [], []
+    for col, val in (("s.market", market), ("s.status", status),
+                     ("s.signal_date", signal_date.isoformat() if signal_date else None)):
+        if val is not None:
+            where.append(f"{col}=?")
+            args.append(val)
+    sql = _SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.score DESC"
+    return [_signal_row(r) for r in conn.execute(sql, args)]
+
+
+def latest_signal_date(conn, market: str) -> date | None:
+    r = conn.execute("SELECT MAX(signal_date) d FROM signals WHERE market=?", (market,)).fetchone()
+    return date.fromisoformat(r["d"]) if r and r["d"] else None
+
+
+def get_signal(conn, signal_id: int) -> dict | None:
+    r = conn.execute(_SELECT + " WHERE s.id=?", (signal_id,)).fetchone()
+    return None if r is None else _signal_row(r)
+
+
+def open_outcomes(conn) -> list[dict]:
+    rows = conn.execute(
+        "SELECT o.signal_id, o.state, s.market, s.symbol, s.signal_date, s.entry_type, s.entry, s.stop "
+        "FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE o.state IN ('pending', 'open')"
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def update_outcome(conn, signal_id: int, o: TradeOutcome) -> None:
+    def iso(d):
+        return d.isoformat() if d else None
+
+    conn.execute(
+        "UPDATE outcomes SET state=?, entry_date=?, entry_price=?, exit_date=?, exit_price=?, r=?, "
+        "mfe_r=?, mae_r=?, bars_held=?, updated_at=? WHERE signal_id=?",
+        (o.state, iso(o.entry_date), o.entry_price, iso(o.exit_date), o.exit_price, o.r, o.mfe_r,
+         o.mae_r, o.bars_held, _now(), signal_id),
+    )
+    conn.commit()
+
+
+def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -> list[dict]:
+    sql = ("SELECT s.id, s.market, s.setup, s.signal_date, o.state, o.r, o.exit_date FROM outcomes o "
+           "JOIN signals s ON s.id = o.signal_id WHERE 1=1")
+    args: list = []
+    if market:
+        sql += " AND s.market=?"
+        args.append(market)
+    if setup:
+        sql += " AND s.setup=?"
+        args.append(setup)
+    return [dict(r) for r in conn.execute(sql + " ORDER BY o.exit_date", args)]
+
+
+# ---- setup stats / dominance ----------------------------------------------------------------
+def save_setup_stats(conn, market: str, setup: str, stats: dict[str, OddsResult]) -> None:
+    now = _now()
+    for bucket, res in stats.items():
+        conn.execute("INSERT OR REPLACE INTO setup_stats VALUES (?,?,?,?,?)",
+                     (market, setup, bucket, dumps(res), now))
+    conn.commit()
+
+
+def get_setup_stats(conn, market: str, setup: str, bucket: str) -> OddsResult | None:
+    r = conn.execute("SELECT json FROM setup_stats WHERE market=? AND setup=? AND bucket=?",
+                     (market, setup, bucket)).fetchone()
+    return None if r is None else OddsResult(**json.loads(r["json"]))
+
+
+def setup_stats_updated(conn, market: str) -> datetime | None:
+    r = conn.execute("SELECT MIN(updated_at) u FROM setup_stats WHERE market=?", (market,)).fetchone()
+    return datetime.fromisoformat(r["u"]) if r and r["u"] else None
+
+
+def add_dominance(conn, as_of: date, value: float) -> None:
+    conn.execute("INSERT OR REPLACE INTO dominance_history VALUES (?,?)", (as_of.isoformat(), value))
+    conn.commit()
+
+
+def dominance_history(conn) -> list[tuple[date, float]]:
+    return [(date.fromisoformat(r["as_of"]), r["value"])
+            for r in conn.execute("SELECT * FROM dominance_history ORDER BY as_of")]
+
+
+# ---- settings -------------------------------------------------------------------------------
+def default_settings() -> dict:
+    acc = load_defaults()["account"]
+    return {"capital": acc["capital"], "risk_pct": acc["risk_pct"], "watchlist_stocks": [],
+            "watchlist_crypto": []}
+
+
+def get_settings(conn) -> dict:
+    s = default_settings()
+    for r in conn.execute("SELECT key, json FROM settings"):
+        s[r["key"]] = json.loads(r["json"])
+    return s
+
+
+def put_settings(conn, patch: dict) -> dict:
+    for k, v in patch.items():
+        conn.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (k, json.dumps(v)))
+    conn.commit()
+    return get_settings(conn)
