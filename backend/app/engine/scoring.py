@@ -39,20 +39,20 @@ def decide_status(score: float, odds: OddsResult | None, regime: RegimeResult, v
     if vetoes:
         return "no_buy", list(vetoes)
     if regime.entries == "no":
-        return "no_buy", ["Regimul pieței nu permite intrări noi"]
+        return "no_buy", ["Market regime does not allow new entries"]
     if odds is not None and odds.expectancy is not None and odds.expectancy <= 0:
-        return "no_buy", [f"Istoric negativ: expectanță {odds.expectancy:+.2f}R în {odds.n} cazuri"]
+        return "no_buy", [f"Negative history: expectancy {odds.expectancy:+.2f}R over {odds.n} cases"]
     positive = odds is not None and odds.expectancy is not None and odds.expectancy > 0
     if score >= confirm and regime.entries == "yes" and positive:
-        return "confirmed", [f"Scor {score:.0f}, regim favorabil, istoric pozitiv "
-                             f"({odds.expectancy:+.2f}R în {odds.n} cazuri)"]
+        return "confirmed", [f"Score {score:.0f}, supportive regime, positive history "
+                             f"({odds.expectancy:+.2f}R over {odds.n} cases)"]
     if score >= watch:
         reasons = []
         if regime.entries != "yes":
-            reasons.append("Regimul pieței permite doar intrări reduse")
+            reasons.append("Market regime allows only reduced entries")
         if odds is None:
-            reasons.append("Eșantion istoric prea mic pentru confirmare")
+            reasons.append("Historical sample too small to confirm")
         if score < confirm:
-            reasons.append(f"Scor {score:.0f} sub pragul de confirmare ({confirm})")
-        return "watch", reasons or ["De urmărit"]
+            reasons.append(f"Score {score:.0f} below the Confirmed threshold ({confirm})")
+        return "watch", reasons or ["Worth watching"]
     return None, []

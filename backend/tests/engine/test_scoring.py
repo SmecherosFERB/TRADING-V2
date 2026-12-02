@@ -54,12 +54,12 @@ def test_status_confirmed():
 
 def test_status_watch_when_regime_reduced():
     st, reasons = decide_status(75, odds(20), regime(entries="reduced"), [])
-    assert st == "watch" and any("regim" in r.lower() for r in reasons)
+    assert st == "watch" and any("regime" in r.lower() for r in reasons)
 
 
 def test_status_watch_when_low_sample():
     st, reasons = decide_status(80, None, regime(), [])
-    assert st == "watch" and any("eșantion" in r.lower() for r in reasons)
+    assert st == "watch" and any("sample" in r.lower() for r in reasons)
 
 
 def test_status_no_buy_on_negative_expectancy():
@@ -68,7 +68,7 @@ def test_status_no_buy_on_negative_expectancy():
 
 
 def test_status_no_buy_on_veto_or_closed_regime():
-    assert decide_status(85, odds(20), regime(), ["Earnings în 3 zile"])[0] == "no_buy"
+    assert decide_status(85, odds(20), regime(), ["Earnings in 3 days"])[0] == "no_buy"
     assert decide_status(85, odds(20), regime(entries="no"), [])[0] == "no_buy"
 
 

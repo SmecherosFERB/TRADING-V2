@@ -53,7 +53,7 @@ def funding_component(rates: dict[str, float]) -> float | None:
 
 def drawdown_vol_component(btc: pd.DataFrame | None) -> tuple[float | None, str]:
     if btc is None or len(btc) < 60:
-        return None, "BTC indisponibil"
+        return None, "BTC unavailable"
     c = btc["close"]
     dd = 1 - c.iloc[-1] / c.iloc[-365:].max()
     if dd <= 0.10:
@@ -71,7 +71,7 @@ def drawdown_vol_component(btc: pd.DataFrame | None) -> tuple[float | None, str]
         hot = bool(rv.iloc[-1] > hist.quantile(0.9) + 1e-12)
         if hot:
             sc -= 20
-    txt = f"BTC la {dd:.0%} sub maximul pe 1 an" + (", volatilitate ridicată" if hot else "")
+    txt = f"BTC {dd:.0%} below its 1-year high" + (", elevated volatility" if hot else "")
     return clamp(sc), txt
 
 
@@ -94,28 +94,28 @@ def compute_crypto_regime(
     bt = trend_score(btc)
     comps = {
         "btc_trend": component(bt, w["btc_trend"],
-                               f"Trend BTC {bt:.0f}/100" if bt is not None else "BTC indisponibil"),
+                               f"Trend BTC {bt:.0f}/100" if bt is not None else "BTC unavailable"),
     }
     ab = alt_breadth_component(alts)
     comps["alt_breadth"] = component(ab, w["alt_breadth"],
-                                     "Altcoins peste media de 200 de zile" if ab is not None
-                                     else "Prea puține altcoins cu istoric suficient")
+                                     "Altcoins above their 200-day average" if ab is not None
+                                     else "Too few altcoins with enough history")
     dom = dominance_component(dominance_history, bt, as_of)
     last_dom = sorted(dominance_history)[-1][1] if dominance_history else None
     comps["dominance"] = component(dom, w["dominance"],
-                                   f"Dominanță BTC {last_dom:.1f}%" if dom is not None and last_dom
-                                   else "Istoric de dominanță insuficient (se acumulează zilnic)")
+                                   f"BTC dominance {last_dom:.1f}%" if dom is not None and last_dom
+                                   else "Not enough dominance history yet (builds up daily)")
     fu = funding_component(funding)
     avg = sum(funding.values()) / len(funding) if funding else None
     comps["funding"] = component(fu, w["funding"],
-                                 f"Funding mediu {avg * 100:.4f}% / 8h" if avg is not None
-                                 else "Funding indisponibil")
+                                 f"Average funding {avg * 100:.4f}% / 8h" if avg is not None
+                                 else "Funding unavailable")
     dv, dv_txt = drawdown_vol_component(btc)
     comps["drawdown_vol"] = component(dv, w["drawdown_vol"], dv_txt)
     mo = momentum_component([btc, *alts.values()])
     comps["momentum"] = component(mo, w["momentum"],
-                                  f"{mo:.0f}% din monede pe plus în 30 de zile" if mo is not None
-                                  else "Date insuficiente")
+                                  f"{mo:.0f}% of coins up over 30 days" if mo is not None
+                                  else "Not enough data")
     score, conf = weighted(comps, critical="btc_trend")
     score = round(score, 1)
     zone, exposure, entries = classify(score, conf)

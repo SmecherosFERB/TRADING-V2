@@ -116,7 +116,7 @@ def test_stats_zone_uses_latest_regime_on_or_before_signal(setup):
     db.save_regime(conn, RegimeResult("stocks", date(2026, 11, 27), 40, "Prudent", 24, "reduced", "high", {}))
     db.save_regime(conn, RegimeResult("stocks", date(2026, 12, 3), 80, "Risk-on", 88, "yes", "high", {}))
     db.update_outcome(conn, sid, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 3), 95, -1.02, 0, -1, 2))
-    assert set(client.get("/api/stats").json()["by_zone"]) == {"Prudent"}
+    assert set(client.get("/api/stats").json()["by_zone"]) == {"Cautious"}
 
 
 def test_stats_by_status_separates_confirmed_and_watch(setup):
@@ -129,3 +129,24 @@ def test_stats_by_status_separates_confirmed_and_watch(setup):
     s = client.get("/api/stats").json()
     assert s["by_status"]["confirmed"]["win_rate"] == 1.0
     assert s["by_status"]["watch"]["win_rate"] == 0.0
+
+
+def test_legacy_romanian_zone_shown_in_english(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("LEG", d=date(2026, 12, 1)))
+    db.save_regime(conn, RegimeResult("stocks", date(2026, 12, 1), 40, "Prudent", 24, "reduced", "high", {}))
+    db.update_outcome(conn, sid, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 3), 95, -1.02, 0, -1, 2))
+    assert set(client.get("/api/stats").json()["by_zone"]) == {"Cautious"}
+    assert client.get("/api/regime").json()["stocks"]["zone"] == "Cautious"
+
+
+def test_api_messages_in_english(setup):
+    client, _, runner, _ = setup
+    assert client.get("/api/signals/999").json()["detail"] == "Signal not found"
+    runner._locks["stocks"].acquire()
+    try:
+        assert client.post("/api/runs/stocks").json()["detail"] == "A run for this market is already in progress"
+    finally:
+        runner._locks["stocks"].release()
+    assert client.put("/api/settings", json={"watchlist_stocks": ["B@D"]}).status_code == 422

@@ -29,6 +29,7 @@ DEFAULT_DATA = Path(__file__).resolve().parent.parent / "var"
 DEFAULT_STATIC = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 SYMBOL_RE = re.compile(r"^[A-Z0-9.\-]{1,15}$")
 CLOSED = ("target", "stop", "expired")
+LEGACY_ZONES = {"Neutru": "Neutral", "Prudent": "Cautious", "necunoscut": "unknown"}
 
 
 class SettingsPatch(BaseModel):
@@ -48,7 +49,7 @@ class SettingsPatch(BaseModel):
             if not s:
                 continue
             if not SYMBOL_RE.match(s):
-                raise ValueError(f"Simbol invalid: {s}")
+                raise ValueError(f"Invalid symbol: {s}")
             if s not in out:
                 out.append(s)
         return out
@@ -113,7 +114,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/regime")
     def regime(conn=Depends(get_conn)):
-        return {m: db.latest_regime(conn, m) for m in MARKETS}
+        out = {m: db.latest_regime(conn, m) for m in MARKETS}
+        for r in out.values():
+            if r:
+                r["zone"] = LEGACY_ZONES.get(r["zone"], r["zone"])
+        return out
 
     @app.get("/api/signals")
     def signals(market: str | None = None, status: str | None = None, date_: date | None = Query(None, alias="date"),
@@ -131,14 +136,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def signal(signal_id: int, conn=Depends(get_conn)):
         s = db.get_signal(conn, signal_id)
         if s is None:
-            raise HTTPException(404, "Semnal inexistent")
+            raise HTTPException(404, "Signal not found")
         return s
 
     @app.get("/api/signals/{signal_id}/bars")
     def signal_bars(signal_id: int, days: int = Query(250, ge=10, le=2000), conn=Depends(get_conn)):
         s = db.get_signal(conn, signal_id)
         if s is None:
-            raise HTTPException(404, "Semnal inexistent")
+            raise HTTPException(404, "Signal not found")
         df = store.load(s["market"], s["symbol"])
         if df is None:
             return []
@@ -152,10 +157,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         zones = sorted(db.regime_zones(conn).items())
 
         def zone_for(market: str, day: str) -> str:
-            best = "necunoscut"
+            best = "unknown"
             for (m, as_of), z in zones:
                 if m == market and as_of <= day:
-                    best = z
+                    best = LEGACY_ZONES.get(z, z)
             return best
 
         closed = [r for r in rows if r["state"] in CLOSED]
@@ -184,9 +189,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     @app.post("/api/runs/{market}", status_code=202)
     def start_run(market: str):
         if market not in MARKETS:
-            raise HTTPException(422, "Piață necunoscută")
+            raise HTTPException(422, "Unknown market")
         if not run_ctl.start(market):
-            raise HTTPException(409, "O rulare pentru această piață este deja în curs")
+            raise HTTPException(409, "A run for this market is already in progress")
         return {"started": True}
 
     @app.get("/api/settings")

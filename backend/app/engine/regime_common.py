@@ -10,9 +10,9 @@ def classify(score: float, confidence: str) -> tuple[str, float, str]:
     if score >= 65:
         zone = "Risk-on"
     elif score >= 45:
-        zone = "Neutru"
+        zone = "Neutral"
     elif score >= 30:
-        zone = "Prudent"
+        zone = "Cautious"
     else:
         zone = "Risk-off"
     exposure = round(clamp((score - 25) * 1.6), 1)

@@ -16,10 +16,10 @@ FIX = Path(__file__).parent.parent / "fixtures"
 def test_classify_boundaries():
     assert classify(72, "high") == ("Risk-on", pytest.approx(75.2), "yes")
     zone, _, entries = classify(48, "high")
-    assert zone == "Neutru" and entries == "reduced"
+    assert zone == "Neutral" and entries == "reduced"
     assert classify(70, "low")[2] == "reduced"
     assert classify(65, "high")[0] == "Risk-on"
-    assert classify(44.9, "high")[0] == "Prudent"
+    assert classify(44.9, "high")[0] == "Cautious"
     assert classify(29, "high") == ("Risk-off", pytest.approx(6.4), "no")
     assert classify(10, "high")[1] == 0
 
@@ -103,3 +103,9 @@ def test_full_regime_from_fixtures():
     assert r.confidence == "high"
     assert r.market == "stocks"
     assert all(isinstance(c["detail"], str) and c["detail"] for c in r.components.values())
+
+
+def test_component_details_are_english():
+    r = compute_stock_regime(None, None, None, None, None, as_of=date(2026, 12, 1))
+    assert r.components["vix"]["detail"] == "VIX unavailable"
+    assert r.components["trend"]["detail"] == "Indexes unavailable"
