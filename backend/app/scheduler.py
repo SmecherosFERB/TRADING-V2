@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -70,11 +70,10 @@ def _stocks_job(runner: Runner) -> None:
 
 
 def _catch_up_job(runner, conn_factory: Callable) -> None:
-    from datetime import timezone
 
     conn = conn_factory()
     try:
-        catch_up(runner, conn, datetime.now(timezone.utc))
+        catch_up(runner, conn, datetime.now(UTC))
     finally:
         conn.close()
 
