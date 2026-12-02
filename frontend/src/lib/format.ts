@@ -1,4 +1,4 @@
-const nf = (opts: Intl.NumberFormatOptions) => new Intl.NumberFormat('ro-RO', opts)
+const nf = (opts: Intl.NumberFormatOptions) => new Intl.NumberFormat('en-US', opts)
 
 type Num = number | null | undefined
 
@@ -11,7 +11,7 @@ export function fmtR(x: Num): string {
 export function fmtPrice(x: Num): string {
   if (x === null || x === undefined || Number.isNaN(x)) return '—'
   const a = Math.abs(x)
-  if (a >= 1000) return nf({ maximumFractionDigits: 0, useGrouping: true }).format(x)
+  if (a >= 1000) return nf({ maximumFractionDigits: 0 }).format(x)
   if (a >= 1) return nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)
   return nf({ maximumSignificantDigits: 4 }).format(x)
 }
@@ -25,7 +25,7 @@ export function fmtPct(x: Num, digits = 0): string {
 
 export function fmtMoney(x: Num): string {
   if (x === null || x === undefined || Number.isNaN(x)) return '—'
-  return nf({ maximumFractionDigits: 0, useGrouping: true }).format(x)
+  return nf({ maximumFractionDigits: 0 }).format(x)
 }
 
 export function fmtQty(x: Num, market: string): string {
@@ -36,10 +36,10 @@ export function fmtQty(x: Num, market: string): string {
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)
-  return d.toLocaleDateString('ro-RO', { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString('ro-RO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }

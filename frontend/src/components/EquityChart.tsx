@@ -15,7 +15,7 @@ export function EquityChart({ data }: { data: { date: string; cum_r: number }[] 
         <XAxis dataKey="date" tickFormatter={(d) => fmtDate(d)} stroke="#52525b" fontSize={11} minTickGap={40} />
         <YAxis tickFormatter={(v) => `${v}R`} stroke="#52525b" fontSize={11} width={44} />
         <Tooltip contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 8 }}
-          labelFormatter={(d) => fmtDate(String(d))} formatter={(v) => [fmtR(Number(v)), 'R cumulat']} />
+          labelFormatter={(d) => fmtDate(String(d))} formatter={(v) => [fmtR(Number(v)), 'Cumulative R']} />
         <Area type="monotone" dataKey="cum_r" stroke="#34d399" strokeWidth={2} fill="url(#eq)" />
       </AreaChart>
     </ResponsiveContainer>

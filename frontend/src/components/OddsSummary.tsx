@@ -9,10 +9,10 @@ export function bestOdds(s: Signal) {
 
 export function OddsSummary({ s }: { s: Signal }) {
   const { odds, scope } = bestOdds(s)
-  if (scope === 'mic') return <span className="text-xs text-zinc-500">Eșantion mic ({odds?.n ?? 0})</span>
+  if (scope === 'mic') return <span className="text-xs text-zinc-500">Small sample ({odds?.n ?? 0})</span>
   return (
     <span className="num">
-      {fmtPct(odds.win_rate)} <span className="text-xs text-zinc-500">({odds.n}{scope === 'setup' ? ' univers' : ''})</span>
+      {fmtPct(odds.win_rate)} <span className="text-xs text-zinc-500">({odds.n}{scope === 'setup' ? ' universe' : ''})</span>
     </span>
   )
 }

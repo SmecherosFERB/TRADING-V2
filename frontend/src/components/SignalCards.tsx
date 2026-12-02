@@ -7,7 +7,7 @@ import { Badge, Card, CardHeader, Stat } from './ui'
 export function ChecklistCard({ s }: { s: Signal }) {
   return (
     <Card>
-      <CardHeader title="De ce acest semnal" />
+      <CardHeader title="Why this signal" />
       <ul className="space-y-1.5 p-4 text-sm">
         {Object.entries(s.checks).map(([k, ok]) => (
           <li key={k} className="flex items-center gap-2">
@@ -28,7 +28,7 @@ export function ChecklistCard({ s }: { s: Signal }) {
 export function ScoreCard({ s }: { s: Signal }) {
   return (
     <Card>
-      <CardHeader title={`Scor ${Math.round(s.score)}/100`} sub="Din ce e compus scorul" />
+      <CardHeader title={`Score ${Math.round(s.score)}/100`} sub="What the score is made of" />
       <ul className="space-y-2 p-4 text-sm">
         {Object.entries(s.breakdown).filter(([k]) => k !== 'sentiment').map(([k, v]) => (
           <li key={k}>
@@ -48,18 +48,18 @@ export function PlanCard({ s }: { s: Signal }) {
   const risk = s.entry - s.stop
   return (
     <Card>
-      <CardHeader title="Plan de trade"
-        right={<Badge tone="blue">{s.entry_type === 'next_open' ? 'La deschidere' : `Buy-stop la ${fmtPrice(s.entry)}`}</Badge>} />
+      <CardHeader title="Trade plan"
+        right={<Badge tone="blue">{s.entry_type === 'next_open' ? 'At the open' : `Buy stop at ${fmtPrice(s.entry)}`}</Badge>} />
       <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
-        <Stat label="Intrare" value={fmtPrice(s.entry)} hint={s.entry_type === 'next_open' ? 'estimat, deschiderea următoare' : 'doar dacă prețul urcă la nivel'} />
-        <Stat label="Stop" value={<span className="text-rose-400">{fmtPrice(s.stop)}</span>} hint={`risc ${fmtPrice(risk)} / unitate`} />
-        <Stat label="Țintă 2R / 3R" value={<span className="text-emerald-400">{fmtPrice(s.target_2r)}</span>} hint={fmtPrice(s.target_3r)} />
-        <Stat label="Cantitate" value={fmtQty(s.qty, s.market)} />
-        <Stat label="Risc total" value={fmtMoney(s.risk_amount)} />
-        <Stat label="Valoare poziție" value={fmtMoney(s.position_value)} />
+        <Stat label="Entry" value={fmtPrice(s.entry)} hint={s.entry_type === 'next_open' ? 'estimated, next open' : 'only if price rises to this level'} />
+        <Stat label="Stop" value={<span className="text-rose-400">{fmtPrice(s.stop)}</span>} hint={`risk ${fmtPrice(risk)} / unit`} />
+        <Stat label="Target 2R / 3R" value={<span className="text-emerald-400">{fmtPrice(s.target_2r)}</span>} hint={fmtPrice(s.target_3r)} />
+        <Stat label="Quantity" value={fmtQty(s.qty, s.market)} />
+        <Stat label="Total risk" value={fmtMoney(s.risk_amount)} />
+        <Stat label="Position value" value={fmtMoney(s.position_value)} />
       </div>
       <p className="border-t border-zinc-800 px-4 py-2 text-xs text-zinc-500">
-        Ieșire la stop, la ținta de 2R sau după 20 de zile. Decizia de a intra îți aparține.
+        Exit at the stop, at the 2R target or after 20 days. The decision to enter is yours.
       </p>
     </Card>
   )
@@ -73,17 +73,17 @@ export function OutcomeCard({ s }: { s: Signal }) {
   const o = s.outcome
   return (
     <Card>
-      <CardHeader title="Rezultat urmărit automat" right={o ? <Badge tone={outcomeTone[o.state]}>{OUTCOME_LABEL[o.state]}</Badge> : undefined} />
+      <CardHeader title="Tracked outcome" right={o ? <Badge tone={outcomeTone[o.state]}>{OUTCOME_LABEL[o.state]}</Badge> : undefined} />
       {!o ? (
-        <p className="p-4 text-sm text-zinc-500">Semnalele „Nu cumpăra” nu sunt urmărite.</p>
+        <p className="p-4 text-sm text-zinc-500">“No buy” signals are not tracked.</p>
       ) : (
         <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
-          <Stat label="R realizat" value={fmtR(o.r)} tone={o.r == null ? undefined : o.r > 0 ? 'green' : 'red'} />
-          <Stat label="Intrare" value={fmtPrice(o.entry_price)} hint={fmtDate(o.entry_date)} />
-          <Stat label="Ieșire" value={fmtPrice(o.exit_price)} hint={fmtDate(o.exit_date)} />
-          <Stat label="Max favorabil (MFE)" value={fmtR(o.mfe_r)} />
-          <Stat label="Max advers (MAE)" value={fmtR(o.mae_r)} />
-          <Stat label="Zile ținute" value={o.bars_held ?? 0} />
+          <Stat label="Realized R" value={fmtR(o.r)} tone={o.r == null ? undefined : o.r > 0 ? 'green' : 'red'} />
+          <Stat label="Entry" value={fmtPrice(o.entry_price)} hint={fmtDate(o.entry_date)} />
+          <Stat label="Exit" value={fmtPrice(o.exit_price)} hint={fmtDate(o.exit_date)} />
+          <Stat label="Max favorable (MFE)" value={fmtR(o.mfe_r)} />
+          <Stat label="Max adverse (MAE)" value={fmtR(o.mae_r)} />
+          <Stat label="Days held" value={o.bars_held ?? 0} />
         </div>
       )}
     </Card>

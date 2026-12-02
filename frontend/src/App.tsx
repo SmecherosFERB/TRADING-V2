@@ -16,9 +16,9 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/" element={<Today />} />
-          <Route path="/semnal/:id" element={wrap(<SignalDetail />)} />
-          <Route path="/statistici" element={wrap(<Stats />)} />
-          <Route path="/setari" element={wrap(<Settings />)} />
+          <Route path="/signal/:id" element={wrap(<SignalDetail />)} />
+          <Route path="/stats" element={wrap(<Stats />)} />
+          <Route path="/settings" element={wrap(<Settings />)} />
         </Route>
       </Routes>
     </BrowserRouter>

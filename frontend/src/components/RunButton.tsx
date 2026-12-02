@@ -14,17 +14,17 @@ export function RunButton({ running }: { running: Record<Market, boolean> | unde
   const m = useMutation({
     mutationFn: (market: Market) => startRun(market),
     onSuccess: (_, market) => {
-      toast(`Rulare pornită: ${market === 'stocks' ? 'acțiuni' : 'crypto'}`)
+      toast(`Run started: ${market === 'stocks' ? 'stocks' : 'crypto'}`)
       qc.invalidateQueries({ queryKey: ['runs'] })
     },
-    onError: (e) => toast(e instanceof ApiError && e.status === 409 ? 'O rulare este deja în curs' : `Eroare: ${e.message}`, 'error'),
+    onError: (e) => toast(e instanceof ApiError && e.status === 409 ? 'A run is already in progress' : `Error: ${e.message}`, 'error'),
   })
   const go = (market: Market) => { setOpen(false); m.mutate(market) }
   return (
     <div className="relative">
-      <Button onClick={() => setOpen((o) => !o)} disabled={m.isPending} aria-label="Rulează acum">
+      <Button onClick={() => setOpen((o) => !o)} disabled={m.isPending} aria-label="Run now">
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-        <span className="hidden sm:inline">{busy ? 'Rulează…' : 'Rulează acum'}</span>
+        <span className="hidden sm:inline">{busy ? 'Running…' : 'Run now'}</span>
         <ChevronDown className="size-3.5" />
       </Button>
       {open && (
@@ -32,7 +32,7 @@ export function RunButton({ running }: { running: Record<Market, boolean> | unde
           {(['stocks', 'crypto'] as Market[]).map((mk) => (
             <button key={mk} disabled={running?.[mk]} onClick={() => go(mk)}
               className="block w-full px-3 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-40">
-              {mk === 'stocks' ? 'Acțiuni SUA' : 'Crypto'}{running?.[mk] ? ' (în curs)' : ''}
+              {mk === 'stocks' ? 'US stocks' : 'Crypto'}{running?.[mk] ? ' (running)' : ''}
             </button>
           ))}
         </div>

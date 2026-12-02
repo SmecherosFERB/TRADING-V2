@@ -1,60 +1,60 @@
 export const STATUS_LABEL: Record<string, string> = {
-  confirmed: 'Confirmat',
-  watch: 'Urmărit',
-  no_buy: 'Nu cumpăra',
+  confirmed: 'Confirmed',
+  watch: 'Watch',
+  no_buy: 'No buy',
 }
 
 export const SETUP_LABEL: Record<string, string> = {
   vcp: 'VCP',
   momentum_burst: 'Momentum burst',
-  pullback: 'Pullback în trend',
-  high52: 'Breakout maxim 52 săpt.',
+  pullback: 'Trend pullback',
+  high52: '52-week high breakout',
 }
 
-export const MARKET_LABEL: Record<string, string> = { stocks: 'Acțiuni SUA', crypto: 'Crypto' }
+export const MARKET_LABEL: Record<string, string> = { stocks: 'US stocks', crypto: 'Crypto' }
 
 export const ENTRIES_LABEL: Record<string, string> = {
-  yes: 'Intrări permise',
-  reduced: 'Intrări reduse',
-  no: 'Fără intrări noi',
+  yes: 'Entries allowed',
+  reduced: 'Reduced entries',
+  no: 'No new entries',
 }
 
 export const CONFIDENCE_LABEL: Record<string, string> = {
-  high: 'Încredere ridicată',
-  medium: 'Încredere medie',
-  low: 'Încredere scăzută',
+  high: 'High confidence',
+  medium: 'Medium confidence',
+  low: 'Low confidence',
 }
 
 export const OUTCOME_LABEL: Record<string, string> = {
-  pending: 'Așteaptă intrarea',
-  open: 'În desfășurare',
-  target: 'Țintă atinsă',
-  stop: 'Stop atins',
-  expired: 'Expirat',
-  not_triggered: 'Neactivat',
+  pending: 'Waiting for entry',
+  open: 'In progress',
+  target: 'Target hit',
+  stop: 'Stop hit',
+  expired: 'Expired',
+  not_triggered: 'Not triggered',
 }
 
 export const COMPONENT_LABEL: Record<string, string> = {
   breadth: 'Breadth',
-  uptrend: 'Acțiuni în uptrend',
-  trend: 'Trend indici',
-  distribution: 'Zile de distribuție',
-  vix: 'Volatilitate (VIX)',
+  uptrend: 'Stocks in uptrend',
+  trend: 'Index trend',
+  distribution: 'Distribution days',
+  vix: 'Volatility (VIX)',
   ftd: 'Follow-Through Day',
-  btc_trend: 'Trend BTC',
-  alt_breadth: 'Breadth altcoins',
-  dominance: 'Dominanță BTC',
+  btc_trend: 'BTC trend',
+  alt_breadth: 'Altcoin breadth',
+  dominance: 'BTC dominance',
   funding: 'Funding',
-  drawdown_vol: 'Drawdown și volatilitate',
+  drawdown_vol: 'Drawdown & volatility',
   momentum: 'Momentum',
 }
 
 export const BREAKDOWN_LABEL: Record<string, string> = {
-  setup: 'Calitate setup',
-  relative_strength: 'Forță relativă',
-  history: 'Istoric',
-  liquidity: 'Lichiditate',
-  regime: 'Regim piață',
+  setup: 'Setup quality',
+  relative_strength: 'Relative strength',
+  history: 'History',
+  liquidity: 'Liquidity',
+  regime: 'Market regime',
   sentiment: 'Sentiment',
 }
 
@@ -63,20 +63,20 @@ export const BREAKDOWN_MAX: Record<string, number> = {
 }
 
 export const CHECK_LABEL: Record<string, string> = {
-  new_high: 'Închidere peste maximul pe 52 de săptămâni',
-  volume_expansion: 'Volum peste medie',
-  strong_close: 'Închidere în partea de sus a zilei',
-  uptrend: 'Media 50 peste media 200',
-  sma50_rising: 'Media 50 în creștere',
-  above_sma200: 'Preț peste media 200',
-  ema_touch: 'Atingere EMA 20/50',
-  reversal_candle: 'Lumânare de întoarcere',
-  real_pullback: 'Retragere de cel puțin 5%',
-  trend_template: 'Trend template Minervini',
-  contractions: 'Contracții tot mai mici',
-  tight_last: 'Ultima contracție strânsă',
-  near_pivot: 'Aproape de pivot',
-  volume_dry_up: 'Volum în scădere în bază',
-  big_move: 'Creștere mare într-o zi',
-  tight_base: 'Bază strânsă înainte',
+  new_high: 'Close above the 52-week high',
+  volume_expansion: 'Above-average volume',
+  strong_close: 'Close near the high of the day',
+  uptrend: '50-day average above 200-day',
+  sma50_rising: '50-day average rising',
+  above_sma200: 'Price above 200-day average',
+  ema_touch: 'Touched EMA 20/50',
+  reversal_candle: 'Reversal candle',
+  real_pullback: 'Pullback of at least 5%',
+  trend_template: 'Minervini trend template',
+  contractions: 'Shrinking contractions',
+  tight_last: 'Tight last contraction',
+  near_pivot: 'Near the pivot',
+  volume_dry_up: 'Volume drying up in the base',
+  big_move: 'Big one-day gain',
+  tight_base: 'Tight base beforehand',
 }

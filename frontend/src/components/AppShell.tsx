@@ -6,9 +6,10 @@ import { getHealth, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
 
 const links = [
-  { to: '/', label: 'Azi' },
-  { to: '/statistici', label: 'Statistici' },
-  { to: '/setari', label: 'Setări' },
+  { to: '/', label: 'Today' },
+  { to: '/stats', label: 'Stats' },
+  { to: '/settings', label: 'Settings' },
+  { to: '/admin', label: 'Admin' },
 ]
 
 export function AppShell() {
@@ -21,7 +22,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen">
       {health.data?.demo && (
-        <div className="bg-amber-500/15 py-1 text-center text-xs font-medium text-amber-300">DATE DEMO — semnale fictive, doar pentru test</div>
+        <div className="bg-amber-500/15 py-1 text-center text-xs font-medium text-amber-300">DEMO DATA — fictional signals, for testing only</div>
       )}
       <header className="sticky top-0 z-10 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6">
@@ -38,10 +39,10 @@ export function AppShell() {
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-3">
-            <span title={failing.length ? failing.map((s) => `${s.name}: ${s.last_error}`).join('\n') : 'Toate sursele răspund'}
+            <span title={failing.length ? failing.map((s) => `${s.name}: ${s.last_error}`).join('\n') : 'All sources responding'}
               className={clsx('hidden items-center gap-1.5 text-xs sm:flex', failing.length ? 'text-amber-400' : 'text-zinc-500')}>
               <span className={clsx('size-2 rounded-full', failing.length ? 'bg-amber-400' : 'bg-emerald-500')} />
-              {failing.length ? `${failing.length} ${failing.length === 1 ? 'sursă' : 'surse'} cu probleme` : 'Surse OK'}
+              {failing.length ? `${failing.length} ${failing.length === 1 ? 'source' : 'sources'} failing` : 'Sources OK'}
             </span>
             <RunButton running={runs.data?.running} />
           </div>

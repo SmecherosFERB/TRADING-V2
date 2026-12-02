@@ -32,12 +32,12 @@ export default function Today() {
       </div>
       <Card>
         <CardHeader
-          title={`Semnale (${rows.length})`}
-          sub={lastRun ? `Ultima rulare reușită: ${fmtDateTime(lastRun.finished_at)}` : 'Nicio rulare încă'}
+          title={`Signals (${rows.length})`}
+          sub={lastRun ? `Last successful run: ${fmtDateTime(lastRun.finished_at)}` : 'No runs yet'}
           right={
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Segmented value={market} onChange={setMarket}
-                options={[{ value: 'all', label: 'Toate' }, { value: 'stocks', label: 'Acțiuni' }, { value: 'crypto', label: 'Crypto' }]} />
+                options={[{ value: 'all', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
               <div className="flex gap-1">
                 {(['confirmed', 'watch', 'no_buy'] as Status[]).map((s) => (
                   <button key={s} onClick={() => toggle(s)}
@@ -54,8 +54,8 @@ export default function Today() {
         ) : rows.length ? (
           <SignalsTable signals={rows} />
         ) : (
-          <EmptyState title="Niciun semnal azi">
-            Când piața nu oferă setup-uri bune, aplicația nu forțează semnale. Verifică din nou după următoarea rulare.
+          <EmptyState title="No signals today">
+            When the market offers no good setups, the app doesn't force signals. Check again after the next run.
           </EmptyState>
         )}
       </Card>

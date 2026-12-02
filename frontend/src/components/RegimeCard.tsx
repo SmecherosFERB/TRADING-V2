@@ -16,7 +16,7 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
     return (
       <Card className="p-4">
         <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{MARKET_LABEL[market]}</div>
-        <div className="mt-2 text-sm text-zinc-400">Încă nu există o analiză. Pornește o rulare.</div>
+        <div className="mt-2 text-sm text-zinc-400">No analysis yet. Start a run.</div>
       </Card>
     )
   return (
@@ -30,12 +30,12 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
           </div>
           <div className="mt-0.5 text-xl font-semibold" style={{ color: scoreColor(regime.score) }}>{regime.zone}</div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-            <span>Expunere max <span className="num font-medium text-zinc-200">{Math.round(regime.exposure_ceiling)}%</span></span>
+            <span>Max exposure <span className="num font-medium text-zinc-200">{Math.round(regime.exposure_ceiling)}%</span></span>
             <Badge tone={entriesTone[regime.entries]}>{ENTRIES_LABEL[regime.entries]}</Badge>
             <span className={clsx(regime.confidence === 'low' && 'text-amber-400')}>{CONFIDENCE_LABEL[regime.confidence]}</span>
           </div>
         </div>
-        <button onClick={() => setOpen((o) => !o)} aria-label="Detalii regim"
+        <button onClick={() => setOpen((o) => !o)} aria-label="Regime details"
           className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
           <ChevronDown className={clsx('size-4 transition', open && 'rotate-180')} />
         </button>

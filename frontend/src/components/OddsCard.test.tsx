@@ -15,10 +15,10 @@ test('shows win rate and Monte Carlo odds', () => {
 
 test('flags low sample', () => {
   render(<OddsCard symbol={odds({ n: 4, low_sample: true })} setup={null} />)
-  expect(screen.getByText('Eșantion mic')).toBeInTheDocument()
+  expect(screen.getByText('Small sample')).toBeInTheDocument()
 })
 
 test('warns that universe history has survivorship bias', () => {
   render(<OddsCard symbol={odds({})} setup={odds({ n: 155 })} />)
-  expect(screen.getByText(/supraviețuitori/i)).toBeInTheDocument()
+  expect(screen.getByText(/survivors/i)).toBeInTheDocument()
 })

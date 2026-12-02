@@ -15,11 +15,11 @@ function setup() {
 
 test('rejects risk above 5%', async () => {
   const put = setup()
-  const risk = await screen.findByLabelText('Risc pe trade (%)')
+  const risk = await screen.findByLabelText('Risk per trade (%)')
   await userEvent.clear(risk)
   await userEvent.type(risk, '6')
-  await userEvent.click(screen.getByRole('button', { name: 'Salvează' }))
-  expect(await screen.findByText('Riscul trebuie să fie între 0 și 5%')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Risk must be between 0 and 5%')).toBeInTheDocument()
   expect(put).not.toHaveBeenCalled()
 })
 
@@ -28,8 +28,8 @@ test('saves valid capital and uppercases watchlist', async () => {
   const cap = await screen.findByLabelText('Capital')
   await userEvent.clear(cap)
   await userEvent.type(cap, '5000')
-  await userEvent.type(screen.getByLabelText('Watchlist crypto'), 'sol, pepe')
-  await userEvent.click(screen.getByRole('button', { name: 'Salvează' }))
+  await userEvent.type(screen.getByLabelText('Crypto watchlist'), 'sol, pepe')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put.mock.calls[0][0]).toMatchObject({ capital: 5000, watchlist_crypto: ['SOL', 'PEPE'] })
 })

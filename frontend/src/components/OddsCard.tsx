@@ -10,7 +10,7 @@ function Column({ title, odds, showMc, note }: { title: string; odds: Odds | nul
     return (
       <div className="space-y-1">
         <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</div>
-        <div className="text-sm text-zinc-500">Fără cazuri istorice încă.</div>
+        <div className="text-sm text-zinc-500">No historical cases yet.</div>
       </div>
     )
   const exp = odds.expectancy
@@ -18,14 +18,14 @@ function Column({ title, odds, showMc, note }: { title: string; odds: Odds | nul
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</div>
-        {odds.low_sample && <Badge tone="amber">Eșantion mic</Badge>}
+        {odds.low_sample && <Badge tone="amber">Small sample</Badge>}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Rată de câștig" value={fmtPct(odds.win_rate)} hint={`${odds.n} cazuri`} />
-        <Stat label="Expectanță" value={fmtR(exp)} tone={exp == null ? undefined : exp > 0 ? 'green' : 'red'} />
-        <Stat label="Câștig mediu" value={fmtR(odds.avg_r)} />
-        {showMc && <Stat label="Șansă țintă înainte de stop" value={fmtPct(odds.mc_target_first)} hint="Monte Carlo, 10.000 de simulări" />}
-        <Stat label="Neactivate" value={odds.not_triggered} />
+        <Stat label="Win rate" value={fmtPct(odds.win_rate)} hint={`${odds.n} cases`} />
+        <Stat label="Expectancy" value={fmtR(exp)} tone={exp == null ? undefined : exp > 0 ? 'green' : 'red'} />
+        <Stat label="Average win" value={fmtR(odds.avg_r)} />
+        {showMc && <Stat label="Target before stop" value={fmtPct(odds.mc_target_first)} hint="Monte Carlo, 10,000 simulations" />}
+        <Stat label="Not triggered" value={odds.not_triggered} />
       </div>
       {note && <p className="text-xs text-amber-300/80">{note}</p>}
     </div>
@@ -36,21 +36,21 @@ export function OddsCard({ symbol, setup }: { symbol: Odds; setup: Odds | null }
   const [open, setOpen] = useState(false)
   return (
     <Card>
-      <CardHeader title="Time Machine — probabilitate istorică"
-        sub="Toate dățile din ultimii 10 ani când a apărut același setup, simulate cu aceleași reguli (costuri incluse)." />
+      <CardHeader title="Time Machine — historical odds"
+        sub="Every time the same setup appeared in the last 10 years, simulated with the same rules (costs included)." />
       <div className="grid gap-6 p-4 md:grid-cols-2">
-        <Column title="Pe acest simbol" odds={symbol} showMc />
-        <Column title="Setup pe tot universul" odds={setup}
-          note="Atenție: calculat pe acțiunile/monedele de azi (supraviețuitori). Firmele delistate lipsesc, deci cifra e ușor optimistă." />
+        <Column title="On this symbol" odds={symbol} showMc />
+        <Column title="Setup across the universe" odds={setup}
+          note="Note: computed on today's stocks/coins (survivors). Delisted names are missing, so this figure is slightly optimistic." />
       </div>
       {symbol.cases.length > 0 && (
         <div className="border-t border-zinc-800 px-4 py-2">
           <button onClick={() => setOpen((o) => !o)} className="text-xs text-zinc-400 hover:text-zinc-200">
-            {open ? 'Ascunde' : 'Arată'} cazurile istorice ({symbol.cases.length})
+            {open ? 'Hide' : 'Show'} historical cases ({symbol.cases.length})
           </button>
           {open && (
             <table className="mt-2 w-full text-sm">
-              <thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Data</th><th>Rezultat</th><th className="text-right">R</th></tr></thead>
+              <thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Date</th><th>Result</th><th className="text-right">R</th></tr></thead>
               <tbody>
                 {[...symbol.cases].reverse().map((c) => (
                   <tr key={c.signal_date} className="border-t border-zinc-800/60">

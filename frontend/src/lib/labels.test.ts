@@ -1,10 +1,13 @@
 import { CHECK_LABEL, ENTRIES_LABEL, OUTCOME_LABEL, SETUP_LABEL, STATUS_LABEL } from './labels'
 
-test('every status, setup and entries key has a Romanian label', () => {
-  expect(STATUS_LABEL).toEqual({ confirmed: 'Confirmat', watch: 'Urmărit', no_buy: 'Nu cumpăra' })
+test('every status, setup and entries key has an English label', () => {
+  expect(STATUS_LABEL).toEqual({ confirmed: 'Confirmed', watch: 'Watch', no_buy: 'No buy' })
   expect(Object.keys(SETUP_LABEL).sort()).toEqual(['high52', 'momentum_burst', 'pullback', 'vcp'])
-  expect(ENTRIES_LABEL.reduced).toBe('Intrări reduse')
-  expect(OUTCOME_LABEL.not_triggered).toBe('Neactivat')
+  expect(ENTRIES_LABEL).toEqual({ yes: 'Entries allowed', reduced: 'Reduced entries', no: 'No new entries' })
+  expect(OUTCOME_LABEL).toEqual({
+    pending: 'Waiting for entry', open: 'In progress', target: 'Target hit', stop: 'Stop hit',
+    expired: 'Expired', not_triggered: 'Not triggered',
+  })
 })
 
 test('every backend check key has a label', () => {

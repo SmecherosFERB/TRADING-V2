@@ -17,22 +17,22 @@ export default function SignalDetail() {
   const bars = useQuery({ queryKey: ['bars', id, 250], queryFn: () => getBars(id, 250), enabled: sig.isSuccess })
   const s = sig.data
   const levels = useMemo<Level[]>(() => (s ? [
-    { price: s.entry, color: '#e4e4e7', title: 'Intrare' },
+    { price: s.entry, color: '#e4e4e7', title: 'Entry' },
     { price: s.stop, color: '#fb7185', title: 'Stop' },
-    { price: s.target_2r, color: '#34d399', title: 'Țintă 2R' },
+    { price: s.target_2r, color: '#34d399', title: 'Target 2R' },
     { price: s.target_3r, color: '#34d399', title: '3R', dashed: true },
   ] : []), [s])
 
   if (sig.error instanceof ApiError && sig.error.status === 404)
     return (
-      <Card><EmptyState title="Semnal inexistent"><Link to="/" className="text-emerald-400 hover:underline">Înapoi la semnalele de azi</Link></EmptyState></Card>
+      <Card><EmptyState title="Signal not found"><Link to="/" className="text-emerald-400 hover:underline">Back to today's signals</Link></EmptyState></Card>
     )
   if (!s) return <div className="space-y-4"><Skeleton className="h-10 w-64" /><Skeleton className="h-[420px]" /></div>
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" aria-label="Înapoi"><ArrowLeft className="size-5" /></Link>
+        <Link to="/" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" aria-label="Back"><ArrowLeft className="size-5" /></Link>
         <h1 className="text-2xl font-semibold text-zinc-50">{s.symbol}</h1>
         <StatusBadge status={s.status} />
         <span className="text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {MARKET_LABEL[s.market]} · {fmtDate(s.signal_date)}</span>

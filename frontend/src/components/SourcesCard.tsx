@@ -5,25 +5,25 @@ import { MARKET_LABEL } from '../lib/labels'
 import { Badge, Card, CardHeader, EmptyState } from './ui'
 
 const SOURCE_LABEL: Record<string, string> = {
-  yahoo: 'Yahoo Finance', stooq: 'Stooq', binance: 'Binance', binance_mirror: 'Binance (oglindă)',
-  tradingview: 'TradingView scanner', static: 'Listă statică acțiuni', coingecko: 'CoinGecko',
-  coingecko_global: 'CoinGecko (dominanță)', breadth_csv: 'Breadth (CSV public)', uptrend_csv: 'Uptrend ratio (CSV public)',
-  fred: 'FRED (VIX)', yahoo_vix: 'Yahoo (VIX, rezervă)', binance_funding: 'Funding Binance', okx_funding: 'Funding OKX',
+  yahoo: 'Yahoo Finance', stooq: 'Stooq', binance: 'Binance', binance_mirror: 'Binance (mirror)',
+  tradingview: 'TradingView scanner', static: 'Static stock list', coingecko: 'CoinGecko',
+  coingecko_global: 'CoinGecko (dominance)', breadth_csv: 'Breadth (public CSV)', uptrend_csv: 'Uptrend ratio (public CSV)',
+  fred: 'FRED (VIX)', yahoo_vix: 'Yahoo (VIX fallback)', binance_funding: 'Binance funding', okx_funding: 'OKX funding',
 }
 
 export function SourcesCard({ info }: { info: RunsInfo | undefined }) {
   return (
     <Card>
-      <CardHeader title="Surse de date" sub="Starea din ultima rulare (sursele de rezervă preiau automat)." />
+      <CardHeader title="Data sources" sub="Status from the latest run (fallback sources take over automatically)." />
       {!info?.sources.length ? (
-        <EmptyState title="Nicio sursă interogată încă" />
+        <EmptyState title="No source queried yet" />
       ) : (
         <ul className="divide-y divide-zinc-800/70 text-sm">
           {info.sources.map((s) => (
             <li key={s.name} className="flex items-center gap-3 px-4 py-2">
               <span className={clsx('size-2 rounded-full', s.ok ? 'bg-emerald-500' : 'bg-rose-500')} />
               <span className="w-56 text-zinc-200">{SOURCE_LABEL[s.name] ?? s.name}</span>
-              <span className="text-xs text-zinc-500">ultimul succes: {fmtDateTime(s.last_success)}</span>
+              <span className="text-xs text-zinc-500">last success: {fmtDateTime(s.last_success)}</span>
               {!s.ok && s.last_error && <span className="ml-auto max-w-sm truncate text-xs text-rose-300" title={s.last_error}>{s.last_error}</span>}
             </li>
           ))}
@@ -36,16 +36,16 @@ export function SourcesCard({ info }: { info: RunsInfo | undefined }) {
 export function RunsCard({ info }: { info: RunsInfo | undefined }) {
   return (
     <Card>
-      <CardHeader title="Rulări recente" />
+      <CardHeader title="Recent runs" />
       {!info?.runs.length ? (
-        <EmptyState title="Nicio rulare încă" />
+        <EmptyState title="No runs yet" />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
-              <th className="px-4 py-2 font-medium">Piață</th><th className="px-2 font-medium">Început</th>
-              <th className="px-2 font-medium">Durată</th><th className="px-2 font-medium">Status</th>
-              <th className="px-4 font-medium">Simboluri eșuate</th></tr></thead>
+              <th className="px-4 py-2 font-medium">Market</th><th className="px-2 font-medium">Started</th>
+              <th className="px-2 font-medium">Duration</th><th className="px-2 font-medium">Status</th>
+              <th className="px-4 font-medium">Failed symbols</th></tr></thead>
             <tbody>
               {info.runs.map((r) => {
                 const dur = r.finished_at ? Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000) : null
@@ -57,7 +57,7 @@ export function RunsCard({ info }: { info: RunsInfo | undefined }) {
                     <td className="num px-2 text-zinc-400">{dur == null ? '—' : dur < 120 ? `${dur}s` : `${Math.round(dur / 60)} min`}</td>
                     <td className="px-2">
                       <Badge tone={r.status === 'ok' ? 'green' : r.status === 'failed' ? 'red' : 'amber'}>
-                        {r.status === 'ok' ? 'Reușită' : r.status === 'failed' ? 'Eșuată' : 'În curs'}
+                        {r.status === 'ok' ? 'Succeeded' : r.status === 'failed' ? 'Failed' : 'Running'}
                       </Badge>
                     </td>
                     <td className="px-4 text-xs text-zinc-500" title={failed.join(', ')}>{failed.length}</td>
