@@ -1,0 +1,139 @@
+"""Export-time company/sector context (best effort): profile, short interest, sector ETF, big moves."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, datetime
+
+import pandas as pd
+
+from app.engine.setups.base import clean
+from app.indicators import sma
+from app.providers import http
+from app.providers.base import record_failure, record_success
+
+TV_SCAN = "https://scanner.tradingview.com/america/scan"
+NASDAQ_SHORT = "https://api.nasdaq.com/api/quote/{sym}/short-interest"
+EXCHANGES = ("NASDAQ", "NYSE", "AMEX")
+SECTOR_ETF = {
+    "Technology Services": "XLK", "Electronic Technology": "XLK", "Health Technology": "XLV", "Health Services": "XLV",
+    "Finance": "XLF", "Energy Minerals": "XLE", "Utilities": "XLU", "Consumer Non-Durables": "XLP",
+    "Consumer Durables": "XLY", "Retail Trade": "XLY", "Consumer Services": "XLY", "Producer Manufacturing": "XLI",
+    "Industrial Services": "XLI", "Commercial Services": "XLI", "Distribution Services": "XLI", "Transportation": "IYT",
+    "Process Industries": "XLB", "Non-Energy Minerals": "XLB", "Communications": "XLC",
+}
+INDUSTRY_ETF = {
+    "Biotechnology": "XBI", "Semiconductors": "SMH", "Packaged Software": "IGV",
+    "Internet Software/Services": "IGV", "Regional Banks": "KRE", "Oil & Gas Production": "XOP",
+    "Pharmaceuticals: Major": "XLV", "Medical Specialties": "IHI", "Aerospace & Defense": "ITA",
+    "Homebuilding": "XHB", "Real Estate Investment Trusts": "XLRE", "Precious Metals": "GDX",
+}
+
+
+def sector_etf(sector: str, industry: str) -> str:
+    return INDUSTRY_ETF.get(industry) or SECTOR_ETF.get(sector) or "SPY"
+
+
+def fetch_profile(symbol: str) -> dict:
+    tickers = [f"{ex}:{symbol}" for ex in EXCHANGES]
+    try:
+        r = http.post(TV_SCAN, json={"symbols": {"tickers": tickers}, "columns": [
+            "name", "sector", "industry", "float_shares_outstanding", "premarket_close", "premarket_change"]})
+        rows = r.json().get("data", [])
+        if not rows:
+            raise ValueError("symbol not found")
+        _, sector, industry, flt, pre, pre_chg = rows[0]["d"]
+    except Exception as e:
+        record_failure("tradingview_profile", f"{symbol}: {e}")
+        raise
+    record_success("tradingview_profile")
+    return {"sector": sector or "", "industry": industry or "", "float_shares": flt,
+            "premarket_close": pre, "premarket_change": pre_chg}
+
+
+def fetch_short_interest(symbol: str) -> dict:
+    try:
+        r = http.get(NASDAQ_SHORT.format(sym=symbol.replace(".", "%5E")), params={"assetClass": "stocks"},
+                     headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+        row = r.json()["data"]["shortInterestTable"]["rows"][0]
+    except Exception as e:
+        record_failure("nasdaq_short_interest", f"{symbol}: {e}")
+        raise
+    record_success("nasdaq_short_interest")
+    settle = datetime.strptime(row["settlementDate"], "%m/%d/%Y").date().isoformat()
+    return {"shares": int(str(row["interest"]).replace(",", "")), "days_to_cover": float(row["daysToCover"]),
+            "settlement_date": settle}
+
+
+def _ret(c: pd.Series, months: int) -> float | None:
+    if c.empty:
+        return None
+    since = c.index[-1] - pd.DateOffset(months=months)
+    if c.index[0] > since:
+        return None
+    past = c.asof(since)
+    return None if pd.isna(past) or past <= 0 else float(c.iloc[-1] / past - 1)
+
+
+def big_moves(bars: pd.DataFrame | None, signal_date, news: list[dict] | None = None, window: int = 60) -> list[dict]:
+    if bars is None or bars.empty:
+        return []
+    b = clean(bars)
+    b = b[b.index <= pd.Timestamp(signal_date)]
+    ret = b["close"].pct_change()
+    vol_ratio = b["volume"] / b["volume"].rolling(20, min_periods=5).mean().shift(1)
+    recent = ret.iloc[-window:]
+    threshold = max(0.05, 2.5 * float(recent.abs().median() or 0))
+    out = []
+    for ts, r in recent.items():
+        if pd.isna(r) or abs(r) < threshold:
+            continue
+        d = ts.date()
+        heads = [n["title"] for n in news or []
+                 if abs((date.fromisoformat(n["published"][:10]) - d).days) <= 1]
+        vr = vol_ratio.get(ts)
+        out.append({"date": d.isoformat(), "change": round(float(r), 4),
+                    "volume_ratio": None if vr is None or pd.isna(vr) else round(float(vr), 2), "headlines": heads})
+    return out
+
+
+def build_enrichment(signal: dict, bars: pd.DataFrame | None, fetch_profile: Callable = fetch_profile,
+                     fetch_short: Callable = fetch_short_interest, fetch_bars: Callable | None = None) -> dict:
+    news = (signal.get("context") or {}).get("news") or []
+    out = {"profile": None, "short": None, "etf": None,
+           "big_moves": big_moves(bars, signal["signal_date"], news), "unavailable": []}
+    if signal["market"] != "stocks":
+        return out
+    try:
+        out["profile"] = fetch_profile(signal["symbol"])
+    except Exception:  # noqa: BLE001
+        out["unavailable"].append("profile")
+    try:
+        sh = fetch_short(signal["symbol"])
+        flt = (out["profile"] or {}).get("float_shares")
+        sh["pct_float"] = round(sh["shares"] / flt, 4) if flt else None
+        out["short"] = sh
+    except Exception:  # noqa: BLE001
+        out["unavailable"].append("short_interest")
+    p = out["profile"] or {}
+    etf_sym = sector_etf(p.get("sector", ""), p.get("industry", ""))
+    try:
+        if fetch_bars is None:
+            raise RuntimeError("no bar fetcher")
+        e = clean(fetch_bars(etf_sym))
+        e = e[e.index <= pd.Timestamp(signal["signal_date"])]
+        if e.empty:
+            raise ValueError("no ETF bars up to the signal date")
+        c = e["close"]
+        s50, s200 = sma(c, 50).iloc[-1], sma(c, 200).iloc[-1]
+        etf_3m = _ret(c, 3)
+        stock_3m = None
+        if bars is not None and not bars.empty:
+            sb = clean(bars)
+            stock_3m = _ret(sb[sb.index <= pd.Timestamp(signal["signal_date"])]["close"], 3)
+        out["etf"] = {"symbol": etf_sym, "as_of": e.index[-1].date().isoformat(), "ret_1m": _ret(c, 1),
+                      "ret_3m": etf_3m, "above_sma50": None if pd.isna(s50) else bool(c.iloc[-1] > s50),
+                      "above_sma200": None if pd.isna(s200) else bool(c.iloc[-1] > s200),
+                      "rs_3m": (stock_3m - etf_3m) if stock_3m is not None and etf_3m is not None else None}
+    except Exception:  # noqa: BLE001
+        out["unavailable"].append("sector_etf")
+    return out

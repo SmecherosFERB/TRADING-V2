@@ -24,6 +24,8 @@ from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
 from app.models import MARKETS
 from app.providers.base import source_status
+from app.providers.enrich import build_enrichment
+from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
 
@@ -164,8 +166,19 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         regime = db.regime_on(conn, s["market"], s["signal_date"])
         if regime:
             regime["zone"] = LEGACY_ZONES.get(regime["zone"], regime["zone"])
-        md = render_signal_markdown(s, store.load(s["market"], s["symbol"]), regime, datetime.now(UTC),
-                                    os.environ.get("TV2_VERSION", "dev"), db.get_settings(conn))
+        bars = store.load(s["market"], s["symbol"])
+        now = datetime.now(UTC)
+
+        def etf_bars(sym: str):
+            return store.update("stocks", sym, lambda start: fetch_stock_daily(sym, start), now)
+
+        try:
+            enrichment = build_enrichment(s, bars, fetch_bars=etf_bars)
+        except Exception:  # noqa: BLE001 - enrichment is best effort
+            log.exception("export enrichment failed")
+            enrichment = None
+        md = render_signal_markdown(s, bars, regime, now, os.environ.get("TV2_VERSION", "dev"),
+                                    db.get_settings(conn), enrichment)
         return Response(md, media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{export_filename(s)}"'})
 

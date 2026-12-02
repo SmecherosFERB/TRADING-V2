@@ -1,0 +1,79 @@
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import responses
+
+from app.providers import base, enrich
+from tests.factories import make_bars
+
+FIX = Path(__file__).parent.parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    monkeypatch.setattr("app.providers.http.time.sleep", lambda s: None)
+    base.STATUS.clear()
+
+
+@responses.activate
+def test_profile_and_short_parse():
+    responses.add(responses.POST, "https://scanner.tradingview.com/america/scan",
+                  body=(FIX / "tv_profile.json").read_text())
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/api/quote/ABSI/short-interest.*"),
+                  body=(FIX / "nasdaq_short_interest.json").read_text())
+    p = enrich.fetch_profile("ABSI")
+    assert p["sector"] == "Health Technology" and p["industry"] == "Biotechnology"
+    assert p["float_shares"] > 1e8 and p["premarket_close"] == 9.56
+    s = enrich.fetch_short_interest("ABSI")
+    assert s["shares"] == 35_662_173 and s["settlement_date"] == "2026-11-13" and s["days_to_cover"] > 8
+
+
+def test_sector_etf_map():
+    assert enrich.sector_etf("Health Technology", "Biotechnology") == "XBI"
+    assert enrich.sector_etf("Electronic Technology", "Semiconductors") == "SMH"
+    assert enrich.sector_etf("Finance", "Major Banks") == "XLF"
+    assert enrich.sector_etf("Something", "Else") == "SPY"
+
+
+def _bars(n=300, end="2026-12-01", start=10.0, step=0.0):
+    b = make_bars([start + i * step for i in range(n)])
+    b.index = pd.bdate_range(end=end, periods=n, name="date")
+    return b
+
+
+def test_big_moves_from_bars():
+    b = _bars(start=10.0)
+    b.iloc[-8, b.columns.get_loc("close")] = 8.7   # -13%
+    b.iloc[-5, b.columns.get_loc("close")] = 11.0  # big up
+    moves = enrich.big_moves(b, "2026-12-01", news=[{"title": "Company news", "published": f"{b.index[-8].date()}T12:00:00+00:00"}])
+    days = [m["date"] for m in moves]
+    assert str(b.index[-8].date()) in days
+    first = next(m for m in moves if m["date"] == str(b.index[-8].date()))
+    assert first["change"] < -0.1 and first["headlines"] == ["Company news"]
+
+
+def test_build_enrichment_all_sources_down():
+    def boom(*a, **k):
+        raise RuntimeError("down")
+
+    sig = {"symbol": "ABSI", "market": "stocks", "signal_date": "2026-12-01", "context": None}
+    out = enrich.build_enrichment(sig, _bars(), fetch_profile=boom, fetch_short=boom, fetch_bars=boom)
+    assert out["profile"] is None and out["short"] is None and out["etf"] is None
+    assert set(out["unavailable"]) == {"profile", "short_interest", "sector_etf"}
+
+
+def test_build_enrichment_etf_as_of_signal_date():
+    stock = _bars(start=10.0, step=0.02)
+    etf = _bars(start=100.0, step=0.0, end="2026-12-10", n=310)
+
+    out = enrich.build_enrichment(
+        {"symbol": "ABSI", "market": "stocks", "signal_date": "2026-12-01", "context": None}, stock,
+        fetch_profile=lambda s: {"sector": "Health Technology", "industry": "Biotechnology", "float_shares": 1e8,
+                                 "premarket_close": None, "premarket_change": None},
+        fetch_short=lambda s: {"shares": 2e7, "days_to_cover": 5.0, "settlement_date": "2026-11-13"},
+        fetch_bars=lambda sym: etf)
+    assert out["etf"]["symbol"] == "XBI" and out["etf"]["as_of"] == "2026-12-01"
+    assert out["etf"]["ret_3m"] == pytest.approx(0.0) and out["etf"]["rs_3m"] > 0
+    assert out["short"]["pct_float"] == pytest.approx(0.2)

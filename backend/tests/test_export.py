@@ -192,3 +192,31 @@ def test_export_includes_uncertainty_block(tmp_path):
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
     block = md.split("## Historical odds")[1].split("## Tracked outcome")[0]
     assert "**Uncertainty & warnings**" in block and "95% range" in block
+
+
+def test_export_enrichment_section(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    enr = {"profile": {"sector": "Health Technology", "industry": "Biotechnology", "float_shares": 149e6,
+                       "premarket_close": 9.56, "premarket_change": -4.5},
+           "short": {"shares": 35.66e6, "days_to_cover": 8.3, "settlement_date": "2026-11-13", "pct_float": 0.239},
+           "etf": {"symbol": "XBI", "as_of": "2026-12-01", "ret_1m": 0.023, "ret_3m": -0.025, "above_sma50": True,
+                   "above_sma200": True, "rs_3m": 0.15},
+           "big_moves": [{"date": "2026-11-20", "change": -0.13, "volume_ratio": 2.1, "headlines": []}],
+           "unavailable": []}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
+    sec = md.split("## Company & sector context")[1].split("## Price data")[0]
+    assert "Biotechnology" in sec and "XBI" in sec and "23.9%" in sec and "as of export time" in sec
+    assert "2026-11-20" in md.split("## Price data")[1] and "cause not in the free news" in md
+
+
+def test_export_enrichment_unavailable_and_crypto(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None,
+                                {"profile": None, "short": None, "etf": None, "big_moves": [],
+                                 "unavailable": ["profile", "short_interest", "sector_etf"]})
+    assert "unavailable" in md.split("## Company & sector context")[1].split("## Price data")[0]
+    c = stored_signal(db.connect(tmp_path / "c.db"), "SOL", "crypto")
+    mdc = render_signal_markdown(c, bars_until("2026-12-01"), None, NOW, "dev", None, None)
+    assert "Not applicable for crypto" in mdc
