@@ -1,0 +1,83 @@
+# All tunable numbers. Crypto-specific values go under crypto_overrides with the same path.
+account:
+  capital: 10000
+  risk_pct: 1.0
+
+costs:
+  stocks: 0.001
+  crypto: 0.002
+
+schedule:
+  stocks: {hour: 16, minute: 20, timezone: America/New_York}
+  crypto: {hour: 0, minute: 15, timezone: UTC}
+
+universe:
+  min_price: 10
+  min_dollar_volume: 20000000
+  crypto_top_n: 100
+  benchmarks:
+    stocks: [SPY, QQQ]
+    crypto: [BTC]
+
+regime:
+  stocks:
+    weights: {breadth: 20, uptrend: 20, trend: 25, distribution: 15, vix: 10, ftd: 10}
+  crypto:
+    weights: {btc_trend: 25, alt_breadth: 20, dominance: 15, funding: 15, drawdown_vol: 15, momentum: 10}
+
+setups:
+  lookback_52w: 252
+  high52:
+    volume_mult: 1.5
+    min_range_pos: 0.75
+    structure_lookback: 10
+  pullback:
+    touch_tolerance: 1.01
+    min_range_pos: 0.5
+    min_pullback: 0.05
+    structure_lookback: 3
+  vcp:
+    base_bars: 40
+    max_last_contraction: 0.08
+    max_below_pivot: 0.05
+    structure_lookback: 10
+  momentum_burst:
+    min_return: 0.04
+    base_max_range: 0.12
+    min_range_pos: 0.70
+
+plan:
+  stop_buffer: 0.001
+  min_atr_mult: 1.5
+  max_atr_mult: 3.0
+  max_position_pct: 25
+  trigger_buffer: 0.001
+
+odds:
+  max_bars: 20
+  trigger_bars: 3
+  target_r: 2.0
+  max_years: 10
+  min_cases: 10
+  min_setup_cases: 30
+  mc_paths: 10000
+  mc_lookback: 500
+  mc_seed: 19
+  setup_stats_max_age_days: 7
+
+scoring:
+  confirm_min_score: 70
+  watch_min_score: 50
+  rs_lookback: 63
+  liquidity:
+    stocks: {zero: 20000000, full: 50000000}
+    crypto: {zero: 10000000, full: 100000000}
+
+crypto_overrides:
+  setups:
+    lookback_52w: 365
+    vcp:
+      max_last_contraction: 0.15
+    momentum_burst:
+      min_return: 0.06
+      base_max_range: 0.25
