@@ -10,7 +10,7 @@ from app.logs import DbLogHandler, install_logging, run_context
 
 @pytest.fixture
 def handler(tmp_path):
-    h = install_logging(tmp_path / "t.db")
+    install_logging(tmp_path / "t.db")
     yield h
     logging.getLogger().removeHandler(h)
 
@@ -81,7 +81,7 @@ def test_prune_removes_old_rows(tmp_path, handler):
 def test_uvicorn_errors_are_captured_even_without_propagation(tmp_path):
     uv_parent = logging.getLogger("uvicorn")
     uv_parent.propagate = False  # how uvicorn configures itself
-    h = install_logging(tmp_path / "t.db")
+    install_logging(tmp_path / "t.db")
     try:
         logging.getLogger("uvicorn.error").error("Exception in ASGI application")
         rows = db.query_logs(db.connect(tmp_path / "t.db"), q="ASGI")
