@@ -184,3 +184,21 @@ def test_signal_detail_has_insights(setup):
     sid = db.upsert_signal(conn, run, make_signal("INS"))
     d = client.get(f"/api/signals/{sid}").json()
     assert "warnings" in d["insights"] and d["insights"]["winrate_ci_symbol"] is not None
+
+
+def test_insiders_endpoint(setup, monkeypatch):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("INSD"))
+    monkeypatch.setattr("app.api.fetch_insiders", lambda s: {"summary": {"buys_3m": 2}, "trades": []})
+    assert client.get(f"/api/signals/{sid}/insiders").json()["summary"]["buys_3m"] == 2
+
+    def boom(s):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr("app.api.fetch_insiders", boom)
+    r = client.get(f"/api/signals/{sid}/insiders")
+    assert r.status_code == 503 and r.json()["detail"] == "Insider data unavailable"
+    crun = db.start_run(conn, "crypto", date(2026, 12, 1))
+    cid = db.upsert_signal(conn, crun, make_signal("SOL", market="crypto"))
+    assert client.get(f"/api/signals/{cid}/insiders").status_code == 404

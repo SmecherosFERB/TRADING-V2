@@ -25,7 +25,7 @@ from app.logs import install_logging
 from app.models import MARKETS
 from app.providers.base import source_status
 from app.providers.context import fetch_news_between
-from app.providers.enrich import build_enrichment
+from app.providers.enrich import build_enrichment, fetch_insiders
 from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
@@ -147,6 +147,17 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
         return s
 
+    @app.get("/api/signals/{signal_id}/insiders")
+    def signal_insiders(signal_id: int, conn=Depends(get_conn)):
+        s = db.get_signal(conn, signal_id)
+        if s is None or s["market"] != "stocks":
+            raise HTTPException(404, "Insider data exists only for stocks")
+        try:
+            return fetch_insiders(s["symbol"])
+        except Exception:  # noqa: BLE001 - best effort source
+            log.warning("insider data unavailable for %s", s["symbol"], exc_info=True)
+            raise HTTPException(503, "Insider data unavailable") from None
+
     @app.get("/api/signals/{signal_id}/bars")
     def signal_bars(signal_id: int, days: int = Query(250, ge=10, le=2000), conn=Depends(get_conn)):
         s = db.get_signal(conn, signal_id)
@@ -177,7 +188,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             return store.update("stocks", sym, lambda start: fetch_stock_daily(sym, start), now)
 
         try:
-            enrichment = build_enrichment(s, bars, fetch_bars=etf_bars, fetch_dated=fetch_news_between)
+            enrichment = build_enrichment(s, bars, fetch_bars=etf_bars, fetch_dated=fetch_news_between,
+                                              fetch_insiders=fetch_insiders)
         except Exception:  # noqa: BLE001 - enrichment is best effort
             log.exception("export enrichment failed")
             enrichment = None

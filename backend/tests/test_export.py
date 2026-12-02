@@ -252,3 +252,16 @@ def test_export_big_moves_search_headlines(tmp_path):
                           "search_headlines": ["Absci Gets Downgraded"]}]}
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
     assert "Absci Gets Downgraded" in md and "search results" in md
+
+
+def test_export_insider_section(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    enr = {"profile": None, "short": None, "etf": None, "big_moves": [], "unavailable": [],
+           "insiders": {"summary": {"buys_3m": 0, "sells_3m": 4, "buys_12m": 17, "sells_12m": 18,
+                                    "net_shares_3m": -125865, "net_shares_12m": 448720},
+                        "trades": [{"insider": "MCCLAIN SEAN", "relation": "Officer", "date": "2026-10-29",
+                                    "type": "Disposition (Non Open Market)", "shares": 79860, "price": 12.1}]}}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
+    sec = md.split("## Company & sector context")[1].split("## Price data")[0]
+    assert "Insiders" in sec and "MCCLAIN SEAN" in sec and "-125,865" in sec

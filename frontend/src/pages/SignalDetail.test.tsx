@@ -19,6 +19,7 @@ const sig = {
 test('has a Download .md link to the export endpoint', async () => {
   vi.spyOn(api, 'getSignal').mockResolvedValue(sig)
   vi.spyOn(api, 'getBars').mockResolvedValue([])
+  vi.spyOn(api, 'getInsiders').mockResolvedValue({ summary: { buys_3m: 0, sells_3m: 0, buys_12m: 0, sells_12m: 0, net_shares_3m: 0, net_shares_12m: 0 }, trades: [] })
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/signal/7']}>

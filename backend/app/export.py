@@ -303,7 +303,23 @@ def _company(s: dict, enr: dict | None) -> list[str]:
                    f"3M {_pct(etf.get('ret_3m'))}, {trend}{rs}")
     else:
         out.append("- **Sector ETF:** unavailable")
+    out += _insider_lines(enr.get("insiders"))
     return out + [""]
+
+
+def _insider_lines(ins: dict | None) -> list[str]:
+    if not ins:
+        return ["- **Insider transactions:** unavailable"]
+    sm = ins["summary"]
+    out = [f"- **Insiders (Nasdaq, as of export time):** last 3 months {sm['buys_3m']} open-market buys / "
+           f"{sm['sells_3m']} sells, net {sm['net_shares_3m']:+,} shares; last 12 months {sm['buys_12m']} buys / "
+           f"{sm['sells_12m']} sells, net {sm['net_shares_12m']:+,} shares"]
+    if ins.get("trades"):
+        out += ["", "  | Date | Insider | Relation | Type | Shares | Price |", "  |---|---|---|---|---|---|"]
+        for t in ins["trades"]:
+            px = fmt_px(t["price"]) if t.get("price") else "n/a"
+            out.append(f"  | {t['date']} | {t['insider']} | {t['relation']} | {t['type']} | {t['shares']:,} | {px} |")
+    return out
 
 
 def _big_moves_lines(moves: list[dict]) -> list[str]:

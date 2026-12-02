@@ -1,0 +1,25 @@
+import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { vi } from 'vitest'
+import * as api from '../lib/api'
+import { InsidersCard } from './InsidersCard'
+
+const wrap = (ui: React.ReactNode) =>
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
+
+test('renders summary and latest transactions', async () => {
+  vi.spyOn(api, 'getInsiders').mockResolvedValue({
+    summary: { buys_3m: 0, sells_3m: 4, buys_12m: 17, sells_12m: 18, net_shares_3m: -125865, net_shares_12m: 448720 },
+    trades: [{ insider: 'MCCLAIN SEAN', relation: 'Officer', date: '2026-10-29', type: 'Disposition (Non Open Market)', shares: 79860, price: 12.1 }],
+  })
+  wrap(<InsidersCard signalId={7} />)
+  expect(await screen.findByText('MCCLAIN SEAN')).toBeInTheDocument()
+  expect(screen.getByText('-125,865')).toBeInTheDocument()
+  expect(screen.getByText('79,860')).toBeInTheDocument()
+})
+
+test('says unavailable when the source fails', async () => {
+  vi.spyOn(api, 'getInsiders').mockRejectedValue(new api.ApiError(503, 'Insider data unavailable'))
+  wrap(<InsidersCard signalId={7} />)
+  expect(await screen.findByText(/Insider data unavailable/)).toBeInTheDocument()
+})

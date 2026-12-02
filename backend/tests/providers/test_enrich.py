@@ -139,3 +139,36 @@ def test_big_moves_get_dated_headlines():
                                   "settlement_date": "2026-11-13"}, fetch_bars=None, fetch_dated=dated)
     mv = next(m for m in out["big_moves"] if m["date"] == str(b.index[-8].date()))
     assert mv["search_headlines"] == ["Analyst downgrade"] and calls
+
+
+@responses.activate
+def test_insiders_parse():
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/api/company/ABSI/insider-trades.*"),
+                  body=(FIX / "nasdaq_insiders.json").read_text())
+    ins = enrich.fetch_insiders("ABSI")
+    assert ins["summary"] == {"buys_3m": 0, "sells_3m": 4, "buys_12m": 17, "sells_12m": 18,
+                              "net_shares_3m": -125865, "net_shares_12m": 448720}
+    t = ins["trades"][0]
+    assert t["insider"] == "MCCLAIN SEAN" and t["date"] == "2026-10-29" and t["shares"] == 79860 and t["price"] == 12.10
+    assert len(ins["trades"]) <= 10
+
+
+@responses.activate
+def test_insiders_shape_change_raises():
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/.*"), json={"data": None})
+    with pytest.raises((TypeError, KeyError)):
+        enrich.fetch_insiders("ABSI")
+
+
+def test_enrichment_includes_insiders_or_unavailable():
+    sig = {"symbol": "X", "market": "stocks", "signal_date": "2026-12-01", "context": None}
+
+    def boom(*a, **k):
+        raise RuntimeError("down")
+
+    out = enrich.build_enrichment(sig, _bars(), fetch_profile=boom, fetch_short=boom, fetch_bars=None,
+                                  fetch_insiders=lambda s: {"summary": {"buys_3m": 1}, "trades": []})
+    assert out["insiders"]["summary"]["buys_3m"] == 1
+    out2 = enrich.build_enrichment(sig, _bars(), fetch_profile=boom, fetch_short=boom, fetch_bars=None,
+                                   fetch_insiders=boom)
+    assert out2["insiders"] is None and "insiders" in out2["unavailable"]

@@ -1,4 +1,4 @@
-import type { AdminField, Bar, Health, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, Bar, Health, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -38,6 +38,7 @@ export const getRegime = () => req<Record<'stocks' | 'crypto', Regime | null>>('
 export const getSignals = (p: { market?: string; status?: string; date?: string } = {}) =>
   req<Signal[]>(`/signals${qs(p)}`)
 export const getSignal = (id: number | string) => req<Signal>(`/signals/${id}`)
+export const getInsiders = (id: number | string) => req<Insiders>(`/signals/${id}/insiders`)
 export const getBars = (id: number | string, days = 250) => req<Bar[]>(`/signals/${id}/bars?days=${days}`)
 export const getStats = (p: { market?: string; setup?: string } = {}) => req<Stats>(`/stats${qs(p)}`)
 export const getRuns = () => req<RunsInfo>('/runs')
