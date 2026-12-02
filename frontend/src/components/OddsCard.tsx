@@ -40,7 +40,7 @@ export function OddsCard({ symbol, setup }: { symbol: Odds; setup: Odds | null }
         sub="Every time the same setup appeared in the last 10 years, simulated with the same rules (costs included)." />
       <div className="grid gap-6 p-4 md:grid-cols-2">
         <Column title="On this symbol" odds={symbol} showMc />
-        <Column title="Setup across the universe" odds={setup}
+        <Column title={`Setup across the universe${setup?.bucket === 'all' ? ' — all market states' : setup?.bucket ? ' — same market state' : ''}`} odds={setup}
           note="Note: computed on today's stocks/coins (survivors). Delisted names are missing, so this figure is slightly optimistic." />
       </div>
       {symbol.cases.length > 0 && (

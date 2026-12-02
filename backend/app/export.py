@@ -148,8 +148,10 @@ def _odds(s: dict) -> list[str]:
     sym, uni = s.get("odds_symbol") or {}, s.get("odds_setup") or {}
     out += _odds_block("On this symbol", sym, True) + [""]
     out += _odds_block("Across the universe", uni, False)
-    out += ["- Universe history covers signals taken in the same market state as today (benchmark SPY/BTC above "
-            "or below its 200-day average).",
+    bucket_txt = {"bull": "the same market state as the signal day (benchmark SPY/BTC above its 200-day average)",
+                  "bear": "the same market state as the signal day (benchmark SPY/BTC below its 200-day average)",
+                  "all": "all market states (the same-state sample was too small or unavailable)"}
+    out += [f"- Universe history covers {bucket_txt.get(uni.get('bucket'), 'the same market state as the signal day')}.",
             "- Caveat: universe history uses today's symbols (survivors); delisted names are missing, so it is "
             "slightly optimistic.", ""]
     if sym.get("n", 0) >= min_sym:

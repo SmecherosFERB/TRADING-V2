@@ -23,6 +23,7 @@ export interface Odds {
   not_triggered: number
   cases: OddsCase[]
   mc_target_first: number | null
+  bucket?: 'all' | 'bull' | 'bear' | null
 }
 
 export interface Outcome {
@@ -153,4 +154,5 @@ export interface SystemInfo {
   setup_stats_updated: Record<Market, string | null>
   next_runs: Record<'stocks' | 'crypto' | 'catch_up', string | null>
   running: Record<Market, boolean>
+  setup_stats_counts?: Record<string, Record<string, Record<string, number>>>
 }

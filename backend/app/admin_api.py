@@ -106,6 +106,7 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
         c = conn()
         try:
             stats = {m: (u.isoformat() if (u := db.setup_stats_updated(c, m)) else None) for m in MARKETS}
+            counts = db.setup_stats_counts(c)
         finally:
             c.close()
         sched = get_scheduler()
@@ -120,6 +121,7 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
             "db_bytes": db_path.stat().st_size if db_path.exists() else 0,
             "cached_symbols": {m: len(list((store.root / m).glob("*.parquet"))) for m in MARKETS},
             "setup_stats_updated": stats,
+            "setup_stats_counts": counts,
             "next_runs": next_runs,
             "running": runner.running(),
         }

@@ -184,4 +184,10 @@ def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, 
             if (k := bucket_of(day)) is not None:
                 nts[k] += 1
     min_cases = get_param("odds.min_setup_cases")
-    return {k: _aggregate(v, nts[k], min_cases, keep_cases=False) for k, v in buckets.items()}
+    keys = ["all"] if bull_flag is None else ["all", "bull", "bear"]  # no benchmark: keep previous bull/bear
+    out = {}
+    for k in keys:
+        res = _aggregate(buckets[k], nts[k], min_cases, keep_cases=False)
+        res.bucket = k
+        out[k] = res
+    return out

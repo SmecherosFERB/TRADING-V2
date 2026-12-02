@@ -201,6 +201,19 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
     return out
 
 
+def pick_setup_odds(conn, market: Market, setup: str, bucket: str):
+    """Market-state bucket if it has enough cases, else all states; else the larger of the two."""
+    need = get_param("odds.min_setup_cases")
+    own = db.get_setup_stats(conn, market, setup, bucket)
+    if own is not None and own.n >= need:
+        return own
+    every = db.get_setup_stats(conn, market, setup, "all") if bucket != "all" else None
+    if every is not None and every.n >= need:
+        return every
+    cands = [x for x in (own, every) if x is not None]
+    return max(cands, key=lambda x: x.n) if cands else None
+
+
 def _bull_bucket(benchmark: pd.DataFrame | None) -> str:
     if benchmark is None or len(benchmark) < 200:
         return "all"
@@ -275,7 +288,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 odds_sym.mc_target_first = monte_carlo(df, plan.entry, plan.stop, plan.target_2r,
                                                        p["max_bars"], p["mc_paths"], p["mc_lookback"],
                                                        p["mc_seed"])
-                odds_setup = db.get_setup_stats(ctx.conn, market, name, bucket)
+                odds_setup = pick_setup_odds(ctx.conn, market, name, bucket)
                 chosen = pick_odds(odds_sym, odds_setup)
                 score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market)
                 pre_status, _ = decide_status(score, chosen, regime, vetoes=[])

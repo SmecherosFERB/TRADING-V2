@@ -34,6 +34,26 @@ export function SystemTab() {
           <Stat label="Next catch-up check" value={<span className="text-sm">{fmtDateTime(s.next_runs.catch_up)}</span>} />
         </div>
       </Card>
+      {s.setup_stats_counts && Object.keys(s.setup_stats_counts).length > 0 && (
+        <Card>
+          <CardHeader title="Universe cases per setup" sub="all = every market state · bull/bear = benchmark above/below its 200-day average" />
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
+              <th className="px-4 py-2 font-medium">Market</th><th className="px-2 font-medium">Setup</th>
+              <th className="px-2 text-right font-medium">all</th><th className="px-2 text-right font-medium">bull</th>
+              <th className="px-4 text-right font-medium">bear</th></tr></thead>
+            <tbody>
+              {Object.entries(s.setup_stats_counts).flatMap(([mk, setups]) => Object.entries(setups).map(([st, c]) => (
+                <tr key={mk + st} className="border-b border-zinc-800/60">
+                  <td className="px-4 py-1.5 text-zinc-300">{mk}</td><td className="px-2 text-zinc-300">{st}</td>
+                  <td className="num px-2 text-right">{c.all ?? '—'}</td><td className="num px-2 text-right">{c.bull ?? '—'}</td>
+                  <td className="num px-4 text-right">{c.bear ?? '—'}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </Card>
+      )}
       <Card>
         <CardHeader title="Universe statistics" sub="Historical odds across all symbols; refreshed weekly or when settings change." />
         <div className="space-y-3 p-4">

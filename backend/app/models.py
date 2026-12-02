@@ -50,6 +50,7 @@ class OddsResult:
     not_triggered: int = 0
     cases: list[dict] = field(default_factory=list)
     mc_target_first: float | None = None
+    bucket: str | None = None  # universe stats: "all" | "bull" | "bear"
 
 
 @dataclass

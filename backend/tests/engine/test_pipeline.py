@@ -245,3 +245,28 @@ def test_news_breaker_after_three_consecutive_failures(tmp_path):
     out = _gather_context("stocks", items, c, SESSION)
     assert len(calls) == 3
     assert all("news" in v[0]["unavailable"] for v in out.values())
+
+
+def test_pipeline_falls_back_to_all_bucket(tmp_path):
+    from app.models import OddsResult
+
+    c = ctx(tmp_path)
+    for setup in ("vcp", "momentum_burst", "pullback", "high52"):
+        db.save_setup_stats(c.conn, "stocks", setup, {
+            "all": OddsResult(40, 0.5, 1.8, 0.3, False, bucket="all"),
+            "bull": OddsResult(0, None, None, None, True, bucket="bull"),
+            "bear": OddsResult(0, None, None, None, True, bucket="bear")})
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    assert s["odds_setup"]["bucket"] == "all" and s["odds_setup"]["n"] == 40
+
+
+def test_pick_setup_odds_both_small_returns_larger(tmp_path):
+    from app.engine.pipeline import pick_setup_odds
+    from app.models import OddsResult
+
+    conn = db.connect(tmp_path / "t.db")
+    assert pick_setup_odds(conn, "stocks", "vcp", "bull") is None
+    db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(12, 0.5, 1.8, 0.3, False, bucket="all"),
+                                                "bull": OddsResult(5, 0.5, 1.8, 0.3, True, bucket="bull")})
+    assert pick_setup_odds(conn, "stocks", "vcp", "bull").n == 12

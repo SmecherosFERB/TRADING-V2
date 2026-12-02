@@ -22,3 +22,8 @@ test('warns that universe history has survivorship bias', () => {
   render(<OddsCard symbol={odds({})} setup={odds({ n: 155 })} />)
   expect(screen.getByText(/survivors/i)).toBeInTheDocument()
 })
+
+test('names the universe bucket', () => {
+  render(<OddsCard symbol={odds({})} setup={{ ...odds({ n: 400 }), bucket: 'all' } as Odds} />)
+  expect(screen.getByText(/all market states/)).toBeInTheDocument()
+})

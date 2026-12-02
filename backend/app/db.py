@@ -285,6 +285,13 @@ def get_setup_stats(conn, market: str, setup: str, bucket: str) -> OddsResult | 
     return None if r is None else OddsResult(**json.loads(r["json"]))
 
 
+def setup_stats_counts(conn) -> dict:
+    out: dict = {}
+    for r in conn.execute("SELECT market, setup, bucket, json FROM setup_stats ORDER BY market, setup, bucket"):
+        out.setdefault(r["market"], {}).setdefault(r["setup"], {})[r["bucket"]] = json.loads(r["json"])["n"]
+    return out
+
+
 def setup_stats_updated(conn, market: str) -> datetime | None:
     r = conn.execute("SELECT MIN(updated_at) u FROM setup_stats WHERE market=?", (market,)).fetchone()
     return datetime.fromisoformat(r["u"]) if r and r["u"] else None

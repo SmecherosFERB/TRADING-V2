@@ -96,3 +96,11 @@ def test_recompute_409_when_running(setup):
         runner._locks["crypto"].release()
     assert db.setup_stats_updated(conn, "stocks").year != 1970
     assert client.post("/api/admin/setup-stats/recompute?market=forex").status_code == 422
+
+
+def test_system_reports_counts(setup):
+    client, conn, _ = setup
+    db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(40, 0.5, 1.9, 0.3, False),
+                                                "bull": OddsResult(30, 0.5, 1.9, 0.3, False)})
+    s = client.get("/api/admin/system").json()
+    assert s["setup_stats_counts"]["stocks"]["vcp"] == {"all": 40, "bull": 30}

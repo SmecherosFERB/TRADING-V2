@@ -138,3 +138,11 @@ def test_setup_stats_counts_not_triggered_per_bucket():
     assert out["all"].not_triggered == sym.not_triggered
     assert out["bull"].not_triggered + out["bear"].not_triggered <= out["all"].not_triggered
     assert out["bull"].not_triggered + out["bear"].not_triggered > 0
+
+
+def test_setup_stats_without_benchmark_only_all():
+    b = random_walk(700, seed=1, drift=0.002, vol=0.03)
+    out = setup_stats([("A", b)], "pullback", "stocks", None)
+    assert set(out) == {"all"} and out["all"].bucket == "all" and out["all"].n > 0
+    out2 = setup_stats([("A", b)], "pullback", "stocks", b)
+    assert out2["bull"].bucket == "bull" and out2["bear"].bucket == "bear"
