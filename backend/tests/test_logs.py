@@ -76,3 +76,30 @@ def test_prune_removes_old_rows(tmp_path, handler):
     conn.commit()
     assert db.prune_logs(conn, 30) == 1
     assert [r["message"] for r in db.query_logs(conn, q="old")] == []
+
+
+def test_uvicorn_errors_are_captured_even_without_propagation(tmp_path):
+    uv_parent = logging.getLogger("uvicorn")
+    uv_parent.propagate = False  # how uvicorn configures itself
+    h = install_logging(tmp_path / "t.db")
+    try:
+        logging.getLogger("uvicorn.error").error("Exception in ASGI application")
+        rows = db.query_logs(db.connect(tmp_path / "t.db"), q="ASGI")
+        assert len(rows) == 1
+    finally:
+        for name in ("", "uvicorn.error"):
+            lg = logging.getLogger(name)
+            for x in list(lg.handlers):
+                if isinstance(x, DbLogHandler):
+                    lg.removeHandler(x)
+        uv_parent.propagate = True
+
+
+def test_source_failure_logged_once_per_run(tmp_path, handler):
+    from app.providers import base
+
+    with run_context("stocks", 11):
+        for _ in range(5):
+            base.record_failure("yahoo", "HTTPError 429")
+    rows = [r for r in db.query_logs(db.connect(tmp_path / "t.db"), run_id=11) if "yahoo" in r["message"]]
+    assert len(rows) == 1 and rows[0]["level"] == "WARNING"

@@ -65,7 +65,8 @@ def test_stats_keys_mark_setup_stats_stale(setup):
     client.put("/api/admin/settings", json={"universe.crypto_top_n": 50})
     assert db.setup_stats_updated(conn, "stocks") is not None
     client.put("/api/admin/settings", json={"costs.stocks": 0.002})
-    assert db.setup_stats_updated(conn, "stocks") is None
+    assert db.setup_stats_updated(conn, "stocks").year == 1970
+    assert db.get_setup_stats(conn, "stocks", "vcp", "all") is not None
 
 
 def test_overrides_loaded_at_startup(tmp_path):
@@ -85,9 +86,13 @@ def test_system_info(setup):
 
 def test_recompute_409_when_running(setup):
     client, conn, runner = setup
+    db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(40, 0.5, 1.9, 0.3, False)})
+    db.save_setup_stats(conn, "crypto", "vcp", {"all": OddsResult(40, 0.5, 1.9, 0.3, False)})
     runner._locks["crypto"].acquire()
     try:
         assert client.post("/api/admin/setup-stats/recompute?market=crypto").status_code == 409
+        assert db.setup_stats_updated(conn, "crypto").year != 1970  # nothing marked when refused
     finally:
         runner._locks["crypto"].release()
+    assert db.setup_stats_updated(conn, "stocks").year != 1970
     assert client.post("/api/admin/setup-stats/recompute?market=forex").status_code == 422

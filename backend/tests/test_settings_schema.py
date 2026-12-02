@@ -58,4 +58,32 @@ def test_mark_setup_stats_stale(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(40, 0.5, 1.9, 0.3, False)})
     db.mark_setup_stats_stale(conn)
-    assert db.setup_stats_updated(conn, "stocks") is None
+    assert db.setup_stats_updated(conn, "stocks").year == 1970
+
+
+def test_mark_stale_keeps_stats_usable_and_scopes_market(tmp_path):
+    from app.models import OddsResult
+
+    conn = db.connect(tmp_path / "t.db")
+    db.save_setup_stats(conn, "stocks", "vcp", {"all": OddsResult(40, 0.5, 1.9, 0.3, False)})
+    db.save_setup_stats(conn, "crypto", "vcp", {"all": OddsResult(35, 0.5, 1.9, 0.3, False)})
+    db.mark_setup_stats_stale(conn, "stocks")
+    assert db.get_setup_stats(conn, "stocks", "vcp", "all").n == 40  # still usable
+    assert db.setup_stats_updated(conn, "stocks").year == 1970  # but due for refresh
+    assert db.setup_stats_updated(conn, "crypto").year != 1970
+    # a partial refresh during a run keeps MIN(updated_at) old until every setup is redone
+    db.save_setup_stats(conn, "stocks", "momentum_burst", {"all": OddsResult(31, 0.5, 1.9, 0.3, False)})
+    assert db.setup_stats_updated(conn, "stocks").year == 1970
+
+
+def test_score_weights_are_settings():
+    from app.config import set_overrides
+    from app.engine.scoring import score_signal
+    from tests.engine.test_scoring import cand, odds, regime
+
+    keys = {f.key for f in SCHEMA}
+    assert {"scoring.weights.setup", "scoring.weights.relative_strength", "scoring.weights.history",
+            "scoring.weights.liquidity", "scoring.weights.regime"} <= keys
+    set_overrides({"scoring.weights.setup": 50, "scoring.weights.regime": 0})
+    s, br = score_signal(cand(), 1.0, odds(20, exp=0.6), regime(100), "stocks")
+    assert br["setup"] == 50 and br["regime"] == 0 and s == 105.0

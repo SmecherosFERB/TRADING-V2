@@ -317,8 +317,21 @@ def delete_overrides(conn, keys: list[str] | None) -> dict:
     return _save_overrides(conn, ov)
 
 
-def mark_setup_stats_stale(conn) -> None:
-    conn.execute("DELETE FROM setup_stats")
+STALE_TS = "1970-01-01T00:00:00+00:00"
+
+
+def mark_setup_stats_stale(conn, market: str | None = None) -> None:
+    """Keep the old stats usable but make the next run recompute them."""
+    if market:
+        conn.execute("UPDATE setup_stats SET updated_at=? WHERE market=?", (STALE_TS, market))
+    else:
+        conn.execute("UPDATE setup_stats SET updated_at=?", (STALE_TS,))
+    conn.commit()
+
+
+def drop_setup_stats_except(conn, market: str, keep: list[str]) -> None:
+    qs = ",".join("?" for _ in keep) or "''"
+    conn.execute(f"DELETE FROM setup_stats WHERE market=? AND setup NOT IN ({qs})", (market, *keep))
     conn.commit()
 
 

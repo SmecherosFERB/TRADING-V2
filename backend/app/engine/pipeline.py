@@ -145,7 +145,9 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
     if updated is not None and datetime.now(UTC) - updated < max_age:
         return False
     histories = [(s, bars[s]) for s in universe if s in bars]
-    for name in enabled_setups():
+    names = enabled_setups()
+    db.drop_setup_stats_except(ctx.conn, market, names)
+    for name in names:
         db.save_setup_stats(ctx.conn, market, name, setup_stats(histories, name, market, benchmark))
     return True
 

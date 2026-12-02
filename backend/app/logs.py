@@ -51,18 +51,28 @@ class DbLogHandler(logging.Handler):
             self.handleError(record)
 
 
+class _NotUvicorn(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.name.startswith("uvicorn")
+
+
 def install_logging(db_path: Path, level: int = logging.INFO) -> DbLogHandler:
+    """Root handler for app/apscheduler records, plus a direct handler on uvicorn.error
+    (uvicorn's own logger tree does not propagate to the root)."""
     root = logging.getLogger()
-    for h in list(root.handlers):
-        if isinstance(h, DbLogHandler):
-            root.removeHandler(h)
+    uv = logging.getLogger("uvicorn.error")
+    for lg in (root, uv):
+        for h in list(lg.handlers):
+            if isinstance(h, DbLogHandler):
+                lg.removeHandler(h)
     handler = DbLogHandler(db_path)
     handler.setLevel(level)
+    handler.addFilter(_NotUvicorn())
     root.addHandler(handler)
     if root.level == logging.NOTSET or root.level > level:
         root.setLevel(level)
-    for name in ("uvicorn.error", "apscheduler"):
-        lg = logging.getLogger(name)
-        lg.setLevel(logging.WARNING if name == "apscheduler" else logging.INFO)
-        lg.propagate = True
+    uv_handler = DbLogHandler(db_path)
+    uv_handler.setLevel(logging.WARNING)
+    uv.addHandler(uv_handler)
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)
     return handler

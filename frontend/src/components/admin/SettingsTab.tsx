@@ -49,7 +49,7 @@ export function SettingsTab() {
       const v = draft[f.key]
       const original = f.type === 'bool' ? Boolean(f.value) : String(f.value)
       if (v === original) continue
-      patch[f.key] = f.type === 'bool' || f.type === 'time' ? v : Number(v)
+      patch[f.key] = f.type === 'bool' || f.type === 'time' || String(v).trim() === '' ? v : Number(v)
     }
     if (Object.keys(patch).length === 0) return toast('Nothing changed')
     save.mutate(patch)

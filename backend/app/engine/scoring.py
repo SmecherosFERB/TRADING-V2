@@ -17,15 +17,16 @@ def pick_odds(symbol: OddsResult, setup: OddsResult | None) -> OddsResult | None
 def score_signal(c: Candidate, rs_pct: float, odds: OddsResult | None, regime: RegimeResult,
                  market: Market) -> tuple[float, dict[str, float]]:
     liq = get_param(f"scoring.liquidity.{market}")
+    w = get_param("scoring.weights")
     hist = 0.0
     if odds is not None and odds.expectancy is not None:
-        hist = clamp((odds.expectancy + 0.2) / 0.8, 0, 1) * 25
+        hist = clamp((odds.expectancy + 0.2) / 0.8, 0, 1) * w["history"]
     br = {
-        "setup": c.quality * 30,
-        "relative_strength": clamp(rs_pct, 0, 1) * 20,
+        "setup": c.quality * w["setup"],
+        "relative_strength": clamp(rs_pct, 0, 1) * w["relative_strength"],
         "history": hist,
-        "liquidity": clamp((c.dollar_volume - liq["zero"]) / (liq["full"] - liq["zero"]), 0, 1) * 10,
-        "regime": regime.score / 100 * 15,
+        "liquidity": clamp((c.dollar_volume - liq["zero"]) / (liq["full"] - liq["zero"]), 0, 1) * w["liquidity"],
+        "regime": regime.score / 100 * w["regime"],
         "sentiment": 0.0,
     }
     br = {k: round(v, 2) for k, v in br.items()}

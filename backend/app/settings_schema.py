@@ -47,6 +47,11 @@ SCHEMA: list[Field] = [
     F("odds.min_setup_cases", "Tracking", "Min cases (universe)", "Universe history counts only above this sample.", "int", 10, 500),
     F("scoring.confirm_min_score", "Scoring", "Confirmed threshold", "Minimum score for Confirmed.", "int", 0, 100),
     F("scoring.watch_min_score", "Scoring", "Watch threshold", "Minimum score for Watch.", "int", 0, 100),
+    F("scoring.weights.setup", "Scoring", "Weight: setup quality", "Points for pattern quality (default 30).", "int", 0, 50, "pts"),
+    F("scoring.weights.relative_strength", "Scoring", "Weight: relative strength", "Points for strength vs SPY/BTC (default 20).", "int", 0, 50, "pts"),
+    F("scoring.weights.history", "Scoring", "Weight: history", "Points for historical expectancy (default 25).", "int", 0, 50, "pts"),
+    F("scoring.weights.liquidity", "Scoring", "Weight: liquidity", "Points for dollar volume (default 10).", "int", 0, 50, "pts"),
+    F("scoring.weights.regime", "Scoring", "Weight: market regime", "Points for the regime score (default 15).", "int", 0, 50, "pts"),
     F("costs.stocks", "Costs", "Round-trip cost (stocks)", "Commissions + slippage, as a fraction (0.001 = 0.1%).", "float", 0, 0.02),
     F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
 ]

@@ -4,12 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import * as api from '../lib/api'
 import Settings from './Settings'
+import { ToastProvider } from '../components/Toast'
 
 function setup() {
   vi.spyOn(api, 'getSettings').mockResolvedValue({ capital: 10000, risk_pct: 1, watchlist_stocks: [], watchlist_crypto: [] })
   vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
   const put = vi.spyOn(api, 'putSettings').mockImplementation(async (p) => ({ capital: 10000, risk_pct: 1, watchlist_stocks: [], watchlist_crypto: [], ...p }))
-  render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><Settings /></ToastProvider></QueryClientProvider>)
   return put
 }
 
@@ -32,4 +33,13 @@ test('saves valid capital and uppercases watchlist', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put.mock.calls[0][0]).toMatchObject({ capital: 5000, watchlist_crypto: ['SOL', 'PEPE'] })
+})
+
+test('save errors are shown in English', async () => {
+  setup().mockRejectedValue(new Error('boom'))
+  const cap = await screen.findByLabelText('Capital')
+  await userEvent.clear(cap)
+  await userEvent.type(cap, '5000')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Error: boom')).toBeInTheDocument()
 })

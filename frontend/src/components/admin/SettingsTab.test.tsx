@@ -39,3 +39,12 @@ test('shows field errors from the server', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Must be between 3 and 120')).toBeInTheDocument()
 })
+
+test('clearing a number field sends the empty value instead of 0', async () => {
+  const put = vi.spyOn(api, 'putAdminSettings').mockResolvedValue(fields)
+  setup()
+  const input = await screen.findByLabelText('Maximum holding period')
+  await userEvent.clear(input)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put).toHaveBeenCalledWith({ 'odds.max_bars': '' }))
+})

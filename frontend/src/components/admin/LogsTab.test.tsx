@@ -17,3 +17,14 @@ test('renders rows and expands a traceback', async () => {
   await userEvent.click(screen.getByText('run failed: boom'))
   expect(screen.getByText(/ZeroDivisionError/)).toBeInTheDocument()
 })
+
+test('export is a plain download link', async () => {
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  vi.spyOn(api, 'getLogs').mockResolvedValue([])
+  render(<QueryClientProvider client={new QueryClient()}><LogsTab runId="4" onRunId={() => {}} /></QueryClientProvider>)
+  const link = await screen.findByRole('link', { name: /export/i })
+  expect(link).toHaveAttribute('download')
+  expect(link.getAttribute('href')).toContain('/api/admin/logs/export')
+  expect(link.getAttribute('href')).toContain('run_id=4')
+  expect(link.querySelector('button')).toBeNull()
+})

@@ -128,9 +128,11 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
     def recompute(market: str):
         if market not in MARKETS:
             raise HTTPException(422, "Unknown market")
+        if runner.running().get(market):
+            raise HTTPException(409, "A run for this market is already in progress")
         c = conn()
         try:
-            db.mark_setup_stats_stale(c)
+            db.mark_setup_stats_stale(c, market)
         finally:
             c.close()
         if not runner.start(market):

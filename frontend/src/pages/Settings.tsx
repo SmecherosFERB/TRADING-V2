@@ -39,7 +39,7 @@ export default function Settings() {
   const save = useMutation({
     mutationFn: putSettings,
     onSuccess: (data) => { qc.setQueryData(['settings'], data); toast('Settings saved') },
-    onError: (e) => toast(`Eroare: ${e.message}`, 'error'),
+    onError: (e) => toast(`Error: ${e.message}`, 'error'),
   })
 
   const submit = (e: FormEvent) => {

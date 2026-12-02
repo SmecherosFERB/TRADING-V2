@@ -6,7 +6,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import logging
+
 import pandas as pd
+
+from app.logs import RUN_CONTEXT
+
+log = logging.getLogger("app.sources")
 
 
 class SourceError(Exception):
@@ -39,6 +45,13 @@ def record_failure(name: str, err: str) -> None:
     with _lock:
         st = STATUS.setdefault(name, SourceStatus(name, False))
         st.ok, st.last_error = False, err[:300]
+        ctx = RUN_CONTEXT.get()
+        seen = ctx.setdefault("failed_sources", set()) if ctx is not None else None
+        first = seen is None or name not in seen
+        if seen is not None:
+            seen.add(name)
+    if first:
+        log.warning("source %s failed: %s", name, err[:300])
 
 
 def source_status() -> list[SourceStatus]:

@@ -68,6 +68,7 @@ odds:
   setup_stats_max_age_days: 7
 
 scoring:
+  weights: {setup: 30, relative_strength: 20, history: 25, liquidity: 10, regime: 15}
   confirm_min_score: 70
   watch_min_score: 50
   rs_lookback: 63
