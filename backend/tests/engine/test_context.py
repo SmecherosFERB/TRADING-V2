@@ -1,0 +1,73 @@
+from datetime import date
+
+from app.config import set_overrides
+from app.engine.context import build_context, sentiment_points, tag_headline, trading_days_until
+from app.models import Candidate
+
+D = date(2026, 12, 4)  # Friday
+
+
+def cand(market="stocks"):
+    return Candidate("X", market, "vcp", D, "buy_stop", 100, 95, 2, 0.8, {}, 5e7)
+
+
+def news(title, published="2026-12-03T10:00:00+00:00"):
+    return [{"title": title, "link": "https://e/x", "source": "Yahoo Finance", "published": published}]
+
+
+def test_tag_headline():
+    assert "dilution" in tag_headline("Company announces $500M share offering", "stocks")
+    assert "earnings" in tag_headline("Shares rise on strong quarterly results", "stocks")
+    assert "hack" in tag_headline("Exchange hacked, funds drained", "crypto")
+    assert "hack" not in tag_headline("Hackathon winners announced", "crypto")
+
+
+def test_trading_days_until_skips_weekend():
+    assert trading_days_until(D, date(2026, 12, 9), "stocks") == 3
+    assert trading_days_until(D, date(2026, 12, 9), "crypto") == 5
+    assert trading_days_until(D, date(2026, 12, 3), "stocks") <= 0
+
+
+def test_earnings_veto_window():
+    ctx, vetoes, _ = build_context(cand(), date(2026, 12, 9), [], None, None, 0, [])
+    assert vetoes and vetoes[0].startswith("Earnings on Dec 9") and "3 trading days" in vetoes[0]
+    assert ctx["earnings_in_days"] == 3 and ctx["vetoed"] is True
+    assert build_context(cand(), date(2026, 12, 14), [], None, None, 0, [])[1] == []  # 6 days
+    assert build_context(cand(), date(2026, 12, 3), [], None, None, 0, [])[1] == []   # past
+    assert build_context(cand(), None, [], None, None, 0, [])[1] == []
+
+
+def test_news_veto_quotes_headline():
+    title = "Company says no plans for an offering"
+    ctx, vetoes, _ = build_context(cand(), None, news(title), None, None, 0, [])
+    assert any(title in v for v in vetoes)
+    assert "dilution" in ctx["news"][0]["tags"]
+
+
+def test_crypto_does_not_veto_dilution():
+    assert build_context(cand("crypto"), None, news("Token unlock dilution fears"), None, None, 0, [])[1] == []
+    assert build_context(cand("crypto"), None, news("Protocol exploited, $50M drained"), None, None, 0, [])[1]
+
+
+def test_veto_toggle_disables():
+    set_overrides({"news.veto_enabled.dilution": False})
+    assert build_context(cand(), None, news("Company prices share offering"), None, None, 0, [])[1] == []
+
+
+def test_sentiment_points():
+    s = {"bullish": 18, "bearish": 2, "tagged": 20, "messages": 30, "msgs_per_hour": 35.0}
+    assert sentiment_points(s, 10.0, 6) == (-10, True, "crowded")
+    assert sentiment_points(s, 10.0, 3)[1] is False
+    bear = {"bullish": 6, "bearish": 14, "tagged": 20, "messages": 30, "msgs_per_hour": 5.0}
+    assert sentiment_points(bear, 10.0, 6) == (-5, False, "bearish")
+    few = {"bullish": 6, "bearish": 2, "tagged": 8, "messages": 30, "msgs_per_hour": 5.0}
+    assert sentiment_points(few, 10.0, 6) == (0, False, "too few messages")
+    assert sentiment_points(None, None, 0) == (0, False, "unavailable")
+
+
+def test_context_shape_and_unavailable():
+    s = {"bullish": 12, "bearish": 8, "tagged": 20, "messages": 30, "msgs_per_hour": 4.0}
+    ctx, vetoes, pts = build_context(cand(), None, None, s, 5.0, 6, ["news"])
+    assert set(ctx) == {"earnings_date", "earnings_in_days", "news", "sentiment", "vetoed", "unavailable"}
+    assert ctx["unavailable"] == ["news"] and ctx["news"] == [] and pts == 0
+    assert ctx["sentiment"]["bullish_pct"] == 0.6 and ctx["sentiment"]["label"] == "neutral"

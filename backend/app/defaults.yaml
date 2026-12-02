@@ -84,3 +84,29 @@ crypto_overrides:
     momentum_burst:
       min_return: 0.06
       base_max_range: 0.25
+
+news:
+  lookback_days: 7
+  earnings_veto_days: 5
+  veto_enabled: {earnings: true, dilution: true, investigation: true, hack: true, delisting: true}
+  veto: {stocks: [dilution, investigation], crypto: [hack, delisting]}
+  tags:
+    earnings: [earnings, quarterly results, eps]
+    guidance: [guidance, outlook, forecast]
+    ma: [acquire, acquisition, merger, buyout, takeover]
+    fda: [fda, approval, clinical trial]
+    upgrade: [upgrade, upgraded, raises price target, outperform]
+    downgrade: [downgrade, downgraded, cuts price target, underperform]
+    dilution: [offering, dilution, convertible notes, share sale, atm program]
+    investigation: [investigation, subpoena, sec probe, fraud, class action, lawsuit, short report]
+    hack: [hack, hacked, exploit, exploited, drained, stolen funds]
+    delisting: [delist, delisting, delisted]
+
+sentiment:
+  crowded_bullish: 0.85
+  crowded_rate_mult: 3.0
+  bearish_below: 0.35
+  min_tagged: 10
+  min_history_days: 5
+  crowded_points: -10
+  bearish_points: -5

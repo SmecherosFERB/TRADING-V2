@@ -74,3 +74,9 @@ def test_status_no_buy_on_veto_or_closed_regime():
 
 def test_low_score_dropped():
     assert decide_status(45, odds(20), regime(), []) == (None, [])
+
+
+def test_score_includes_sentiment():
+    base, _ = score_signal(cand(), 1.0, odds(20, exp=0.6), regime(100), "stocks")
+    s, br = score_signal(cand(), 1.0, odds(20, exp=0.6), regime(100), "stocks", sentiment=-10)
+    assert s == base - 10 and br["sentiment"] == -10

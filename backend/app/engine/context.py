@@ -1,0 +1,81 @@
+"""Turn earnings, headlines and StockTwits data into signal context, vetoes and score points."""
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+from functools import lru_cache
+
+from app.config import get_param
+from app.models import Candidate, Market
+from app.store import _nyse
+
+
+@lru_cache(maxsize=256)
+def _pattern(phrase: str) -> re.Pattern:
+    return re.compile(r"(?<![a-z0-9])" + re.escape(phrase.lower()) + r"(?![a-z0-9])")
+
+
+def tag_headline(title: str, market: Market) -> list[str]:
+    text = title.lower()
+    return [tag for tag, words in get_param("news.tags").items()
+            if any(_pattern(w).search(text) for w in words)]
+
+
+def trading_days_until(start: date, target: date, market: Market) -> int:
+    if target <= start:
+        return (target - start).days
+    if market == "crypto":
+        return (target - start).days
+    sched = _nyse().schedule(start_date=start + timedelta(days=1), end_date=target)
+    return len(sched)
+
+
+def sentiment_points(s: dict | None, baseline: float | None, history_days: int) -> tuple[float, bool, str]:
+    p = get_param("sentiment")
+    if not s:
+        return 0, False, "unavailable"
+    if s["tagged"] < p["min_tagged"]:
+        return 0, False, "too few messages"
+    bull = s["bullish"] / s["tagged"]
+    hot = (baseline is not None and baseline > 0 and history_days >= p["min_history_days"]
+           and s["msgs_per_hour"] >= p["crowded_rate_mult"] * baseline)
+    if bull >= p["crowded_bullish"] and hot:
+        return p["crowded_points"], True, "crowded"
+    if bull < p["bearish_below"]:
+        return p["bearish_points"], False, "bearish"
+    return 0, False, "neutral"
+
+
+def _fmt_day(d: date) -> str:
+    return f"{d.strftime('%b')} {d.day}"
+
+
+def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, sentiment: dict | None,
+                  baseline: float | None, history_days: int, unavailable: list[str]
+                  ) -> tuple[dict, list[str], float]:
+    cfg = get_param("news")
+    enabled = cfg["veto_enabled"]
+    vetoes: list[str] = []
+
+    in_days = trading_days_until(c.signal_date, earnings, c.market) if earnings else None
+    if (c.market == "stocks" and in_days is not None and 0 < in_days <= cfg["earnings_veto_days"]
+            and enabled.get("earnings", True)):
+        vetoes.append(f"Earnings on {_fmt_day(earnings)} (in {in_days} trading days)")
+
+    tagged = [{**n, "tags": tag_headline(n["title"], c.market)} for n in (news or [])]
+    for tag in cfg["veto"][c.market]:
+        if not enabled.get(tag, True):
+            continue
+        hit = next((n for n in tagged if tag in n["tags"]), None)  # news is newest first
+        if hit:
+            vetoes.append(f'News: {tag} — "{hit["title"]}"')
+
+    points, crowded, label = sentiment_points(sentiment, baseline, history_days)
+    sent = None
+    if sentiment:
+        sent = {"bullish_pct": round(sentiment["bullish"] / sentiment["tagged"], 3) if sentiment["tagged"] else None,
+                "tagged": sentiment["tagged"], "msgs_per_hour": sentiment["msgs_per_hour"],
+                "baseline": baseline, "crowded": crowded, "label": label}
+    ctx = {"earnings_date": earnings.isoformat() if earnings else None, "earnings_in_days": in_days,
+           "news": tagged[:10], "sentiment": sent, "vetoed": bool(vetoes), "unavailable": list(unavailable)}
+    return ctx, vetoes, points
