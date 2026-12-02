@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -59,9 +59,9 @@ DEMO_HEADLINES = [
 
 def _demo_context(cand, rng, k: int):
     """Fabricated (clearly demo) news/sentiment so the UI shows every case."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     kind = k % 7
     earnings = cand.signal_date + timedelta(days=4) if (cand.market == "stocks" and kind == 0) else None
     news = [{"title": DEMO_HEADLINES[i][0].format(sym=cand.symbol) + " (demo)", "link": "https://example.com/demo",
