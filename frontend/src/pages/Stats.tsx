@@ -7,6 +7,8 @@ import { MARKET_LABEL, SETUP_LABEL, STATUS_LABEL } from '../lib/labels'
 import { EquityChart } from '../components/EquityChart'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, Stat } from '../components/ui'
 import { PerformanceCard } from '../components/PerformanceCard'
+import { CalibrationCard, OutOfSampleCard } from '../components/ValidationCards'
+import { getValidation } from '../lib/api'
 
 function Breakdown({ title, rows, label }: { title: string; rows: Record<string, Agg>; label: (k: string) => string }) {
   const entries = Object.entries(rows)
@@ -31,6 +33,24 @@ function Breakdown({ title, rows, label }: { title: string; rows: Record<string,
         </table>
       )}
     </Card>
+  )
+}
+
+function TrustSection({ market, setup }: { market: 'stocks' | 'crypto'; setup: string }) {
+  const q = useQuery({ queryKey: ['validation', market], queryFn: () => getValidation(market) })
+  if (!q.data) return <Skeleton className="h-48" />
+  const names = Object.keys(q.data.setups)
+  const pick = setup && q.data.setups[setup] ? setup : names.find((n) => q.data.setups[n].calibration.length) ?? names[0]
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-base font-semibold text-zinc-100">Can I trust the numbers? <span className="text-sm font-normal text-zinc-400">({MARKET_LABEL[market]})</span></h2>
+        <p className="text-sm text-zinc-400">History split by period, and whether the win rates the app shows come true.</p>
+      </div>
+      <OutOfSampleCard data={q.data} />
+      <CalibrationCard backtest={pick ? q.data.setups[pick].calibration : []} live={q.data.live_calibration}
+        setupLabel={pick ? SETUP_LABEL[pick] ?? pick : 'All setups'} />
+    </div>
   )
 }
 
@@ -67,6 +87,7 @@ export default function Stats() {
             <Stat label="Not triggered" value={s.overall.not_triggered} />
             <Stat label="In progress" value={s.overall.open} />
           </Card>
+          <TrustSection market={market || 'stocks'} setup={setup} />
           {s.overall.n === 0 ? (
             <Card><EmptyState title="Stats appear as signals close">
               Every Confirmed or Watch signal is tracked daily until it hits the target, the stop, or expires after 20 days.

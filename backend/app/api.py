@@ -18,11 +18,12 @@ from pydantic import BaseModel, Field, field_validator
 
 from app import db
 from app.admin_api import make_admin_router
-from app.config import set_overrides
+from app.config import get_param, set_overrides
 from app.engine.context import EVENT_HORIZON_DAYS
 from app.engine.insights import insights
 from app.engine.pipeline import Context
 from app.engine.plan import resize
+from app.engine.validation import agg, calibration
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
 from app.models import MARKETS
@@ -255,6 +256,30 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     def _taken(conn, market: str | None, setup: str | None) -> list[dict]:
         return [r for r in db.closed_outcomes(conn, market, setup) if not r["vetoed"] and r["state"] in CLOSED]
+
+    @app.get("/api/stats/validation")
+    def stats_validation(market: Literal["stocks", "crypto"] = "stocks", conn=Depends(get_conn)):
+        stored = db.get_validation(conn, market)
+        live = _taken(conn, market, None)
+        need_sym, need_set = get_param("odds.min_cases"), get_param("odds.min_setup_cases")
+
+        def predicted(r: dict) -> float | None:  # the odds the score used (same rule as scoring.pick_odds)
+            sym, st = r.get("odds_symbol") or {}, r.get("odds_setup") or {}
+            if (sym.get("n") or 0) >= need_sym:
+                return sym.get("win_rate")
+            if (st.get("n") or 0) >= need_set:
+                return st.get("win_rate")
+            return None
+
+        setups = {}
+        for name in sorted(set(stored) | {r["setup"] for r in live}):
+            rec = stored.get(name, {})
+            setups[name] = {"periods": rec.get("periods"), "calibration": rec.get("calibration", []),
+                            "n_trades": rec.get("n_trades", 0), "updated_at": rec.get("updated_at"),
+                            "live": agg([r["r"] for r in live if r["setup"] == name])}
+        pairs = [(p, r["r"] > 0) for r in live if (p := predicted(r)) is not None]
+        return {"setups": setups, "live_calibration": calibration(pairs),
+                "recent_years": get_param("validation.recent_years")}
 
     @app.get("/api/stats/performance")
     def stats_performance(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):

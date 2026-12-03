@@ -186,3 +186,11 @@ export interface Performance {
   profit_factor?: number | null; win_streak?: number; loss_streak?: number; best_r?: number; worst_r?: number
   monthly?: { month: string; ret: number }[]
 }
+
+export interface PeriodAgg { n: number; win_rate: number | null; win_ci: [number, number] | null; expectancy: number | null; expectancy_ci: [number, number] | null }
+export interface CalBucket { bucket: string; n: number; predicted: number; actual: number; ci: [number, number] | null }
+export interface SetupValidation {
+  periods: { cutoff: string; older: PeriodAgg; recent: PeriodAgg } | null
+  calibration: CalBucket[]; n_trades: number; updated_at: string | null; live: PeriodAgg
+}
+export interface Validation { setups: Record<string, SetupValidation>; live_calibration: CalBucket[]; recent_years: number }

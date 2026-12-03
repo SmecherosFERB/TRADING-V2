@@ -278,3 +278,24 @@ def test_performance_endpoint_and_report(setup):
     r = client.get("/api/stats/report.html")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
     assert "attachment" in r.headers["content-disposition"]
+
+
+def test_validation_endpoint(setup):
+    from app.models import OddsResult, TradeOutcome
+
+    client, conn, *_ = setup
+    assert client.get("/api/stats/validation?market=stocks").json()["setups"] == {}
+    db.save_validation(conn, "stocks", "vcp", {"periods": {"cutoff": "2023-12-01", "older": {"n": 5}, "recent": {"n": 3}},
+                                               "calibration": [{"bucket": "40–50", "n": 8}], "n_trades": 8,
+                                               "n_predicted": 8})
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    for i, (r, wr) in enumerate(((2.0, 0.78), (-1.0, 0.78))):
+        sig = make_signal(f"L{i}", d=date(2026, 11, 2 + i))
+        sig.odds_symbol = OddsResult(12, wr, 1.5, 0.4, False)
+        sid = db.upsert_signal(conn, run, sig)
+        db.update_outcome(conn, sid, TradeOutcome("target" if r > 0 else "stop", date(2026, 11, 3 + i), 100,
+                                                  date(2026, 11, 6 + i), 101, r, 0, 0, 3))
+    v = client.get("/api/stats/validation?market=stocks").json()
+    assert v["setups"]["vcp"]["periods"]["older"]["n"] == 5 and v["setups"]["vcp"]["live"]["n"] == 2
+    assert v["live_calibration"] == [{"bucket": "≥70", "n": 2, "predicted": 0.78, "actual": 0.5,
+                                      "ci": v["live_calibration"][0]["ci"]}]
