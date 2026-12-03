@@ -12,6 +12,6 @@ test('mobile bottom navigation and running status', async () => {
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
   expect(await screen.findByText('Running stocks…')).toBeInTheDocument()
   const mobile = screen.getByRole('navigation', { name: 'Primary mobile' })
-  expect(within(mobile).getAllByRole('link')).toHaveLength(4)
+  expect(within(mobile).getAllByRole('link')).toHaveLength(5)
   expect(within(mobile).getByRole('link', { name: /Stats/ })).toHaveAttribute('href', '/stats')
 })

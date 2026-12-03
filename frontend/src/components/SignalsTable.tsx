@@ -3,10 +3,22 @@ import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import { SETUP_LABEL } from '../lib/labels'
 import { fmtPrice, fmtR } from '../lib/format'
-import { StatusBadge } from './StatusBadge'
+import { ActionBadge, actionOf, orderLine } from './ActionBadge'
 import { Sparkline } from './Sparkline'
 import { OddsSummary, bestOdds } from './OddsSummary'
 import { scoreColor } from './ScoreRing'
+
+/** The order for BUY actions, else the first reason. */
+export function ActionDetail({ s, className }: { s: Signal; className?: string }) {
+  const a = actionOf(s)
+  const text = a === 'buy' || a === 'buy_half' ? orderLine(s) : s.action_now?.reasons[0]
+  if (!text) return null
+  return <div className={`text-xs ${a === 'buy' || a === 'buy_half' ? 'text-emerald-200/80' : 'text-zinc-400'} ${className ?? ''}`}>{text}</div>
+}
+
+function ActionCell({ s }: { s: Signal }) {
+  return <div className="space-y-1"><ActionBadge action={actionOf(s)} /><ActionDetail s={s} className="max-w-56" /></div>
+}
 
 export function SignalsTable({ signals }: { signals: Signal[] }) {
   const nav = useNavigate()
@@ -18,7 +30,7 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
             <th className="px-4 py-2 font-medium">Symbol</th>
             <th className="px-2 py-2 font-medium">Setup</th>
             <th className="px-2 py-2 text-right font-medium">Score</th>
-            <th className="px-2 py-2 font-medium">Status</th>
+            <th className="px-2 py-2 font-medium">Action</th>
             <th className="px-2 py-2 font-medium">History</th>
             <th className="px-2 py-2 text-right font-medium">Expectancy</th>
             <th className="hidden px-2 py-2 text-right font-medium md:table-cell">Entry / Stop</th>
@@ -43,7 +55,7 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
                 </td>
                 <td className="px-2 py-2.5 text-zinc-300">{SETUP_LABEL[s.setup] ?? s.setup}</td>
                 <td className="num px-2 py-2.5 text-right font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</td>
-                <td className="px-2 py-2.5"><StatusBadge status={s.status} /></td>
+                <td className="px-2 py-2.5"><ActionCell s={s} /></td>
                 <td className="px-2 py-2.5"><OddsSummary s={s} /></td>
                 <td className={`num px-2 py-2.5 text-right ${exp == null ? 'text-zinc-500' : exp > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtR(exp)}</td>
                 <td className="num hidden px-2 py-2.5 text-right text-zinc-300 md:table-cell">
@@ -71,10 +83,11 @@ export function SignalCards({ signals }: { signals: Signal[] }) {
               <div className="flex items-center gap-2">
                 <span className="text-base font-semibold text-zinc-100">{s.symbol}</span>
                 {s.vetoed && <ShieldAlert className="size-3.5 text-rose-400" aria-label="Vetoed" />}
-                <StatusBadge status={s.status} />
+                <ActionBadge action={actionOf(s)} />
                 <span className="num ml-auto text-lg font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</span>
               </div>
               <div className="mt-0.5 text-xs text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>
+              <ActionDetail s={s} className="mt-1.5" />
               <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                 <div><div className="text-zinc-500">Entry / Stop</div>
                   <div className="num text-zinc-200">{fmtPrice(s.entry)} <span className="text-rose-300">/ {fmtPrice(s.stop)}</span></div></div>

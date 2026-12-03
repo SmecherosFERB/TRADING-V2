@@ -1,0 +1,30 @@
+import clsx from 'clsx'
+import type { ActionKind, Signal } from '../lib/types'
+import { fmtPrice, fmtQty } from '../lib/format'
+
+const STYLE: Record<ActionKind, { label: string; cls: string }> = {
+  buy: { label: 'BUY', cls: 'bg-emerald-500 text-zinc-950 ring-emerald-400' },
+  buy_half: { label: 'BUY ½', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/50' },
+  wait: { label: 'WAIT', cls: 'bg-amber-500/10 text-amber-300 ring-amber-500/30' },
+  skip: { label: 'SKIP', cls: 'bg-rose-500/10 text-rose-300 ring-rose-500/30' },
+  expired: { label: 'EXPIRED', cls: 'bg-zinc-800 text-zinc-400 ring-zinc-700' },
+}
+const DERIVED: Record<string, ActionKind> = { confirmed: 'buy', watch: 'wait', no_buy: 'skip' }
+
+export const actionOf = (s: Signal): ActionKind => s.action_now?.action ?? s.action ?? DERIVED[s.status] ?? 'skip'
+
+export function orderLine(s: Signal): string {
+  const qty = s.action_now?.qty ?? s.qty
+  const how = s.entry_type === 'buy_stop' ? `Buy stop ${fmtPrice(s.entry)}` : 'Buy at next open'
+  const unit = s.market === 'stocks' ? 'shares' : 'units'
+  return `${how} · stop ${fmtPrice(s.stop)} · target ${fmtPrice(s.target_2r)} · ${fmtQty(qty, s.market)} ${unit}`
+}
+
+export function ActionBadge({ action, className }: { action: ActionKind; className?: string }) {
+  const st = STYLE[action]
+  return (
+    <span className={clsx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold tracking-wide ring-1 ring-inset', st.cls, className)}>
+      {st.label}
+    </span>
+  )
+}

@@ -1,0 +1,17 @@
+import { render, screen } from '@testing-library/react'
+import { ActionBadge, orderLine, actionOf } from './ActionBadge'
+import type { Signal } from '../lib/types'
+
+test('labels', () => {
+  render(<><ActionBadge action="buy" /><ActionBadge action="buy_half" /><ActionBadge action="wait" /><ActionBadge action="skip" /><ActionBadge action="expired" /></>)
+  for (const t of ['BUY', 'BUY ½', 'WAIT', 'SKIP', 'EXPIRED']) expect(screen.getByText(t)).toBeInTheDocument()
+})
+
+test('order line and fallback action', () => {
+  const s = { entry_type: 'buy_stop', entry: 10.31, stop: 8.85, target_2r: 13.23, qty: 34, market: 'stocks', status: 'watch',
+    action_now: { action: 'buy_half', qty: 17, risk_amount: 24.8, reasons: [] } } as unknown as Signal
+  expect(orderLine(s)).toBe('Buy stop 10.31 · stop 8.85 · target 13.23 · 17 shares')
+  expect(orderLine({ ...s, entry_type: 'next_open' } as Signal)).toBe('Buy at next open · stop 8.85 · target 13.23 · 17 shares')
+  expect(actionOf({ status: 'confirmed' } as Signal)).toBe('buy')
+  expect(actionOf(s)).toBe('buy_half')
+})

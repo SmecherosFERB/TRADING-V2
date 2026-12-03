@@ -20,19 +20,21 @@ const sig = (id: number, symbol: string, status: string) => ({
 function setup() {
   vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: null })
   vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
   vi.spyOn(api, 'getSignals').mockResolvedValue([sig(1, 'ABSI', 'watch'), sig(2, 'ADSK', 'watch'), sig(3, 'NVDA', 'confirmed'), sig(4, 'ZZZ', 'no_buy')])
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
 }
 
-test('phone cards next to the table, status chips with counts that filter', async () => {
+test('phone cards next to the table, action chips with counts that filter', async () => {
   setup()
   const list = await screen.findByRole('list', { name: 'Signals list' })
   expect(within(list).getAllByRole('link')).toHaveLength(3)
   expect(within(list).getByRole('link', { name: /ABSI/ })).toHaveAttribute('href', '/signal/1')
   expect(within(list).getAllByText('10.31').length).toBeGreaterThan(0)
-  const watch = screen.getByRole('button', { name: /Watch/ })
-  expect(watch).toHaveTextContent('2')
-  expect(screen.getByRole('button', { name: /No buy/ })).toHaveTextContent('1')
-  await userEvent.click(watch)
+  const wait = screen.getByRole('button', { name: /Wait/ })
+  expect(wait).toHaveTextContent('2')
+  expect(screen.getByRole('button', { name: /Skip/ })).toHaveTextContent('1')
+  expect(within(list).getByText(/Buy stop 10.31/)).toBeInTheDocument()
+  await userEvent.click(wait)
   expect(within(screen.getByRole('list', { name: 'Signals list' })).getAllByRole('link')).toHaveLength(1)
 })

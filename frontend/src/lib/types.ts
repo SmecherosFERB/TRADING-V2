@@ -88,6 +88,9 @@ export interface Signal {
   context: SignalContext | null
   vetoed: boolean
   sizing?: { capital: number; risk_pct: number; effective_risk_pct: number; exposure_ceiling: number; entries: string } | null
+  action?: ActionKind
+  action_now?: ActionNow
+  position?: Position | null
   insights?: {
     winrate_ci_symbol: [number, number] | null
     winrate_ci_setup: [number, number] | null
@@ -194,3 +197,18 @@ export interface SetupValidation {
   calibration: CalBucket[]; n_trades: number; updated_at: string | null; live: PeriodAgg
 }
 export interface Validation { setups: Record<string, SetupValidation>; live_calibration: CalBucket[]; recent_years: number }
+
+export type ActionKind = 'buy' | 'buy_half' | 'wait' | 'skip' | 'expired'
+export interface ActionNow { action: ActionKind; qty: number; risk_amount: number; reasons: string[] }
+export interface PositionAlert { id: number; kind: string; key: string; level: 'sell' | 'review'; text: string; created_at: string; dismissed: boolean }
+export interface Position {
+  id: number; signal_id: number; market: Market; symbol: string; setup: string; sector: string | null
+  opened_at: string; entry: number; qty: number; initial_stop: number; stop: number; target: number | null
+  status: 'open' | 'closed'; closed_at: string | null; exit_price: number | null; note: string | null
+  alerts: PositionAlert[]; r_now: number | null; pnl_now: number | null; days_held: number; last: number | null; last_date: string | null
+}
+export interface PositionsResp {
+  open: Position[]; closed: Position[]
+  summary: { n: number; win_rate: number | null; avg_r: number | null; total_pnl: number }
+  risk: { open_risk: number; open_risk_pct: number; max_pct: number; positions: number; max_positions: number }
+}

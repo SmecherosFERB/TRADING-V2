@@ -12,7 +12,8 @@ import { WarningsCard } from '../components/WarningsCard'
 import { InsidersCard } from '../components/InsidersCard'
 import { EventsCard } from '../components/EventsCard'
 import { ChecklistCard, OutcomeCard, PlanCard, ScoreCard } from '../components/SignalCards'
-import { StatusBadge } from '../components/StatusBadge'
+import { ActionBadge, actionOf, orderLine } from '../components/ActionBadge'
+import { BuyForm } from '../components/BuyForm'
 import { Card, EmptyState, Skeleton, buttonClass } from '../components/ui'
 
 export default function SignalDetail() {
@@ -38,7 +39,7 @@ export default function SignalDetail() {
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/" className={buttonClass('ghost', 'sm', 'w-9 px-0 text-zinc-400')} aria-label="Back" title="Back"><ArrowLeft className="size-5" /></Link>
         <h1 className="text-2xl font-semibold text-zinc-50">{s.symbol}</h1>
-        <StatusBadge status={s.status} />
+        <ActionBadge action={actionOf(s)} className="text-sm" />
         <span className="text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {MARKET_LABEL[s.market]} · {fmtDate(s.signal_date)}</span>
         <a href={signalExportUrl(s.id)} download
           title="Download everything about this signal as Markdown, to attach in a Claude chat"
@@ -51,6 +52,23 @@ export default function SignalDetail() {
       </Card>
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          <Card className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">What to do</div>
+              <div className="mt-1 text-sm text-zinc-100">
+                {actionOf(s) === 'buy' || actionOf(s) === 'buy_half' ? orderLine(s)
+                  : (s.action_now?.reasons[0] ?? s.reasons[0] ?? '—')}
+              </div>
+              {s.action_now && s.action_now.reasons.length > 0 && (actionOf(s) === 'buy' || actionOf(s) === 'buy_half') && (
+                <div className="mt-1 text-xs text-zinc-400">{s.action_now.reasons.join(' · ')}</div>
+              )}
+            </div>
+            {s.position ? (
+              <Link to="/positions" className={buttonClass('secondary', 'sm')}>
+                Position open: {s.position.qty} @ {s.position.entry} — view
+              </Link>
+            ) : <BuyForm signal={s} today={new Date().toISOString().slice(0, 10)} />}
+          </Card>
           <WarningsCard warnings={s.insights?.warnings ?? []} />
           <OddsCard symbol={s.odds_symbol} setup={s.odds_setup}
             ranges={{ symbol: s.insights?.winrate_ci_symbol ?? null, setup: s.insights?.winrate_ci_setup ?? null }} />

@@ -21,6 +21,7 @@ test('has a Download .md link to the export endpoint', async () => {
   vi.spyOn(api, 'getSignal').mockResolvedValue(sig)
   vi.spyOn(api, 'getBars').mockResolvedValue([])
   vi.spyOn(api, 'getEvents').mockResolvedValue([])
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
   vi.spyOn(api, 'getInsiders').mockResolvedValue({ summary: { buys_3m: 0, sells_3m: 0, buys_12m: 0, sells_12m: 0, net_shares_3m: 0, net_shares_12m: 0 }, trades: [] })
   render(
     <QueryClientProvider client={new QueryClient()}><ToastProvider>

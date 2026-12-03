@@ -45,7 +45,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
         now = resize(s, settings)
         res = {"action": base, "qty": now["qty"], "risk_amount": now["risk_amount"], "reasons": []}
         state = (s.get("outcome") or {}).get("state")
-        if base in ("buy", "buy_half") and state not in LIVE_STATES:
+        if base in ("buy", "buy_half", "wait") and state not in LIVE_STATES:
             res = {"action": "expired", "qty": 0, "risk_amount": 0.0,
                    "reasons": ["The buy order is no longer valid (triggered or expired)"]}
         elif base in ("buy", "buy_half"):
@@ -77,6 +77,8 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
                 if sec is not None:
                     by_sector[sec] = by_sector.get(sec, 0) + 1
         elif base == "wait":
-            res["reasons"] = list(s.get("reasons") or [])
+            reasons = list(s.get("reasons") or [])
+            # the reduced-entry regime alone would give BUY ½, so it is never the blocking reason of a WAIT
+            res["reasons"] = [r for r in reasons if not r.startswith("Market regime allows only reduced")] or reasons
         result[s["id"]] = res
     return [{**s, "action_now": result[s["id"]]} for s in signals]

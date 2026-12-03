@@ -1,4 +1,4 @@
-import type { AdminField, Bar, CatalystEvent, CatalystEventIn, DataQuality, Health, Performance, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, Bar, CatalystEvent, CatalystEventIn, DataQuality, Health, Performance, Position, PositionsResp, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -67,3 +67,11 @@ export const getDataQuality = (market: string) => req<DataQuality>(`/admin/data-
 export const getPerformance = (p: { market?: string; setup?: string } = {}) => req<Performance>(`/stats/performance${qs(p)}`)
 export const reportUrl = (p: { market?: string; setup?: string } = {}) => `/api/stats/report.html${qs(p)}`
 export const getValidation = (market: string) => req<Validation>(`/stats/validation?market=${market}`)
+export const getPositions = () => req<PositionsResp>('/positions')
+export const addPosition = (b: { signal_id: number; entry: number; qty: number; opened_at: string; note?: string }) =>
+  req<Position>('/positions', { method: 'POST', body: JSON.stringify(b) })
+export const updateStop = (id: number, stop: number) => req<Position>(`/positions/${id}`, { method: 'PATCH', body: JSON.stringify({ stop }) })
+export const closePosition = (id: number, exit_price: number, closed_at: string) =>
+  req<Position>(`/positions/${id}/close`, { method: 'POST', body: JSON.stringify({ exit_price, closed_at }) })
+export const dismissAlert = (id: number, alertId: number) =>
+  req<{ dismissed: number }>(`/positions/${id}/alerts/${alertId}/dismiss`, { method: 'POST' })

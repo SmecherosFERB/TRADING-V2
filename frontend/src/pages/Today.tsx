@@ -1,36 +1,45 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getRegime, getRuns, getSignals } from '../lib/api'
-import type { Status } from '../lib/types'
+import { getPositions, getRegime, getRuns, getSignals } from '../lib/api'
+import { ActionNeededCard } from '../components/ActionNeededCard'
+import { actionOf } from '../components/ActionBadge'
+import type { ActionKind } from '../lib/types'
 import { fmtDateTime } from '../lib/format'
-import { STATUS_LABEL } from '../lib/labels'
 import { RegimeCard } from '../components/RegimeCard'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '../components/ui'
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
+type Chip = 'buy' | 'wait' | 'skip' | 'expired'
+const CHIPS: { value: Chip; label: string; dot: 'green' | 'amber' | 'red' | undefined }[] = [
+  { value: 'buy', label: 'Buy', dot: 'green' }, { value: 'wait', label: 'Wait', dot: 'amber' },
+  { value: 'skip', label: 'Skip', dot: 'red' }, { value: 'expired', label: 'Expired', dot: undefined },
+]
+const chipOf = (a: ActionKind): Chip => (a === 'buy_half' ? 'buy' : a)
 
 export default function Today() {
   const regime = useQuery({ queryKey: ['regime'], queryFn: getRegime })
   const signals = useQuery({ queryKey: ['signals'], queryFn: () => getSignals() })
   const runs = useQuery({ queryKey: ['runs'], queryFn: getRuns })
   const [market, setMarket] = useState<MarketFilter>('all')
-  const [statuses, setStatuses] = useState<Status[]>(['confirmed', 'watch'])
+  const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
+  const [statuses, setStatuses] = useState<Chip[]>(['buy', 'wait'])
 
   const rows = useMemo(
-    () => (signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(s.status)),
+    () => (signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(chipOf(actionOf(s)))),
     [signals.data, market, statuses],
   )
   const counts = useMemo(() => {
     const c: Record<string, number> = {}
-    for (const s of signals.data ?? []) if (market === 'all' || s.market === market) c[s.status] = (c[s.status] ?? 0) + 1
+    for (const s of signals.data ?? []) if (market === 'all' || s.market === market) { const k = chipOf(actionOf(s)); c[k] = (c[k] ?? 0) + 1 }
     return c
   }, [signals.data, market])
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
-  const toggle = (s: Status) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
+  const toggle = (s: Chip) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
 
   return (
     <div className="space-y-6">
+      <ActionNeededCard positions={positions.data?.open ?? []} />
       <div className="grid items-start gap-4 md:grid-cols-2">
         <RegimeCard market="stocks" regime={regime.data?.stocks} loading={regime.isLoading} />
         <RegimeCard market="crypto" regime={regime.data?.crypto} loading={regime.isLoading} />
@@ -44,10 +53,9 @@ export default function Today() {
               <Segmented value={market} onChange={setMarket}
                 options={[{ value: 'all', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
               <div className="flex flex-wrap gap-1.5">
-                {(['confirmed', 'watch', 'no_buy'] as Status[]).map((s) => (
-                  <ToggleChip key={s} pressed={statuses.includes(s)} onClick={() => toggle(s)} count={counts[s] ?? 0}
-                    dot={s === 'confirmed' ? 'green' : s === 'watch' ? 'amber' : 'red'}>
-                    {STATUS_LABEL[s]}
+                {CHIPS.map((c) => (
+                  <ToggleChip key={c.value} pressed={statuses.includes(c.value)} onClick={() => toggle(c.value)} count={counts[c.value] ?? 0} dot={c.dot}>
+                    {c.label}
                   </ToggleChip>
                 ))}
               </div>

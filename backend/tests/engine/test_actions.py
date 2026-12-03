@@ -58,3 +58,11 @@ def test_crypto_counts_as_one_sector_and_wait_skip_unchanged():
 
 def test_open_risk_floors_at_zero():
     assert open_risk([pos("A", entry=50, stop=55, qty=10), pos("B", entry=50, stop=45, qty=10)]) == 50.0
+
+
+def test_wait_shows_the_blocking_reason_and_expires_too():
+    s = sig(1, "ABSI", 67, action="wait")
+    s["reasons"] = ["Market regime allows only reduced entries", "Score 67 below the Confirmed threshold (70)"]
+    assert act(apply_limits([s], [], SETTINGS), 1)["reasons"] == ["Score 67 below the Confirmed threshold (70)"]
+    s2 = {**s, "outcome": {"state": "open"}}
+    assert act(apply_limits([s2], [], SETTINGS), 1)["action"] == "expired"
