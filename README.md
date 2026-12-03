@@ -73,6 +73,28 @@ Automatic runs (while the app is running):
 
 All times can be changed in **Admin → Settings**.
 
+## What to do: BUY, WAIT, SKIP — and SELL
+
+Each signal shows an **action** with a concrete order:
+
+| Action | Meaning |
+|---|---|
+| **BUY** | Confirmed: e.g. "Buy stop 10.31 · stop 8.85 · target 13.23 · 34 shares" |
+| **BUY ½** | Would be confirmed, but the market allows only reduced entries — the size is already halved |
+| **WAIT** | Shows exactly what is missing (score below threshold, too few cases, portfolio limit, already holding it) |
+| **SKIP** | Vetoed, no-entry market, or negative history |
+| **EXPIRED** | The buy order already filled or expired — don't chase it |
+
+**My positions.** After you place the order with your broker, press **I bought this** on the signal page. The app then
+watches the position after every run and raises alerts (shown on **Positions** and in an **Action needed** card on Today):
+**SELL** when the stop is hit, the 2R target is reached, the 20-day time limit is up, or a share-offering filing appears;
+**Review** for a bad headline (investigation, dilution…) or earnings within 2 trading days. You can move the stop
+(e.g. trail it into profit), dismiss an alert to keep the position, and record the sale with **I sold it** — the page
+keeps your own results (win rate, average R, P&L).
+
+**Portfolio limits** (Admin → Settings → Portfolio risk): total open risk ≤ 6% of capital, at most 8 positions and 2 per
+sector (crypto counts as one sector). New BUYs are resized to fit, or wait, highest score first.
+
 ## Reading a signal
 
 | Status | Meaning |
