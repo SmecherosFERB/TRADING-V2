@@ -146,3 +146,13 @@ def test_setup_stats_without_benchmark_only_all():
     assert set(out) == {"all"} and out["all"].bucket == "all" and out["all"].n > 0
     out2 = setup_stats([("A", b)], "pullback", "stocks", b)
     assert out2["bull"].bucket == "bull" and out2["bear"].bucket == "bear"
+
+
+def test_rows_have_exit_dates():
+    b = random_walk(700, seed=1, drift=0.002, vol=0.03)
+    rows: list = []
+    out = setup_stats([("A", b)], "pullback", "stocks", b.copy(), collect=rows)
+    assert len(rows) == out["all"].n > 0
+    r = rows[0]
+    assert set(r) == {"symbol", "signal_date", "exit_date", "r", "bucket"} and r["symbol"] == "A"
+    assert all(x["exit_date"] >= x["signal_date"] for x in rows)

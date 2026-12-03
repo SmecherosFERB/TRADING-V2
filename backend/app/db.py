@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, market TEXT NOT NULL, symbol TEXT NOT NULL, day TEXT NOT NULL,
   kind TEXT NOT NULL, note TEXT NOT NULL, block INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_day ON events(day);
+CREATE TABLE IF NOT EXISTS validation(
+  market TEXT NOT NULL, setup TEXT NOT NULL, json TEXT NOT NULL, updated_at TEXT NOT NULL,
+  PRIMARY KEY(market, setup));
 CREATE TABLE IF NOT EXISTS data_issues(
   run_id INTEGER NOT NULL, market TEXT NOT NULL, symbol TEXT NOT NULL, "check" TEXT NOT NULL,
   severity TEXT NOT NULL, detail TEXT, first_date TEXT);
@@ -487,3 +490,15 @@ def latest_data_issues(conn, market: str) -> list[dict]:
     rows = conn.execute('SELECT run_id, symbol, "check", severity, detail, first_date FROM data_issues '
                         "WHERE market = ? AND run_id = ? ORDER BY severity, symbol", (market, row[0])).fetchall()
     return [dict(r) for r in rows]
+
+
+# ---- validation (out-of-sample / calibration) ------------------------------------------------
+def save_validation(conn, market: str, setup: str, data: dict) -> None:
+    conn.execute("INSERT OR REPLACE INTO validation(market, setup, json, updated_at) VALUES(?,?,?,?)",
+                 (market, setup, dumps(data), _now()))
+    conn.commit()
+
+
+def get_validation(conn, market: str) -> dict[str, dict]:
+    rows = conn.execute("SELECT setup, json, updated_at FROM validation WHERE market = ?", (market,)).fetchall()
+    return {r["setup"]: {**_loads(r["json"]), "updated_at": r["updated_at"]} for r in rows}

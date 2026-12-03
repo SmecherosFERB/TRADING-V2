@@ -372,3 +372,11 @@ def test_filing_veto_applied_and_breaker(tmp_path):
              for i in range(6)]
     out = _gather_context("stocks", short, c2, date(2026, 12, 1))
     assert len(calls) == 3 and "filings" in out[("S0", "vcp")][0]["unavailable"]
+
+
+def test_validation_saved_on_stats_refresh(tmp_path):
+    c = ctx(tmp_path)
+    run_market("stocks", c)
+    v = db.get_validation(c.conn, "stocks")
+    assert set(v) >= {"pullback", "high52"}
+    assert "periods" in v["pullback"] and "calibration" in v["pullback"] and "updated_at" in v["pullback"]

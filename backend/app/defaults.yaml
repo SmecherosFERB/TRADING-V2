@@ -82,6 +82,9 @@ scoring:
     stocks: {zero: 20000000, full: 50000000}
     crypto: {zero: 10000000, full: 100000000}
 
+validation:
+  recent_years: 3      # Stats: compare older years with the last N years
+
 quality:
   max_move: 0.6        # warn when a close-to-close move is larger (possible unhandled split / bad tick)
   stale_days: 5        # warn when the last bar is older than this many trading days

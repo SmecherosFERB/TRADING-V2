@@ -109,7 +109,8 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
             busy_until = i + kw["trigger_bars"] + 1
             continue
         busy_until = int(b.index.get_loc(pd.Timestamp(out.exit_date))) + 1
-        trades.append({"signal_date": b.index[i].date(), "state": out.state, "r": out.r})
+        trades.append({"signal_date": b.index[i].date(), "exit_date": pd.Timestamp(out.exit_date).date(),
+                       "state": out.state, "r": out.r})
     return trades, not_triggered
 
 
@@ -156,7 +157,9 @@ def monte_carlo(bars: pd.DataFrame, entry: float, stop: float, target: float, ma
 
 
 def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, market: Market,
-                benchmark: pd.DataFrame | None) -> dict[str, OddsResult]:
+                benchmark: pd.DataFrame | None, collect: list | None = None) -> dict[str, OddsResult]:
+    """Universe statistics per market-state bucket. With `collect`, every simulated trade is appended to it as
+    {symbol, signal_date, exit_date, r, bucket} (used for out-of-sample and calibration records)."""
     years = get_param("odds.max_years")
     bull_flag = None
     if benchmark is not None and len(benchmark) > 200:
@@ -178,8 +181,12 @@ def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, 
 
         for t in trades:
             buckets["all"].append(t)
-            if (k := bucket_of(t["signal_date"])) is not None:
+            k = bucket_of(t["signal_date"])
+            if k is not None:
                 buckets[k].append(t)
+            if collect is not None:
+                collect.append({"symbol": _sym, "signal_date": t["signal_date"], "exit_date": t["exit_date"],
+                                "r": t["r"], "bucket": k})
         for day in nt:
             if (k := bucket_of(day)) is not None:
                 nts[k] += 1

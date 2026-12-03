@@ -24,6 +24,7 @@ from app.engine.regime_stocks import compute_stock_regime
 from app.engine.scoring import decide_status, pick_odds, score_signal
 from app.engine.setups import SETUPS
 from app.engine.tracker import update_outcomes
+from app.engine.validation import build_validation
 from app.indicators import sma
 from app.logs import run_context
 from app.models import Market, RegimeResult, Signal
@@ -281,7 +282,13 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
     names = enabled_setups()
     db.drop_setup_stats_except(ctx.conn, market, names)
     for name in names:
-        db.save_setup_stats(ctx.conn, market, name, setup_stats(histories, name, market, benchmark))
+        rows: list[dict] = []
+        db.save_setup_stats(ctx.conn, market, name, setup_stats(histories, name, market, benchmark, collect=rows))
+        try:
+            db.save_validation(ctx.conn, market, name,
+                               build_validation(rows, ctx.now.date(), get_param("validation.recent_years")))
+        except Exception:  # noqa: BLE001 - validation is informational
+            log.exception("validation records failed for %s %s", market, name)
     return True
 
 
