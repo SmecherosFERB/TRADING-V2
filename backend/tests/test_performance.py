@@ -29,3 +29,14 @@ def test_performance_metrics():
     assert out["best_r"] == 2.0 and out["worst_r"] == -1.0 and out["loss_streak"] == 2 and out["win_streak"] == 1
     assert out["monthly"] and out["monthly"][0]["month"] == "2026-01"
     assert out["total_return"] == pytest.approx((1.01 ** 3) * (0.995 ** 3) - 1, rel=1e-6)
+
+
+
+def test_report_loads_nothing_from_the_internet():
+    import re
+
+    from app.performance import report_html
+
+    html = report_html(rows([2.0, -1.0, 2.0, -1.0, -1.0, 2.0]), 1.0)
+    assert "qtpylib.io" not in html
+    assert not re.search(r"<(?:link|script|img)[^>]+(?:href|src)=[\"']?https?://", html, re.I)

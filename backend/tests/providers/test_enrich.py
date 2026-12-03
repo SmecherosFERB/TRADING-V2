@@ -312,3 +312,14 @@ def test_insider_trades_flag_open_market():
     trades = enrich.fetch_insiders("ABSI")["trades"]
     by_type = {t["type"]: t["open_market"] for t in trades}
     assert by_type["Buy"] is True and by_type["Disposition (Non Open Market)"] is False
+
+
+
+def test_automatic_plan_trades_are_open_market():
+    from app.providers.enrich import classify_insider_type
+
+    assert classify_insider_type("Automatic Sell") == (True, True)
+    assert classify_insider_type("Automatic Buy") == (True, True)
+    assert classify_insider_type("Sell") == (True, False)
+    assert classify_insider_type("Disposition (Non Open Market)") == (False, False)
+    assert classify_insider_type("Option Execute") == (False, False)

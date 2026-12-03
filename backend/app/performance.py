@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 
 import pandas as pd
@@ -69,6 +70,9 @@ def report_html(rows: list[dict], fallback_risk_pct: float, title: str = "TRADIN
     try:
         qs.reports.html(ret, benchmark=None, output=path, title=title, download_filename=path)
         with open(path, encoding="utf-8") as f:
-            return f.read()
+            html = f.read()
     finally:
         os.unlink(path)
+    # the template loads a favicon from a third-party site; drop any auto-loaded external resource
+    return re.sub(r"<(?:link|script|img)\b[^>]*(?:href|src)=[\"']?https?://[^>]*>(?:\s*</script>)?", "", html,
+                  flags=re.I)

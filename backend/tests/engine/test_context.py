@@ -165,10 +165,23 @@ def test_424b2_ignored():
     assert vetoes == [] and ctx["shelf"] == []
 
 
-def test_frequent_filer_no_veto_no_shelf():
-    fs = [fl("424B3", date(2026, 11, d)) for d in (2, 5, 9, 12, 16)] + [fl("424B5", date(2026, 11, 20))]
+def test_frequent_filer_no_veto_no_424b3_warning():
+    fs = ([fl("424B2", date(2026, 11, d)) for d in (2, 5, 9, 12, 16)] + [fl("424B3", date(2026, 11, 18)),
+          fl("424B5", date(2026, 11, 20))])
     ctx, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=fs)
     assert vetoes == [] and ctx["shelf"] == []
+
+
+def test_resale_supplements_do_not_hide_a_share_offering():
+    fs = [fl("424B3", date(2026, 11, d)) for d in (2, 5, 9, 12, 16)] + [fl("424B5", date(2026, 11, 20))]
+    _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=fs)
+    assert vetoes == ["Filing: 424B5 (share offering) filed Nov 20"]
+
+
+def test_frequent_filer_still_gets_s3_warning():
+    fs = [fl("424B2", date(2026, 11, d)) for d in (2, 5, 9, 12, 16)] + [fl("S-3ASR", date(2026, 11, 10))]
+    ctx, _, _ = build_context(cand(), None, [], None, None, 0, [], filings=fs)
+    assert [f["form"] for f in ctx["shelf"]] == ["S-3ASR"]
 
 
 def test_shelf_only_warns():
@@ -199,3 +212,11 @@ def test_filing_veto_can_be_disabled():
     set_overrides({"news.veto_enabled.filing": False})
     _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=[fl("424B5", D)])
     assert vetoes == []
+
+
+
+def test_partial_filing_list_keeps_keyword_dilution_veto():
+    fs = [fl("4", date(2026, 12, 3))] * 100  # 100 rows, all from one day: the 30-day window is not covered
+    _, vetoes, _ = build_context(cand(), None, news("Company prices $500M share offering"), None, None, 0, [],
+                                 filings=fs)
+    assert vetoes and vetoes[0].startswith("News: dilution")

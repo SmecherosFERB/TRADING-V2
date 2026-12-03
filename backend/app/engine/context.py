@@ -72,7 +72,8 @@ def _fmt_day(d: date) -> str:
 
 OFFERING_FORMS = {"424B4", "424B5"}
 SHELF_FORMS = {"S-3", "S-3ASR", "S-1", "F-3", "F-1", "424B3"}
-FREQUENT_424B = 3  # more 424B* filings than this in 90 days = a notes/debt programme (banks), not a share sale
+FREQUENT_424B2 = 3  # more 424B2 (notes/bond) filings than this in 90 days = a notes programme (banks)
+FILINGS_LIMIT = 100  # rows requested from Nasdaq; a full page may not reach back far enough
 
 
 def _base_form(form: str) -> str:
@@ -88,12 +89,15 @@ def classify_filings(filings: list[dict], signal_date: date) -> dict:
         return signal_date - timedelta(days=days) <= d <= signal_date + timedelta(days=1)
 
     recent = [f for f in filings if within(f, 90)]
-    frequent = sum(1 for f in recent if _base_form(f["form"]).startswith("424B")) > FREQUENT_424B
+    frequent = sum(1 for f in recent if _base_form(f["form"]) == "424B2") > FREQUENT_424B2
     offers = [f for f in filings if _base_form(f["form"]) in OFFERING_FORMS and within(f, cfg["filing_offering_days"])]
-    shelf = [] if frequent else [f for f in filings if _base_form(f["form"]) in SHELF_FORMS
-                                 and within(f, cfg["filing_shelf_days"])]
+    shelf = [f for f in filings if _base_form(f["form"]) in SHELF_FORMS and within(f, cfg["filing_shelf_days"])
+             and not (frequent and _base_form(f["form"]) == "424B3")]
+    oldest = min((date.fromisoformat(f["filed"]) for f in filings), default=None)
+    covered = (len(filings) < FILINGS_LIMIT or
+               (oldest is not None and oldest <= signal_date - timedelta(days=cfg["filing_offering_days"])))
     return {"offering": None if frequent or not offers else offers[0], "offering_info": offers if frequent else [],
-            "shelf": shelf, "frequent": frequent, "recent": recent[:10]}
+            "shelf": shelf, "frequent": frequent, "recent": recent[:10], "covered": covered}
 
 
 def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, sentiment: dict | None,
@@ -137,7 +141,7 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
     for tag in cfg["veto"][c.market]:
         if not enabled.get(tag, True):
             continue
-        if tag == "dilution" and fl is not None:  # filings are the authority when they could be loaded
+        if tag == "dilution" and fl is not None and fl["covered"]:  # filings are the authority when complete
             continue
         window = cfg.get("dilution_lookback_days", 30) if tag == "dilution" else cfg["lookback_days"]
         hit = next((n for n in tagged if tag in n["tags"] and _about(n["title"], c)

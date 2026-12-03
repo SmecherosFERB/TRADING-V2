@@ -380,3 +380,23 @@ def test_validation_saved_on_stats_refresh(tmp_path):
     v = db.get_validation(c.conn, "stocks")
     assert set(v) >= {"pullback", "high52"}
     assert "periods" in v["pullback"] and "calibration" in v["pullback"] and "updated_at" in v["pullback"]
+
+
+
+def test_bad_bar_triggers_full_redownload(tmp_path):
+    c = ctx(tmp_path)
+    good = SERIES["BRK"]
+    bad = good.copy()
+    bad.iloc[-20, bad.columns.get_loc("high")] = bad["close"].iloc[-20] * 0.9
+    c.store.save("stocks", "BRK", bad.iloc[:-1])
+    full_calls = []
+
+    def fetch(symbol, start=None):
+        if symbol == "BRK" and start is None:
+            full_calls.append(symbol)
+        return fake_fetch_stock(symbol, start)
+
+    c.fetch_stock = fetch
+    summary = run_market("stocks", c)
+    assert full_calls == ["BRK"] and summary["data_errors"] == 0
+    assert any(s["symbol"] == "BRK" for s in db.list_signals(c.conn))

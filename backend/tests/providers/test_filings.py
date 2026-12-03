@@ -29,3 +29,18 @@ def test_shape_change_raises():
     responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/.*"), json={"data": None})
     with pytest.raises((TypeError, KeyError)):
         filings.fetch_filings("ABSI")
+
+
+
+@responses.activate
+def test_empty_list_is_unavailable():
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/.*"), json={"data": {"rows": None}})
+    with pytest.raises(ValueError):
+        filings.fetch_filings("ABSI")
+
+
+@responses.activate
+def test_requests_100_rows():
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/.*"), body=(FIX / "nasdaq_filings.json").read_text())
+    filings.fetch_filings("ABSI")
+    assert "limit=100" in responses.calls[0].request.url

@@ -80,6 +80,14 @@ def _num(v) -> float:
     return -float(t) if neg else float(t)
 
 
+OPEN_MARKET_TYPES = {"Buy", "Sell", "Automatic Buy", "Automatic Sell"}
+
+
+def classify_insider_type(kind: str) -> tuple[bool, bool]:
+    """(open_market, planned): "Automatic" trades are open-market trades under a pre-set 10b5-1 plan."""
+    return kind in OPEN_MARKET_TYPES, kind.startswith("Automatic")
+
+
 def fetch_insiders(symbol: str) -> dict:
     """Insider trades from Nasdaq: 3/12-month counts, net shares and the latest 10 transactions.
     Raises on any shape change, so callers report it as unavailable."""
@@ -102,7 +110,8 @@ def fetch_insiders(symbol: str) -> dict:
             out.append({"insider": t["insider"], "relation": t.get("relation") or "",
                         "date": datetime.strptime(t["lastDate"], "%m/%d/%Y").date().isoformat(),
                         "type": t.get("transactionType") or "", "shares": int(_num(t["sharesTraded"])),
-                        "open_market": (t.get("transactionType") or "") in ("Buy", "Sell"),
+                        "open_market": classify_insider_type(t.get("transactionType") or "")[0],
+                        "planned": classify_insider_type(t.get("transactionType") or "")[1],
                         "price": _num(price) if price else None})
     except Exception as e:
         record_failure("nasdaq_insiders", f"{symbol}: {e}")

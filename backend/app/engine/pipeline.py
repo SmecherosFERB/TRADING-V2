@@ -292,6 +292,21 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
     return True
 
 
+def _redownload(market: Market, sym: str, ctx: Context) -> pd.DataFrame | None:
+    """Replace a symbol's stored history with a fresh full download (best effort)."""
+    fetch = ctx.fetch_stock if market == "stocks" else ctx.fetch_crypto
+    try:
+        df, _source = fetch(sym, None)
+    except Exception as e:  # noqa: BLE001
+        log.warning("full re-download failed for %s: %s", sym, e)
+        return None
+    if df is None or df.empty:
+        return None
+    ctx.store.save(market, sym, df)
+    log.info("re-downloaded full history for %s after a data error", sym)
+    return df
+
+
 def _check_quality(market: Market, bars: dict[str, pd.DataFrame], benchmarks: set[str], session, run_id: int,
                    ctx: Context, summary: dict) -> None:
     """Drop symbols whose recent bars are broken (benchmarks are kept and only logged); store every issue."""
@@ -300,6 +315,11 @@ def _check_quality(market: Market, bars: dict[str, pd.DataFrame], benchmarks: se
     for sym in sorted(bars):
         try:
             issues = check_bars(bars[sym], market, session)
+            if any(i["severity"] == "error" for i in issues) and sym not in benchmarks:
+                fresh = _redownload(market, sym, ctx)  # a stored bad tick would otherwise stay for ~300 bars
+                if fresh is not None:
+                    bars[sym] = fresh
+                    issues = check_bars(fresh, market, session)
         except Exception as e:  # noqa: BLE001 - a checker bug must not stop the run
             log.warning("data check failed for %s: %s", sym, e)
             continue

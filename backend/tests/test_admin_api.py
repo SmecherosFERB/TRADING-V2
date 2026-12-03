@@ -124,5 +124,18 @@ def test_data_quality_endpoint(setup):
     run = db.start_run(conn, "stocks", date(2026, 12, 1))
     db.save_data_issues(conn, run, "stocks", [{"symbol": "AAA", "check": "big_move", "severity": "warning",
                                                "detail": "+85% on 2026-11-20", "first_date": "2026-11-20"}])
+    db.finish_run(conn, run, "ok", {})
     r = client.get("/api/admin/data-quality?market=stocks").json()
     assert r["run_id"] == run and r["issues"][0]["symbol"] == "AAA"
+
+
+
+def test_data_quality_shows_latest_clean_run(setup):
+    client, conn, _ = setup
+    r1 = db.start_run(conn, "stocks", date(2026, 12, 1))
+    db.save_data_issues(conn, r1, "stocks", [{"symbol": "XYZ", "check": "positive_prices", "severity": "error",
+                                              "detail": "zero price", "first_date": "2026-11-30"}])
+    db.finish_run(conn, r1, "ok", {})
+    r2 = db.start_run(conn, "stocks", date(2026, 12, 2))
+    db.finish_run(conn, r2, "ok", {})
+    assert client.get("/api/admin/data-quality?market=stocks").json() == {"run_id": r2, "issues": []}

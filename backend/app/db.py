@@ -510,3 +510,14 @@ def save_validation(conn, market: str, setup: str, data: dict) -> None:
 def get_validation(conn, market: str) -> dict[str, dict]:
     rows = conn.execute("SELECT setup, json, updated_at FROM validation WHERE market = ?", (market,)).fetchall()
     return {r["setup"]: {**_loads(r["json"]), "updated_at": r["updated_at"]} for r in rows}
+
+
+def data_quality_report(conn, market: str) -> dict:
+    """Issues of the latest finished run of the market (empty when that run was clean)."""
+    row = conn.execute("SELECT MAX(id) FROM runs WHERE market = ? AND finished_at IS NOT NULL", (market,)).fetchone()
+    run_id = row[0]
+    if run_id is None:
+        return {"run_id": None, "issues": []}
+    rows = conn.execute('SELECT run_id, symbol, "check", severity, detail, first_date FROM data_issues '
+                        "WHERE market = ? AND run_id = ? ORDER BY severity, symbol", (market, run_id)).fetchall()
+    return {"run_id": run_id, "issues": [dict(r) for r in rows]}
