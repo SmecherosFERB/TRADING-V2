@@ -19,6 +19,7 @@ from app.config import get_param
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
+from app.engine.positions import news_alerts, price_alerts
 from app.engine.regime_crypto import compute_crypto_regime
 from app.engine.regime_stocks import compute_stock_regime
 from app.engine.scoring import base_action, decide_status, pick_odds, score_signal
@@ -353,6 +354,38 @@ def _check_quality(market: Market, bars: dict[str, pd.DataFrame], benchmarks: se
     summary.update(data_errors=errors, data_warnings=warnings)
 
 
+def _check_positions(market: Market, ctx: Context, session) -> int:
+    """SELL / review alerts for open positions of this market (prices, filings, news, earnings; best effort)."""
+    positions = [p for p in db.list_positions(ctx.conn, "open") if p["market"] == market]
+    if not positions:
+        return 0
+    earnings: dict = {}
+    if market == "stocks":
+        try:
+            earnings = ctx.fetch_earnings(sorted({p["symbol"] for p in positions}), session)
+        except Exception as e:  # noqa: BLE001
+            log.warning("earnings unavailable for positions: %s", e)
+    new = 0
+    for p in positions:
+        alerts = price_alerts(p, ctx.store.load(market, p["symbol"]), get_param("odds.max_bars"))
+        filings = news = None
+        if market == "stocks" and ctx.fetch_filings is not None:
+            try:
+                filings = ctx.fetch_filings(p["symbol"])
+            except Exception as e:  # noqa: BLE001
+                log.warning("filings unavailable for position %s: %s", p["symbol"], e)
+        try:
+            news = ctx.fetch_news(p["symbol"], market, ctx.now, get_param("news.lookback_days"))
+        except Exception as e:  # noqa: BLE001
+            log.warning("news unavailable for position %s: %s", p["symbol"], e)
+        alerts += news_alerts(p, filings, news, earnings.get(p["symbol"]), session)
+        for a in alerts:
+            if db.add_alert(ctx.conn, p["id"], a):
+                new += 1
+                log.info("position alert %s: %s", p["symbol"], a["text"])
+    return new
+
+
 def run_market(market: Market, ctx: Context) -> dict:
     session = last_completed_session(market, ctx.now)
     run_id = db.start_run(ctx.conn, market, session)
@@ -440,6 +473,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         summary["signals"] = counts
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
+        summary["position_alerts"] = _check_positions(market, ctx, session)
         db.finish_run(ctx.conn, run_id, "ok", summary)
         log.info("run finished: %s", summary)
         db.prune_logs(ctx.conn)

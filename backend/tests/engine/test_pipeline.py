@@ -409,3 +409,14 @@ def test_pipeline_stores_action_and_sector(tmp_path):
     s = db.get_signal(c.conn, _brk(c)["id"])
     assert s["context"]["sector"] == "Technology"
     assert s["action"] in ("buy", "buy_half", "wait")
+
+
+def test_pipeline_checks_open_positions(tmp_path):
+    c = ctx(tmp_path)
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    pid = db.add_position(c.conn, s, s["entry"], 10, date(2026, 11, 2), None)
+    c.fetch_filings = lambda sym: [{"form": "424B5", "filed": "2026-11-30", "period": None}]
+    summary = run_market("stocks", c)
+    kinds = {a["kind"] for a in db.get_position(c.conn, pid)["alerts"]}
+    assert "offering" in kinds and summary["position_alerts"] >= 1

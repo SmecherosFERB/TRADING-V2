@@ -332,3 +332,13 @@ def test_export_lists_filings(tmp_path):
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
     sec = md.split("## News & sentiment")[1].split("## Company")[0]
     assert "SEC filings" in sec and "2026-11-12 · S-3ASR" in sec and "shelf registration" in sec
+
+
+def test_export_shows_my_position(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    position = {"entry": 100.5, "qty": 19, "stop": 96.0, "initial_stop": 94.9, "target": 110.2, "opened_at": "2026-12-02",
+                "status": "open", "alerts": [{"level": "sell", "text": "SELL — share offering filed Dec 4 (424B5)"}]}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", position=position)
+    sec = md.split("## My position")[1].split("\n## ")[0]
+    assert "100.50" in sec and "19" in sec and "SELL — share offering filed Dec 4 (424B5)" in sec

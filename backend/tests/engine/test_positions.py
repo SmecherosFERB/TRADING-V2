@@ -30,3 +30,59 @@ def test_summary():
     closed = [p(status="closed", exit_price=13.15, closed_at="2026-12-05"), p(status="closed", exit_price=8.85, closed_at="2026-12-05")]
     s = positions_summary(closed)
     assert s["n"] == 2 and s["win_rate"] == 0.5 and s["avg_r"] == pytest.approx(0.0) and s["total_pnl"] == pytest.approx(0.0)
+
+
+import pandas as pd  # noqa: E402
+
+from app.engine.positions import news_alerts, price_alerts  # noqa: E402
+from tests.factories import make_bars  # noqa: E402
+
+
+def bars_from(start, closes):
+    b = make_bars(closes, spread=0.0)
+    b.index = pd.bdate_range(start=start, periods=len(closes), name="date")
+    return b
+
+
+def P(**kw):
+    base = {"market": "stocks", "symbol": "ABSI", "entry": 10.0, "initial_stop": 9.0, "stop": 9.0, "target": 12.0,
+            "qty": 10, "opened_at": "2026-12-01", "status": "open"}
+    base.update(kw)
+    return base
+
+
+def test_stop_hit_alert():
+    b = bars_from("2026-12-01", [10.0, 10.2, 8.8, 9.5])  # Dec 3 low 8.8 ≤ stop 9
+    a = price_alerts(P(), b, 20)
+    assert [(x["kind"], x["key"], x["level"]) for x in a] == [("stop_hit", "2026-12-03", "sell")]
+    assert a[0]["text"].startswith("SELL — stop hit")
+
+
+def test_entry_day_bar_is_ignored():
+    b = bars_from("2026-12-01", [10.0, 10.2])
+    b.iloc[0, b.columns.get_loc("low")] = 8.5  # the opening day's low is before the entry
+    assert price_alerts(P(), b, 20) == []
+
+
+def test_target_and_time_alerts():
+    b = bars_from("2026-12-01", [10.0, 10.5, 12.3])
+    assert [x["kind"] for x in price_alerts(P(), b, 20)] == ["target_hit"]
+    long = bars_from("2026-12-01", [10.0] + [10.2] * 20)
+    t = price_alerts(P(), long, 20)
+    assert [x["kind"] for x in t] == ["time_limit"] and "20-day time limit" in t[0]["text"]
+
+
+def test_news_alerts():
+    from datetime import date
+
+    filings = [{"form": "424B5", "filed": "2026-12-04", "period": None}, {"form": "424B5", "filed": "2026-11-20", "period": None}]
+    news = [{"title": "SEC opens investigation into ABSI accounting", "link": "", "source": "x", "published": "2026-12-03T10:00:00+00:00"},
+            {"title": "ABSI investigation closed last year", "link": "", "source": "x", "published": "2026-11-20T10:00:00+00:00"}]
+    a = news_alerts(P(), filings, news, date(2026, 12, 8), date(2026, 12, 4))
+    kinds = [(x["kind"], x["level"]) for x in a]
+    assert ("offering", "sell") in kinds and ("bad_news", "review") in kinds and ("earnings", "review") in kinds
+    off = next(x for x in a if x["kind"] == "offering")
+    assert off["text"] == "SELL — share offering filed Dec 4 (424B5)" and off["key"] == "424B5 2026-12-04"
+    assert sum(1 for x in a if x["kind"] == "bad_news") == 1  # the headline before the position opened is ignored
+    assert "earnings in 2 trading days" in next(x for x in a if x["kind"] == "earnings")["text"]
+    assert news_alerts(P(), None, None, None, date(2026, 12, 4)) == []

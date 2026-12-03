@@ -24,7 +24,7 @@ from app.engine.context import EVENT_HORIZON_DAYS
 from app.engine.insights import insights
 from app.engine.pipeline import Context
 from app.engine.plan import resize
-from app.engine.positions import position_metrics, positions_summary
+from app.engine.positions import position_metrics, positions_summary, price_alerts
 from app.engine.validation import agg, calibration
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
@@ -238,6 +238,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             except Exception:  # noqa: BLE001 - best effort
                 sector = None
         pid = db.add_position(conn, s, body.entry, body.qty, body.opened_at, sector, body.note)
+        for a in price_alerts(db.get_position(conn, pid), store.load(s["market"], s["symbol"]),
+                              get_param("odds.max_bars")):
+            db.add_alert(conn, pid, a)
         log.info("position opened: %s %s @ %s × %s", s["market"], s["symbol"], body.entry, body.qty)
         return _position_out(db.get_position(conn, pid))
 
@@ -246,6 +249,12 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if p is None:
             raise HTTPException(404, "Position not found")
         return p
+
+    @app.post("/api/positions/{pid}/alerts/{alert_id}/dismiss")
+    def positions_dismiss(pid: int, alert_id: int, conn=Depends(get_conn)):
+        if not db.dismiss_alert(conn, pid, alert_id):
+            raise HTTPException(404, "Alert not found")
+        return {"dismissed": alert_id}
 
     @app.patch("/api/positions/{pid}")
     def positions_stop(pid: int, body: StopPatch, conn=Depends(get_conn)):
@@ -356,7 +365,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         events = db.list_events(conn, symbol=s["symbol"], market=s["market"], start=sig_day,
                                 end=max(sig_day, now.date()) + timedelta(days=EVENT_HORIZON_DAYS))
         md = render_signal_markdown(s, bars, regime, now, os.environ.get("TV2_VERSION", "dev"),
-                                    db.get_settings(conn), enrichment, events=events)
+                                    db.get_settings(conn), enrichment, events=events,
+                                    position=next((p for p in db.list_positions(conn) if p["signal_id"] == s["id"]),
+                                                  None))
         return Response(md, media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{export_filename(s)}"'})
 

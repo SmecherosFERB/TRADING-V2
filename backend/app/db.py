@@ -581,3 +581,19 @@ def close_position(conn, pid: int, exit_price: float, closed_at: date) -> None:
     conn.execute("UPDATE positions SET status = 'closed', exit_price = ?, closed_at = ? WHERE id = ?",
                  (exit_price, closed_at.isoformat(), pid))
     conn.commit()
+
+
+def add_alert(conn, position_id: int, alert: dict) -> bool:
+    """Store an alert once per (position, kind, key); False when it already exists (dismissed or not)."""
+    cur = conn.execute("INSERT OR IGNORE INTO position_alerts(position_id, kind, key, level, text, created_at) "
+                       "VALUES (?,?,?,?,?,?)",
+                       (position_id, alert["kind"], alert["key"], alert["level"], alert["text"], _now()))
+    conn.commit()
+    return cur.rowcount == 1
+
+
+def dismiss_alert(conn, position_id: int, alert_id: int) -> bool:
+    n = conn.execute("UPDATE position_alerts SET dismissed = 1 WHERE id = ? AND position_id = ?",
+                     (alert_id, position_id)).rowcount
+    conn.commit()
+    return n > 0

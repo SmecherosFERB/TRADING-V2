@@ -173,3 +173,15 @@ def test_action_column_and_derived_for_old_signals(tmp_path):
     b = db.upsert_signal(conn, run, make_signal("OLD", status="watch"))
     assert db.get_signal(conn, a)["action"] == "buy_half"
     assert db.get_signal(conn, b)["action"] == "wait"  # no stored action → derived from status
+
+
+def test_alerts_deduplicated_and_dismissed_stay_dismissed(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("AAA"))
+    pid = db.add_position(conn, db.get_signal(conn, sid), 100.0, 10, date(2026, 12, 2), "Technology")
+    alert = {"kind": "bad_news", "key": "headline", "level": "review", "text": "Review — news"}
+    assert db.add_alert(conn, pid, alert) is True and db.add_alert(conn, pid, alert) is False
+    aid = db.get_position(conn, pid)["alerts"][0]["id"]
+    assert db.dismiss_alert(conn, pid, aid) is True
+    assert db.add_alert(conn, pid, alert) is False and db.get_position(conn, pid)["alerts"] == []

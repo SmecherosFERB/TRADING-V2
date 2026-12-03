@@ -33,3 +33,64 @@ def positions_summary(closed: list[dict]) -> dict:
     n = len(closed)
     return {"n": n, "win_rate": (sum(1 for r in rs if r > 0) / len(rs)) if rs else None,
             "avg_r": (sum(rs) / len(rs)) if rs else None, "total_pnl": round(pnl, 2)}
+
+
+def _fmt(d: date) -> str:
+    return f"{d.strftime('%b')} {d.day}"
+
+
+def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
+    """Stop hit, target reached and time limit, from the bars after the opening day (the opening day's range
+    includes prices from before the entry)."""
+    if bars is None or len(bars) == 0:
+        return []
+    after = bars[bars.index > str(pos["opened_at"])[:10]]
+    out = []
+    stop, target = float(pos["stop"]), pos.get("target")
+    hit = after[after["low"] <= stop]
+    if len(hit):
+        d = hit.index[0].date()
+        out.append({"kind": "stop_hit", "key": d.isoformat(), "level": "sell",
+                    "text": f"SELL — stop hit (low {hit['low'].iloc[0]:.2f} on {_fmt(d)}, stop {stop:.2f})"})
+    if target is not None:
+        reached = after[after["high"] >= float(target)]
+        if len(reached):
+            d = reached.index[0].date()
+            out.append({"kind": "target_hit", "key": d.isoformat(), "level": "sell",
+                        "text": f"SELL — 2R target reached (high {reached['high'].iloc[0]:.2f} on {_fmt(d)}, "
+                                f"target {float(target):.2f})"})
+    if len(after) >= max_bars:
+        d = after.index[max_bars - 1].date()
+        out.append({"kind": "time_limit", "key": d.isoformat(), "level": "sell",
+                    "text": f"SELL — {max_bars}-day time limit reached on {_fmt(d)} (the historical odds assume an "
+                            "exit here)"})
+    return out
+
+
+def news_alerts(pos: dict, filings: list | None, news: list | None, earnings: date | None, session: date) -> list[dict]:
+    from app.config import get_param
+    from app.engine.context import _about, classify_filings, tag_headline
+    from app.models import Candidate
+
+    opened = _d(pos["opened_at"])
+    out: list[dict] = []
+    if filings:
+        f = classify_filings(filings, session)["offering"]
+        if f and _d(f["filed"]) >= opened:
+            out.append({"kind": "offering", "key": f"{f['form']} {f['filed']}", "level": "sell",
+                        "text": f"SELL — share offering filed {_fmt(_d(f['filed']))} ({f['form']})"})
+    if news:
+        veto = get_param("news.veto")[pos["market"]]
+        probe = Candidate(pos["symbol"], pos["market"], "", session, "buy_stop", 0, 0, 0, 0, {}, 0)
+        for n in news:
+            tags = [t for t in tag_headline(n["title"], pos["market"]) if t in veto]
+            if tags and _d(n["published"]) >= opened and _about(n["title"], probe):
+                out.append({"kind": "bad_news", "key": n["title"][:200], "level": "review",
+                            "text": f'Review — news: {tags[0]} — "{n["title"]}"'})
+    if earnings is not None and pos["market"] == "stocks":
+        n = trading_days_until(session, earnings, "stocks")
+        if 0 <= n <= 2:
+            when = "today" if n == 0 else f"in {n} trading day{'s' if n != 1 else ''}"
+            out.append({"kind": "earnings", "key": earnings.isoformat(), "level": "review",
+                        "text": f"Consider selling or tightening the stop — earnings {when} (gap risk)"})
+    return out

@@ -63,3 +63,15 @@ def test_signals_have_action_now(setup):
     client.post("/api/positions", json={"signal_id": a, "entry": 100, "qty": 10, "opened_at": "2026-12-02"})
     detail = client.get(f"/api/signals/{a}").json()
     assert detail["action_now"] == {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": ["Already holding AAA"]}
+
+
+def test_dismiss_alert_and_close_clears_action_needed(setup):
+    client, conn, (a, _b) = setup
+    pid = client.post("/api/positions", json={"signal_id": a, "entry": 100, "qty": 10, "opened_at": "2026-12-02"}).json()["id"]
+    db.add_alert(conn, pid, {"kind": "bad_news", "key": "k", "level": "review", "text": "Review — news"})
+    aid = client.get("/api/positions").json()["open"][0]["alerts"][0]["id"]
+    assert client.post(f"/api/positions/{pid}/alerts/{aid}/dismiss").status_code == 200
+    assert client.get("/api/positions").json()["open"][0]["alerts"] == []
+    db.add_alert(conn, pid, {"kind": "offering", "key": "k2", "level": "sell", "text": "SELL — share offering"})
+    client.post(f"/api/positions/{pid}/close", json={"exit_price": 101, "closed_at": "2026-12-04"})
+    assert client.get("/api/positions").json()["open"] == []
