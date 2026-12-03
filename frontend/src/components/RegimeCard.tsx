@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import type { Market, Regime } from '../lib/types'
 import { COMPONENT_LABEL, CONFIDENCE_LABEL, ENTRIES_LABEL, MARKET_LABEL } from '../lib/labels'
 import { fmtDate } from '../lib/format'
-import { Badge, Card, Skeleton } from './ui'
+import { Badge, Card, IconButton, Skeleton } from './ui'
 import { ScoreRing, scoreColor } from './ScoreRing'
 
 const entriesTone = { yes: 'green', reduced: 'amber', no: 'red' } as const
@@ -35,10 +35,8 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
             <span className={clsx(regime.confidence === 'low' && 'text-amber-400')}>{CONFIDENCE_LABEL[regime.confidence]}</span>
           </div>
         </div>
-        <button onClick={() => setOpen((o) => !o)} aria-label="Regime details"
-          className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
-          <ChevronDown className={clsx('size-4 transition', open && 'rotate-180')} />
-        </button>
+        <IconButton label="Regime details" icon={ChevronDown} onClick={() => setOpen((o) => !o)} aria-expanded={open}
+          className={clsx('[&>svg]:transition', open && '[&>svg]:rotate-180')} />
       </div>
       {open && (
         <ul className="divide-y divide-zinc-800/70 border-t border-zinc-800 px-4 text-sm">

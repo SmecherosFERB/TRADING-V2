@@ -5,7 +5,7 @@ import clsx from 'clsx'
 import { ApiError, getAdminSettings, putAdminSettings, resetAdminSetting, resetAllAdminSettings } from '../../lib/api'
 import type { AdminField } from '../../lib/types'
 import { useToast } from '../Toast'
-import { Button, Card, CardHeader, Skeleton } from '../ui'
+import { Button, Card, CardHeader, IconButton, Skeleton } from '../ui'
 
 type Draft = Record<string, string | boolean>
 const toDraft = (fields: AdminField[]): Draft =>
@@ -80,10 +80,8 @@ export function SettingsTab() {
                       onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
                   )}
                   <span className="w-16 whitespace-nowrap text-xs text-zinc-500">{f.type !== 'bool' ? f.unit : ''}</span>
-                  <button type="button" title="Reset to default" aria-label={`Reset ${f.label}`} disabled={!f.overridden}
-                    onClick={() => reset.mutate(f.key)} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:invisible">
-                    <RotateCcw className="size-4" />
-                  </button>
+                  <IconButton label={`Reset ${f.label} to default`} icon={RotateCcw} disabled={!f.overridden}
+                    onClick={() => reset.mutate(f.key)} className="disabled:invisible" />
                 </div>
               </div>
             ))}

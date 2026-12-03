@@ -6,7 +6,7 @@ import { fmtDateTime } from '../lib/format'
 import { STATUS_LABEL } from '../lib/labels'
 import { RegimeCard } from '../components/RegimeCard'
 import { SignalsTable } from '../components/SignalsTable'
-import { Card, CardHeader, EmptyState, Segmented, Skeleton } from '../components/ui'
+import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '../components/ui'
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
 
@@ -40,10 +40,10 @@ export default function Today() {
                 options={[{ value: 'all', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
               <div className="flex gap-1">
                 {(['confirmed', 'watch', 'no_buy'] as Status[]).map((s) => (
-                  <button key={s} onClick={() => toggle(s)}
-                    className={`rounded-md px-2 py-1 text-xs ring-1 transition ${statuses.includes(s) ? 'bg-zinc-800 text-zinc-100 ring-zinc-600' : 'text-zinc-500 ring-zinc-800 hover:text-zinc-300'}`}>
+                  <ToggleChip key={s} pressed={statuses.includes(s)} onClick={() => toggle(s)}
+                    dot={s === 'confirmed' ? 'green' : s === 'watch' ? 'amber' : 'red'}>
                     {STATUS_LABEL[s]}
-                  </button>
+                  </ToggleChip>
                 ))}
               </div>
             </div>

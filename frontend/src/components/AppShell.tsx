@@ -1,15 +1,16 @@
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Activity } from 'lucide-react'
+import { Activity, BarChart3, LayoutDashboard, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { getHealth, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
+import { focusRing } from './ui'
 
 const links = [
-  { to: '/', label: 'Today' },
-  { to: '/stats', label: 'Stats' },
-  { to: '/settings', label: 'Settings' },
-  { to: '/admin', label: 'Admin' },
+  { to: '/', label: 'Today', icon: LayoutDashboard },
+  { to: '/stats', label: 'Stats', icon: BarChart3 },
+  { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
+  { to: '/admin', label: 'Admin', icon: ShieldCheck },
 ]
 
 export function AppShell() {
@@ -27,14 +28,17 @@ export function AppShell() {
       <header className="sticky top-0 z-10 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6">
           <div className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-zinc-100">
-            <Activity className="size-5 text-emerald-400" /> <span className="hidden sm:inline">TRADING-V2</span>
+            <span className="grid size-7 place-items-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-500/30">
+              <Activity className="size-4 text-emerald-400" />
+            </span>
+            <span>TRADING-V2</span>
           </div>
-          <nav className="flex min-w-0 gap-0.5 sm:gap-1">
+          <nav aria-label="Primary" className="hidden min-w-0 gap-1 sm:flex">
             {links.map((l) => (
               <NavLink key={l.to} to={l.to} end
-                className={({ isActive }) => clsx('rounded-md py-1.5 text-sm transition',
-                  isActive ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200', 'px-2 sm:px-3')}>
-                {l.label}
+                className={({ isActive }) => clsx('inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition',
+                  focusRing, isActive ? 'bg-zinc-800/90 text-white ring-1 ring-zinc-700' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200')}>
+                <l.icon className="size-4" />{l.label}
               </NavLink>
             ))}
           </nav>
@@ -48,9 +52,22 @@ export function AppShell() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:pb-8">
         <Outlet />
       </main>
+      <nav aria-label="Primary mobile"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+        {links.map((l) => (
+          <NavLink key={l.to} to={l.to} end
+            className={({ isActive }) => clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', focusRing,
+              isActive ? 'text-emerald-300' : 'text-zinc-400')}>
+            {({ isActive }) => (<>
+              <span className={clsx('grid h-7 w-12 place-items-center rounded-full transition', isActive && 'bg-emerald-500/15')}><l.icon className="size-5" /></span>
+              {l.label}
+            </>)}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   )
 }

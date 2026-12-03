@@ -20,20 +20,24 @@ export function RunButton({ running }: { running: Record<Market, boolean> | unde
     onError: (e) => toast(e instanceof ApiError && e.status === 409 ? 'A run is already in progress' : `Error: ${e.message}`, 'error'),
   })
   const go = (market: Market) => { setOpen(false); m.mutate(market) }
+  const label = running?.stocks && running?.crypto ? 'Running stocks & crypto…' : running?.stocks ? 'Running stocks…' : 'Running crypto…'
   return (
     <div className="relative">
-      <Button onClick={() => setOpen((o) => !o)} disabled={m.isPending} aria-label="Run now">
-        {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-        <span className="hidden sm:inline">{busy ? 'Running…' : 'Run now'}</span>
-        <ChevronDown className="size-3.5" />
+      <Button variant="secondary" size="sm" onClick={() => setOpen((o) => !o)} disabled={m.isPending}
+        aria-label={busy ? label : 'Run now'} aria-haspopup="menu" aria-expanded={open}
+        className={busy ? 'border-emerald-500/40 text-emerald-200' : undefined}>
+        {busy ? <Loader2 className="size-4 animate-spin text-emerald-400" /> : <Play className="size-4" />}
+        <span className="hidden sm:inline">{busy ? label : 'Run now'}</span>
+        <span className="sm:hidden">{busy ? 'Running' : 'Run'}</span>
+        <ChevronDown className="size-3.5 opacity-70" />
       </Button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 shadow-xl">
+        <div role="menu" className="absolute right-0 z-30 mt-1.5 w-48 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur">
           {(['stocks', 'crypto'] as Market[]).map((mk) => (
-            <button key={mk} disabled={running?.[mk]} onClick={() => go(mk)}
-              className="block w-full px-3 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-40">
-              {mk === 'stocks' ? 'US stocks' : 'Crypto'}{running?.[mk] ? ' (running)' : ''}
-            </button>
+            <Button key={mk} role="menuitem" variant="ghost" size="sm" disabled={running?.[mk]} onClick={() => go(mk)}
+              className="w-full justify-start">
+              <Play className="size-3.5" />{mk === 'stocks' ? 'Run US stocks' : 'Run crypto'}{running?.[mk] ? ' (running)' : ''}
+            </Button>
           ))}
         </div>
       )}

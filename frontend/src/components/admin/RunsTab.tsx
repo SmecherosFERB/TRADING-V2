@@ -4,7 +4,7 @@ import { getRuns } from '../../lib/api'
 import { fmtDateTime } from '../../lib/format'
 import { MARKET_LABEL } from '../../lib/labels'
 import type { Run } from '../../lib/types'
-import { Badge, Card, CardHeader, EmptyState } from '../ui'
+import { Badge, Button, Card, CardHeader, EmptyState } from '../ui'
 
 function RunRow({ r, onLogs }: { r: Run; onLogs: (id: number) => void }) {
   const [open, setOpen] = useState(false)
@@ -21,7 +21,7 @@ function RunRow({ r, onLogs }: { r: Run; onLogs: (id: number) => void }) {
         <td className="num px-2 text-zinc-400">{dur == null ? '—' : dur < 120 ? `${dur}s` : `${Math.round(dur / 60)} min`}</td>
         <td className="px-2"><Badge tone={r.status === 'ok' ? 'green' : r.status === 'failed' ? 'red' : 'amber'}>{r.status === 'ok' ? 'Succeeded' : r.status === 'failed' ? 'Failed' : 'Running'}</Badge></td>
         <td className="num px-2 text-zinc-400">{failed.length}</td>
-        <td className="px-4 text-right"><button onClick={(e) => { e.stopPropagation(); onLogs(r.id) }} className="text-xs text-emerald-400 hover:underline">View logs</button></td>
+        <td className="px-4 text-right"><Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onLogs(r.id) }} className="text-emerald-300">View logs</Button></td>
       </tr>
       {open && (
         <tr className="border-b border-zinc-800/60 bg-zinc-950/60">

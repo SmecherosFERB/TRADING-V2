@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ComponentType, HTMLAttributes, ReactNode } from 'react'
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
   return <div className={clsx('rounded-xl border border-zinc-800 bg-zinc-900/60 shadow-sm', className)} {...p} />
@@ -34,16 +34,52 @@ export function Badge({ tone = 'neutral', className, children }: { tone?: Tone; 
   )
 }
 
-export function Button({ variant = 'primary', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' }) {
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type Size = 'sm' | 'md'
+const VARIANT: Record<Variant, string> = {
+  primary: 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400 shadow-[0_0_0_1px_rgba(16,185,129,.35),0_6px_16px_-6px_rgba(16,185,129,.55)]',
+  secondary: 'border border-zinc-700 bg-zinc-900/60 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800',
+  ghost: 'text-zinc-300 hover:bg-zinc-800/80 hover:text-zinc-100',
+  danger: 'text-rose-300 hover:bg-rose-500/10 hover:text-rose-200',
+}
+const SIZE: Record<Size, string> = { sm: 'h-8 px-3 text-xs', md: 'h-9 px-3.5 text-sm' }
+export const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950'
+
+export function Button({ variant = 'primary', size = 'md', className, type = 'button', ...p }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
   return (
-    <button
+    <button type={type}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
-        variant === 'primary' ? 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400' : 'text-zinc-300 hover:bg-zinc-800',
-        className,
+        'inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg font-medium transition sm:min-h-0',
+        'disabled:cursor-not-allowed disabled:opacity-50', focusRing, VARIANT[variant], SIZE[size], className,
       )}
       {...p}
     />
+  )
+}
+
+export function IconButton({ label, icon: Icon, variant = 'ghost', size = 'sm', className, ...p }:
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { label: string; icon: ComponentType<{ className?: string }>; variant?: Variant; size?: Size }) {
+  return (
+    <Button aria-label={label} title={label} variant={variant} size={size}
+      className={clsx('min-w-10 px-0 sm:min-w-0', size === 'sm' ? 'w-8' : 'w-9', className)} {...p}>
+      <Icon className="size-4" />
+    </Button>
+  )
+}
+
+const DOT = { green: 'bg-emerald-400', amber: 'bg-amber-400', red: 'bg-rose-400' }
+
+export function ToggleChip({ pressed, onClick, dot, count, children }:
+  { pressed: boolean; onClick: () => void; dot?: keyof typeof DOT; count?: number; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={pressed} onClick={onClick}
+      className={clsx('inline-flex h-8 min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 ring-inset transition sm:min-h-0', focusRing,
+        pressed ? 'bg-zinc-800 text-zinc-100 ring-zinc-600' : 'text-zinc-400 ring-zinc-800 hover:text-zinc-200 hover:ring-zinc-700')}>
+      {dot && <span className={clsx('size-1.5 rounded-full', DOT[dot], !pressed && 'opacity-50')} />}
+      {children}
+      {count != null && <span className={clsx('num rounded-full px-1.5 text-[10px]', pressed ? 'bg-zinc-700 text-zinc-200' : 'bg-zinc-900 text-zinc-500')}>{count}</span>}
+    </button>
   )
 }
 
@@ -57,13 +93,15 @@ export function Segmented<T extends string>({ value, options, onChange }: {
   onChange: (v: T) => void
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-zinc-900 p-0.5 ring-1 ring-zinc-800">
+    <div role="group" className="inline-flex rounded-lg bg-zinc-900 p-0.5 ring-1 ring-zinc-800">
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={clsx('rounded-md px-3 py-1 text-xs font-medium transition',
-            value === o.value ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}
+          className={clsx('h-7 min-h-9 rounded-md px-3 text-xs font-medium transition sm:min-h-0', focusRing,
+            value === o.value ? 'bg-zinc-700 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200')}
         >
           {o.label}
         </button>

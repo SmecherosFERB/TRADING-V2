@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Download, X } from 'lucide-react'
 import { getLogs, getRuns, logsExportUrl, type LogParams } from '../../lib/api'
 import type { LogRow } from '../../lib/types'
-import { Button, Card, EmptyState, Skeleton } from '../ui'
+import { Button, Card, EmptyState, Skeleton, focusRing } from '../ui'
 
 const LEVEL_TONE: Record<string, string> = {
   ERROR: 'text-rose-300', CRITICAL: 'text-rose-300', WARNING: 'text-amber-300', INFO: 'text-zinc-300', DEBUG: 'text-zinc-500',
@@ -15,7 +15,7 @@ function Row({ r }: { r: LogRow }) {
   const [open, setOpen] = useState(false)
   return (
     <li className="border-b border-zinc-800/60">
-      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-start gap-3 px-4 py-1.5 text-left font-mono text-xs hover:bg-zinc-800/40">
+      <button onClick={() => setOpen((o) => !o)} className={clsx('flex w-full items-start gap-3 px-4 py-1.5 text-left font-mono text-xs hover:bg-zinc-800/40', focusRing)}>
         <span className="shrink-0 text-zinc-500">{new Date(r.ts).toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</span>
         <span className={clsx('w-16 shrink-0 font-semibold', LEVEL_TONE[r.level])}>{r.level}</span>
         <span className="hidden w-32 shrink-0 truncate text-zinc-500 md:block">{r.logger}{r.market ? ` · ${r.market}#${r.run_id}` : ''}</span>
@@ -57,9 +57,9 @@ export function LogsTab({ runId, onRunId }: { runId: string | null; onRunId: (v:
           <option value="">All markets</option><option value="stocks">Stocks</option><option value="crypto">Crypto</option>
         </select>
         {runId && (
-          <button onClick={() => onRunId(null)} className="inline-flex items-center gap-1 rounded-md bg-zinc-800 px-2 py-1 text-xs text-zinc-200">
+          <Button variant="secondary" size="sm" onClick={() => onRunId(null)} aria-label={`Clear run filter ${runId}`}>
             Run #{runId} <X className="size-3" />
-          </button>
+          </Button>
         )}
         <input aria-label="Search logs" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)}
           className="min-w-40 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500" />

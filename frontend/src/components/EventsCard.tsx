@@ -6,7 +6,7 @@ import type { CatalystEventIn, EventKind, Market } from '../lib/types'
 import { fmtDate } from '../lib/format'
 import { MARKET_LABEL } from '../lib/labels'
 import { useToast } from './Toast'
-import { Badge, Button, Card, CardHeader, Skeleton } from './ui'
+import { Badge, Button, Card, CardHeader, IconButton, Skeleton } from './ui'
 
 const KINDS: EventKind[] = ['clinical', 'conference', 'regulatory', 'other']
 const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500'
@@ -67,8 +67,7 @@ export function EventsCard({ symbol, market }: { symbol?: string; market?: Marke
                 {!scoped && <span className="font-medium text-zinc-200">{e.symbol}<span className="ml-1 text-xs text-zinc-500">{MARKET_LABEL[e.market]}</span></span>}
                 <span className="min-w-0 flex-1 truncate text-zinc-300" title={e.note}><span className="text-zinc-500">{e.kind} · </span>{e.note}</span>
                 {e.block ? <Badge tone="red">Blocks</Badge> : <Badge>Info</Badge>}
-                <button type="button" aria-label={`Delete ${e.note}`} onClick={() => del.mutate(e.id)}
-                  className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-300"><Trash2 className="size-4" /></button>
+                <IconButton label={`Delete ${e.note}`} icon={Trash2} variant="danger" onClick={() => del.mutate(e.id)} />
               </li>
             ))}
           </ul>

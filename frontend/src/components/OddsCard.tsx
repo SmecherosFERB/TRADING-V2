@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import clsx from 'clsx'
+import { ChevronDown } from 'lucide-react'
 import type { Odds } from '../lib/types'
 import { fmtDate, fmtPct, fmtR } from '../lib/format'
 import { OUTCOME_LABEL } from '../lib/labels'
-import { Badge, Card, CardHeader, Stat } from './ui'
+import { Badge, Button, Card, CardHeader, Stat } from './ui'
 
 function Column({ title, odds, showMc, note, range }: { title: string; odds: Odds | null; showMc?: boolean; note?: string; range?: [number, number] | null }) {
   if (!odds || odds.n === 0)
@@ -46,9 +47,10 @@ export function OddsCard({ symbol, setup, ranges }: { symbol: Odds; setup: Odds 
       </div>
       {symbol.cases.length > 0 && (
         <div className="border-t border-zinc-800 px-4 py-2">
-          <button onClick={() => setOpen((o) => !o)} className="text-xs text-zinc-400 hover:text-zinc-200">
+          <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="-ml-3">
+            <ChevronDown className={clsx('size-3.5 transition', open && 'rotate-180')} />
             {open ? 'Hide' : 'Show'} historical cases ({symbol.cases.length})
-          </button>
+          </Button>
           {open && (
             <table className="mt-2 w-full text-sm">
               <thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Date</th><th>Result</th><th className="text-right">R</th></tr></thead>
