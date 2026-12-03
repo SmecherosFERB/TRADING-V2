@@ -98,7 +98,8 @@ Before a signal is stored, the app checks (for that signal only):
 
 - **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings today or within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
 - **Catalyst calendar** — events you enter yourself (clinical readout, conference, regulatory date, other) on the Signal page or **Settings → Catalyst calendar**. An event marked *Block signals* within 5 trading days of the signal (signal day included) → **No buy**. Events added later show on the Signal page right away but never change a signal that is already stored.
-- **Dilution in the last 30 days** (stocks) — an extra Google News search for offerings, shelf registrations and dilution; the dilution veto looks back 30 days, the other news tags 7 days.
+- **SEC filings** (stocks) — the company's filing list via Nasdaq (official SEC filings; **no name or email is sent anywhere**). A share-offering prospectus (424B4/424B5) filed in the last 30 days → **No buy**, quoting the filing and date. A shelf registration (S-3, S-3ASR, S-1, F-3, 424B3) in the last 90 days → a warning only ("the company can sell new shares"). 424B2 is ignored (structured notes and bond deals), and companies that file many 424Bs (banks running notes programmes) are never vetoed on them.
+- **Dilution headlines** — used only when the filing list can't be loaded: a Google News search for offerings over the last 30 days, keeping only headlines that name the ticker.
 - **Headlines from the last 7 days** — Yahoo Finance RSS (fallback: Google News), tagged by keywords: earnings, guidance, M&A, FDA, upgrade/downgrade, legal (lawsuits — informational only), and the **veto tags**: *share offering/dilution* and *investigation/fraud* for stocks, *hacked/exploited* and *delisting* for crypto (a crypto veto needs the coin's ticker in the headline, since crypto feeds carry industry-wide news). A veto quotes the headline so you can judge it.
 - **StockTwits sentiment** — share of bullish messages and message rate vs normal. Crowded (≥ 85% bullish and ≥ 3× the usual rate) → −10 points; bearish (< 35% bullish) → −5. Sentiment never adds points.
 
@@ -106,6 +107,16 @@ The Signal page shows a **News & sentiment** card, a **Catalyst calendar** card 
 Vetoed signals are still tracked, and **Stats → Vetoed vs not vetoed** shows whether the vetoes actually help.
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
 All windows, thresholds and each veto can be changed in **Admin → Settings → News & sentiment**.
+
+## Can I trust the numbers? (Stats page)
+
+- **Performance** (quantstats): total return, max drawdown, Sharpe/Sortino, profit factor, streaks, monthly returns — as if every tracked signal had been taken at its stored risk — plus a downloadable full HTML report. Needs at least 5 closed signals.
+- **Out-of-sample check**: each setup's history split into older years vs the last 3 years vs live tracked signals. The rules were written in 2026, so live tracked signals are the true out-of-sample test.
+- **Calibration**: "when the app says X% win rate, does X% win?" Every past trade is scored with only the trades that had already finished (no look-ahead), bucketed, and compared with what happened. Measured on 317 large/mid caps, the setups' universe-wide win rates hold up, but a single symbol's own win rate (e.g. "78% on 9 cases") does **not** predict its next trade — high claims win much less often. Treat small-sample symbol history as noise.
+
+## Data quality
+
+Every run checks each symbol's price bars before using them (pandera): zero/negative prices, high/low outside the open–close range, duplicate dates, negative volume (recent problems skip the symbol for that run), plus warnings for suspicious daily moves and stale data. **Admin → Data quality** lists what the last run found.
 
 ## Optional pullback filters
 
@@ -121,6 +132,7 @@ the comparison on your own cache with `cd backend && uv run python scripts/compa
 - **Logs** — everything the app logged, filterable by level, market, run and text, with full error tracebacks, live refresh during a run and export to `.txt`. Kept 30 days.
 - **Runs** — full summary of every run, failed symbols and errors.
 - **Sources** — status and last error of every data source.
+- **Data quality** — broken or suspicious price bars found by the last run (skipped symbols and warnings).
 - **Settings** — advanced, validated settings: schedule, universe filters, which setups are enabled and their thresholds, stop/target/holding rules, score thresholds, costs. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
 - **System** — version, disk usage, cached symbols, next scheduled runs and a "Recompute universe stats" button.
 
@@ -139,7 +151,7 @@ There is no login: run it on your home network only.
 | BTC dominance | CoinGecko | — (builds up daily) |
 | Funding | Binance Futures | OKX |
 | News | Yahoo Finance RSS | Google News RSS (also dated search for big moves, 30-day dilution search) |
-| Insider trades, short interest | Nasdaq | — (shown as unavailable) |
+| Insider trades, short interest, SEC filing list | Nasdaq | — (shown as unavailable; filings fall back to the headline check) |
 | Intraday (VWAP) | Yahoo 5-minute bars | — |
 
 Sources are unofficial and can change or block requests. Their status is in **Admin → Sources**.
