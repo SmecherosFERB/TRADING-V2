@@ -82,7 +82,14 @@ scoring:
     stocks: {zero: 20000000, full: 50000000}
     crypto: {zero: 10000000, full: 100000000}
 
+quality:
+  max_move: 0.6        # warn when a close-to-close move is larger (possible unhandled split / bad tick)
+  stale_days: 5        # warn when the last bar is older than this many trading days
+  error_window: 300    # problems in the last N bars block the symbol; older ones are warnings
+
 crypto_overrides:
+  quality:
+    max_move: 0.9
   setups:
     lookback_52w: 365
     vcp:

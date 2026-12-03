@@ -1,4 +1,4 @@
-import type { AdminField, Bar, CatalystEvent, CatalystEventIn, Health, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, Bar, CatalystEvent, CatalystEventIn, DataQuality, Health, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -63,3 +63,4 @@ export const getEvents = (p: { symbol?: string; market?: string; upcoming?: bool
   req<CatalystEvent[]>(`/events${qs({ symbol: p.symbol, market: p.market, upcoming: p.upcoming ? '1' : undefined })}`)
 export const addEvent = (e: CatalystEventIn) => req<CatalystEvent>('/events', { method: 'POST', body: JSON.stringify(e) })
 export const deleteEvent = (id: number) => req<{ deleted: number }>(`/events/${id}`, { method: 'DELETE' })
+export const getDataQuality = (market: string) => req<DataQuality>(`/admin/data-quality?market=${market}`)

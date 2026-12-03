@@ -5,12 +5,14 @@ import { LogsTab } from '../components/admin/LogsTab'
 import { RunsTab } from '../components/admin/RunsTab'
 import { SettingsTab } from '../components/admin/SettingsTab'
 import { SystemTab } from '../components/admin/SystemTab'
+import { DataQualityTab } from '../components/admin/DataQualityTab'
 import { SourcesCard } from '../components/SourcesCard'
 import { Segmented } from '../components/ui'
 
-type Tab = 'logs' | 'runs' | 'sources' | 'settings' | 'system'
+type Tab = 'logs' | 'runs' | 'sources' | 'quality' | 'settings' | 'system'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'logs', label: 'Logs' }, { value: 'runs', label: 'Runs' }, { value: 'sources', label: 'Sources' },
+  { value: 'quality', label: 'Data quality' },
   { value: 'settings', label: 'Settings' }, { value: 'system', label: 'System' },
 ]
 
@@ -33,6 +35,7 @@ export default function Admin() {
       {tab === 'logs' && <LogsTab runId={runId} onRunId={(r) => go('logs', r)} />}
       {tab === 'runs' && <RunsTab onLogs={(id) => go('logs', String(id))} />}
       {tab === 'sources' && <SourcesCard info={runs.data} />}
+      {tab === 'quality' && <DataQualityTab />}
       {tab === 'settings' && <SettingsTab />}
       {tab === 'system' && <SystemTab />}
     </div>

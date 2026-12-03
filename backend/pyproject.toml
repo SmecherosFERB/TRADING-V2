@@ -13,6 +13,7 @@ dependencies = [
     "apscheduler>=3.10,<4",
     "pandas-market-calendars>=4.4",
     "pyyaml>=6.0",
+    "pandera>=0.20",
 ]
 
 [dependency-groups]

@@ -101,6 +101,15 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
         finally:
             c.close()
 
+    @r.get("/data-quality")
+    def data_quality(market: str = "stocks"):
+        c = conn()
+        try:
+            issues = db.latest_data_issues(c, market)
+        finally:
+            c.close()
+        return {"run_id": issues[0]["run_id"] if issues else None, "issues": issues}
+
     @r.get("/system")
     def system():
         c = conn()

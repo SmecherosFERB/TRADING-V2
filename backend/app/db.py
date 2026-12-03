@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, market TEXT NOT NULL, symbol TEXT NOT NULL, day TEXT NOT NULL,
   kind TEXT NOT NULL, note TEXT NOT NULL, block INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_day ON events(day);
+CREATE TABLE IF NOT EXISTS data_issues(
+  run_id INTEGER NOT NULL, market TEXT NOT NULL, symbol TEXT NOT NULL, "check" TEXT NOT NULL,
+  severity TEXT NOT NULL, detail TEXT, first_date TEXT);
+CREATE INDEX IF NOT EXISTS data_issues_run ON data_issues(market, run_id);
 CREATE INDEX IF NOT EXISTS logs_ts ON logs(ts);
 CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id);
 """
@@ -462,3 +466,24 @@ def delete_event(conn, event_id: int) -> bool:
     n = conn.execute("DELETE FROM events WHERE id = ?", (event_id,)).rowcount
     conn.commit()
     return n > 0
+
+
+# ---- data quality ---------------------------------------------------------------------------
+def save_data_issues(conn, run_id: int, market: str, rows: list[dict]) -> None:
+    conn.executemany('INSERT INTO data_issues(run_id, market, symbol, "check", severity, detail, first_date) '
+                     "VALUES(?,?,?,?,?,?,?)",
+                     [(run_id, market, r["symbol"], r["check"], r["severity"], r.get("detail"), r.get("first_date"))
+                      for r in rows])
+    conn.execute("DELETE FROM data_issues WHERE market = ? AND run_id NOT IN "
+                 "(SELECT DISTINCT run_id FROM data_issues WHERE market = ? ORDER BY run_id DESC LIMIT 10)",
+                 (market, market))
+    conn.commit()
+
+
+def latest_data_issues(conn, market: str) -> list[dict]:
+    row = conn.execute("SELECT MAX(run_id) FROM data_issues WHERE market = ?", (market,)).fetchone()
+    if row[0] is None:
+        return []
+    rows = conn.execute('SELECT run_id, symbol, "check", severity, detail, first_date FROM data_issues '
+                        "WHERE market = ? AND run_id = ? ORDER BY severity, symbol", (market, row[0])).fetchall()
+    return [dict(r) for r in rows]

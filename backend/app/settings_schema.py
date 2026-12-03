@@ -24,6 +24,9 @@ F = Field
 SCHEMA: list[Field] = [
     F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
     F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("quality.max_move", "Data quality", "Suspicious daily move", "Warn when a close-to-close move is larger than this (0.6 = 60%; crypto 0.9).", "float", 0.2, 5),
+    F("quality.stale_days", "Data quality", "Stale data", "Warn when the last bar is older than this many trading days.", "int", 1, 60, "days"),
+    F("quality.error_window", "Data quality", "Blocking window", "Broken bars within the last N bars skip the symbol; older ones are warnings.", "int", 50, 2000, "bars"),
     F("universe.min_price", "Universe", "Minimum stock price", "Stocks below this price are not scanned.", "float", 1, 1000, "$"),
     F("universe.min_dollar_volume", "Universe", "Minimum daily dollar volume", "Average 30-day volume × price.", "float", 1e6, 1e9, "$"),
     F("universe.crypto_top_n", "Universe", "Number of coins", "Top coins by market cap (stablecoins excluded).", "int", 10, 250),

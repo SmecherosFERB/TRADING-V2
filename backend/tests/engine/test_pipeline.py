@@ -317,3 +317,34 @@ def test_dilution_search_breaker_after_repeated_failures(tmp_path):
              for s in syms]
     _gather_context("stocks", short, c, date(2026, 12, 1))
     assert len(calls) == 3
+
+
+def test_symbol_with_data_error_is_skipped(tmp_path):
+    bad = SERIES["BRK"].copy()
+    bad.iloc[-3, bad.columns.get_loc("high")] = bad["close"].iloc[-3] * 0.9
+
+    def fetch(symbol, start=None):
+        if symbol == "BRK":
+            return (bad if start is None else bad[bad.index >= pd.Timestamp(start)]), "fake"
+        return fake_fetch_stock(symbol, start)
+
+    c = ctx(tmp_path, fetch=fetch)
+    summary = run_market("stocks", c)
+    assert not any(s["symbol"] == "BRK" for s in db.list_signals(c.conn))
+    assert summary["data_errors"] == 1
+    assert [i["symbol"] for i in db.latest_data_issues(c.conn, "stocks") if i["severity"] == "error"] == ["BRK"]
+
+
+def test_benchmark_error_does_not_skip_regime(tmp_path):
+    bad = SERIES["SPY"].copy()
+    bad.iloc[-3, bad.columns.get_loc("high")] = bad["close"].iloc[-3] * 0.9
+
+    def fetch(symbol, start=None):
+        if symbol == "SPY":
+            return (bad if start is None else bad[bad.index >= pd.Timestamp(start)]), "fake"
+        return fake_fetch_stock(symbol, start)
+
+    c = ctx(tmp_path, fetch=fetch)
+    run_market("stocks", c)
+    assert db.latest_regime(c.conn, "stocks") is not None
+    assert any(s["symbol"] == "BRK" for s in db.list_signals(c.conn))

@@ -1,0 +1,65 @@
+from datetime import date
+
+import pandas as pd
+
+from app.quality import check_bars
+from tests.factories import make_bars
+
+
+def _bars(n=300, end="2026-12-01"):
+    b = make_bars([100 * 1.001**i for i in range(n)])
+    b.index = pd.bdate_range(end=end, periods=n, name="date")
+    return b
+
+
+S = date(2026, 12, 1)
+
+
+def test_clean_bars_have_no_issues():
+    assert check_bars(_bars(), "stocks", S) == []
+
+
+def test_recent_inconsistent_bar_is_error():
+    b = _bars()
+    b.iloc[-5, b.columns.get_loc("high")] = b["close"].iloc[-5] * 0.98
+    issues = check_bars(b, "stocks", S)
+    assert [(i["check"], i["severity"]) for i in issues] == [("high_low_consistency", "error")]
+    assert issues[0]["first_date"] == b.index[-5].date().isoformat()
+
+
+def test_tiny_adjustment_rounding_tolerated():
+    b = _bars()
+    b.iloc[-5, b.columns.get_loc("high")] = b["close"].iloc[-5] * 0.999
+    assert check_bars(b, "stocks", S) == []
+
+
+def test_old_bad_bar_is_only_warning():
+    b = _bars(n=600)
+    b.iloc[10, b.columns.get_loc("low")] = 0.0
+    issues = check_bars(b, "stocks", S)
+    assert [(i["check"], i["severity"]) for i in issues] == [("positive_prices", "warning")]
+
+
+def test_recent_zero_price_is_error():
+    b = _bars()
+    b.iloc[-3, b.columns.get_loc("close")] = 0.0
+    assert ("positive_prices", "error") in [(i["check"], i["severity"]) for i in check_bars(b, "stocks", S)]
+
+
+def test_big_move_and_stale_warnings():
+    b = _bars()
+    for col in ("open", "high", "low", "close"):
+        b.iloc[-10:, b.columns.get_loc(col)] *= 1.8
+    stock = [(i["check"], i["severity"]) for i in check_bars(b, "stocks", S)]
+    assert ("big_move", "warning") in stock
+    assert "big_move" not in [i["check"] for i in check_bars(b, "crypto", S)]
+    old = _bars(end="2026-11-13")  # 12 trading days before the session
+    assert ("stale", "warning") in [(i["check"], i["severity"]) for i in check_bars(old, "stocks", S)]
+
+
+def test_duplicate_dates_and_negative_volume_are_errors():
+    b = _bars()
+    b.iloc[-2, b.columns.get_loc("volume")] = -5
+    b = pd.concat([b, b.iloc[[-1]]])
+    checks = {(i["check"], i["severity"]) for i in check_bars(b, "stocks", S)}
+    assert {("negative_volume", "error"), ("dates_unique_increasing", "error")} <= checks

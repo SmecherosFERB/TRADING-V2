@@ -37,6 +37,7 @@ from app.providers.context import (
 from app.providers.crypto import fetch_crypto_daily
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
+from app.quality import check_bars
 from app.store import BarStore, last_completed_session
 
 log = logging.getLogger(__name__)
@@ -266,6 +267,35 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
     return True
 
 
+def _check_quality(market: Market, bars: dict[str, pd.DataFrame], benchmarks: set[str], session, run_id: int,
+                   ctx: Context, summary: dict) -> None:
+    """Drop symbols whose recent bars are broken (benchmarks are kept and only logged); store every issue."""
+    rows: list[dict] = []
+    errors, warnings = 0, 0
+    for sym in sorted(bars):
+        try:
+            issues = check_bars(bars[sym], market, session)
+        except Exception as e:  # noqa: BLE001 - a checker bug must not stop the run
+            log.warning("data check failed for %s: %s", sym, e)
+            continue
+        if not issues:
+            continue
+        rows += [{**i, "symbol": sym} for i in issues]
+        if any(i["severity"] == "error" for i in issues):
+            errors += 1
+            if sym in benchmarks:
+                log.warning("benchmark %s has data errors; used anyway: %s", sym,
+                            "; ".join(i["detail"] for i in issues if i["severity"] == "error"))
+            else:
+                log.warning("skipping %s: %s", sym, "; ".join(i["detail"] for i in issues if i["severity"] == "error"))
+                del bars[sym]
+        else:
+            warnings += 1
+    if rows:
+        db.save_data_issues(ctx.conn, run_id, market, rows)
+    summary.update(data_errors=errors, data_warnings=warnings)
+
+
 def run_market(market: Market, ctx: Context) -> dict:
     session = last_completed_session(market, ctx.now)
     run_id = db.start_run(ctx.conn, market, session)
@@ -287,6 +317,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         tracked = {o["symbol"] for o in db.open_outcomes(ctx.conn) if o["market"] == market}
         bars, failed = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked), ctx)
         summary.update(updated=len(bars), failed_symbols=failed)
+        _check_quality(market, bars, set(benchmarks), session, run_id, ctx, summary)
         for (mk, sym), factor in list(ctx.store.adjustments.items()):
             if mk == market:
                 db.rescale_open_signals(ctx.conn, mk, sym, factor)

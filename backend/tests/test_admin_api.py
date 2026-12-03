@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -115,3 +116,13 @@ def test_pullback_rule_marks_stats_stale(setup):
                                                 "setups.pullback.require_close_above_sma20": True})
     assert r.status_code == 200
     assert db.setup_stats_updated(conn, "stocks").year == 1970
+
+
+def test_data_quality_endpoint(setup):
+    client, conn, _ = setup
+    assert client.get("/api/admin/data-quality?market=stocks").json() == {"run_id": None, "issues": []}
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    db.save_data_issues(conn, run, "stocks", [{"symbol": "AAA", "check": "big_move", "severity": "warning",
+                                               "detail": "+85% on 2026-11-20", "first_date": "2026-11-20"}])
+    r = client.get("/api/admin/data-quality?market=stocks").json()
+    assert r["run_id"] == run and r["issues"][0]["symbol"] == "AAA"
