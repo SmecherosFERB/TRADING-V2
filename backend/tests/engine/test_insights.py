@@ -68,3 +68,11 @@ def test_ranges_present():
     assert out["winrate_ci_symbol"][0] < 0.78 < out["winrate_ci_symbol"][1]
     assert out["winrate_ci_setup"][0] < 0.42 < out["winrate_ci_setup"][1]
     assert out["expectancy_ci_symbol"] is not None
+
+
+
+def test_shelf_registration_warning():
+    s = sig(context={"shelf": [{"form": "S-3ASR", "filed": "2026-11-12", "period": None}]})
+    w = insights(s, None)["warnings"]
+    assert any(x["code"] == "shelf_registration" and "can sell new shares" in x["text"] and "Nov 12" in x["text"]
+               for x in w)

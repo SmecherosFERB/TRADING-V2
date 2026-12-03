@@ -321,3 +321,14 @@ def test_pullback_rule_text_says_current_settings_and_keeps_decimals():
     set_overrides({"setups.pullback.max_depth_pct": 0.025})
     txt = setup_rule("pullback", "stocks")
     assert "at most 2.5%" in txt and "current settings" in txt
+
+
+
+def test_export_lists_filings(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s["context"] = {**(s["context"] or {}), "filings": [{"form": "S-3ASR", "filed": "2026-11-12", "period": None}],
+                    "shelf": [{"form": "S-3ASR", "filed": "2026-11-12", "period": None}]}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    sec = md.split("## News & sentiment")[1].split("## Company")[0]
+    assert "SEC filings" in sec and "2026-11-12 · S-3ASR" in sec and "shelf registration" in sec

@@ -103,7 +103,9 @@ news:
   dilution_lookback_days: 30
   earnings_veto_days: 5
   event_veto_days: 5
-  veto_enabled: {earnings: true, event: true, dilution: true, investigation: true, hack: true, delisting: true}
+  filing_offering_days: 30   # 424B4/424B5 (share offering) filed within this many days → No buy
+  filing_shelf_days: 90      # S-3/S-1/F-3/424B3 within this many days → warning only
+  veto_enabled: {earnings: true, event: true, filing: true, dilution: true, investigation: true, hack: true, delisting: true}
   veto: {stocks: [dilution, investigation], crypto: [hack, delisting]}
   tags:
     earnings: [earnings, quarterly results, eps]

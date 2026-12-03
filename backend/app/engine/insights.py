@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from datetime import date
 
 import pandas as pd
 
@@ -74,5 +75,10 @@ def insights(signal: dict, bars: pd.DataFrame | None) -> dict:
                              f"Wide stop: {pct:.1f}% below entry (above {limit:g}%). The position is small and the "
                              f"setup is loose; a gap can still cost more than 1R."})
 
+    for f in ((signal.get("context") or {}).get("shelf") or [])[:1]:
+        d = date.fromisoformat(f["filed"])
+        warnings.append({"code": "shelf_registration", "text":
+                         f"Shelf registration {f['form']} filed {d.strftime('%b')} {d.day} — the company can sell new "
+                         "shares at any time (not a sale yet)."})
     return {"winrate_ci_symbol": _ci(sym), "winrate_ci_setup": _ci(signal.get("odds_setup")),
             "expectancy_ci_symbol": expectancy_ci(rs), "warnings": warnings}

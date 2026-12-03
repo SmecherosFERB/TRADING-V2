@@ -302,3 +302,13 @@ def test_insiders_null_table_means_no_trades():
     raw["data"]["transactionTable"] = {"table": None}
     responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/.*"), json=raw)
     assert enrich.fetch_insiders("ABSI")["trades"] == []
+
+
+
+@responses.activate
+def test_insider_trades_flag_open_market():
+    responses.add(responses.GET, re.compile(r"https://api\.nasdaq\.com/api/company/ABSI/insider-trades.*"),
+                  body=(FIX / "nasdaq_insiders.json").read_text())
+    trades = enrich.fetch_insiders("ABSI")["trades"]
+    by_type = {t["type"]: t["open_market"] for t in trades}
+    assert by_type["Buy"] is True and by_type["Disposition (Non Open Market)"] is False

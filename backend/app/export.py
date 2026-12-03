@@ -286,6 +286,17 @@ def _news(s: dict) -> list[str]:
         out.append("- **StockTwits:** unavailable")
     if c.get("unavailable"):
         out.append(f"- **Unavailable sources:** {', '.join(c['unavailable'])}")
+    fl = c.get("filings")
+    if fl:
+        shelf = {(f["form"], f["filed"]) for f in c.get("shelf") or []}
+        out += ["", "**SEC filings (last 90 days, via Nasdaq):**"]
+        for f in fl:
+            base = f["form"].removesuffix("/A")
+            note = (" — share offering prospectus" if base in ("424B4", "424B5") else
+                    " — shelf registration: the company can sell new shares" if (f["form"], f["filed"]) in shelf else "")
+            out.append(f"- {f['filed']} · {f['form']}{note}")
+    elif "filings" in (c.get("unavailable") or []):
+        out += ["", "**SEC filings:** unavailable (source down); the headline dilution check was used instead."]
     news = c.get("news") or []
     out += ["", "**Recent headlines:**" if news else "No recent headlines."]
     for n in news:

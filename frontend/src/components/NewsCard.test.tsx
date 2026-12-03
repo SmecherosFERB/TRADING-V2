@@ -41,3 +41,10 @@ test('flags earnings on the signal day', () => {
   render(<NewsCard context={{ ...ctx, earnings_in_days: 0 }} market="stocks" />)
   expect(screen.getByText(/today/)).toBeInTheDocument()
 })
+
+test('shows SEC filings with a shelf note', () => {
+  render(<NewsCard context={{ ...ctx, filings: [{ form: 'S-3ASR', filed: '2026-11-12', period: null }], shelf: [{ form: 'S-3ASR', filed: '2026-11-12', period: null }] }} market="stocks" />)
+  expect(screen.getByText('SEC filings')).toBeInTheDocument()
+  expect(screen.getByText('S-3ASR')).toBeInTheDocument()
+  expect(screen.getByText(/can sell new shares/)).toBeInTheDocument()
+})

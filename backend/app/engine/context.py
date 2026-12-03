@@ -70,9 +70,36 @@ def _fmt_day(d: date) -> str:
     return f"{d.strftime('%b')} {d.day}"
 
 
+OFFERING_FORMS = {"424B4", "424B5"}
+SHELF_FORMS = {"S-3", "S-3ASR", "S-1", "F-3", "F-1", "424B3"}
+FREQUENT_424B = 3  # more 424B* filings than this in 90 days = a notes/debt programme (banks), not a share sale
+
+
+def _base_form(form: str) -> str:
+    return form.removesuffix("/A")
+
+
+def classify_filings(filings: list[dict], signal_date: date) -> dict:
+    """Offering (veto candidate), shelf warnings and recent filings around the signal date."""
+    cfg = get_param("news")
+
+    def within(f, days):
+        d = date.fromisoformat(f["filed"])
+        return signal_date - timedelta(days=days) <= d <= signal_date + timedelta(days=1)
+
+    recent = [f for f in filings if within(f, 90)]
+    frequent = sum(1 for f in recent if _base_form(f["form"]).startswith("424B")) > FREQUENT_424B
+    offers = [f for f in filings if _base_form(f["form"]) in OFFERING_FORMS and within(f, cfg["filing_offering_days"])]
+    shelf = [] if frequent else [f for f in filings if _base_form(f["form"]) in SHELF_FORMS
+                                 and within(f, cfg["filing_shelf_days"])]
+    return {"offering": None if frequent or not offers else offers[0], "offering_info": offers if frequent else [],
+            "shelf": shelf, "frequent": frequent, "recent": recent[:10]}
+
+
 def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, sentiment: dict | None,
                   baseline: float | None, history_days: int, unavailable: list[str],
-                  events: list[dict] | None = None) -> tuple[dict, list[str], float]:
+                  events: list[dict] | None = None, filings: list[dict] | None = None
+                  ) -> tuple[dict, list[str], float]:
     cfg = get_param("news")
     enabled = cfg["veto_enabled"]
     vetoes: list[str] = []
@@ -101,9 +128,16 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
                 when = f"in {n} trading day{'s' if n != 1 else ''}"
             vetoes.append(f"Event: {e['kind']} — {e['note']} on {_fmt_day(day)} ({when})")
 
+    fl = classify_filings(filings, c.signal_date) if filings is not None else None
+    if fl and fl["offering"] and enabled.get("filing", True):
+        f = fl["offering"]
+        vetoes.append(f"Filing: {f['form']} (share offering) filed {_fmt_day(date.fromisoformat(f['filed']))}")
+
     tagged = [{**n, "tags": tag_headline(n["title"], c.market)} for n in (news or [])]
     for tag in cfg["veto"][c.market]:
         if not enabled.get(tag, True):
+            continue
+        if tag == "dilution" and fl is not None:  # filings are the authority when they could be loaded
             continue
         window = cfg.get("dilution_lookback_days", 30) if tag == "dilution" else cfg["lookback_days"]
         hit = next((n for n in tagged if tag in n["tags"] and _about(n["title"], c)
@@ -119,5 +153,5 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
                 "baseline": baseline, "crowded": crowded, "label": label}
     ctx = {"earnings_date": earnings.isoformat() if earnings else None, "earnings_in_days": in_days,
            "news": tagged[:10], "sentiment": sent, "vetoed": bool(vetoes), "unavailable": list(unavailable),
-           "events": upcoming}
+           "events": upcoming, "filings": fl["recent"] if fl else [], "shelf": fl["shelf"] if fl else []}
     return ctx, vetoes, points

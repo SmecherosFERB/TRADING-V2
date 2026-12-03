@@ -102,6 +102,7 @@ def fetch_insiders(symbol: str) -> dict:
             out.append({"insider": t["insider"], "relation": t.get("relation") or "",
                         "date": datetime.strptime(t["lastDate"], "%m/%d/%Y").date().isoformat(),
                         "type": t.get("transactionType") or "", "shares": int(_num(t["sharesTraded"])),
+                        "open_market": (t.get("transactionType") or "") in ("Buy", "Sell"),
                         "price": _num(price) if price else None})
     except Exception as e:
         record_failure("nasdaq_insiders", f"{symbol}: {e}")

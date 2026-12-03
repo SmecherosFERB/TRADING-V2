@@ -35,6 +35,7 @@ from app.providers.context import (
     fetch_sentiment,
 )
 from app.providers.crypto import fetch_crypto_daily
+from app.providers.filings import fetch_filings
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
 from app.quality import check_bars
@@ -58,6 +59,7 @@ class Context:
     fetch_news: Callable = fetch_news
     fetch_sentiment: Callable = fetch_sentiment
     fetch_dilution_news: Callable | None = fetch_dilution_news
+    fetch_filings: Callable | None = fetch_filings
     context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
 
@@ -166,6 +168,7 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
     stocktwits_off = False
     news_failures = 0  # consecutive; after 3 the news sources are skipped for the rest of the run
     dilution_failures = 0  # same, for the separate 30-day dilution search
+    filing_failures = 0  # same, for the SEC filing list
     for k, sym in enumerate(symbols):
         if k and ctx.context_delay:
             time.sleep(ctx.context_delay)
@@ -196,6 +199,20 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
                 log.warning("dilution news unavailable for %s: %s", sym, e)
                 if dilution_failures == 3:
                     log.warning("dilution search failing repeatedly; skipping it for the rest of the run")
+        filings = None
+        if market == "stocks" and ctx.fetch_filings is not None:
+            if filing_failures >= 3:
+                unavailable.append("filings")
+            else:
+                try:
+                    filings = ctx.fetch_filings(sym)
+                    filing_failures = 0
+                except Exception as e:  # noqa: BLE001
+                    filing_failures += 1
+                    unavailable.append("filings")
+                    log.warning("SEC filings unavailable for %s: %s", sym, e)
+                    if filing_failures == 3:
+                        log.warning("SEC filing list failing repeatedly; skipping it for the rest of the run")
         sentiment = None
         if stocktwits_off:
             unavailable.append("stocktwits")
@@ -212,7 +229,7 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
                     log.warning("sentiment unavailable for %s: %s", sym, e)
         baseline, days = db.sentiment_baseline(ctx.conn, market, sym, session)
         per_symbol[sym] = {"news": news, "sentiment": sentiment, "baseline": baseline, "days": days,
-                           "unavailable": unavailable}
+                           "unavailable": unavailable, "filings": filings}
     try:
         events = db.list_events(ctx.conn, market=market, start=session,
                                 end=session + timedelta(days=EVENT_HORIZON_DAYS))
@@ -224,7 +241,8 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
         c = item["cand"]
         d = per_symbol[c.symbol]
         out[(c.symbol, c.setup)] = build_context(c, earnings.get(c.symbol), d["news"], d["sentiment"],
-                                                 d["baseline"], d["days"], d["unavailable"], events)
+                                                 d["baseline"], d["days"], d["unavailable"], events,
+                                                 filings=d["filings"])
     return out
 
 

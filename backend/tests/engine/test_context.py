@@ -68,7 +68,7 @@ def test_sentiment_points():
 def test_context_shape_and_unavailable():
     s = {"bullish": 12, "bearish": 8, "tagged": 20, "messages": 30, "msgs_per_hour": 4.0}
     ctx, vetoes, pts = build_context(cand(), None, None, s, 5.0, 6, ["news"])
-    assert set(ctx) == {"earnings_date", "earnings_in_days", "news", "sentiment", "vetoed", "unavailable", "events"}
+    assert set(ctx) == {"earnings_date", "earnings_in_days", "news", "sentiment", "vetoed", "unavailable", "events", "filings", "shelf"}
     assert ctx["unavailable"] == ["news"] and ctx["news"] == [] and pts == 0
     assert ctx["sentiment"]["bullish_pct"] == 0.6 and ctx["sentiment"]["label"] == "neutral"
 
@@ -148,3 +148,54 @@ def test_news_look_back_rejects_headlines_from_after_the_next_day():
         _, vetoes, _ = build_context(cand(), None, news("Company prices $500M share offering", published),
                                      None, None, 0, [])
         assert bool(vetoes) is vetoed, published
+
+
+
+def fl(form, day):
+    return {"form": form, "filed": day.isoformat(), "period": None}
+
+
+def test_424b5_within_30_days_vetoes():
+    _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=[fl("424B5", date(2026, 11, 24))])
+    assert vetoes == ["Filing: 424B5 (share offering) filed Nov 24"]
+
+
+def test_424b2_ignored():
+    ctx, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=[fl("424B2", date(2026, 11, 24))])
+    assert vetoes == [] and ctx["shelf"] == []
+
+
+def test_frequent_filer_no_veto_no_shelf():
+    fs = [fl("424B3", date(2026, 11, d)) for d in (2, 5, 9, 12, 16)] + [fl("424B5", date(2026, 11, 20))]
+    ctx, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=fs)
+    assert vetoes == [] and ctx["shelf"] == []
+
+
+def test_shelf_only_warns():
+    ctx, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=[fl("S-3ASR", date(2026, 11, 14))])
+    assert vetoes == [] and ctx["shelf"][0]["form"] == "S-3ASR"
+    assert ctx["filings"][0]["form"] == "S-3ASR"
+
+
+def test_filings_loaded_skip_keyword_dilution():
+    ctx, vetoes, _ = build_context(cand(), None, news("Company prices $500M share offering"), None, None, 0, [],
+                                   filings=[])
+    assert vetoes == []
+
+
+def test_filings_unavailable_keep_keyword_veto():
+    _, vetoes, _ = build_context(cand(), None, news("Company prices $500M share offering"), None, None, 0,
+                                 ["filings"], filings=None)
+    assert vetoes and vetoes[0].startswith("News: dilution")
+
+
+def test_filing_window_bounds():
+    for day, vetoed in ((date(2026, 12, 5), True), (date(2026, 12, 7), False), (date(2026, 11, 3), False)):
+        _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=[fl("424B5", day)])
+        assert bool(vetoes) is vetoed, day
+
+
+def test_filing_veto_can_be_disabled():
+    set_overrides({"news.veto_enabled.filing": False})
+    _, vetoes, _ = build_context(cand(), None, [], None, None, 0, [], filings=[fl("424B5", D)])
+    assert vetoes == []

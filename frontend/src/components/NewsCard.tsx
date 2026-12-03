@@ -62,6 +62,26 @@ export function NewsCard({ context, market }: { context: SignalContext | null; m
             </div>
           )}
         </div>
+        {context.filings && context.filings.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-zinc-400">SEC filings</div>
+            <ul className="space-y-1 text-xs">
+              {context.filings.slice(0, 6).map((f, i) => {
+                const base = f.form.replace(/\/A$/, '')
+                const offering = base === '424B4' || base === '424B5'
+                const shelf = context.shelf?.some((s) => s.form === f.form && s.filed === f.filed)
+                return (
+                  <li key={i} className="flex items-baseline gap-2">
+                    <span className="w-20 shrink-0 text-zinc-500">{fmtDate(f.filed)}</span>
+                    <span className={clsx('font-medium', offering ? 'text-rose-300' : shelf ? 'text-amber-300' : 'text-zinc-300')}>{f.form}</span>
+                    {offering && <span className="text-zinc-400">share offering</span>}
+                    {shelf && <span className="text-zinc-400">shelf — can sell new shares</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
         {context.news.length > 0 ? (
           <ul className="space-y-2">
             {context.news.map((n) => (

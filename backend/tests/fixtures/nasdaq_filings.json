@@ -1,0 +1,279 @@
+{
+ "data": {
+  "symbol": "ABSI",
+  "totalRecords": 27,
+  "latest": [
+   {
+    "label": "10-K",
+    "value": "https://app.quotemedia.com/data/downloadFiling?webmasterId=90423&ref=319897322&type=HTML&symbol=ABSI&cdn=a13d4707c5d5cf4e69a9cbb05310a33e&companyName=Absci+Corporation&formType=10-K&formDescription=Annual+report+pursuant+to+Section+13+or+15%28d%29&dateFiled=2026-03-24"
+   },
+   {
+    "label": "10-Q",
+    "value": "https://app.quotemedia.com/data/downloadFiling?webmasterId=90423&ref=320469068&type=HTML&symbol=ABSI&cdn=441cfe6d588c49cf5780d06b398552f2&companyName=Absci+Corporation&formType=10-Q&formDescription=General+form+for+quarterly+reports+under+Section+13+or+15%28d%29&dateFiled=2026-11-12"
+   }
+  ],
+  "headers": {
+   "companyName": "Company Name",
+   "formType": "Form Type",
+   "filed": "Filed",
+   "period": "Period",
+   "view": "View"
+  },
+  "filterOptions": [
+   {
+    "group": "All",
+    "formtype": []
+   },
+   {
+    "group": "Annual Reports",
+    "formtype": [
+     "10-K",
+     "ARS"
+    ]
+   },
+   {
+    "group": "Quarterly Reports",
+    "formtype": [
+     "10-Q"
+    ]
+   },
+   {
+    "group": "Proxies and Info Statements",
+    "formtype": [
+     "PX14A6G",
+     "DEF 14A",
+     "DEFA14A"
+    ]
+   },
+   {
+    "group": "Insider Transactions",
+    "formtype": [
+     "4",
+     "3",
+     "SC 13G/A"
+    ]
+   },
+   {
+    "group": "8-K Related",
+    "formtype": [
+     "8-K"
+    ]
+   },
+   {
+    "group": "Registration Statements",
+    "formtype": [
+     "S-1",
+     "S-1A",
+     "424B4",
+     "FWP",
+     "S-8"
+    ]
+   },
+   {
+    "group": "Comment Letters",
+    "formtype": [
+     "NO ACT",
+     "UPLOAD",
+     "CORRESP"
+    ]
+   }
+  ],
+  "rows": [
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "ABSCI CORP",
+    "formType": "SCHEDULE 13G/A",
+    "filed": "11/13/2026",
+    "period": ""
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "S-3ASR",
+    "filed": "11/12/2026",
+    "period": ""
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "10-Q",
+    "filed": "11/12/2026",
+    "period": "09/30/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "8-K",
+    "filed": "11/12/2026",
+    "period": "11/12/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "MCCLAIN SEAN",
+    "formType": "4",
+    "filed": "10/30/2026",
+    "period": "10/29/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "ABSCI CORP",
+    "formType": "SCHEDULE 13G/A",
+    "filed": "10/27/2026",
+    "period": ""
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "MCCLAIN SEAN",
+    "formType": "4",
+    "filed": "10/14/2026",
+    "period": "10/12/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "BEDRICK TODD",
+    "formType": "4",
+    "filed": "10/14/2026",
+    "period": "10/12/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "JONASSON ZACHARIAH",
+    "formType": "4",
+    "filed": "10/14/2026",
+    "period": "10/12/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "JONASSON ZACHARIAH",
+    "formType": "4",
+    "filed": "09/01/2026",
+    "period": "08/31/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "10-Q",
+    "filed": "08/11/2026",
+    "period": "06/30/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "8-K",
+    "filed": "08/11/2026",
+    "period": "08/11/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "SOMARATNE RANSI MUDALINAYAKE",
+    "formType": "4",
+    "filed": "08/07/2026",
+    "period": "03/03/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "SOMARATNE RANSI MUDALINAYAKE",
+    "formType": "3",
+    "filed": "08/07/2026",
+    "period": "03/03/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "SZELA MARY T",
+    "formType": "4",
+    "filed": "07/06/2026",
+    "period": "06/30/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "MCCLAIN SEAN",
+    "formType": "4",
+    "filed": "06/26/2026",
+    "period": "06/24/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "8-K",
+    "filed": "06/24/2026",
+    "period": "06/24/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "424B5",
+    "filed": "06/24/2026",
+    "period": ""
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "8-K",
+    "filed": "06/24/2026",
+    "period": "06/24/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "SZELA MARY T",
+    "formType": "4/A",
+    "filed": "06/15/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "MCGINNIS KAREN K",
+    "formType": "4",
+    "filed": "06/11/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "SZELA MARY T",
+    "formType": "4",
+    "filed": "06/08/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "PANGALOS MENELAS N",
+    "formType": "4",
+    "filed": "06/08/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "VAN HOUTEN FRANS",
+    "formType": "4",
+    "filed": "06/08/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "RABINOVITSJ DANIEL A",
+    "formType": "4",
+    "filed": "06/08/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "SIROSH JOSEPH",
+    "formType": "4",
+    "filed": "06/08/2026",
+    "period": "06/04/2026"
+   },
+   {
+    "companyName": "Absci Corporation",
+    "reportingOwner": "",
+    "formType": "8-K",
+    "filed": "06/05/2026",
+    "period": "06/04/2026"
+   }
+  ]
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

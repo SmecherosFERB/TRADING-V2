@@ -30,10 +30,11 @@ export function InsidersCard({ signalId }: { signalId: number }) {
             {q.data.trades.length === 0 ? <p className="text-zinc-500">No recent transactions</p> : (
               <ul className="space-y-2">
                 {q.data.trades.slice(0, 6).map((t, i) => (
-                  <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-zinc-800 pt-2">
+                  <li key={i} className={`flex flex-wrap items-baseline justify-between gap-x-2 border-t border-zinc-800 pt-2 ${t.open_market === false ? 'opacity-55' : ''}`}>
                     <span className="font-medium text-zinc-200">{t.insider}</span>
                     <span className="text-xs text-zinc-500">{fmtDate(t.date)}</span>
-                    <span className="w-full text-xs text-zinc-400">{t.relation} · {t.type} · <span>{num(t.shares)}</span>{t.price ? ` @ ${fmtPrice(t.price)}` : ''}</span>
+                    <span className="w-full text-xs text-zinc-400">{t.relation} · {t.type} · <span>{num(t.shares)}</span>{t.price ? ` @ ${fmtPrice(t.price)}` : ''}
+                      {t.open_market === false && <span className="ml-1 text-zinc-500">(not an open-market trade)</span>}</span>
                   </li>
                 ))}
               </ul>

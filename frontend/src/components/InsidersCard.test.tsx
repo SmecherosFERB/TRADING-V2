@@ -23,3 +23,14 @@ test('says unavailable when the source fails', async () => {
   wrap(<InsidersCard signalId={7} />)
   expect(await screen.findByText(/Insider data unavailable/)).toBeInTheDocument()
 })
+
+test('greys trades that are not open-market', async () => {
+  vi.spyOn(api, 'getInsiders').mockResolvedValue({
+    summary: { buys_3m: 0, sells_3m: 0, buys_12m: 1, sells_12m: 0, net_shares_3m: 0, net_shares_12m: 0 },
+    trades: [{ insider: 'SZELA MARY T', relation: 'Director', date: '2026-06-30', type: 'Buy', shares: 12900, price: 11.54, open_market: true },
+      { insider: 'SIROSH JOSEPH', relation: 'Director', date: '2026-06-04', type: 'Acquisition (Non Open Market)', shares: 10100, price: null, open_market: false }],
+  })
+  wrap(<InsidersCard signalId={7} />)
+  expect(await screen.findByText('SIROSH JOSEPH')).toBeInTheDocument()
+  expect(screen.getAllByText(/not an open-market trade/)).toHaveLength(1)
+})

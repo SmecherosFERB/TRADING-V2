@@ -69,7 +69,7 @@ def ctx(tmp_path, fetch=fake_fetch_stock, macro=None, earnings=no_earnings, news
         fetch_stock=fetch, universe_fn=lambda m, wl: (["AAA", "BBB", "BRK", "CCC"], "fake"),
         macro=macro or fake_macro(), max_workers=2,
         fetch_earnings=earnings, fetch_news=news, fetch_sentiment=sentiment, context_delay=0,
-        fetch_dilution_news=None,
+        fetch_dilution_news=None, fetch_filings=None,
     )
 
 
@@ -348,3 +348,27 @@ def test_benchmark_error_does_not_skip_regime(tmp_path):
     run_market("stocks", c)
     assert db.latest_regime(c.conn, "stocks") is not None
     assert any(s["symbol"] == "BRK" for s in db.list_signals(c.conn))
+
+
+
+def test_filing_veto_applied_and_breaker(tmp_path):
+    c = ctx(tmp_path)
+    c.fetch_filings = lambda s: [{"form": "424B5", "filed": "2026-11-25", "period": None}]
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    assert s["vetoed"] and s["reasons"][0] == "Filing: 424B5 (share offering) filed Nov 25"
+    calls = []
+
+    def boom(symbol):
+        calls.append(symbol)
+        raise RuntimeError("nasdaq down")
+
+    from app.engine.pipeline import _gather_context
+    from app.models import Candidate
+
+    c2 = ctx(tmp_path / "b")
+    c2.fetch_filings = boom
+    short = [{"cand": Candidate(f"S{i}", "stocks", "vcp", date(2026, 12, 1), "buy_stop", 10, 9, 1, 0.5, {}, 1e7)}
+             for i in range(6)]
+    out = _gather_context("stocks", short, c2, date(2026, 12, 1))
+    assert len(calls) == 3 and "filings" in out[("S0", "vcp")][0]["unavailable"]
