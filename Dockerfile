@@ -18,6 +18,7 @@ ARG TV2_VERSION=dev
 ENV TV2_VERSION=$TV2_VERSION \
     TV2_STATIC_DIR=/app/static \
     TV2_DATA_DIR=/data \
+    MPLCONFIGDIR=/tmp/matplotlib \
     PATH="/app/.venv/bin:$PATH"
 VOLUME ["/data"]
 EXPOSE 8000

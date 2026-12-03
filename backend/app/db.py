@@ -268,7 +268,8 @@ def rescale_open_signals(conn, market: str, symbol: str, factor: float) -> int:
 
 
 def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -> list[dict]:
-    sql = ("SELECT s.id, s.market, s.setup, s.status, s.vetoed, s.signal_date, o.state, o.r, o.exit_date "
+    sql = ("SELECT s.id, s.market, s.setup, s.status, s.vetoed, s.signal_date, o.state, o.r, o.exit_date, "
+           "s.sizing_json, s.odds_symbol_json, s.odds_setup_json "
            "FROM outcomes o "
            "JOIN signals s ON s.id = o.signal_id WHERE 1=1")
     args: list = []
@@ -278,7 +279,14 @@ def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -
     if setup:
         sql += " AND s.setup=?"
         args.append(setup)
-    return [dict(r) for r in conn.execute(sql + " ORDER BY o.exit_date", args)]
+    out = []
+    for r in conn.execute(sql + " ORDER BY o.exit_date", args):
+        d = dict(r)
+        d["sizing"] = _loads(d.pop("sizing_json"))
+        d["odds_symbol"] = _loads(d.pop("odds_symbol_json"))
+        d["odds_setup"] = _loads(d.pop("odds_setup_json"))
+        out.append(d)
+    return out
 
 
 # ---- setup stats / dominance ----------------------------------------------------------------

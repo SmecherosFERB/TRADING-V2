@@ -26,6 +26,7 @@ from app.engine.plan import resize
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
 from app.models import MARKETS
+from app.performance import MIN_TRADES, performance, report_html
 from app.providers.base import source_status
 from app.providers.context import fetch_news_between
 from app.providers.enrich import build_enrichment, fetch_insiders, fetch_session, market_levels
@@ -251,6 +252,22 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                                     db.get_settings(conn), enrichment, events=events)
         return Response(md, media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{export_filename(s)}"'})
+
+    def _taken(conn, market: str | None, setup: str | None) -> list[dict]:
+        return [r for r in db.closed_outcomes(conn, market, setup) if not r["vetoed"] and r["state"] in CLOSED]
+
+    @app.get("/api/stats/performance")
+    def stats_performance(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
+        return performance(_taken(conn, market, setup), db.get_settings(conn)["risk_pct"])
+
+    @app.get("/api/stats/report.html")
+    def stats_report(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
+        rows = _taken(conn, market, setup)
+        if len(rows) < MIN_TRADES:
+            raise HTTPException(404, "Not enough closed signals")
+        html = report_html(rows, db.get_settings(conn)["risk_pct"])
+        return Response(html, media_type="text/html; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="trading-v2-report.html"'})
 
     @app.get("/api/stats")
     def stats(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):

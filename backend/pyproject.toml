@@ -14,6 +14,7 @@ dependencies = [
     "pandas-market-calendars>=4.4",
     "pyyaml>=6.0",
     "pandera>=0.20",
+    "quantstats>=0.0.64",
 ]
 
 [dependency-groups]

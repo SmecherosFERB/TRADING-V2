@@ -254,3 +254,27 @@ def test_events_list_strips_symbol_and_validates_market(setup):
     db.add_event(conn, "stocks", "AAA", date(2099, 1, 1), "other", "x", True)
     assert len(client.get("/api/events?symbol=%20aaa%20").json()) == 1
     assert client.get("/api/events?market=forex").status_code == 422
+
+
+def _closed(conn, n, r=1.0, prefix="P"):
+    from app.models import TradeOutcome
+
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    for i in range(n):
+        sid = db.upsert_signal(conn, run, make_signal(f"{prefix}{i}", d=date(2026, 11, 1 + i)))
+        db.update_outcome(conn, sid, TradeOutcome("target" if i % 2 else "stop", date(2026, 11, 2 + i), 100,
+                                                  date(2026, 11, 5 + i), 101, r if i % 2 else -1.0, 0, 0, 3))
+
+
+def test_performance_endpoint_and_report(setup):
+    client, conn, *_ = setup
+    _closed(conn, 3)
+    assert client.get("/api/stats/performance").json() == {"enough": False, "n": 3}
+    r = client.get("/api/stats/report.html")
+    assert r.status_code == 404 and r.json()["detail"] == "Not enough closed signals"
+    _closed(conn, 6, r=2.0, prefix="Q")
+    p = client.get("/api/stats/performance?market=stocks").json()
+    assert p["enough"] and p["n"] == 9
+    r = client.get("/api/stats/report.html")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert "attachment" in r.headers["content-disposition"]

@@ -179,3 +179,10 @@ export type CatalystEventIn = Omit<CatalystEvent, 'id' | 'created_at'>
 
 export interface DataIssue { run_id: number; symbol: string; check: string; severity: 'error' | 'warning'; detail: string; first_date: string | null }
 export interface DataQuality { run_id: number | null; issues: DataIssue[] }
+
+export interface Performance {
+  enough: boolean; n: number
+  total_return?: number | null; max_drawdown?: number | null; sharpe?: number | null; sortino?: number | null
+  profit_factor?: number | null; win_streak?: number; loss_streak?: number; best_r?: number; worst_r?: number
+  monthly?: { month: string; ret: number }[]
+}

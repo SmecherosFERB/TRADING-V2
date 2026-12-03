@@ -6,6 +6,7 @@ import { fmtPct, fmtR } from '../lib/format'
 import { MARKET_LABEL, SETUP_LABEL, STATUS_LABEL } from '../lib/labels'
 import { EquityChart } from '../components/EquityChart'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, Stat } from '../components/ui'
+import { PerformanceCard } from '../components/PerformanceCard'
 
 function Breakdown({ title, rows, label }: { title: string; rows: Record<string, Agg>; label: (k: string) => string }) {
   const entries = Object.entries(rows)
@@ -73,6 +74,7 @@ export default function Stats() {
           ) : (
             <>
               <Card><CardHeader title="Cumulative R over time" /><div className="p-2"><EquityChart data={s.equity} /></div></Card>
+              <PerformanceCard market={market} setup={setup} />
               <div className="grid gap-5 lg:grid-cols-2">
                 <Breakdown title="By status (Confirmed vs Watch)" rows={s.by_status} label={(k) => STATUS_LABEL[k] ?? k} />
                 <Breakdown title="By setup" rows={s.by_setup} label={(k) => SETUP_LABEL[k] ?? k} />
