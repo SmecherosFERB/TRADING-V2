@@ -82,6 +82,11 @@ scoring:
     stocks: {zero: 20000000, full: 50000000}
     crypto: {zero: 10000000, full: 100000000}
 
+risk:
+  max_open_risk_pct: 6   # total risk of open positions (entry − stop) × qty, % of capital
+  max_positions: 8
+  max_per_sector: 2      # crypto counts as one sector
+
 validation:
   recent_years: 3      # Stats: compare older years with the last N years
 

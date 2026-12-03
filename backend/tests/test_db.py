@@ -162,3 +162,14 @@ def test_events_crud(tmp_path):
     assert [e["symbol"] for e in db.list_events(conn, start=date(2026, 12, 1))] == ["ABSI", "NVDA"]
     assert [e["symbol"] for e in db.list_events(conn, end=date(2026, 12, 10))] == ["SOL", "ABSI"]
     assert db.delete_event(conn, a) is True and db.delete_event(conn, a) is False
+
+
+def test_action_column_and_derived_for_old_signals(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    s = make_signal("NEW")
+    s.action = "buy_half"
+    a = db.upsert_signal(conn, run, s)
+    b = db.upsert_signal(conn, run, make_signal("OLD", status="watch"))
+    assert db.get_signal(conn, a)["action"] == "buy_half"
+    assert db.get_signal(conn, b)["action"] == "wait"  # no stored action → derived from status

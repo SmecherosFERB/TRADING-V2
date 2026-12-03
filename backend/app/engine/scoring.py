@@ -33,6 +33,18 @@ def score_signal(c: Candidate, rs_pct: float, odds: OddsResult | None, regime: R
     return round(sum(br.values()), 1), br
 
 
+def base_action(status: str, score: float, odds: OddsResult | None, regime_entries: str) -> str:
+    """BUY for Confirmed; BUY ½ when only the reduced-entry regime held a signal back (risk is already halved)."""
+    if status == "confirmed":
+        return "buy"
+    if status == "no_buy":
+        return "skip"
+    positive = odds is not None and odds.expectancy is not None and odds.expectancy > 0
+    if score >= get_param("scoring.confirm_min_score") and positive and regime_entries == "reduced":
+        return "buy_half"
+    return "wait"
+
+
 def decide_status(score: float, odds: OddsResult | None, regime: RegimeResult, vetoes: list[str]
                   ) -> tuple[Status | None, list[str]]:
     confirm = get_param("scoring.confirm_min_score")

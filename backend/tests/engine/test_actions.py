@@ -1,0 +1,60 @@
+from app.engine.actions import apply_limits, open_risk
+
+SETTINGS = {"capital": 10000, "risk_pct": 1.0}
+
+
+def sig(id_, symbol, score, action="buy", state="pending", sector="Technology", entry=100.0, stop=95.0, market="stocks"):
+    return {"id": id_, "market": market, "symbol": symbol, "score": score, "status": "confirmed", "action": action,
+            "entry": entry, "stop": stop, "signal_date": "2026-12-01",
+            "outcome": {"state": state} if state else None, "context": {"sector": sector} if sector else None,
+            "sizing": {"entries": "yes", "exposure_ceiling": 100.0}}
+
+
+def pos(symbol, entry=50.0, stop=45.0, qty=10.0, sector="Energy", market="stocks"):
+    return {"symbol": symbol, "market": market, "entry": entry, "stop": stop, "qty": qty, "sector": sector,
+            "status": "open"}
+
+
+def act(rows, sid):
+    return next(r for r in rows if r["id"] == sid)["action_now"]
+
+
+def test_expired_after_trigger_window_or_triggered():
+    out = apply_limits([sig(1, "A", 80, state="not_triggered"), sig(2, "B", 80, state="open"), sig(3, "C", 80)], [], SETTINGS)
+    assert act(out, 1)["action"] == "expired" and act(out, 2)["action"] == "expired"
+    assert act(out, 3) == {"action": "buy", "qty": 20, "risk_amount": 100.0, "reasons": []}
+
+
+def test_already_holding_becomes_wait():
+    out = apply_limits([sig(1, "ABSI", 80)], [pos("ABSI")], SETTINGS)
+    assert act(out, 1)["action"] == "wait" and act(out, 1)["reasons"] == ["Already holding ABSI"]
+
+
+def test_two_buys_budget_for_one():
+    held = [pos("XOM", entry=50, stop=45, qty=110)]  # 550 open risk = 5.5% of 10,000
+    out = apply_limits([sig(1, "LOW", 70), sig(2, "HIGH", 80)], held, SETTINGS)
+    high, low = act(out, 2), act(out, 1)
+    assert high["action"] == "buy" and high["qty"] == 10 and high["risk_amount"] == 50.0
+    assert "resized" in high["reasons"][0]
+    assert low["action"] == "wait" and low["reasons"] == ["Portfolio limit: 6.0% of 6% risk already open"]
+
+
+def test_count_and_sector_limits():
+    eight = [pos(f"P{i}", qty=1, sector=f"S{i}") for i in range(8)]
+    assert act(apply_limits([sig(1, "A", 80)], eight, SETTINGS), 1)["reasons"] == ["8 of 8 positions open"]
+    tech = [pos("T1", qty=1, sector="Technology"), pos("T2", qty=1, sector="Technology")]
+    out = apply_limits([sig(1, "A", 80), sig(2, "B", 75, sector=None)], tech, SETTINGS)
+    assert act(out, 1)["reasons"] == ["2 of 2 positions in Technology"]
+    assert act(out, 2)["action"] == "buy"
+
+
+def test_crypto_counts_as_one_sector_and_wait_skip_unchanged():
+    held = [pos("BTC", market="crypto", sector=None, qty=0.001), pos("ETH", market="crypto", sector=None, qty=0.001)]
+    out = apply_limits([sig(1, "SOL", 80, market="crypto", sector=None), sig(2, "X", 60, action="wait"),
+                        sig(3, "Y", 40, action="skip", state=None)], held, SETTINGS)
+    assert act(out, 1)["reasons"] == ["2 of 2 positions in Crypto"]
+    assert act(out, 2)["action"] == "wait" and act(out, 3)["action"] == "skip"
+
+
+def test_open_risk_floors_at_zero():
+    assert open_risk([pos("A", entry=50, stop=55, qty=10), pos("B", entry=50, stop=45, qty=10)]) == 50.0

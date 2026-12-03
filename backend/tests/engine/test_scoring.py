@@ -80,3 +80,13 @@ def test_score_includes_sentiment():
     base, _ = score_signal(cand(), 1.0, odds(20, exp=0.6), regime(100), "stocks")
     s, br = score_signal(cand(), 1.0, odds(20, exp=0.6), regime(100), "stocks", sentiment=-10)
     assert s == base - 10 and br["sentiment"] == -10
+
+
+def test_base_action_mapping():
+    from app.engine.scoring import base_action
+
+    assert base_action("confirmed", 80, odds(20), "yes") == "buy"
+    assert base_action("watch", 75, odds(20, exp=0.3), "reduced") == "buy_half"
+    assert base_action("watch", 60, odds(20), "reduced") == "wait"
+    assert base_action("watch", 75, None, "reduced") == "wait"
+    assert base_action("no_buy", 80, odds(20), "no") == "skip"

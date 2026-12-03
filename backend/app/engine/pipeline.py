@@ -21,7 +21,7 @@ from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
 from app.engine.regime_crypto import compute_crypto_regime
 from app.engine.regime_stocks import compute_stock_regime
-from app.engine.scoring import decide_status, pick_odds, score_signal
+from app.engine.scoring import base_action, decide_status, pick_odds, score_signal
 from app.engine.setups import SETUPS
 from app.engine.tracker import update_outcomes
 from app.engine.validation import build_validation
@@ -36,6 +36,7 @@ from app.providers.context import (
     fetch_sentiment,
 )
 from app.providers.crypto import fetch_crypto_daily
+from app.providers.enrich import fetch_profile
 from app.providers.filings import fetch_filings
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
@@ -61,6 +62,7 @@ class Context:
     fetch_sentiment: Callable = fetch_sentiment
     fetch_dilution_news: Callable | None = fetch_dilution_news
     fetch_filings: Callable | None = fetch_filings
+    fetch_profile: Callable | None = fetch_profile
     context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
 
@@ -170,6 +172,7 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
     news_failures = 0  # consecutive; after 3 the news sources are skipped for the rest of the run
     dilution_failures = 0  # same, for the separate 30-day dilution search
     filing_failures = 0  # same, for the SEC filing list
+    profile_failures = 0  # same, for the sector lookup
     for k, sym in enumerate(symbols):
         if k and ctx.context_delay:
             time.sleep(ctx.context_delay)
@@ -214,6 +217,14 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
                     log.warning("SEC filings unavailable for %s: %s", sym, e)
                     if filing_failures == 3:
                         log.warning("SEC filing list failing repeatedly; skipping it for the rest of the run")
+        sector = None
+        if market == "stocks" and ctx.fetch_profile is not None and profile_failures < 3:
+            try:
+                sector = (ctx.fetch_profile(sym) or {}).get("sector") or None
+                profile_failures = 0
+            except Exception as e:  # noqa: BLE001
+                profile_failures += 1
+                log.warning("sector unavailable for %s: %s", sym, e)
         sentiment = None
         if stocktwits_off:
             unavailable.append("stocktwits")
@@ -230,7 +241,7 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
                     log.warning("sentiment unavailable for %s: %s", sym, e)
         baseline, days = db.sentiment_baseline(ctx.conn, market, sym, session)
         per_symbol[sym] = {"news": news, "sentiment": sentiment, "baseline": baseline, "days": days,
-                           "unavailable": unavailable, "filings": filings}
+                           "unavailable": unavailable, "filings": filings, "sector": sector}
     try:
         events = db.list_events(ctx.conn, market=market, start=session,
                                 end=session + timedelta(days=EVENT_HORIZON_DAYS))
@@ -244,6 +255,7 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
         out[(c.symbol, c.setup)] = build_context(c, earnings.get(c.symbol), d["news"], d["sentiment"],
                                                  d["baseline"], d["days"], d["unavailable"], events,
                                                  filings=d["filings"])
+        out[(c.symbol, c.setup)][0]["sector"] = d["sector"]
     return out
 
 
@@ -418,9 +430,10 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             if vetoes and not counted:
                 reasons = reasons + vetoes
             context["vetoed"] = counted
+            action = base_action(status, score, item["chosen"], regime.entries)
             db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
                                                       score, breakdown, status, reasons, context=context,
-                                                      vetoed=counted, sizing=item["sizing"]))
+                                                      vetoed=counted, sizing=item["sizing"], action=action))
             log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
                      " (vetoed)" if counted else "")
             counts[status] += 1

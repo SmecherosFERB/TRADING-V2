@@ -95,7 +95,8 @@ def connect(path: Path) -> sqlite3.Connection:
 def _migrate(conn) -> None:
     """Add columns introduced after the first release to existing databases."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
-    for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0"), ("sizing_json", "TEXT")):
+    for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0"), ("sizing_json", "TEXT"),
+                      ("action", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
     conn.commit()
@@ -174,7 +175,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
         odds_setup_json=dumps(s.odds_setup) if s.odds_setup else None,
         checks_json=dumps(c.checks), reasons_json=dumps(s.reasons), created_at=_now(),
         context_json=dumps(s.context) if s.context is not None else None, vetoed=int(bool(s.vetoed)),
-        sizing_json=dumps(s.sizing) if s.sizing is not None else None,
+        sizing_json=dumps(s.sizing) if s.sizing is not None else None, action=s.action,
     )
     cols = ", ".join(vals)
     qs = ", ".join("?" for _ in vals)
@@ -197,6 +198,7 @@ def _signal_row(r: sqlite3.Row) -> dict:
     for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context", "sizing"):
         d[k] = _loads(d.pop(f"{k}_json"))
     d["vetoed"] = bool(d.get("vetoed"))
+    d["action"] = d.get("action") or {"confirmed": "buy", "watch": "wait", "no_buy": "skip"}.get(d["status"], "skip")
     outcome_keys = ("state", "entry_date", "entry_price", "exit_date", "exit_price", "r", "mfe_r",
                     "mae_r", "bars_held", "updated_at")
     o = {k: d.pop(f"o_{k}") for k in outcome_keys}

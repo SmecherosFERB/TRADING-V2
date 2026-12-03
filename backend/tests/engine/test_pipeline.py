@@ -69,7 +69,7 @@ def ctx(tmp_path, fetch=fake_fetch_stock, macro=None, earnings=no_earnings, news
         fetch_stock=fetch, universe_fn=lambda m, wl: (["AAA", "BBB", "BRK", "CCC"], "fake"),
         macro=macro or fake_macro(), max_workers=2,
         fetch_earnings=earnings, fetch_news=news, fetch_sentiment=sentiment, context_delay=0,
-        fetch_dilution_news=None, fetch_filings=None,
+        fetch_dilution_news=None, fetch_filings=None, fetch_profile=None,
     )
 
 
@@ -400,3 +400,12 @@ def test_bad_bar_triggers_full_redownload(tmp_path):
     summary = run_market("stocks", c)
     assert full_calls == ["BRK"] and summary["data_errors"] == 0
     assert any(s["symbol"] == "BRK" for s in db.list_signals(c.conn))
+
+
+def test_pipeline_stores_action_and_sector(tmp_path):
+    c = ctx(tmp_path)
+    c.fetch_profile = lambda s: {"sector": "Technology"}
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    assert s["context"]["sector"] == "Technology"
+    assert s["action"] in ("buy", "buy_half", "wait")

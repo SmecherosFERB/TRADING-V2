@@ -24,6 +24,9 @@ F = Field
 SCHEMA: list[Field] = [
     F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
     F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("risk.max_open_risk_pct", "Portfolio risk", "Maximum open risk", "Total risk of all open positions (entry − stop) × quantity, as % of capital. New BUYs are resized or wait.", "float", 1, 30, "%"),
+    F("risk.max_positions", "Portfolio risk", "Maximum open positions", "New BUYs wait when this many positions are open.", "int", 1, 50),
+    F("risk.max_per_sector", "Portfolio risk", "Maximum positions per sector", "Crypto counts as one sector; stocks with an unknown sector are not limited.", "int", 1, 20),
     F("validation.recent_years", "Data quality", "Out-of-sample split", "Stats compares older years with the last N years of history.", "int", 1, 8, "years"),
     F("quality.max_move", "Data quality", "Suspicious daily move", "Warn when a close-to-close move is larger than this (0.6 = 60%; crypto 0.9).", "float", 0.2, 5),
     F("quality.stale_days", "Data quality", "Stale data", "Warn when the last bar is older than this many trading days.", "int", 1, 60, "days"),

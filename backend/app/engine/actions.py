@@ -1,0 +1,82 @@
+"""What to do with a signal now: BUY / BUY ½ / WAIT / SKIP / EXPIRED, after portfolio risk limits.
+
+Applied when signals are read, because positions are opened and closed between runs. Limits are allocated in score
+order, so following every instruction can never exceed them.
+"""
+from __future__ import annotations
+
+import math
+
+from app.config import get_param
+from app.engine.plan import resize
+
+DERIVED = {"confirmed": "buy", "watch": "wait", "no_buy": "skip"}
+LIVE_STATES = (None, "pending")
+MIN_FRACTION = 0.25  # a BUY resized below a quarter of its normal size becomes WAIT
+
+
+def open_risk(positions: list[dict]) -> float:
+    return round(sum(max(0.0, float(p["entry"]) - float(p["stop"])) * float(p["qty"]) for p in positions), 2)
+
+
+def sector_of(market: str, sector: str | None) -> str | None:
+    return "Crypto" if market == "crypto" else (sector or None)
+
+
+def _floor_qty(qty: float, market: str) -> float:
+    return math.floor(qty) if market == "stocks" else math.floor(qty * 1e6) / 1e6
+
+
+def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> list[dict]:
+    lim = get_param("risk")
+    capital = float(settings["capital"])
+    budget = capital * float(lim["max_open_risk_pct"]) / 100
+    used = open_risk(positions)
+    held = {(p["market"], p["symbol"]) for p in positions}
+    count = len(positions)
+    by_sector: dict[str, int] = {}
+    for p in positions:
+        if (sec := sector_of(p["market"], p.get("sector"))) is not None:
+            by_sector[sec] = by_sector.get(sec, 0) + 1
+    result: dict[int, dict] = {}
+    order = sorted(signals, key=lambda s: -(s.get("score") or 0))
+    for s in order:
+        base = s.get("action") or DERIVED.get(s["status"], "skip")
+        now = resize(s, settings)
+        res = {"action": base, "qty": now["qty"], "risk_amount": now["risk_amount"], "reasons": []}
+        state = (s.get("outcome") or {}).get("state")
+        if base in ("buy", "buy_half") and state not in LIVE_STATES:
+            res = {"action": "expired", "qty": 0, "risk_amount": 0.0,
+                   "reasons": ["The buy order is no longer valid (triggered or expired)"]}
+        elif base in ("buy", "buy_half"):
+            sec = sector_of(s["market"], (s.get("context") or {}).get("sector"))
+            wait = None
+            if (s["market"], s["symbol"]) in held:
+                wait = f"Already holding {s['symbol']}"
+            elif count >= lim["max_positions"]:
+                wait = f"{count} of {lim['max_positions']} positions open"
+            elif sec is not None and by_sector.get(sec, 0) >= lim["max_per_sector"]:
+                wait = f"{by_sector[sec]} of {lim['max_per_sector']} positions in {sec}"
+            else:
+                per_unit = float(s["entry"]) - float(s["stop"])
+                remaining = max(0.0, budget - used)
+                if res["risk_amount"] > remaining and per_unit > 0:
+                    qty = _floor_qty(remaining / per_unit, s["market"])
+                    if not now["qty"] or qty < MIN_FRACTION * now["qty"]:
+                        wait = (f"Portfolio limit: {used / capital * 100:.1f}% of {lim['max_open_risk_pct']:g}% "
+                                "risk already open")
+                    else:
+                        res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
+                                   reasons=[f"Size resized to fit the portfolio risk limit "
+                                            f"({lim['max_open_risk_pct']:g}% of capital)"])
+            if wait:
+                res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [wait]}
+            else:
+                used += res["risk_amount"]
+                count += 1
+                if sec is not None:
+                    by_sector[sec] = by_sector.get(sec, 0) + 1
+        elif base == "wait":
+            res["reasons"] = list(s.get("reasons") or [])
+        result[s["id"]] = res
+    return [{**s, "action_now": result[s["id"]]} for s in signals]
