@@ -13,7 +13,7 @@ import { InsidersCard } from '../components/InsidersCard'
 import { EventsCard } from '../components/EventsCard'
 import { ChecklistCard, OutcomeCard, PlanCard, ScoreCard } from '../components/SignalCards'
 import { StatusBadge } from '../components/StatusBadge'
-import { Card, EmptyState, Skeleton } from '../components/ui'
+import { Card, EmptyState, Skeleton, buttonClass } from '../components/ui'
 
 export default function SignalDetail() {
   const { id = '' } = useParams()
@@ -36,13 +36,13 @@ export default function SignalDetail() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" aria-label="Back"><ArrowLeft className="size-5" /></Link>
+        <Link to="/" className={buttonClass('ghost', 'sm', 'w-9 px-0 text-zinc-400')} aria-label="Back" title="Back"><ArrowLeft className="size-5" /></Link>
         <h1 className="text-2xl font-semibold text-zinc-50">{s.symbol}</h1>
         <StatusBadge status={s.status} />
         <span className="text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {MARKET_LABEL[s.market]} · {fmtDate(s.signal_date)}</span>
         <a href={signalExportUrl(s.id)} download
           title="Download everything about this signal as Markdown, to attach in a Claude chat"
-          className="ml-auto inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-1.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800">
+          className={buttonClass('secondary', 'sm', 'ml-auto')}>
           <Download className="size-4" />Download .md
         </a>
       </div>

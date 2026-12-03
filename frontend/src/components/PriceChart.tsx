@@ -34,7 +34,7 @@ export function PriceChart({ bars, levels, markerDate, height = 420 }: {
     for (const l of levels)
       candles.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: l.dashed ? LineStyle.Dashed : LineStyle.Solid, axisLabelVisible: true, title: l.title })
     if (markerDate)
-      createSeriesMarkers(candles, [{ time: toTime(markerDate), position: 'belowBar', color: '#fbbf24', shape: 'arrowUp', text: 'Signal' }])
+      createSeriesMarkers(candles, [{ time: toTime(markerDate), position: 'belowBar', color: '#fbbf24', shape: 'arrowUp' }])
     chart.timeScale().fitContent()
     return () => chart.remove()
   }, [bars, levels, markerDate, height])

@@ -2,15 +2,15 @@ import clsx from 'clsx'
 import type { ButtonHTMLAttributes, ComponentType, HTMLAttributes, ReactNode } from 'react'
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={clsx('rounded-xl border border-zinc-800 bg-zinc-900/60 shadow-sm', className)} {...p} />
+  return <div className={clsx('rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-zinc-900/90 to-zinc-900/50 shadow-sm shadow-black/30 ring-1 ring-inset ring-white/[0.03]', className)} {...p} />
 }
 
 export function CardHeader({ title, right, sub }: { title: ReactNode; right?: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-zinc-800/80 px-4 py-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800/80 px-4 py-3">
       <div>
         <h3 className="text-sm font-semibold text-zinc-100">{title}</h3>
-        {sub && <p className="mt-0.5 text-xs text-zinc-500">{sub}</p>}
+        {sub && <p className="mt-0.5 text-xs text-zinc-400">{sub}</p>}
       </div>
       {right}
     </div>
@@ -45,17 +45,15 @@ const VARIANT: Record<Variant, string> = {
 const SIZE: Record<Size, string> = { sm: 'h-8 px-3 text-xs', md: 'h-9 px-3.5 text-sm' }
 export const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950'
 
+/** Button look for elements that are not <button>s (download links). */
+export function buttonClass(variant: Variant = 'primary', size: Size = 'md', className?: string) {
+  return clsx('inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg font-medium transition sm:min-h-0',
+    'disabled:cursor-not-allowed disabled:opacity-50', focusRing, VARIANT[variant], SIZE[size], className)
+}
+
 export function Button({ variant = 'primary', size = 'md', className, type = 'button', ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
-  return (
-    <button type={type}
-      className={clsx(
-        'inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg font-medium transition sm:min-h-0',
-        'disabled:cursor-not-allowed disabled:opacity-50', focusRing, VARIANT[variant], SIZE[size], className,
-      )}
-      {...p}
-    />
-  )
+  return <button type={type} className={buttonClass(variant, size, className)} {...p} />
 }
 
 export function IconButton({ label, icon: Icon, variant = 'ghost', size = 'sm', className, ...p }:
@@ -74,7 +72,7 @@ export function ToggleChip({ pressed, onClick, dot, count, children }:
   { pressed: boolean; onClick: () => void; dot?: keyof typeof DOT; count?: number; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={pressed} onClick={onClick}
-      className={clsx('inline-flex h-8 min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium ring-1 ring-inset transition sm:min-h-0', focusRing,
+      className={clsx('inline-flex h-8 min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium ring-1 ring-inset transition sm:min-h-0', focusRing,
         pressed ? 'bg-zinc-800 text-zinc-100 ring-zinc-600' : 'text-zinc-400 ring-zinc-800 hover:text-zinc-200 hover:ring-zinc-700')}>
       {dot && <span className={clsx('size-1.5 rounded-full', DOT[dot], !pressed && 'opacity-50')} />}
       {children}
@@ -100,7 +98,7 @@ export function Segmented<T extends string>({ value, options, onChange }: {
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={clsx('h-7 min-h-9 rounded-md px-3 text-xs font-medium transition sm:min-h-0', focusRing,
+          className={clsx('h-7 min-h-9 whitespace-nowrap rounded-md px-3 text-xs font-medium transition sm:min-h-0', focusRing,
             value === o.value ? 'bg-zinc-700 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200')}
         >
           {o.label}
@@ -113,12 +111,12 @@ export function Segmented<T extends string>({ value, options, onChange }: {
 export function Stat({ label, value, tone, hint }: { label: string; value: ReactNode; tone?: 'green' | 'red'; hint?: ReactNode }) {
   return (
     <div>
-      <div className="text-xs text-zinc-500">{label}</div>
+      <div className="text-xs text-zinc-400">{label}</div>
       <div className={clsx('num mt-0.5 text-lg font-semibold',
         tone === 'green' ? 'text-emerald-400' : tone === 'red' ? 'text-rose-400' : 'text-zinc-100')}>
         {value}
       </div>
-      {hint && <div className="text-xs text-zinc-500">{hint}</div>}
+      {hint && <div className="text-xs text-zinc-400">{hint}</div>}
     </div>
   )
 }
@@ -127,7 +125,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   return (
     <div className="flex flex-col items-center justify-center gap-1 px-6 py-12 text-center">
       <div className="text-sm font-medium text-zinc-300">{title}</div>
-      {children && <div className="max-w-md text-xs text-zinc-500">{children}</div>}
+      {children && <div className="max-w-md text-xs text-zinc-400">{children}</div>}
     </div>
   )
 }

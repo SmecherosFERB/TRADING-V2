@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import type { Market, Regime } from '../lib/types'
 import { COMPONENT_LABEL, CONFIDENCE_LABEL, ENTRIES_LABEL, MARKET_LABEL } from '../lib/labels'
 import { fmtDate } from '../lib/format'
-import { Badge, Card, IconButton, Skeleton } from './ui'
+import { Badge, Card, Skeleton, focusRing } from './ui'
 import { ScoreRing, scoreColor } from './ScoreRing'
 
 const entriesTone = { yes: 'green', reduced: 'amber', no: 'red' } as const
@@ -21,12 +21,13 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
     )
   return (
     <Card>
-      <div className="flex items-center gap-4 p-4">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className={clsx('flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-zinc-800/30', focusRing)}>
         <ScoreRing score={regime.score} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">{MARKET_LABEL[market]}</span>
-            <span className="text-xs text-zinc-600">· {fmtDate(regime.as_of)}</span>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <span className="whitespace-nowrap text-xs font-medium uppercase tracking-wide text-zinc-400">{MARKET_LABEL[market]}</span>
+            <span className="whitespace-nowrap text-xs text-zinc-500">· {fmtDate(regime.as_of)}</span>
           </div>
           <div className="mt-0.5 text-xl font-semibold" style={{ color: scoreColor(regime.score) }}>{regime.zone}</div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
@@ -35,9 +36,10 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
             <span className={clsx(regime.confidence === 'low' && 'text-amber-400')}>{CONFIDENCE_LABEL[regime.confidence]}</span>
           </div>
         </div>
-        <IconButton label="Regime details" icon={ChevronDown} onClick={() => setOpen((o) => !o)} aria-expanded={open}
-          className={clsx('[&>svg]:transition', open && '[&>svg]:rotate-180')} />
-      </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 ring-1 ring-zinc-800">
+          {open ? 'Hide' : 'Details'}<ChevronDown className={clsx('size-3.5 transition', open && 'rotate-180')} />
+        </span>
+      </button>
       {open && (
         <ul className="divide-y divide-zinc-800/70 border-t border-zinc-800 px-4 text-sm">
           {Object.entries(regime.components).map(([k, c]) => (

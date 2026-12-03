@@ -1,0 +1,38 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
+import { vi } from 'vitest'
+import * as api from '../lib/api'
+import type { Signal } from '../lib/types'
+import Today from './Today'
+
+vi.mock('../components/Sparkline', () => ({ Sparkline: () => <div /> }))
+
+const sig = (id: number, symbol: string, status: string) => ({
+  id, run_id: 1, market: 'stocks', symbol, setup: 'pullback', signal_date: '2026-12-01', status, score: 66,
+  breakdown: {}, entry_type: 'buy_stop', entry: 10.31, stop: 8.85, target_2r: 13.23, target_3r: 14.7, qty: 10,
+  risk_amount: 50, position_value: 100, odds_symbol: { n: 0, win_rate: null, avg_r: null, expectancy: null, low_sample: true, not_triggered: 0, cases: [], mc_target_first: null },
+  odds_setup: { n: 1626, win_rate: 0.42, avg_r: 1.6, expectancy: 0.1, low_sample: false, not_triggered: 0, cases: [], mc_target_first: null },
+  checks: {}, reasons: [], created_at: '', outcome: null, context: null, vetoed: false,
+}) as unknown as Signal
+
+function setup() {
+  vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: null })
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  vi.spyOn(api, 'getSignals').mockResolvedValue([sig(1, 'ABSI', 'watch'), sig(2, 'ADSK', 'watch'), sig(3, 'NVDA', 'confirmed'), sig(4, 'ZZZ', 'no_buy')])
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
+}
+
+test('phone cards next to the table, status chips with counts that filter', async () => {
+  setup()
+  const list = await screen.findByRole('list', { name: 'Signals list' })
+  expect(within(list).getAllByRole('link')).toHaveLength(3)
+  expect(within(list).getByRole('link', { name: /ABSI/ })).toHaveAttribute('href', '/signal/1')
+  expect(within(list).getAllByText('10.31').length).toBeGreaterThan(0)
+  const watch = screen.getByRole('button', { name: /Watch/ })
+  expect(watch).toHaveTextContent('2')
+  expect(screen.getByRole('button', { name: /No buy/ })).toHaveTextContent('1')
+  await userEvent.click(watch)
+  expect(within(screen.getByRole('list', { name: 'Signals list' })).getAllByRole('link')).toHaveLength(1)
+})

@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { getPerformance, reportUrl } from '../lib/api'
-import { Card, CardHeader, EmptyState, Skeleton, Stat } from './ui'
+import { Card, CardHeader, EmptyState, Skeleton, Stat, buttonClass } from './ui'
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${x > 0 ? '+' : ''}${(x * 100).toFixed(1)}%`)
 const num = (x: number | null | undefined, d = 2) => (x == null ? '—' : x.toFixed(d))
@@ -16,7 +16,7 @@ export function PerformanceCard({ market, setup }: { market?: string; setup?: st
       <CardHeader title="Performance (quantstats)"
         sub="As if every signal was taken at its stored risk. Returns are % of capital."
         right={d?.enough ? (
-          <a href={reportUrl(p)} download className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800">
+          <a href={reportUrl(p)} download className={buttonClass('secondary', 'sm')}>
             <Download className="size-3.5" />Download full report
           </a>
         ) : undefined} />

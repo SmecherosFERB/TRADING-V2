@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import { SETUP_LABEL } from '../lib/labels'
@@ -11,10 +11,10 @@ import { scoreColor } from './ScoreRing'
 export function SignalsTable({ signals }: { signals: Signal[] }) {
   const nav = useNavigate()
   return (
-    <div className="overflow-x-auto">
+    <div className="hidden overflow-x-auto sm:block">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+          <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-400">
             <th className="px-4 py-2 font-medium">Symbol</th>
             <th className="px-2 py-2 font-medium">Setup</th>
             <th className="px-2 py-2 text-right font-medium">Score</th>
@@ -56,5 +56,36 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** Phone layout: one card per signal instead of the wide table. */
+export function SignalCards({ signals }: { signals: Signal[] }) {
+  return (
+    <ul aria-label="Signals list" className="divide-y divide-zinc-800/70 sm:hidden">
+      {signals.map((s) => {
+        const exp = bestOdds(s).odds?.expectancy
+        return (
+          <li key={s.id}>
+            <Link to={`/signal/${s.id}`} className="block px-4 py-3 transition active:bg-zinc-800/50">
+              <div className="flex items-center gap-2">
+                <span className="text-base font-semibold text-zinc-100">{s.symbol}</span>
+                {s.vetoed && <ShieldAlert className="size-3.5 text-rose-400" aria-label="Vetoed" />}
+                <StatusBadge status={s.status} />
+                <span className="num ml-auto text-lg font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</span>
+              </div>
+              <div className="mt-0.5 text-xs text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                <div><div className="text-zinc-500">Entry / Stop</div>
+                  <div className="num text-zinc-200">{fmtPrice(s.entry)} <span className="text-rose-300">/ {fmtPrice(s.stop)}</span></div></div>
+                <div><div className="text-zinc-500">History</div><div className="text-zinc-200"><OddsSummary s={s} /></div></div>
+                <div className="text-right"><div className="text-zinc-500">Expectancy</div>
+                  <div className={`num ${exp == null ? 'text-zinc-500' : exp > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtR(exp)}</div></div>
+              </div>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

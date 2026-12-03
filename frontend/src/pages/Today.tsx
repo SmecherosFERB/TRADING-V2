@@ -5,7 +5,7 @@ import type { Status } from '../lib/types'
 import { fmtDateTime } from '../lib/format'
 import { STATUS_LABEL } from '../lib/labels'
 import { RegimeCard } from '../components/RegimeCard'
-import { SignalsTable } from '../components/SignalsTable'
+import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '../components/ui'
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
@@ -21,6 +21,11 @@ export default function Today() {
     () => (signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(s.status)),
     [signals.data, market, statuses],
   )
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const s of signals.data ?? []) if (market === 'all' || s.market === market) c[s.status] = (c[s.status] ?? 0) + 1
+    return c
+  }, [signals.data, market])
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
   const toggle = (s: Status) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
 
@@ -35,12 +40,12 @@ export default function Today() {
           title={`Signals (${rows.length})`}
           sub={lastRun ? `Last successful run: ${fmtDateTime(lastRun.finished_at)}` : 'No runs yet'}
           right={
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
               <Segmented value={market} onChange={setMarket}
                 options={[{ value: 'all', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {(['confirmed', 'watch', 'no_buy'] as Status[]).map((s) => (
-                  <ToggleChip key={s} pressed={statuses.includes(s)} onClick={() => toggle(s)}
+                  <ToggleChip key={s} pressed={statuses.includes(s)} onClick={() => toggle(s)} count={counts[s] ?? 0}
                     dot={s === 'confirmed' ? 'green' : s === 'watch' ? 'amber' : 'red'}>
                     {STATUS_LABEL[s]}
                   </ToggleChip>
@@ -52,7 +57,7 @@ export default function Today() {
         {signals.isLoading ? (
           <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
         ) : rows.length ? (
-          <SignalsTable signals={rows} />
+          <><SignalsTable signals={rows} /><SignalCards signals={rows} /></>
         ) : (
           <EmptyState title="No signals today">
             When the market offers no good setups, the app doesn't force signals. Check again after the next run.
