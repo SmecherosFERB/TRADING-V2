@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS positions(
   id INTEGER PRIMARY KEY AUTOINCREMENT, signal_id INTEGER UNIQUE REFERENCES signals(id), market TEXT NOT NULL,
   symbol TEXT NOT NULL, setup TEXT, sector TEXT, opened_at TEXT NOT NULL, entry REAL NOT NULL, qty REAL NOT NULL,
   initial_stop REAL NOT NULL, stop REAL NOT NULL, target REAL, status TEXT NOT NULL DEFAULT 'open',
-  closed_at TEXT, exit_price REAL, note TEXT, created_at TEXT NOT NULL);
+  closed_at TEXT, exit_price REAL, note TEXT, created_at TEXT NOT NULL, stop_changed_at TEXT);
 CREATE TABLE IF NOT EXISTS position_alerts(
   id INTEGER PRIMARY KEY AUTOINCREMENT, position_id INTEGER NOT NULL REFERENCES positions(id), kind TEXT NOT NULL,
   key TEXT NOT NULL, level TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -108,6 +108,9 @@ def _migrate(conn) -> None:
                       ("action", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
+    pcols = {r[1] for r in conn.execute("PRAGMA table_info(positions)")}
+    if pcols and "stop_changed_at" not in pcols:
+        conn.execute("ALTER TABLE positions ADD COLUMN stop_changed_at TEXT")
     conn.commit()
 
 
@@ -572,8 +575,10 @@ def open_position_for(conn, market: str, symbol: str) -> dict | None:
     return get_position(conn, r["id"]) if r else None
 
 
-def update_position_stop(conn, pid: int, stop: float) -> None:
-    conn.execute("UPDATE positions SET stop = ? WHERE id = ?", (stop, pid))
+def update_position_stop(conn, pid: int, stop: float, changed_on: date | None = None) -> None:
+    """A moved stop is only checked against bars after the change (older bars knew the old stop)."""
+    conn.execute("UPDATE positions SET stop = ?, stop_changed_at = ? WHERE id = ?",
+                 (stop, (changed_on or date.today()).isoformat(), pid))
     conn.commit()
 
 
@@ -595,5 +600,21 @@ def add_alert(conn, position_id: int, alert: dict) -> bool:
 def dismiss_alert(conn, position_id: int, alert_id: int) -> bool:
     n = conn.execute("UPDATE position_alerts SET dismissed = 1 WHERE id = ? AND position_id = ?",
                      (alert_id, position_id)).rowcount
+    conn.commit()
+    return n > 0
+
+
+def rescale_open_positions(conn, market: str, symbol: str, factor: float) -> int:
+    """After a split/re-adjustment, move open positions to the new price scale (prices × factor, qty ÷ factor)."""
+    n = conn.execute("UPDATE positions SET entry=entry*?, stop=stop*?, initial_stop=initial_stop*?, "
+                     "target=target*?, qty=qty/? WHERE market=? AND symbol=? AND status='open'",
+                     (factor, factor, factor, factor, factor, market, symbol)).rowcount
+    conn.commit()
+    return n
+
+
+def delete_position(conn, pid: int) -> bool:
+    conn.execute("DELETE FROM position_alerts WHERE position_id = ?", (pid,))
+    n = conn.execute("DELETE FROM positions WHERE id = ?", (pid,)).rowcount
     conn.commit()
     return n > 0

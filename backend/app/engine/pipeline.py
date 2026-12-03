@@ -367,22 +367,31 @@ def _check_positions(market: Market, ctx: Context, session) -> int:
             log.warning("earnings unavailable for positions: %s", e)
     new = 0
     for p in positions:
-        alerts = price_alerts(p, ctx.store.load(market, p["symbol"]), get_param("odds.max_bars"))
-        filings = news = None
-        if market == "stocks" and ctx.fetch_filings is not None:
-            try:
-                filings = ctx.fetch_filings(p["symbol"])
-            except Exception as e:  # noqa: BLE001
-                log.warning("filings unavailable for position %s: %s", p["symbol"], e)
         try:
-            news = ctx.fetch_news(p["symbol"], market, ctx.now, get_param("news.lookback_days"))
+            new += _position_alerts(p, market, ctx, session, earnings)
+        except Exception:  # noqa: BLE001 - one bad item must not fail the run
+            log.exception("position check failed for %s", p["symbol"])
+    return new
+
+
+def _position_alerts(p: dict, market: Market, ctx: Context, session, earnings: dict) -> int:
+    """Store new alerts for one open position: prices first, then filings/news/earnings (best effort)."""
+    alerts = price_alerts(p, ctx.store.load(market, p["symbol"]), get_param("odds.max_bars"))
+    new = sum(1 for a in alerts if db.add_alert(ctx.conn, p["id"], a))
+    filings = news = None
+    if market == "stocks" and ctx.fetch_filings is not None:
+        try:
+            filings = ctx.fetch_filings(p["symbol"])
         except Exception as e:  # noqa: BLE001
-            log.warning("news unavailable for position %s: %s", p["symbol"], e)
-        alerts += news_alerts(p, filings, news, earnings.get(p["symbol"]), session)
-        for a in alerts:
-            if db.add_alert(ctx.conn, p["id"], a):
-                new += 1
-                log.info("position alert %s: %s", p["symbol"], a["text"])
+            log.warning("filings unavailable for position %s: %s", p["symbol"], e)
+    try:
+        news = ctx.fetch_news(p["symbol"], market, ctx.now, get_param("news.lookback_days"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("news unavailable for position %s: %s", p["symbol"], e)
+    for a in news_alerts(p, filings, news, earnings.get(p["symbol"]), session):
+        if db.add_alert(ctx.conn, p["id"], a):
+            new += 1
+            log.info("position alert %s: %s", p["symbol"], a["text"])
     return new
 
 
@@ -405,12 +414,14 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         log.info("universe: %d symbols from %s", len(universe), source)
 
         tracked = {o["symbol"] for o in db.open_outcomes(ctx.conn) if o["market"] == market}
+        tracked |= {p["symbol"] for p in db.list_positions(ctx.conn, "open") if p["market"] == market}
         bars, failed = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked), ctx)
         summary.update(updated=len(bars), failed_symbols=failed)
         _check_quality(market, bars, set(benchmarks), session, run_id, ctx, summary)
         for (mk, sym), factor in list(ctx.store.adjustments.items()):
             if mk == market:
                 db.rescale_open_signals(ctx.conn, mk, sym, factor)
+                db.rescale_open_positions(ctx.conn, mk, sym, factor)
                 ctx.store.adjustments.pop((mk, sym))
 
         regime = _regime(market, bars, universe, ctx, session)

@@ -420,3 +420,53 @@ def test_pipeline_checks_open_positions(tmp_path):
     summary = run_market("stocks", c)
     kinds = {a["kind"] for a in db.get_position(c.conn, pid)["alerts"]}
     assert "offering" in kinds and summary["position_alerts"] >= 1
+
+
+
+def test_split_rescales_open_positions(tmp_path):
+    c = ctx(tmp_path)
+    pre_split = SERIES["AAA"].copy()
+    pre_split[["open", "high", "low", "close"]] *= 4
+    c.store.save("stocks", "AAA", pre_split.iloc[:-2])
+    run = db.start_run(c.conn, "stocks", date(2026, 11, 20))
+    from tests.test_db import make_signal
+
+    sid = db.upsert_signal(c.conn, run, make_signal("AAA", d=date(2026, 11, 20)))
+    pid = db.add_position(c.conn, db.get_signal(c.conn, sid), 100.0, 10, date(2026, 11, 23), None)
+    run_market("stocks", c)
+    p = db.get_position(c.conn, pid)
+    assert p["entry"] == pytest.approx(25.0) and p["qty"] == pytest.approx(40) and p["initial_stop"] == pytest.approx(94.9 / 4)
+
+
+def test_position_symbols_are_downloaded(tmp_path):
+    from tests.test_db import make_signal
+
+    zzz = _end_at_session(make_bars([50 * 1.001**i for i in range(300)]))
+    calls = []
+
+    def fetch(symbol, start=None):
+        calls.append(symbol)
+        if symbol == "ZZZ":
+            return (zzz if start is None else zzz[zzz.index >= pd.Timestamp(start)]), "fake"
+        return fake_fetch_stock(symbol, start)
+
+    c = ctx(tmp_path, fetch=fetch)
+    run = db.start_run(c.conn, "stocks", date(2026, 11, 1))
+    sid = db.upsert_signal(c.conn, run, make_signal("ZZZ", status="no_buy", d=date(2026, 11, 2)))
+    db.add_position(c.conn, db.get_signal(c.conn, sid), 50.0, 10, date(2026, 11, 3), None)
+    run_market("stocks", c)
+    assert "ZZZ" in calls and c.store.load("stocks", "ZZZ") is not None
+
+
+def test_bad_news_item_does_not_fail_the_run(tmp_path, monkeypatch):
+    c = ctx(tmp_path)
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, _brk(c)["id"])
+    db.add_position(c.conn, s, s["entry"], 10, date(2026, 11, 2), None)
+
+    def broken(*a, **k):
+        raise KeyError("title")
+
+    monkeypatch.setattr("app.engine.pipeline.news_alerts", broken)
+    run_market("stocks", c)
+    assert db.last_ok_run(c.conn, "stocks")["id"] == c.conn.execute("select max(id) from runs").fetchone()[0]

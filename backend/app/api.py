@@ -231,6 +231,12 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             raise HTTPException(409, "Position already recorded for this signal")
         if db.open_position_for(conn, s["market"], s["symbol"]):
             raise HTTPException(409, f"Already holding {s['symbol']}")
+        if body.entry <= float(s["stop"]):
+            raise HTTPException(422, f"Entry must be above the stop ({float(s['stop']):.2f})")
+        if body.opened_at < date.fromisoformat(s["signal_date"]):
+            raise HTTPException(422, f"The buy date cannot be before the signal date ({s['signal_date']})")
+        if body.opened_at > datetime.now(UTC).date() + timedelta(days=1):
+            raise HTTPException(422, "The buy date cannot be in the future")
         sector = (s.get("context") or {}).get("sector")
         if not sector and s["market"] == "stocks":
             try:
@@ -255,6 +261,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if not db.dismiss_alert(conn, pid, alert_id):
             raise HTTPException(404, "Alert not found")
         return {"dismissed": alert_id}
+
+    @app.delete("/api/positions/{pid}")
+    def positions_delete(pid: int, conn=Depends(get_conn)):
+        """Remove a position recorded by mistake (it does not count in your results)."""
+        if not db.delete_position(conn, pid):
+            raise HTTPException(404, "Position not found")
+        log.info("position %s deleted", pid)
+        return {"deleted": pid}
 
     @app.patch("/api/positions/{pid}")
     def positions_stop(pid: int, body: StopPatch, conn=Depends(get_conn)):

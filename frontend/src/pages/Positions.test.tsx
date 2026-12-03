@@ -35,3 +35,11 @@ test('risk meter, alert dismiss and close', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Confirm close' }))
   await waitFor(() => expect(close).toHaveBeenCalledWith(3, 11.5, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)))
 })
+
+test('delete a mistaken position after confirming', async () => {
+  setup()
+  const del = vi.spyOn(api, 'deletePosition').mockResolvedValue({ deleted: 3 })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await userEvent.click(await screen.findByRole('button', { name: /Delete ABSI \(recorded by mistake\)/ }))
+  await waitFor(() => expect(del).toHaveBeenCalledWith(3))
+})

@@ -33,6 +33,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
     budget = capital * float(lim["max_open_risk_pct"]) / 100
     used = open_risk(positions)
     held = {(p["market"], p["symbol"]) for p in positions}
+    buying: set[tuple[str, str]] = set()
     count = len(positions)
     by_sector: dict[str, int] = {}
     for p in positions:
@@ -53,6 +54,8 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
             wait = None
             if (s["market"], s["symbol"]) in held:
                 wait = f"Already holding {s['symbol']}"
+            elif (s["market"], s["symbol"]) in buying:
+                wait = f"Already buying {s['symbol']} from a higher-scored setup"
             elif count >= lim["max_positions"]:
                 wait = f"{count} of {lim['max_positions']} positions open"
             elif sec is not None and by_sector.get(sec, 0) >= lim["max_per_sector"]:
@@ -74,6 +77,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
             else:
                 used += res["risk_amount"]
                 count += 1
+                buying.add((s["market"], s["symbol"]))
                 if sec is not None:
                     by_sector[sec] = by_sector.get(sec, 0) + 1
         elif base == "wait":

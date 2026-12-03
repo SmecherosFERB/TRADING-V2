@@ -66,3 +66,12 @@ def test_wait_shows_the_blocking_reason_and_expires_too():
     assert act(apply_limits([s], [], SETTINGS), 1)["reasons"] == ["Score 67 below the Confirmed threshold (70)"]
     s2 = {**s, "outcome": {"state": "open"}}
     assert act(apply_limits([s2], [], SETTINGS), 1)["action"] == "expired"
+
+
+
+def test_second_setup_on_same_symbol_waits():
+    a, b = sig(1, "ABSI", 80), sig(2, "ABSI", 72)
+    out = apply_limits([a, b], [], SETTINGS)
+    assert act(out, 1)["action"] == "buy"
+    assert act(out, 2) == {"action": "wait", "qty": 0, "risk_amount": 0.0,
+                           "reasons": ["Already buying ABSI from a higher-scored setup"]}

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Check } from 'lucide-react'
-import { ApiError, closePosition, dismissAlert, getPositions, updateStop } from '../lib/api'
+import { Check, Trash2 } from 'lucide-react'
+import { ApiError, closePosition, deletePosition, dismissAlert, getPositions, updateStop } from '../lib/api'
 import type { Position } from '../lib/types'
 import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR } from '../lib/format'
 import { useToast } from '../components/Toast'
-import { Button, Card, CardHeader, EmptyState, Skeleton, Stat } from '../components/ui'
+import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
 
 const input = 'w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-emerald-500'
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -60,6 +60,13 @@ function OpenRow({ p }: { p: Position }) {
     mutationFn: (aid: number) => dismissAlert(p.id, aid),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['positions'] }),
   })
+  const remove = useMutation({
+    mutationFn: () => deletePosition(p.id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['positions'] }); qc.invalidateQueries({ queryKey: ['signals'] }) },
+  })
+  const askDelete = () => {
+    if (window.confirm(`Delete the ${p.symbol} position? Use this only for a position recorded by mistake — it will not count in your results.`)) remove.mutate()
+  }
   return (
     <li className="space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -69,7 +76,10 @@ function OpenRow({ p }: { p: Position }) {
         <Stat label="Now" value={fmtR(p.r_now)} tone={(p.r_now ?? 0) >= 0 ? 'green' : 'red'} hint={p.pnl_now != null ? `P&L ${fmtMoney(p.pnl_now)}` : undefined} />
         <div><div className="text-xs text-zinc-400">Stop</div><StopEditor p={p} /></div>
         <Stat label="Target" value={fmtPrice(p.target)} hint={`${p.days_held} trading days held`} />
-        <Button size="sm" variant="secondary" className="ml-auto" aria-label={`I sold it — close ${p.symbol}`} onClick={() => setClosing(true)}>I sold it</Button>
+        <div className="ml-auto flex items-center gap-1">
+          <Button size="sm" variant="secondary" aria-label={`I sold it — close ${p.symbol}`} onClick={() => setClosing(true)}>I sold it</Button>
+          <IconButton label={`Delete ${p.symbol} (recorded by mistake)`} icon={Trash2} variant="danger" onClick={askDelete} />
+        </div>
       </div>
       {p.alerts.length > 0 && (
         <ul className="space-y-1.5">

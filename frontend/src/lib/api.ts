@@ -75,3 +75,4 @@ export const closePosition = (id: number, exit_price: number, closed_at: string)
   req<Position>(`/positions/${id}/close`, { method: 'POST', body: JSON.stringify({ exit_price, closed_at }) })
 export const dismissAlert = (id: number, alertId: number) =>
   req<{ dismissed: number }>(`/positions/${id}/alerts/${alertId}/dismiss`, { method: 'POST' })
+export const deletePosition = (id: number) => req<{ deleted: number }>(`/positions/${id}`, { method: 'DELETE' })

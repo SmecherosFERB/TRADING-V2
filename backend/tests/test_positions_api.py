@@ -75,3 +75,25 @@ def test_dismiss_alert_and_close_clears_action_needed(setup):
     db.add_alert(conn, pid, {"kind": "offering", "key": "k2", "level": "sell", "text": "SELL — share offering"})
     client.post(f"/api/positions/{pid}/close", json={"exit_price": 101, "closed_at": "2026-12-04"})
     assert client.get("/api/positions").json()["open"] == []
+
+
+
+def test_entry_and_date_validation(setup):
+    client, conn, (a, _b) = setup
+    body = {"signal_id": a, "entry": 94.0, "qty": 10, "opened_at": "2026-12-02"}
+    r = client.post("/api/positions", json=body)
+    assert r.status_code == 422 and r.json()["detail"] == "Entry must be above the stop (94.90)"
+    r = client.post("/api/positions", json={**body, "entry": 100, "opened_at": "2026-11-20"})
+    assert r.status_code == 422 and r.json()["detail"] == "The buy date cannot be before the signal date (2026-12-01)"
+    r = client.post("/api/positions", json={**body, "entry": 100, "opened_at": "2099-01-01"})
+    assert r.status_code == 422 and r.json()["detail"] == "The buy date cannot be in the future"
+
+
+def test_delete_mistaken_position(setup):
+    client, conn, (a, _b) = setup
+    pid = client.post("/api/positions", json={"signal_id": a, "entry": 100, "qty": 10, "opened_at": "2026-12-02"}).json()["id"]
+    db.add_alert(conn, pid, {"kind": "bad_news", "key": "k", "level": "review", "text": "x"})
+    assert client.delete(f"/api/positions/{pid}").status_code == 200
+    assert client.get("/api/positions").json()["open"] == []
+    assert client.post("/api/positions", json={"signal_id": a, "entry": 100, "qty": 10, "opened_at": "2026-12-02"}).status_code == 200
+    assert client.delete("/api/positions/999").status_code == 404

@@ -47,17 +47,19 @@ def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
     after = bars[bars.index > str(pos["opened_at"])[:10]]
     out = []
     stop, target = float(pos["stop"]), pos.get("target")
-    hit = after[after["low"] <= stop]
+    since = max(str(pos["opened_at"])[:10], str(pos.get("stop_changed_at") or "")[:10])
+    window = after[after.index > since]
+    hit = window[window["low"] <= stop]
     if len(hit):
         d = hit.index[0].date()
-        out.append({"kind": "stop_hit", "key": d.isoformat(), "level": "sell",
+        out.append({"kind": "stop_hit", "key": f"{d.isoformat()} @ {stop}", "level": "sell",
                     "text": f"SELL — stop hit (low {hit['low'].iloc[0]:.2f} on {_fmt(d)}, stop {stop:.2f})"})
     if target is not None:
         reached = after[after["high"] >= float(target)]
         if len(reached):
             d = reached.index[0].date()
             out.append({"kind": "target_hit", "key": d.isoformat(), "level": "sell",
-                        "text": f"SELL — 2R target reached (high {reached['high'].iloc[0]:.2f} on {_fmt(d)}, "
+                        "text": f"SELL — target reached (high {reached['high'].iloc[0]:.2f} on {_fmt(d)}, "
                                 f"target {float(target):.2f})"})
     if len(after) >= max_bars:
         d = after.index[max_bars - 1].date()

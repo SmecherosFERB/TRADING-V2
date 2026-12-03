@@ -54,7 +54,7 @@ def P(**kw):
 def test_stop_hit_alert():
     b = bars_from("2026-12-01", [10.0, 10.2, 8.8, 9.5])  # Dec 3 low 8.8 ≤ stop 9
     a = price_alerts(P(), b, 20)
-    assert [(x["kind"], x["key"], x["level"]) for x in a] == [("stop_hit", "2026-12-03", "sell")]
+    assert [(x["kind"], x["key"], x["level"]) for x in a] == [("stop_hit", "2026-12-03 @ 9.0", "sell")]
     assert a[0]["text"].startswith("SELL — stop hit")
 
 
@@ -86,3 +86,19 @@ def test_news_alerts():
     assert sum(1 for x in a if x["kind"] == "bad_news") == 1  # the headline before the position opened is ignored
     assert "earnings in 2 trading days" in next(x for x in a if x["kind"] == "earnings")["text"]
     assert news_alerts(P(), None, None, None, date(2026, 12, 4)) == []
+
+
+
+def test_trailed_stop_only_checks_bars_after_the_change():
+    b = bars_from("2026-12-01", [10.0, 10.1, 10.9, 12.5, 12.8])
+    trailed = P(stop=12.0, stop_changed_at="2026-12-04", target=15.0)
+    assert [x["kind"] for x in price_alerts(trailed, b, 20)] == []
+    b2 = bars_from("2026-12-01", [10.0, 10.1, 10.9, 12.5, 12.8, 11.5])  # Dec 8 falls through 12
+    hit = price_alerts(trailed, b2, 20)
+    assert [x["kind"] for x in hit] == ["stop_hit"] and hit[0]["key"] == "2026-12-08 @ 12.0"
+
+
+def test_target_alert_does_not_claim_2r():
+    b = bars_from("2026-12-01", [10.0, 10.5, 12.3])
+    t = price_alerts(P(), b, 20)[0]
+    assert t["text"].startswith("SELL — target reached") and "2R" not in t["text"]
