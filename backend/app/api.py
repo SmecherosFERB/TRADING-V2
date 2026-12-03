@@ -19,10 +19,12 @@ from pydantic import BaseModel, Field, field_validator
 from app import db
 from app.admin_api import make_admin_router
 from app.config import get_param, set_overrides
+from app.engine.actions import apply_limits, open_risk
 from app.engine.context import EVENT_HORIZON_DAYS
 from app.engine.insights import insights
 from app.engine.pipeline import Context
 from app.engine.plan import resize
+from app.engine.positions import position_metrics, positions_summary
 from app.engine.validation import agg, calibration
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
@@ -30,7 +32,13 @@ from app.models import MARKETS
 from app.performance import MIN_TRADES, performance, report_html
 from app.providers.base import source_status
 from app.providers.context import fetch_news_between
-from app.providers.enrich import build_enrichment, fetch_insiders, fetch_session, market_levels
+from app.providers.enrich import (
+    build_enrichment,
+    fetch_insiders,
+    fetch_profile,
+    fetch_session,
+    market_levels,
+)
 from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
@@ -68,6 +76,23 @@ class EventIn(BaseModel):
     @classmethod
     def _note(cls, v: str) -> str:
         return " ".join(v.split())
+
+
+class PositionIn(BaseModel):
+    signal_id: int
+    entry: float = Field(gt=0)
+    qty: float = Field(gt=0)
+    opened_at: date
+    note: str = Field(default="", max_length=200)
+
+
+class StopPatch(BaseModel):
+    stop: float = Field(gt=0)
+
+
+class ClosePosition(BaseModel):
+    exit_price: float = Field(gt=0)
+    closed_at: date
 
 
 class SettingsPatch(BaseModel):
@@ -158,6 +183,85 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                 r["zone"] = LEGACY_ZONES.get(r["zone"], r["zone"])
         return out
 
+    def _latest_all(conn) -> list[dict]:
+        out = []
+        for m in MARKETS:
+            if (d := db.latest_signal_date(conn, m)) is not None:
+                out += db.list_signals(conn, market=m, signal_date=d)
+        return out
+
+    def _with_actions(conn, rows: list[dict]) -> list[dict]:
+        """Actions after portfolio limits, allocated over all of today's signals (not just the rows asked for)."""
+        settings = db.get_settings(conn)
+        positions = db.list_positions(conn, "open")
+        alloc = {r["id"]: r["action_now"] for r in apply_limits(_latest_all(conn), positions, settings)}
+        missing = [r for r in rows if r["id"] not in alloc]
+        alloc.update({r["id"]: r["action_now"] for r in apply_limits(missing, positions, settings)} if missing else {})
+        return [{**r, "action_now": alloc[r["id"]]} for r in rows]
+
+    def _last_close(market: str, symbol: str) -> tuple[float | None, str | None]:
+        bars = store.load(market, symbol)
+        if bars is None or bars.empty:
+            return None, None
+        return float(bars["close"].iloc[-1]), bars.index[-1].date().isoformat()
+
+    def _position_out(p: dict) -> dict:
+        last, as_of = _last_close(p["market"], p["symbol"])
+        today = as_of or datetime.now(UTC).date().isoformat()
+        return {**p, **position_metrics(p, last, today), "last_date": as_of}
+
+    @app.get("/api/positions")
+    def positions_list(conn=Depends(get_conn)):
+        settings = db.get_settings(conn)
+        open_ = [_position_out(p) for p in db.list_positions(conn, "open")]
+        closed = [_position_out(p) for p in db.list_positions(conn, "closed")]
+        risk = open_risk(open_)
+        lim = get_param("risk")
+        return {"open": open_, "closed": closed, "summary": positions_summary(closed),
+                "risk": {"open_risk": risk, "open_risk_pct": round(risk / float(settings["capital"]) * 100, 2),
+                         "max_pct": lim["max_open_risk_pct"], "positions": len(open_),
+                         "max_positions": lim["max_positions"]}}
+
+    @app.post("/api/positions")
+    def positions_add(body: PositionIn, conn=Depends(get_conn)):
+        s = db.get_signal(conn, body.signal_id)
+        if s is None:
+            raise HTTPException(404, "Signal not found")
+        if any(p["signal_id"] == s["id"] for p in db.list_positions(conn)):
+            raise HTTPException(409, "Position already recorded for this signal")
+        if db.open_position_for(conn, s["market"], s["symbol"]):
+            raise HTTPException(409, f"Already holding {s['symbol']}")
+        sector = (s.get("context") or {}).get("sector")
+        if not sector and s["market"] == "stocks":
+            try:
+                sector = (fetch_profile(s["symbol"]) or {}).get("sector") or None
+            except Exception:  # noqa: BLE001 - best effort
+                sector = None
+        pid = db.add_position(conn, s, body.entry, body.qty, body.opened_at, sector, body.note)
+        log.info("position opened: %s %s @ %s × %s", s["market"], s["symbol"], body.entry, body.qty)
+        return _position_out(db.get_position(conn, pid))
+
+    def _pos_or_404(conn, pid: int) -> dict:
+        p = db.get_position(conn, pid)
+        if p is None:
+            raise HTTPException(404, "Position not found")
+        return p
+
+    @app.patch("/api/positions/{pid}")
+    def positions_stop(pid: int, body: StopPatch, conn=Depends(get_conn)):
+        _pos_or_404(conn, pid)
+        db.update_position_stop(conn, pid, body.stop)
+        return _position_out(db.get_position(conn, pid))
+
+    @app.post("/api/positions/{pid}/close")
+    def positions_close(pid: int, body: ClosePosition, conn=Depends(get_conn)):
+        p = _pos_or_404(conn, pid)
+        if p["status"] != "open":
+            raise HTTPException(409, "Position already closed")
+        db.close_position(conn, pid, body.exit_price, body.closed_at)
+        log.info("position closed: %s %s @ %s", p["market"], p["symbol"], body.exit_price)
+        return _position_out(db.get_position(conn, pid))
+
     @app.get("/api/signals")
     def signals(market: str | None = None, status: str | None = None, date_: date | None = Query(None, alias="date"),
                 conn=Depends(get_conn)):
@@ -168,7 +272,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             if d is None:
                 continue
             out += db.list_signals(conn, market=m, status=status, signal_date=d)
-        return sorted(out, key=lambda s: -(s["score"] or 0))
+        return sorted(_with_actions(conn, out), key=lambda s: -(s["score"] or 0))
 
     @app.get("/api/signals/{signal_id}")
     def signal(signal_id: int, conn=Depends(get_conn)):
@@ -176,6 +280,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if s is None:
             raise HTTPException(404, "Signal not found")
         s["plan_now"] = resize(s, db.get_settings(conn))
+        s = _with_actions(conn, [s])[0]
+        s["position"] = next((p for p in db.list_positions(conn) if p["signal_id"] == s["id"]), None)
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
         return s
 

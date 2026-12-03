@@ -44,6 +44,15 @@ CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, market TEXT NOT NULL, symbol TEXT NOT NULL, day TEXT NOT NULL,
   kind TEXT NOT NULL, note TEXT NOT NULL, block INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_day ON events(day);
+CREATE TABLE IF NOT EXISTS positions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, signal_id INTEGER UNIQUE REFERENCES signals(id), market TEXT NOT NULL,
+  symbol TEXT NOT NULL, setup TEXT, sector TEXT, opened_at TEXT NOT NULL, entry REAL NOT NULL, qty REAL NOT NULL,
+  initial_stop REAL NOT NULL, stop REAL NOT NULL, target REAL, status TEXT NOT NULL DEFAULT 'open',
+  closed_at TEXT, exit_price REAL, note TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS position_alerts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, position_id INTEGER NOT NULL REFERENCES positions(id), kind TEXT NOT NULL,
+  key TEXT NOT NULL, level TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL,
+  dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(position_id, kind, key));
 CREATE TABLE IF NOT EXISTS validation(
   market TEXT NOT NULL, setup TEXT NOT NULL, json TEXT NOT NULL, updated_at TEXT NOT NULL,
   PRIMARY KEY(market, setup));
@@ -523,3 +532,52 @@ def data_quality_report(conn, market: str) -> dict:
     rows = conn.execute('SELECT run_id, symbol, "check", severity, detail, first_date FROM data_issues '
                         "WHERE market = ? AND run_id = ? ORDER BY severity, symbol", (market, run_id)).fetchall()
     return {"run_id": run_id, "issues": [dict(r) for r in rows]}
+
+
+# ---- positions ------------------------------------------------------------------------------
+def add_position(conn, signal: dict, entry: float, qty: float, opened_at: date, sector: str | None,
+                 note: str = "") -> int:
+    cur = conn.execute(
+        "INSERT INTO positions(signal_id, market, symbol, setup, sector, opened_at, entry, qty, initial_stop, stop, "
+        "target, status, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?)",
+        (signal["id"], signal["market"], signal["symbol"], signal["setup"], sector, opened_at.isoformat(), entry, qty,
+         signal["stop"], signal["stop"], signal.get("target_2r"), note, _now()))
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def _alerts_for(conn, pid: int, include_dismissed: bool = False) -> list[dict]:
+    q = "SELECT * FROM position_alerts WHERE position_id = ?" + ("" if include_dismissed else " AND dismissed = 0")
+    rows = conn.execute(q + " ORDER BY CASE level WHEN 'sell' THEN 0 ELSE 1 END, id", (pid,)).fetchall()
+    return [{**dict(r), "dismissed": bool(r["dismissed"])} for r in rows]
+
+
+def get_position(conn, pid: int) -> dict | None:
+    r = conn.execute("SELECT * FROM positions WHERE id = ?", (pid,)).fetchone()
+    return {**dict(r), "alerts": _alerts_for(conn, pid)} if r else None
+
+
+def list_positions(conn, status: str | None = None) -> list[dict]:
+    q, args = "SELECT * FROM positions", []
+    if status:
+        q += " WHERE status = ?"
+        args.append(status)
+    rows = conn.execute(q + " ORDER BY opened_at DESC, id DESC", args).fetchall()
+    return [{**dict(r), "alerts": _alerts_for(conn, r["id"])} for r in rows]
+
+
+def open_position_for(conn, market: str, symbol: str) -> dict | None:
+    r = conn.execute("SELECT id FROM positions WHERE market = ? AND symbol = ? AND status = 'open'",
+                     (market, symbol)).fetchone()
+    return get_position(conn, r["id"]) if r else None
+
+
+def update_position_stop(conn, pid: int, stop: float) -> None:
+    conn.execute("UPDATE positions SET stop = ? WHERE id = ?", (stop, pid))
+    conn.commit()
+
+
+def close_position(conn, pid: int, exit_price: float, closed_at: date) -> None:
+    conn.execute("UPDATE positions SET status = 'closed', exit_price = ?, closed_at = ? WHERE id = ?",
+                 (exit_price, closed_at.isoformat(), pid))
+    conn.commit()
