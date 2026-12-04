@@ -133,7 +133,7 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
             vetoes.append(f"Event: {e['kind']} — {e['note']} on {_fmt_day(day)} ({when})")
 
     fl = classify_filings(filings, c.signal_date) if filings is not None else None
-    if fl and fl["offering"] and enabled.get("filing", True):
+    if fl and fl["offering"] and enabled.get("filing", True) and c.direction != "short":  # an offering helps a short
         f = fl["offering"]
         vetoes.append(f"Filing: {f['form']} (share offering) filed {_fmt_day(date.fromisoformat(f['filed']))}")
 

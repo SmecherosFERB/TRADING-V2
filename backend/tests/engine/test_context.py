@@ -231,3 +231,17 @@ def test_bearish_news_does_not_veto_shorts():
     assert vetoes == []
     _, vetoes, _ = build_context(short, D, [], None, None, 0, [])
     assert vetoes and vetoes[0].startswith("Earnings")
+
+
+def test_share_offering_does_not_veto_a_short():
+    from dataclasses import replace
+
+    short = replace(cand(), direction="short")
+    ctx, vetoes, _ = build_context(short, None, [], None, None, 0, [], filings=[fl("424B5", D)])
+    assert vetoes == [] and ctx["filings"]                       # still listed, just not blocking
+
+
+def test_frequent_filer_keeps_s3_shelf_warning():
+    filings = [fl("424B2", date(2026, 11, 20 + i)) for i in range(4)] + [fl("S-3", D), fl("424B3", D)]
+    ctx, _, _ = build_context(cand(), None, [], None, None, 0, [], filings=filings)
+    assert [f["form"] for f in ctx["shelf"]] == ["S-3"]

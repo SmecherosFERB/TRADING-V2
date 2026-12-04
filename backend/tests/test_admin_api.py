@@ -167,3 +167,13 @@ def test_crypto_exit_rule_setting_saves_and_marks_stats_stale(setup, monkeypatch
     r = client.put("/api/admin/settings", json={"crypto_overrides.plan.exit_mode": "chandelier"})
     assert r.status_code == 200 and get_param("plan.exit_mode", "crypto") == "chandelier"
     assert get_param("plan.exit_mode", "stocks") == "partial_trail" and marked
+
+
+def test_only_settings_that_change_simulated_trades_mark_stats_stale(setup, monkeypatch):
+    client, conn, _ = setup
+    marked = []
+    monkeypatch.setattr("app.admin_api.db.mark_setup_stats_stale", lambda c: marked.append(1))
+    r = client.put("/api/admin/settings", json={"plan.reduced_risk_mult": 0.3, "odds.require_positive_bucket": True})
+    assert r.status_code == 200 and marked == []
+    client.put("/api/admin/settings", json={"odds.max_bars": 25})
+    assert marked == [1]

@@ -37,7 +37,7 @@ from app.providers.context import (
     fetch_sentiment,
 )
 from app.providers.crypto import fetch_crypto_daily
-from app.providers.enrich import fetch_profile
+from app.providers.enrich import SymbolNotFound, fetch_profile
 from app.providers.filings import fetch_filings
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
@@ -223,6 +223,8 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
             try:
                 sector = (ctx.fetch_profile(sym) or {}).get("sector") or None
                 profile_failures = 0
+            except SymbolNotFound:
+                profile_failures = 0  # the source works; it just has no profile for this symbol
             except Exception as e:  # noqa: BLE001
                 profile_failures += 1
                 log.warning("sector unavailable for %s: %s", sym, e)
@@ -315,7 +317,9 @@ def _rules_fingerprint(market: Market) -> str:
     import hashlib
     import json
 
-    eff = {k: get_param(k, market) for k in ("setups", "plan", "odds", "costs")}
+    from app.settings_schema import STATS_PATHS
+
+    eff = {k: get_param(k, market) for k in STATS_PATHS}
     return hashlib.sha256(json.dumps(eff, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 

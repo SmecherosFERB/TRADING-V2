@@ -323,3 +323,15 @@ def test_automatic_plan_trades_are_open_market():
     assert classify_insider_type("Sell") == (True, False)
     assert classify_insider_type("Disposition (Non Open Market)") == (False, False)
     assert classify_insider_type("Option Execute") == (False, False)
+
+
+@responses.activate
+def test_profile_symbol_not_found_is_not_a_source_failure():
+    from app.providers.base import STATUS
+
+    STATUS.pop("tradingview_profile", None)
+    responses.add(responses.POST, "https://scanner.tradingview.com/america/scan", json={"data": [], "totalCount": 0})
+    import pytest
+    with pytest.raises(enrich.SymbolNotFound):
+        enrich.fetch_profile("ZZZZ")
+    assert STATUS["tradingview_profile"].ok

@@ -514,3 +514,25 @@ def test_stats_recompute_after_update_without_fingerprint(tmp_path):
     c.conn.execute("DELETE FROM settings WHERE key LIKE 'meta.stats_rules.%'")  # database from before this version
     c.conn.commit()
     assert run_market("stocks", c)["setup_stats_refreshed"] is True
+
+
+def test_rules_fingerprint_ignores_settings_that_do_not_change_simulated_trades():
+    from app.config import set_overrides
+    from app.engine.pipeline import _rules_fingerprint
+
+    base = _rules_fingerprint("stocks")
+    for key, val in (("plan.reduced_risk_mult", 0.3), ("plan.wide_stop_pct", 12), ("odds.mc_paths", 500),
+                     ("odds.require_positive_bucket", True), ("plan.max_position_pct", 30)):
+        set_overrides({key: val})
+        assert _rules_fingerprint("stocks") == base, key
+    for key, val in (("plan.exit_mode", "fixed"), ("odds.max_bars", 30), ("validation.recent_years", 2),
+                     ("plan.trigger_buffer", 0.002), ("costs.stocks", 0.002)):
+        set_overrides({key: val})
+        assert _rules_fingerprint("stocks") != base, key
+    set_overrides({})
+
+
+def test_meta_rows_are_not_user_settings(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.set_meta(conn, "stats_rules.stocks", "abc")
+    assert not any(k.startswith("meta.") for k in db.get_settings(conn))

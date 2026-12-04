@@ -39,6 +39,10 @@ def sector_etf(sector: str, industry: str) -> str:
     return INDUSTRY_ETF.get(industry) or SECTOR_ETF.get(sector) or "SPY"
 
 
+class SymbolNotFound(LookupError):
+    """The source answered but does not know the symbol (not a source failure)."""
+
+
 def fetch_profile(symbol: str) -> dict:
     tickers = [f"{ex}:{symbol}" for ex in EXCHANGES]
     try:
@@ -47,8 +51,11 @@ def fetch_profile(symbol: str) -> dict:
             timeout=FAST_TIMEOUT, retries=0)
         rows = r.json().get("data", [])
         if not rows:
-            raise ValueError("symbol not found")
+            record_success("tradingview_profile")
+            raise SymbolNotFound(f"{symbol} not found")
         _, sector, industry, flt, pre, pre_chg = rows[0]["d"]
+    except SymbolNotFound:
+        raise
     except Exception as e:
         record_failure("tradingview_profile", f"{symbol}: {e}")
         raise

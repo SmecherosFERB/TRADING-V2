@@ -104,7 +104,12 @@ SCHEMA: list[Field] = [
     F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
 ]
 BY_KEY = {f.key: f for f in SCHEMA}
-STATS_PREFIXES = ("setups.", "crypto_overrides.setups.", "crypto_overrides.plan.", "crypto_overrides.odds.", "plan.", "odds.", "costs.")
+# Settings that change simulated trades or the validation records: changing one recomputes universe statistics.
+STATS_PATHS = ("setups", "costs", "validation.recent_years", "plan.stop_buffer", "plan.min_atr_mult",
+               "plan.max_atr_mult", "plan.trigger_buffer", "plan.exit_mode", "plan.trail_max_bars",
+               "plan.chandelier_atr", "odds.shrink_k", "odds.max_bars", "odds.trigger_bars", "odds.target_r",
+               "odds.max_years", "odds.min_cases", "odds.min_setup_cases")
+STATS_PREFIXES = tuple(p + "." for p in STATS_PATHS) + STATS_PATHS + tuple(f"crypto_overrides.{p}" for p in STATS_PATHS)
 TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
 
 

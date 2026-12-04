@@ -368,7 +368,7 @@ OVERRIDES_KEY = "overrides"
 
 def get_settings(conn) -> dict:
     s = default_settings()
-    for r in conn.execute("SELECT key, json FROM settings WHERE key != ?", (OVERRIDES_KEY,)):
+    for r in conn.execute("SELECT key, json FROM settings WHERE key != ? AND key NOT LIKE 'meta.%'", (OVERRIDES_KEY,)):
         s[r["key"]] = json.loads(r["json"])
     return s
 
