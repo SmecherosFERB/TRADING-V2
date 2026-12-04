@@ -299,3 +299,27 @@ def test_validation_endpoint(setup):
     assert v["setups"]["vcp"]["periods"]["older"]["n"] == 5 and v["setups"]["vcp"]["live"]["n"] == 2
     assert v["live_calibration"] == [{"bucket": "≥70", "n": 2, "predicted": 0.78, "actual": 0.5,
                                       "ci": v["live_calibration"][0]["ci"]}]
+
+
+def test_stats_trades_lists_every_tracked_signal(setup):
+    from app.models import TradeOutcome
+
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    win = db.upsert_signal(conn, run, make_signal("WIN", d=date(2026, 11, 2)))
+    loss = db.upsert_signal(conn, run, make_signal("LOSS", d=date(2026, 11, 3)))
+    db.upsert_signal(conn, run, make_signal("WAIT", d=date(2026, 11, 4)))
+    vetoed = make_signal("VETO", status="no_buy", d=date(2026, 11, 5))
+    vetoed.vetoed = True
+    db.upsert_signal(conn, run, vetoed)
+    db.upsert_signal(conn, run, make_signal("NOPE", status="no_buy", d=date(2026, 11, 6)))
+    db.update_outcome(conn, win, TradeOutcome("target", date(2026, 11, 3), 100, date(2026, 11, 9), 110.2, 1.98, 2.1, -0.2, 4))
+    db.update_outcome(conn, loss, TradeOutcome("stop", date(2026, 11, 4), 100, date(2026, 11, 6), 94.9, -1.02, 0.3, -1, 2))
+    rows = client.get("/api/stats/trades").json()
+    assert [r["symbol"] for r in rows] == ["WAIT", "LOSS", "WIN"]  # newest first; vetoed and untracked excluded
+    by = {r["symbol"]: r for r in rows}
+    assert by["WIN"]["state"] == "target" and by["WIN"]["r"] == 1.98 and by["WIN"]["exit_price"] == 110.2
+    assert by["LOSS"]["state"] == "stop" and by["WAIT"]["state"] == "pending"
+    assert {"entry", "stop", "target_2r", "entry_date", "exit_date", "bars_held", "action", "status"} <= set(by["WIN"])
+    assert client.get("/api/stats/trades?market=crypto").json() == []
+    assert len(client.get("/api/stats/trades?setup=vcp").json()) == 3

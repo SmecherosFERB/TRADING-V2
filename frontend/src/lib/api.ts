@@ -1,4 +1,4 @@
-import type { AdminField, Bar, CatalystEvent, CatalystEventIn, DataQuality, Health, Performance, Position, PositionsResp, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, Bar, CatalystEvent, CatalystEventIn, DataQuality, Health, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -76,3 +76,4 @@ export const closePosition = (id: number, exit_price: number, closed_at: string)
 export const dismissAlert = (id: number, alertId: number) =>
   req<{ dismissed: number }>(`/positions/${id}/alerts/${alertId}/dismiss`, { method: 'POST' })
 export const deletePosition = (id: number) => req<{ deleted: number }>(`/positions/${id}`, { method: 'DELETE' })
+export const getTrackedTrades = (p: { market?: string; setup?: string } = {}) => req<TrackedTrade[]>(`/stats/trades${qs(p)}`)

@@ -7,6 +7,7 @@ import { MARKET_LABEL, SETUP_LABEL, STATUS_LABEL } from '../lib/labels'
 import { EquityChart } from '../components/EquityChart'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, Stat } from '../components/ui'
 import { PerformanceCard } from '../components/PerformanceCard'
+import { TradeTables } from '../components/TradeTables'
 import { CalibrationCard, OutOfSampleCard } from '../components/ValidationCards'
 import { getValidation } from '../lib/api'
 
@@ -87,6 +88,7 @@ export default function Stats() {
             <Stat label="Not triggered" value={s.overall.not_triggered} />
             <Stat label="In progress" value={s.overall.open} />
           </Card>
+          <TradeTables market={market} setup={setup} />
           <TrustSection market={market || 'stocks'} setup={setup} />
           {s.overall.n === 0 ? (
             <Card><EmptyState title="Stats appear as signals close">

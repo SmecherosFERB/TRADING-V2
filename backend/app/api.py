@@ -388,6 +388,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def _taken(conn, market: str | None, setup: str | None) -> list[dict]:
         return [r for r in db.closed_outcomes(conn, market, setup) if not r["vetoed"] and r["state"] in CLOSED]
 
+    @app.get("/api/stats/trades")
+    def stats_trades(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
+        return db.tracked_trades(conn, market, setup)
+
     @app.get("/api/stats/validation")
     def stats_validation(market: Literal["stocks", "crypto"] = "stocks", conn=Depends(get_conn)):
         stored = db.get_validation(conn, market)

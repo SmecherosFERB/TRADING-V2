@@ -212,3 +212,11 @@ export interface PositionsResp {
   summary: { n: number; win_rate: number | null; avg_r: number | null; total_pnl: number }
   risk: { open_risk: number; open_risk_pct: number; max_pct: number; positions: number; max_positions: number }
 }
+
+export interface TrackedTrade {
+  id: number; market: Market; symbol: string; setup: string; signal_date: string; status: string; action: ActionKind
+  score: number; entry_type: string; entry: number; stop: number; target_2r: number
+  state: 'pending' | 'open' | 'target' | 'stop' | 'expired' | 'not_triggered'
+  entry_date: string | null; entry_price: number | null; exit_date: string | null; exit_price: number | null
+  r: number | null; bars_held: number | null
+}
