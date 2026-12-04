@@ -130,6 +130,18 @@ Vetoed signals are still tracked, and **Stats → Vetoed vs not vetoed** shows w
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
 All windows, thresholds and each veto can be changed in **Admin → Settings → News & sentiment**.
 
+## News check
+
+**News** (top menu) or **Check news** on any signal page: pick a window — **24h · 48h · 72h · 1 week** — and the app
+gathers, in about 10 seconds, what these say about the stock or coin, newest first, with the text and a link:
+Yahoo Finance, Google News, Nasdaq, Finviz, Benzinga (stocks) or Cointelegraph / CoinDesk (crypto), **StockTwits**,
+**Reddit** and **Hacker News**. Duplicates are merged ("also in …"), search results that don't name the company are
+dropped, and each source's count (or "unavailable") is shown. Results are cached for 10 minutes.
+
+**Reddit:** read through its public search, which Reddit may refuse from some connections. For reliable access, create
+a free app at reddit.com/prefs/apps (type "script") and paste its ID and secret in **Admin → Settings → News** — they
+are sent only to reddit.com.
+
 ## Can I trust the numbers? (Stats page)
 
 - **Performance** (quantstats): total return, max drawdown, Sharpe/Sortino, profit factor, streaks, monthly returns — as if every tracked signal had been taken at its stored risk — plus a downloadable full HTML report. Needs at least 5 closed signals.

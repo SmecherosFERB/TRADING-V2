@@ -49,7 +49,7 @@ export function SettingsTab() {
       const v = draft[f.key]
       const original = f.type === 'bool' ? Boolean(f.value) : String(f.value)
       if (v === original) continue
-      patch[f.key] = f.type === 'bool' || f.type === 'time' || f.type === 'choice' || String(v).trim() === '' ? v : Number(v)
+      patch[f.key] = f.type === 'bool' || f.type === 'time' || f.type === 'choice' || f.type === 'text' || String(v).trim() === '' ? v : Number(v)
     }
     if (Object.keys(patch).length === 0) return toast('Nothing changed')
     save.mutate(patch)
@@ -80,7 +80,7 @@ export function SettingsTab() {
                     </select>
                   ) : (
                     <input id={f.key} className={clsx(input, errors[f.key] && 'border-rose-500')}
-                      type={f.type === 'time' ? 'time' : 'number'} step={f.type === 'int' ? 1 : 'any'}
+                      type={f.type === 'time' ? 'time' : f.type === 'text' ? 'text' : 'number'} step={f.type === 'int' ? 1 : 'any'}
                       min={f.min ?? undefined} max={f.max ?? undefined} value={String(draft[f.key] ?? '')}
                       onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
                   )}

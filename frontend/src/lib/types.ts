@@ -153,7 +153,7 @@ export interface AdminField {
   group: string
   label: string
   help: string
-  type: 'int' | 'float' | 'bool' | 'time' | 'choice'
+  type: 'int' | 'float' | 'bool' | 'time' | 'choice' | 'text'
   choices?: string[]
   min: number | null
   max: number | null
@@ -225,4 +225,15 @@ export interface TrackedTrade {
   state: 'pending' | 'open' | 'target' | 'stop' | 'expired' | 'not_triggered' | 'trail'
   entry_date: string | null; entry_price: number | null; exit_date: string | null; exit_price: number | null
   r: number | null; bars_held: number | null; direction?: Direction; exit_mode?: string
+}
+
+export type FeedPlatform = 'news' | 'reddit' | 'stocktwits' | 'hn'
+export interface FeedItem {
+  platform: FeedPlatform; source: string; title: string; text: string; url: string; published: string
+  author: string | null; tags: string[]; also_in: string[]
+}
+export interface NewsCheck {
+  symbol: string; market: Market; hours: number; name: string | null; items: FeedItem[]
+  sources: { name: string; platform: FeedPlatform; status: 'ok' | 'unavailable'; count: number; error: string | null }[]
+  fetched_at: string; cached: boolean
 }

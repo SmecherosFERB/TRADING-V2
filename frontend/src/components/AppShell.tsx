@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Activity, BarChart3, Briefcase, LayoutDashboard, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { Activity, BarChart3, Briefcase, LayoutDashboard, Newspaper, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { getHealth, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
 import { focusRing } from './ui'
@@ -9,6 +9,7 @@ import { focusRing } from './ui'
 const links = [
   { to: '/', label: 'Today', icon: LayoutDashboard },
   { to: '/positions', label: 'Positions', icon: Briefcase },
+  { to: '/news', label: 'News', icon: Newspaper },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
   { to: '/admin', label: 'Admin', icon: ShieldCheck },
@@ -57,7 +58,7 @@ export function AppShell() {
         <Outlet />
       </main>
       <nav aria-label="Primary mobile"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
         {links.map((l) => (
           <NavLink key={l.to} to={l.to} end
             className={({ isActive }) => clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', focusRing,

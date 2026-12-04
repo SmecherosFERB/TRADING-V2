@@ -7,6 +7,7 @@ import Today from './pages/Today'
 const SignalDetail = lazy(() => import('./pages/SignalDetail'))
 const Stats = lazy(() => import('./pages/Stats'))
 const Positions = lazy(() => import('./pages/Positions'))
+const News = lazy(() => import('./pages/News'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Admin = lazy(() => import('./pages/Admin'))
 
@@ -20,6 +21,7 @@ export default function App() {
           <Route path="/" element={<Today />} />
           <Route path="/signal/:id" element={wrap(<SignalDetail />)} />
           <Route path="/positions" element={wrap(<Positions />)} />
+          <Route path="/news" element={wrap(<News />)} />
           <Route path="/stats" element={wrap(<Stats />)} />
           <Route path="/settings" element={wrap(<Settings />)} />
           <Route path="/admin" element={wrap(<Admin />)} />
