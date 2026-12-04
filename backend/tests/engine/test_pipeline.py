@@ -470,3 +470,21 @@ def test_bad_news_item_does_not_fail_the_run(tmp_path, monkeypatch):
     monkeypatch.setattr("app.engine.pipeline.news_alerts", broken)
     run_market("stocks", c)
     assert db.last_ok_run(c.conn, "stocks")["id"] == c.conn.execute("select max(id) from runs").fetchone()[0]
+
+
+def test_pipeline_passes_bucket_odds_to_gate(tmp_path, monkeypatch):
+    from app.models import OddsResult
+
+    seen = []
+
+    def spy(status, reasons, bucket_odds):
+        seen.append(bucket_odds)
+        return status, reasons
+
+    monkeypatch.setattr("app.engine.pipeline.apply_gate", spy)
+    c = ctx(tmp_path)
+    run_market("stocks", c)  # first run computes setup stats
+    db.save_setup_stats(c.conn, "stocks", "high52", {"bull": OddsResult(40, 0.4, 1.5, -0.05, False, bucket="bull")})
+    seen.clear()
+    run_market("stocks", c)
+    assert any(b is not None and b.expectancy == -0.05 for b in seen)

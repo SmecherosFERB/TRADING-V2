@@ -22,7 +22,7 @@ from app.engine.plan import build_plan
 from app.engine.positions import news_alerts, price_alerts
 from app.engine.regime_crypto import compute_crypto_regime
 from app.engine.regime_stocks import compute_stock_regime
-from app.engine.scoring import base_action, decide_status, pick_odds, score_signal
+from app.engine.scoring import apply_gate, base_action, decide_status, pick_odds, score_signal
 from app.engine.setups import SETUPS
 from app.engine.tracker import update_outcomes
 from app.engine.validation import build_validation
@@ -299,7 +299,8 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
         db.save_setup_stats(ctx.conn, market, name, setup_stats(histories, name, market, benchmark, collect=rows))
         try:
             db.save_validation(ctx.conn, market, name,
-                               build_validation(rows, ctx.now.date(), get_param("validation.recent_years")))
+                               build_validation(rows, ctx.now.date(), get_param("validation.recent_years"),
+                                                get_param("odds.shrink_k")))
         except Exception:  # noqa: BLE001 - validation is informational
             log.exception("validation records failed for %s %s", market, name)
     return True
@@ -454,12 +455,15 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 odds_setup = pick_setup_odds(ctx.conn, market, name, bucket)
                 chosen = pick_odds(odds_sym, odds_setup)
                 score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market)
-                pre_status, _ = decide_status(score, chosen, regime, vetoes=[])
+                bucket_odds = db.get_setup_stats(ctx.conn, market, name, bucket) if bucket != "all" else None
+                pre_status, pre_reasons = decide_status(score, chosen, regime, vetoes=[])
+                if pre_status is not None:
+                    pre_status, _ = apply_gate(pre_status, pre_reasons, bucket_odds)
                 if pre_status is None:
                     continue
                 shortlist.append({"cand": cand, "plan": plan, "odds_sym": odds_sym, "odds_setup": odds_setup,
                                   "chosen": chosen, "rs": rs.get(sym, 0.0), "pre_status": pre_status,
-                                  "sizing": sizing})
+                                  "sizing": sizing, "bucket_odds": bucket_odds})
 
         contexts = _gather_context(market, shortlist, ctx, session)
         for item in shortlist:
@@ -471,6 +475,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes if counted else [])
             if status is None:
                 continue
+            status, reasons = apply_gate(status, reasons, item["bucket_odds"])
             if vetoes and not counted:
                 reasons = reasons + vetoes
             context["vetoed"] = counted

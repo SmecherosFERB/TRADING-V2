@@ -39,7 +39,14 @@ class _Prefix:
         return k, int(self.wins[k])
 
 
-def predict_walk_forward(rows: list[dict]) -> list[float | None]:
+def brier(pairs: list[tuple[float, bool]]) -> float | None:
+    """Mean squared error of probability predictions (0 = perfect)."""
+    if not pairs:
+        return None
+    return float(np.mean([(p - (1.0 if won else 0.0)) ** 2 for p, won in pairs]))
+
+
+def predict_walk_forward(rows: list[dict], k: float = 0) -> list[float | None]:
     p = get_param("odds")
     min_sym, min_set, years = p["min_cases"], p["min_setup_cases"], p["max_years"]
     by_sym: dict[str, list[dict]] = defaultdict(list)
@@ -55,16 +62,23 @@ def predict_walk_forward(rows: list[dict]) -> list[float | None]:
         day = t["signal_date"]
         horizon = day - timedelta(days=365 * years)
         own = [r for r in by_sym[t["symbol"]] if r["exit_date"] < day and r["signal_date"] >= horizon]
-        if len(own) >= min_sym:
-            out.append(sum(1 for r in own if r["r"] > 0) / len(own))
+        sym_wr = sum(1 for r in own if r["r"] > 0) / len(own) if own else None
+        if k <= 0 and len(own) >= min_sym:
+            out.append(sym_wr)
             continue
-        pred = None
+        uni = None
         for pre in ([buckets[t["bucket"]]] if t.get("bucket") in buckets else []) + [every]:
             n, w = pre.before(day)
             if n >= min_set:
-                pred = w / n
+                uni = w / n
                 break
-        out.append(pred)
+        if k > 0 and uni is not None:
+            wt = len(own) / (len(own) + k) if own else 0.0
+            out.append(wt * sym_wr + (1 - wt) * uni if own else uni)
+        elif k > 0 and len(own) >= min_sym:
+            out.append(sym_wr)
+        else:
+            out.append(uni)
     return out
 
 
@@ -87,8 +101,8 @@ def periods(rows: list[dict], today: date, recent_years: int) -> dict:
             "recent": agg([r["r"] for r in rows if r["signal_date"] >= cutoff])}
 
 
-def build_validation(rows: list[dict], today: date, recent_years: int) -> dict:
-    preds = predict_walk_forward(rows)
+def build_validation(rows: list[dict], today: date, recent_years: int, k: float = 0) -> dict:
+    preds = predict_walk_forward(rows, k)
     pairs = [(p, r["r"] > 0) for p, r in zip(preds, rows, strict=True) if p is not None]
     return {"periods": periods(rows, today, recent_years), "calibration": calibration(pairs),
             "n_trades": len(rows), "n_predicted": len(pairs)}

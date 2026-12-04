@@ -25,6 +25,8 @@ F = Field
 SCHEMA: list[Field] = [
     F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
     F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("odds.shrink_k", "History", "Shrink symbol history", "0 = off. Otherwise a symbol's own history is blended with the setup's universe history: weight n / (n + k). Small samples count less.", "int", 0, 200),
+    F("odds.require_positive_bucket", "History", "Only BUY where the setup works now", "No Confirmed when the setup's universe history in today's market state (benchmark vs SMA200) is negative.", "bool"),
     F("plan.exit_mode", "Plan", "Exit rule", "fixed = stop / 2R target / 20 days; partial_trail = sell half at 2R, stop to entry, rest on a close below EMA20; trail_ema20 = exit on a close below EMA20; chandelier = trailing stop 3 ATR below the highest high. Applies to new signals, history and alerts.", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
     F("plan.trail_max_bars", "Plan", "Maximum holding (trailing exits)", "Trailing exit modes close the trade after this many bars.", "int", 5, 120, "bars"),
     F("plan.chandelier_atr", "Plan", "Chandelier distance", "Trailing stop distance below the highest high, in ATR(14).", "float", 1, 6, "ATR"),

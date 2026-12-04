@@ -66,6 +66,8 @@ plan:
   short_risk_mult: 0.5     # shorts risk at most this fraction of the normal risk per trade
 
 odds:
+  shrink_k: 0              # > 0: blend a symbol's history with the setup's universe odds, w = n / (n + k)
+  require_positive_bucket: false  # BUY only when the setup made money in today's market state
   mc_mismatch: 0.25        # warn when history and Monte Carlo win odds differ by this much
   max_bars: 20
   trigger_bars: 3

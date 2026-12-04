@@ -90,3 +90,38 @@ def test_base_action_mapping():
     assert base_action("watch", 60, odds(20), "reduced") == "wait"
     assert base_action("watch", 75, None, "reduced") == "wait"
     assert base_action("no_buy", 80, odds(20), "no") == "skip"
+
+
+def test_blend_odds_weights_symbol_by_sample():
+    from app.engine.scoring import blend_odds
+
+    sym = OddsResult(n=9, win_rate=0.78, avg_r=1.6, expectancy=1.04, low_sample=True)
+    uni = OddsResult(n=1626, win_rate=0.42, avg_r=1.6, expectancy=0.10, low_sample=False, bucket="all")
+    b = blend_odds(sym, uni, 20)
+    w = 9 / 29
+    assert b.win_rate == pytest.approx(w * 0.78 + (1 - w) * 0.42)
+    assert b.expectancy == pytest.approx(w * 1.04 + (1 - w) * 0.10)
+    assert b.bucket == "all" and b.n == 1626
+    assert blend_odds(None, uni, 20).expectancy == pytest.approx(0.10)
+    assert blend_odds(sym, None, 20) is None  # 9 < min_cases and no universe prior
+
+
+def test_pick_odds_uses_blend_only_when_k_set():
+    from app.config import set_overrides
+
+    sym, uni = odds(12, exp=1.0), odds(100, exp=0.1)
+    assert pick_odds(sym, uni).expectancy == 1.0
+    set_overrides({"odds.shrink_k": 12})
+    assert pick_odds(sym, uni).expectancy == pytest.approx(0.55)
+
+
+def test_market_state_gate():
+    from app.config import set_overrides
+    from app.engine.scoring import apply_gate
+
+    bad = OddsResult(n=40, win_rate=0.4, avg_r=1.5, expectancy=-0.05, low_sample=False, bucket="bear")
+    assert apply_gate("confirmed", ["ok"], bad) == ("confirmed", ["ok"])  # gate off by default
+    set_overrides({"odds.require_positive_bucket": True})
+    status, reasons = apply_gate("confirmed", ["ok"], bad)
+    assert status == "watch" and reasons[-1] == "This setup has lost money in this market state (-0.05R over 40 cases)"
+    assert apply_gate("confirmed", ["ok"], OddsResult(n=10, win_rate=0.3, avg_r=1, expectancy=-0.5, low_sample=True))[0] == "confirmed"

@@ -6,7 +6,35 @@ from app.indicators import clamp
 from app.models import Candidate, Market, OddsResult, RegimeResult, Status
 
 
+def blend_odds(symbol: OddsResult | None, setup: OddsResult | None, k: float) -> OddsResult | None:
+    """Shrink a symbol's (usually small) history toward the setup's universe odds: w = n / (n + k)."""
+    if setup is None or setup.win_rate is None:
+        return symbol if symbol is not None and symbol.n >= get_param("odds.min_cases") else None
+    n = symbol.n if symbol is not None and symbol.win_rate is not None else 0
+    w = n / (n + k) if n else 0.0
+
+    def mix(a, b):
+        return b if a is None or b is None else w * a + (1 - w) * b
+
+    return OddsResult(n=setup.n, win_rate=mix(symbol.win_rate if n else None, setup.win_rate),
+                      avg_r=mix(symbol.avg_r if n else None, setup.avg_r),
+                      expectancy=mix(symbol.expectancy if n else None, setup.expectancy),
+                      low_sample=False, not_triggered=setup.not_triggered, cases=[], bucket=setup.bucket)
+
+
+def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None) -> tuple[str, list[str]]:
+    """With odds.require_positive_bucket: no Confirmed when the setup lost money in today's market state."""
+    if (status != "confirmed" or not get_param("odds.require_positive_bucket") or bucket_odds is None
+            or bucket_odds.expectancy is None or bucket_odds.n < get_param("odds.min_setup_cases")
+            or bucket_odds.expectancy > 0):
+        return status, reasons
+    return "watch", reasons + [f"This setup has lost money in this market state "
+                               f"({bucket_odds.expectancy:+.2f}R over {bucket_odds.n} cases)"]
+
+
 def pick_odds(symbol: OddsResult, setup: OddsResult | None) -> OddsResult | None:
+    if (k := get_param("odds.shrink_k")) and k > 0:
+        return blend_odds(symbol, setup, k)
     if symbol is not None and symbol.n >= get_param("odds.min_cases"):
         return symbol
     if setup is not None and setup.n >= get_param("odds.min_setup_cases"):

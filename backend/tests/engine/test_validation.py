@@ -1,3 +1,5 @@
+import pytest
+
 from datetime import date, timedelta
 
 from app.engine.validation import build_validation, calibration, periods, predict_walk_forward
@@ -65,3 +67,20 @@ def test_build_validation_shape():
     rows = [row(f"S{i}", d(i), d(i + 3), 1.0 if i % 3 else -1.0) for i in range(80)]
     v = build_validation(rows, date(2026, 12, 1), 3)
     assert v["n_trades"] == 80 and v["n_predicted"] > 0 and v["calibration"] and "older" in v["periods"]
+
+
+def test_walk_forward_blend_with_k():
+    sym_rows = [row("A", d(i * 10), d(i * 10 + 5), 1.0) for i in range(5)]  # 5 symbol wins
+    others = [row(f"S{i}", d(i), d(i + 3), 1.0 if i % 2 else -1.0) for i in range(40)]  # universe 50%
+    target = row("A", d(200), d(210), 1.0)
+    preds = predict_walk_forward(sym_rows + others + [target], k=5)
+    uni = (20 + 5) / 45  # all-states prior including A's 5 wins
+    assert preds[-1] == pytest.approx(0.5 * 1.0 + 0.5 * uni)
+
+
+def test_brier():
+    from app.engine.validation import brier
+
+    assert brier([(1.0, True), (0.0, False)]) == 0.0
+    assert brier([(1.0, False)]) == 1.0
+    assert brier([]) is None
