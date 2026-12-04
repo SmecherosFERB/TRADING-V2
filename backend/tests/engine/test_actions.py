@@ -36,7 +36,8 @@ def test_two_buys_budget_for_one():
     high, low = act(out, 2), act(out, 1)
     assert high["action"] == "buy" and high["qty"] == 10 and high["risk_amount"] == 50.0
     assert "resized" in high["reasons"][0]
-    assert low["action"] == "wait" and low["reasons"] == ["Portfolio limit: 6.0% of 6% risk already open"]
+    assert low["action"] == "wait" and low["reasons"] == ["Portfolio limit: 5.5% of 6% risk already open + 0.5% reserved for "
+                                                        "higher-ranked BUYs today"]
 
 
 def test_count_and_sector_limits():
@@ -102,3 +103,29 @@ def test_equal_scores_are_ranked_by_history_then_signal_id_not_by_input_order():
     for rows in ([c, d], [d, c]):
         out = apply_limits(rows, one, SETTINGS)
         assert act(out, 3)["action"] == "buy" and act(out, 4)["action"] == "wait"
+
+
+def test_buy_that_rounds_to_zero_shares_waits_and_uses_no_slot():
+    tiny = {"capital": 100, "risk_pct": 1.0}                          # 1 $ risk / 5 $ per share → 0 shares
+    out = apply_limits([sig(1, "A", 80), sig(2, "B", 75, entry=10.0, stop=9.5)], [pos(f"P{i}", qty=0.01, sector=f"S{i}") for i in range(7)], tiny)
+    a = act(out, 1)
+    assert a["action"] == "wait" and a["reasons"] == ["Size rounds to 0 shares at your capital and risk settings"]
+    assert act(out, 2)["action"] == "buy"                              # the last slot went to B, not to A's 0 shares
+
+
+def test_limit_message_separates_open_and_reserved_risk():
+    # budget 600; 310 open; A reserves 12 × 20 = 240 → 50 left = 2 of B's 12 shares (< 25%) → B waits
+    held = [pos("H", entry=50.0, stop=45.0, qty=62, sector="Energy")]
+    out = apply_limits([sig(1, "A", 80, entry=100.0, stop=80.0), sig(2, "B", 70, entry=100.0, stop=80.0)], held,
+                       {"capital": 10000, "risk_pct": 2.5})
+    assert act(out, 1)["action"] == "buy"
+    assert act(out, 2)["reasons"] == ["Portfolio limit: 3.1% of 6% risk already open + 2.4% reserved for "
+                                      "higher-ranked BUYs today"]
+
+
+def test_signals_given_in_after_are_allocated_after_todays():
+    seven = [pos(f"P{i}", qty=1, sector=f"S{i}") for i in range(7)]   # one slot left
+    today = [sig(1, "A", 60)]
+    older = [sig(2, "OLD", 90)]
+    out = apply_limits(today, seven, SETTINGS, after=older)
+    assert act(out, 1)["action"] == "buy" and act(out, 2)["action"] == "wait"

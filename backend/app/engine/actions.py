@@ -37,11 +37,14 @@ def _rank(s: dict) -> tuple:
     return (-(s.get("score") or 0), -(exp if exp is not None else -1e9), s.get("id") or 0)
 
 
-def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> list[dict]:
+def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
+                 after: list[dict] | None = None) -> list[dict]:
+    """`after`: signals allocated only once `signals` have been (e.g. an older signal opened on its own page must
+    not take budget from today's BUYs)."""
     lim = get_param("risk")
     capital = float(settings["capital"])
     budget = capital * float(lim["max_open_risk_pct"]) / 100
-    used = open_risk(positions)
+    already_open = used = open_risk(positions)
     held = {(p["market"], p["symbol"]) for p in positions}
     buying: set[tuple[str, str]] = set()
     count = len(positions)
@@ -50,7 +53,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
         if (sec := sector_of(p["market"], p.get("sector"))) is not None:
             by_sector[sec] = by_sector.get(sec, 0) + 1
     result: dict[int, dict] = {}
-    order = sorted(signals, key=_rank)
+    order = sorted(signals, key=_rank) + sorted(after or [], key=_rank)
     for s in order:
         base = s.get("action") or DERIVED.get(s["status"], "skip")
         now = resize(s, settings)
@@ -64,6 +67,8 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
             wait = None
             if (s["market"], s["symbol"]) in held:
                 wait = f"Already holding {s['symbol']}"
+            elif not now["qty"]:
+                wait = "Size rounds to 0 shares at your capital and risk settings"
             elif (s["market"], s["symbol"]) in buying:
                 wait = f"Already buying {s['symbol']} from a higher-scored setup"
             elif count >= lim["max_positions"]:
@@ -75,9 +80,12 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
                 remaining = max(0.0, budget - used)
                 if res["risk_amount"] > remaining and per_unit > 0:
                     qty = _floor_qty(remaining / per_unit, s["market"])
-                    if not now["qty"] or qty < MIN_FRACTION * now["qty"]:
-                        wait = (f"Portfolio limit: {used / capital * 100:.1f}% of {lim['max_open_risk_pct']:g}% "
-                                "risk already open")
+                    if qty < MIN_FRACTION * now["qty"]:
+                        reserved = used - already_open
+                        wait = (f"Portfolio limit: {already_open / capital * 100:.1f}% of "
+                                f"{lim['max_open_risk_pct']:g}% risk already open"
+                                + (f" + {reserved / capital * 100:.1f}% reserved for higher-ranked BUYs today"
+                                   if reserved > 0 else ""))
                     else:
                         res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
                                    reasons=[f"Size resized to fit the portfolio risk limit "
@@ -95,4 +103,4 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
             # the reduced-entry regime alone would give BUY ½, so it is never the blocking reason of a WAIT
             res["reasons"] = [r for r in reasons if not r.startswith("Market regime allows only reduced")] or reasons
         result[s["id"]] = res
-    return [{**s, "action_now": result[s["id"]]} for s in signals]
+    return [{**s, "action_now": result[s["id"]]} for s in [*signals, *(after or [])]]

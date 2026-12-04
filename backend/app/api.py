@@ -195,9 +195,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         """Actions after portfolio limits, allocated over all of today's signals (not just the rows asked for)."""
         settings = db.get_settings(conn)
         positions = db.list_positions(conn, "open")
-        alloc = {r["id"]: r["action_now"] for r in apply_limits(_latest_all(conn), positions, settings)}
-        missing = [r for r in rows if r["id"] not in alloc]
-        alloc.update({r["id"]: r["action_now"] for r in apply_limits(missing, positions, settings)} if missing else {})
+        latest = _latest_all(conn)
+        ids = {r["id"] for r in latest}
+        missing = [r for r in rows if r["id"] not in ids]  # older signals: allocated after today's
+        alloc = {r["id"]: r["action_now"] for r in apply_limits(latest, positions, settings, after=missing)}
         return [{**r, "action_now": alloc[r["id"]]} for r in rows]
 
     def _last_close(market: str, symbol: str) -> tuple[float | None, str | None]:

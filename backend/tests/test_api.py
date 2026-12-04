@@ -378,3 +378,16 @@ def test_score_max_uses_the_weights_stored_with_the_signal(setup):
     sid = db.upsert_signal(conn, run, sig)
     d = client.get(f"/api/signals/{sid}").json()
     assert d["score_max"]["setup"] == 40 and d["score_max"]["sentiment"] == 10
+
+
+def test_older_signal_page_respects_budget_given_to_todays_buys(setup):
+    client, conn, *_ = setup
+    old_run = db.start_run(conn, "stocks", date(2026, 11, 30))
+    old = db.upsert_signal(conn, old_run, make_signal("OLD", d=date(2026, 11, 30)))
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    db.upsert_signal(conn, run, make_signal("NEW", d=date(2026, 12, 1)))
+    for i in range(7):                                        # 7 of 8 positions open; today's BUY takes the last slot
+        fid = db.upsert_signal(conn, old_run, make_signal(f"P{i}", d=date(2026, 11, 30)))
+        db.add_position(conn, db.get_signal(conn, fid), 100.0, 1, date(2026, 11, 30), f"S{i}")
+    d = client.get(f"/api/signals/{old}").json()
+    assert d["action_now"]["action"] == "wait" and d["action_now"]["reasons"] == ["8 of 8 positions open"]
