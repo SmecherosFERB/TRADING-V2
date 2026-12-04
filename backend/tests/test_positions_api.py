@@ -112,3 +112,16 @@ def test_short_position_validation_and_direction(setup):
     assert r.status_code == 422 and r.json()["detail"] == "Entry must be below the stop (104.10) for a short"
     r = client.post("/api/positions", json={"signal_id": sid, "entry": 99.5, "qty": 10, "opened_at": "2026-12-02"})
     assert r.status_code == 200 and r.json()["direction"] == "short"
+
+
+def test_closed_position_stop_is_frozen_and_its_bars_are_not_read(setup, monkeypatch):
+    client, conn, (a, _b) = setup
+    pid = client.post("/api/positions", json={"signal_id": a, "entry": 100.5, "qty": 19, "opened_at": "2026-12-02"}).json()["id"]
+    client.post(f"/api/positions/{pid}/close", json={"exit_price": 110.2, "closed_at": "2026-12-08"})
+    assert client.patch(f"/api/positions/{pid}", json={"stop": 99.0}).status_code == 409
+    loads = []
+    import app.store as store_mod
+    real = store_mod.BarStore.load
+    monkeypatch.setattr(store_mod.BarStore, "load", lambda self, m, s: loads.append(s) or real(self, m, s))
+    data = client.get("/api/positions").json()
+    assert data["closed"][0]["r_now"] > 0 and loads == []

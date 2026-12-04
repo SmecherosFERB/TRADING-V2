@@ -209,6 +209,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         return float(bars["close"].iloc[-1]), bars.index[-1].date().isoformat()
 
     def _position_out(p: dict) -> dict:
+        if p["status"] == "closed":  # realised: no need to read its price history
+            return {**p, **position_metrics(p, None, p.get("closed_at") or p["opened_at"]), "last_date": None}
         last, as_of = _last_close(p["market"], p["symbol"])
         today = as_of or datetime.now(UTC).date().isoformat()
         return {**p, **position_metrics(p, last, today), "last_date": as_of}
@@ -278,7 +280,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.patch("/api/positions/{pid}")
     def positions_stop(pid: int, body: StopPatch, conn=Depends(get_conn)):
-        _pos_or_404(conn, pid)
+        if _pos_or_404(conn, pid)["status"] != "open":
+            raise HTTPException(409, "Position already closed")
         db.update_position_stop(conn, pid, body.stop)
         return _position_out(db.get_position(conn, pid))
 
