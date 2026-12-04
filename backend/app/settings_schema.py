@@ -28,7 +28,8 @@ SCHEMA: list[Field] = [
     F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
     F("odds.shrink_k", "History", "Shrink symbol history", "0 = off. Otherwise a symbol's own history is blended with the setup's universe history: weight n / (n + k). Small samples count less.", "int", 0, 200),
     F("odds.require_positive_bucket", "History", "Only BUY where the setup works now", "No Confirmed when the setup's universe history in today's market state (benchmark vs SMA200) is negative.", "bool"),
-    F("plan.exit_mode", "Plan", "Exit rule", "fixed = stop / 2R target / 20 days; partial_trail = sell half at 2R, stop to entry, rest on a close below EMA20; trail_ema20 = exit on a close below EMA20; chandelier = trailing stop 3 ATR below the highest high. Applies to new signals, history and alerts.", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
+    F("plan.exit_mode", "Plan", "Exit rule (stocks)", "fixed = stop / 2R target / 20 days; partial_trail = sell half at 2R, stop to entry, rest on a close below EMA20; trail_ema20 = exit on a close below EMA20; chandelier = trailing stop 3 ATR below the highest high. Applies to new signals, history and alerts.", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
+    F("crypto_overrides.plan.exit_mode", "Plan", "Exit rule (crypto)", "Same choices, for crypto only. Default trail_ema20 — it beat the other exit rules on crypto in both the older and the recent years (strategy lab, 2026-12-04).", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
     F("plan.trail_max_bars", "Plan", "Maximum holding (trailing exits)", "Trailing exit modes close the trade after this many bars.", "int", 5, 120, "bars"),
     F("plan.chandelier_atr", "Plan", "Chandelier distance", "Trailing stop distance below the highest high, in ATR(14).", "float", 1, 6, "ATR"),
     F("plan.short_risk_mult", "Plan", "Risk on shorts", "Shorts risk this fraction of the normal risk per trade (squeeze and gap risk).", "float", 0.1, 1),
@@ -98,7 +99,7 @@ SCHEMA: list[Field] = [
     F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
 ]
 BY_KEY = {f.key: f for f in SCHEMA}
-STATS_PREFIXES = ("setups.", "crypto_overrides.setups.", "plan.", "odds.", "costs.")
+STATS_PREFIXES = ("setups.", "crypto_overrides.setups.", "crypto_overrides.plan.", "crypto_overrides.odds.", "plan.", "odds.", "costs.")
 TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
 
 

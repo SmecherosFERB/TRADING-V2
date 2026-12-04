@@ -158,3 +158,12 @@ def test_reddit_secret_never_sent_back(setup):
     assert "s3cr3t" not in client.get("/api/admin/settings").text
     client.put("/api/admin/settings", json={"reddit.client_secret": ""})  # empty = keep the stored secret
     assert db.get_overrides(conn)["reddit.client_secret"] == "s3cr3t"
+
+
+def test_crypto_exit_rule_setting_saves_and_marks_stats_stale(setup, monkeypatch):
+    client, conn, _ = setup
+    marked = []
+    monkeypatch.setattr("app.admin_api.db.mark_setup_stats_stale", lambda c: marked.append(1))
+    r = client.put("/api/admin/settings", json={"crypto_overrides.plan.exit_mode": "chandelier"})
+    assert r.status_code == 200 and get_param("plan.exit_mode", "crypto") == "chandelier"
+    assert get_param("plan.exit_mode", "stocks") == "partial_trail" and marked

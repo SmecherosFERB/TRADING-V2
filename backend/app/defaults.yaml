@@ -122,6 +122,8 @@ quality:
 crypto_overrides:
   quality:
     max_move: 0.9
+  plan:
+    exit_mode: trail_ema20   # crypto strategy lab 2026-12-04: beat partial_trail in older AND recent years
   setups:
     lookback_52w: 365
     vcp:

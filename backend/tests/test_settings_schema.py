@@ -87,3 +87,15 @@ def test_score_weights_are_settings():
     set_overrides({"scoring.weights.setup": 50, "scoring.weights.regime": 0})
     s, br = score_signal(cand(), 1.0, odds(20, exp=0.6), regime(100), "stocks")
     assert br["setup"] == 50 and br["regime"] == 0 and s == 105.0
+
+
+def test_crypto_exit_rule_is_its_own_setting():
+    from app.config import get_param, set_overrides
+    from app.settings_schema import SCHEMA
+
+    paths = {f.key for f in SCHEMA}
+    assert "crypto_overrides.plan.exit_mode" in paths
+    assert get_param("plan.exit_mode", "crypto") == "trail_ema20"      # adopted by the crypto lab (2026-12-04)
+    assert get_param("plan.exit_mode", "stocks") == "partial_trail"
+    set_overrides({"crypto_overrides.plan.exit_mode": "fixed", "plan.exit_mode": "chandelier"})
+    assert get_param("plan.exit_mode", "crypto") == "fixed" and get_param("plan.exit_mode", "stocks") == "chandelier"
