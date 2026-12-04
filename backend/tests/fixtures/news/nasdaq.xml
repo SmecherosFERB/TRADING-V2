@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:og="http://ogp.me/ns#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:schema="http://schema.org/"
+  xmlns:sioc="http://rdfs.org/sioc/ns#" xmlns:sioct="http://rdfs.org/sioc/types#"
+  xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+  xmlns:nasdaq="http://nasdaq.com/reference/feeds/1.0" version="2.0" xml:base="https://www.nasdaq.com/feed/rssoutbound">
+ <channel>
+  <title>AAPL Feed</title>
+  <link>https://www.nasdaq.com/feed/rssoutbound</link>
+  <description>This feed is responsible for generating the rss feed related to the topic AAPL</description>
+  <language>en</language>
+  <item>
+   <title>Stocks Pressured as Bitcoin Rout Spurs Risk-Off in Asset Markets</title>
+   <link>https://www.nasdaq.com/articles/stocks-pressured-bitcoin-rout-spurs-risk-asset-markets</link>
+   <description>
+        The S&amp;P 500 Index ($SPX ) (SPY ) is down -0.58% today, the Dow Jones Industrial Average ($DOWI ) (DIA ) is down -0.83%, and the Nasdaq 100 Index ($IUXX ) (QQQ ) is up +0.33%.  December E-mini S&amp;P futures (ESZ26 ) are down -0.56%, and December E-mini Nasdaq futures...
+    </description>
+   <pubDate>Fri, 04 Dec 2026 00:32:39 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/stocks-pressured-bitcoin-rout-spurs-risk-asset-markets?time=1796344359</guid>
+   <dc:creator>Barchart</dc:creator>
+   <category>Stocks</category>
+   <nasdaq:tickers>MSTR,GOOGL,AAPL,HRL,SNDK,GLXY,TRI,MDB,COIN,FIVE,TSLA,WDC,AMD,SPY,META,ADSK,MU,ORCL,AEO,WMB,QQQ,IREN,FTNT,NOW,ADBE,ZS,MCHP,NTSK,ARM,HOOD,CRM,MRVL,INTU,FFIV,ASML,MSFT,BMNR,S,LRCX,DIA,PANW,MARA,KLAC,NVDA,CRWD,NXPI,OKTA,WDAY,INTC,RIOT,TEAM,SOXX,NET,AMZN</nasdaq:tickers>
+  </item><item>
+   <title>AI Risk Warnings Weigh on Stocks</title>
+   <link>https://www.nasdaq.com/articles/ai-risk-warnings-weigh-stocks</link>
+   <description>
+        The S&amp;P 500 Index ($SPX ) (SPY ) is down -0.30% today, the Dow Jones Industrial Average ($DOWI ) (DIA ) is down -0.60%, and the Nasdaq 100 Index ($IUXX ) (QQQ ) is up +0.65%.  December E-mini S&amp;P futures (ESZ26 ) are down -0.24%, and December E-mini Nasdaq futures...
+    </description>
+   <pubDate>Fri, 04 Dec 2026 00:27:46 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/ai-risk-warnings-weigh-stocks?time=1796344066</guid>
+   <dc:creator>Barchart</dc:creator>
+   <category>Stocks</category>
+   <nasdaq:tickers>MSTR,GOOGL,AAPL,HRL,SNDK,GLXY,TRI,MDB,COIN,FIVE,TSLA,AMD,SPY,META,ADSK,MU,ORCL,AEO,WMB,QQQ,FTNT,NOW,ADBE,ZS,MCHP,NTSK,ARM,HOOD,CRM,MRVL,AMAT,INTU,FFIV,ASML,MSFT,BMNR,S,ABT,LRCX,DIA,DXCM,PANW,MARA,KLAC,NVDA,CRWD,NXPI,OKTA,WDAY,INTC,TEAM,SOXX,NET,AMZN</nasdaq:tickers>
+  </item><item>
+   <title>Apple Wins UK Supreme Court Appeal In $502 Mln Optis Patent Dispute </title>
+   <link>https://www.nasdaq.com/articles/apple-wins-uk-supreme-court-appeal-502-mln-optis-patent-dispute</link>
+   <description>
+        (RTTNews) - Apple Inc. (AAPL) on Wednesday secured a favourable ruling from the UK Supreme Court in its long-running patent licensing dispute with Optis Cellular Technology, overturning a lower court order requiring the iPhone maker to pay $502 million, plus interest, for the use
+    </description>
+   <pubDate>Thu, 03 Dec 2026 19:23:06 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/apple-wins-uk-supreme-court-appeal-502-mln-optis-patent-dispute?time=1796325786</guid>
+   <dc:creator>RTTNews</dc:creator>
+   <category>Markets</category>
+   <nasdaq:tickers>AAPL</nasdaq:tickers>
+  </item><item>
+   <title>Apple Is Now the Only $5 Trillion Company. But Is It a Buy?</title>
+   <link>https://www.nasdaq.com/articles/apple-now-only-5-trillion-company-it-buy</link>
+   <description>
+        Key PointsiPhone sales continue to rise, driving higher revenue for Apple's ecosystem.
+    </description>
+   <pubDate>Thu, 03 Dec 2026 17:35:03 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/apple-now-only-5-trillion-company-it-buy?time=1796319303</guid>
+   <dc:creator>The Motley Fool</dc:creator>
+   <category>Markets</category>
+   <nasdaq:tickers>AAPL,AAPL</nasdaq:tickers>
+  </item><item>
+   <title>Can MP's Strategic Partnerships Fuel Its Rare Earth Ambitions?</title>
+   <link>https://www.nasdaq.com/articles/can-mps-strategic-partnerships-fuel-its-rare-earth-ambitions</link>
+   <description>
+        MP Materials is advancing its mine-to-magnet strategy through GM magnet deliveries, an Apple partnership and expanded government support.
+    </description>
+   <pubDate>Thu, 03 Dec 2026 15:10:00 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/can-mps-strategic-partnerships-fuel-its-rare-earth-ambitions?time=1796310600</guid>
+   <dc:creator>Zacks</dc:creator>
+   <category>Stocks</category>
+   <nasdaq:tickers>MP,AAPL,GM</nasdaq:tickers>
+  </item><item>
+   <title>My Top 5 AI Stocks to Buy Before 2027 </title>
+   <link>https://www.nasdaq.com/articles/my-top-5-ai-stocks-buy-2027</link>
+   <description>
+        Key PointsAI stocks have soared in recent years, but 2026 was more challenging for many of them.
+    </description>
+   <pubDate>Thu, 03 Dec 2026 10:22:01 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/my-top-5-ai-stocks-buy-2027?time=1796293321</guid>
+   <dc:creator>The Motley Fool</dc:creator>
+   <category>Markets</category>
+   <nasdaq:tickers>PLTR,PLTR,AMZN,META,AAPL</nasdaq:tickers>
+  </item><item>
+   <title>Only Two &amp;quot;Magnificent Seven&amp;quot; Stocks Are Beating the S&amp;P 500 This Year. Are the Losers Smart Buys Now?</title>
+   <link>https://www.nasdaq.com/articles/only-two-magnificent-seven-stocks-are-beating-sp-500-year-are-losers-smart-buys-now</link>
+   <description>
+        Key PointsApple has done well because it isn't spending big on AI.
+    </description>
+   <pubDate>Thu, 03 Dec 2026 03:20:02 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/only-two-magnificent-seven-stocks-are-beating-sp-500-year-are-losers-smart-buys-now?time=1796268002</guid>
+   <dc:creator>The Motley Fool</dc:creator>
+   <category>Markets</category>
+   <nasdaq:tickers>AAPL,AAPL,NVDA,MSFT,GOOG,GOOGL,AMZN,TSLA,META</nasdaq:tickers>
+  </item><item>
+   <title>Remembering Warren Buffett: Invaluable Lessons Every Investor Can Carry Into 2027</title>
+   <link>https://www.nasdaq.com/articles/remembering-warren-buffett-invaluable-lessons-every-investor-can-carry-2027</link>
+   <description>
+        Key PointsIt took Warren Buffett decades to refine his investing skills.
+    </description>
+   <pubDate>Wed, 02 Dec 2026 19:35:02 +0000</pubDate>
+   <guid isPermaLink="true">https://www.nasdaq.com/articles/remembering-warren-buffett-invaluable-lessons-every-investor-can-carry-2027?time=1796240102</guid>
+   <dc:creator>The Motley Fool</dc:creator>
+   <category>Markets</category>
+   <nasdaq:tickers>KO,AXP,AAPL,GOOG,GOOGL</nasdaq:tickers>
+  </item></channel></rss>

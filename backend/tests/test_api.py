@@ -350,3 +350,12 @@ def test_live_calibration_uses_stored_odds_used(setup):
     db.update_outcome(conn, sid, TradeOutcome("stop", date(2026, 11, 3), 100, date(2026, 11, 6), 95, -1.0, 0, -1, 3))
     cal = client.get("/api/stats/validation?market=stocks").json()["live_calibration"]
     assert cal[0]["bucket"] == "40–50" and cal[0]["predicted"] == 0.47
+
+
+def test_news_endpoint(setup, monkeypatch):
+    client, *_ = setup
+    monkeypatch.setattr("app.api.check_news", lambda symbol, market, hours: {"symbol": symbol, "market": market,
+                                                                             "hours": hours, "items": [], "sources": []})
+    assert client.get("/api/news/stocks/absi?hours=48").json()["symbol"] == "ABSI"
+    assert client.get("/api/news/stocks/ABSI?hours=12").status_code == 422
+    assert client.get("/api/news/forex/ABSI?hours=24").status_code == 422

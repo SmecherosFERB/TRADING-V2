@@ -39,6 +39,7 @@ from app.providers.enrich import (
     fetch_session,
     market_levels,
 )
+from app.providers.newsfeed import check_news
 from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
@@ -390,6 +391,15 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     def _taken(conn, market: str | None, setup: str | None) -> list[dict]:
         return [r for r in db.closed_outcomes(conn, market, setup) if not r["vetoed"] and r["state"] in CLOSED]
+
+    @app.get("/api/news/{market}/{symbol}")
+    def news_check(market: Literal["stocks", "crypto"], symbol: str, hours: int = 24):
+        sym = symbol.strip().upper()
+        if not SYMBOL_RE.match(sym):
+            raise HTTPException(422, "Invalid symbol")
+        if hours not in (24, 48, 72, 168):
+            raise HTTPException(422, "hours must be 24, 48, 72 or 168")
+        return check_news(sym, market, hours)
 
     @app.get("/api/stats/trades")
     def stats_trades(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
