@@ -124,6 +124,8 @@ crypto_overrides:
     max_move: 0.9
   plan:
     exit_mode: trail_ema20   # crypto strategy lab 2026-12-04: beat partial_trail in older AND recent years
+  scoring:                   # crypto score lab 2026-12-04: only the market part predicted results (pre-registered test passed)
+    weights: {setup: 0, relative_strength: 0, history: 0, liquidity: 0, regime: 100}
   setups:
     lookback_52w: 365
     vcp:

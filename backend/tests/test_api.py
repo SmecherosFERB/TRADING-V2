@@ -359,3 +359,12 @@ def test_news_endpoint(setup, monkeypatch):
     assert client.get("/api/news/stocks/absi?hours=48").json()["symbol"] == "ABSI"
     assert client.get("/api/news/stocks/ABSI?hours=12").status_code == 422
     assert client.get("/api/news/forex/ABSI?hours=24").status_code == 422
+
+
+def test_signal_detail_has_score_max_for_its_market(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("SM"))
+    d = client.get(f"/api/signals/{sid}").json()
+    assert d["score_max"] == {"setup": 30, "relative_strength": 20, "history": 25, "liquidity": 10, "regime": 15,
+                              "sentiment": 10}

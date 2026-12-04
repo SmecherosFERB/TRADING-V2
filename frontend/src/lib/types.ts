@@ -71,6 +71,7 @@ export interface Signal {
   status: Status
   score: number
   breakdown: Record<string, number>
+  score_max?: Record<string, number>   // points each part can earn under the current weights for this market
   entry_type: 'next_open' | 'buy_stop'
   entry: number
   stop: number

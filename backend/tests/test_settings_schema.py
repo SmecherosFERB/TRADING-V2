@@ -99,3 +99,16 @@ def test_crypto_exit_rule_is_its_own_setting():
     assert get_param("plan.exit_mode", "stocks") == "partial_trail"
     set_overrides({"crypto_overrides.plan.exit_mode": "fixed", "plan.exit_mode": "chandelier"})
     assert get_param("plan.exit_mode", "crypto") == "fixed" and get_param("plan.exit_mode", "stocks") == "chandelier"
+
+
+def test_crypto_score_weights_adopted_by_score_lab():
+    from app.config import get_param
+    from app.settings_schema import SCHEMA
+
+    assert get_param("scoring.weights", "crypto") == {"setup": 0, "relative_strength": 0, "history": 0,
+                                                      "liquidity": 0, "regime": 100}
+    assert get_param("scoring.weights", "stocks") == {"setup": 30, "relative_strength": 20, "history": 25,
+                                                      "liquidity": 10, "regime": 15}
+    keys = {f.key for f in SCHEMA}
+    assert {f"crypto_overrides.scoring.weights.{c}" for c in ("setup", "relative_strength", "history", "liquidity",
+                                                               "regime")} <= keys
