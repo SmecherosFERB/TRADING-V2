@@ -39,7 +39,7 @@ function Breakdown({ title, rows, label }: { title: string; rows: Record<string,
 
 function TrustSection({ market, setup }: { market: 'stocks' | 'crypto'; setup: string }) {
   const q = useQuery({ queryKey: ['validation', market], queryFn: () => getValidation(market) })
-  if (q.isError) return <Card><EmptyState title="Could not load the trust checks">{(q.error as Error).message}</EmptyState></Card>
+  if (q.isError && !q.data) return <Card><EmptyState title="Could not load the trust checks">{(q.error as Error).message}</EmptyState></Card>
   if (!q.data) return <Skeleton className="h-48" />
   const names = Object.keys(q.data.setups)
   const pick = setup && q.data.setups[setup] ? setup : names.find((n) => q.data.setups[n].calibration.length) ?? names[0]
@@ -79,7 +79,7 @@ export default function Stats() {
           </select>
         </div>
       </div>
-      {q.isError ? <Card><EmptyState title="Could not load stats">{(q.error as Error).message}</EmptyState></Card> : q.isLoading || !s ? <Skeleton className="h-64" /> : (
+      {q.isError && !s ? <Card><EmptyState title="Could not load stats">{(q.error as Error).message}</EmptyState></Card> : q.isLoading || !s ? <Skeleton className="h-64" /> : (
         <>
           <Card className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">
             <Stat label="Closed signals" value={s.overall.n} />

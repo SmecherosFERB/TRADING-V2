@@ -172,7 +172,7 @@ def _reddit_token() -> str | None:
 
 def reddit_posts(symbol: str, market: str, since: datetime, name: str | None = None) -> list[Item]:
     span = "day" if _window_days(since) <= 1 else "week"
-    short = len(symbol) < 4  # "ON", "ALL": the bare ticker matches everything, so search finance subreddits
+    short = market == "stocks" and len(symbol) < 4  # "ON", "ALL": the bare ticker matches everything
     q = (f'"${symbol}"' if short else f'"{symbol}" OR "${symbol}"') + (f' OR "{name}"' if name else "")
     params = {"q": q, "sort": "new", "t": span, "limit": 50, "raw_json": 1}
     path = "/search"
@@ -254,7 +254,7 @@ def short_name(name: str | None) -> str | None:
     return n if len(n) >= 4 else None
 
 
-def relevant(item: Item, symbol: str, name: str | None) -> bool:
+def relevant(item: Item, symbol: str, name: str | None, market: str = "stocks") -> bool:
     text = f"{item['title']} {item['text']}"
     sym = re.escape(symbol)
     if re.search(rf"(?:\$|\b(?:NASDAQ|NYSE|AMEX|NYSE ?AMERICAN|OTC)\s*:\s*){sym}(?![A-Za-z0-9])", text):
@@ -265,8 +265,13 @@ def relevant(item: Item, symbol: str, name: str | None) -> bool:
             and re.search(rf"(?<![A-Za-z0-9.$]){sym}(?![A-Za-z0-9])", text)):
         return True
     sn = short_name(name)
-    # case-sensitive: "Target" is the company, "price target" is not
-    return bool(sn and re.search(rf"(?<![A-Za-z0-9]){re.escape(sn)}(?![A-Za-z0-9])", text))
+    if not sn:
+        return False
+    if market == "crypto":  # coin names are often written in lowercase ("bitcoin")
+        return bool(re.search(rf"(?<![A-Za-z0-9]){re.escape(sn)}(?![A-Za-z0-9])", text, re.I))
+    # stocks: the usual casings only — "Nvidia", "NVIDIA", "APPLE" match; "price target" is not Target
+    forms = {sn, sn.upper(), sn.capitalize(), sn.title()}
+    return any(re.search(rf"(?<![A-Za-z0-9]){re.escape(f)}(?![A-Za-z0-9])", text) for f in forms)
 
 
 def lookup_name(symbol: str, market: str) -> str | None:
@@ -334,7 +339,7 @@ def check_news(symbol: str, market: str, hours: int, now: datetime | None = None
                 continue
             if not str(it.get("url") or "").startswith(("http://", "https://")):
                 continue  # only web links reach the browser
-            if not trusted and not relevant(it, symbol, name):
+            if not trusted and not relevant(it, symbol, name, market):
                 continue
             count += 1  # found by this source, even if another source had it first
             k = _norm(it["title"]) or it["url"]  # posts without a title (images) are told apart by their link

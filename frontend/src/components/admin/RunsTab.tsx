@@ -6,7 +6,8 @@ import { MARKET_LABEL } from '../../lib/labels'
 import type { Run } from '../../lib/types'
 import { Badge, Button, Card, CardHeader, EmptyState } from '../ui'
 
-type BarsReport = { sources: Record<string, number>; retried: number; seconds: number; skipped: { symbol: string; reason: string }[] }
+type BarsReport = { sources: Record<string, number>; retried: number; seconds: number; skipped: { symbol: string; reason: string }[];
+  skipped_count?: number; incomplete?: boolean }
 const SOURCE_LABEL: Record<string, string> = { yahoo: 'Yahoo', stooq: 'Stooq', binance: 'Binance', binance_mirror: 'Binance mirror',
   'up to date': 'already up to date' }
 const n = (x: number) => x.toLocaleString('en-US')
@@ -22,6 +23,8 @@ function BarsSummary({ b }: { b: BarsReport }) {
           {b.skipped.map((x) => <tr key={x.symbol}><td className="pr-3 align-top font-medium text-amber-300">{x.symbol}</td><td>{x.reason}</td></tr>)}
         </tbody></table>
       )}
+      {(b.skipped_count ?? 0) > b.skipped.length && <div>… and {b.skipped_count! - b.skipped.length} more</div>}
+      {b.incomplete && <div className="text-amber-300">Many symbols were skipped — the app will try this session again within the hour.</div>}
     </div>
   )
 }

@@ -104,7 +104,7 @@ function OpenRow({ p }: { p: Position }) {
 export default function Positions() {
   const q = useQuery({ queryKey: ['positions'], queryFn: getPositions })
   const d = q.data
-  if (q.isError) return <Card><EmptyState title="Could not load your positions">{(q.error as Error).message} — try again in a moment.</EmptyState></Card>
+  if (q.isError && !d) return <Card><EmptyState title="Could not load your positions">{(q.error as Error).message} — try again in a moment.</EmptyState></Card>
   if (!d) return <Skeleton className="h-64" />
   const used = Math.min(100, (d.risk.open_risk_pct / d.risk.max_pct) * 100)
   return (

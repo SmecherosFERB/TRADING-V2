@@ -90,17 +90,27 @@ def breaker_open(name: str) -> bool:
         return b is not None and b.open_until > _mono()
 
 
+def seconds_until_a_source_reopens() -> float:
+    """Seconds until the first open breaker closes (0 when none is open)."""
+    now = _mono()
+    with _lock:
+        waits = [b.open_until - now for b in BREAKERS.values() if b.open_until > now]
+    return min(waits) if waits else 0.0
+
+
 def _breaker_result(name: str, ok: bool, transient: bool = False) -> None:
+    opened = None
     with _lock:
         b = BREAKERS.setdefault(name, Breaker())
         if ok:
             b.failures, b.open_until = 0, 0.0
         elif transient:
             b.failures += 1
-            if b.failures >= BREAKER_FAILURES:
+            if b.failures >= BREAKER_FAILURES and b.open_until <= _mono():  # don't stretch an open cooldown
                 b.open_until = _mono() + BREAKER_COOLDOWN
-                log.warning("source %s skipped for %ds after %d failures in a row", name, BREAKER_COOLDOWN,
-                            b.failures)
+                opened = b.failures
+    if opened:  # log outside the lock (the log handler writes to the database)
+        log.warning("source %s skipped for %ds after %d failures in a row", name, BREAKER_COOLDOWN, opened)
 
 
 def _is_empty(result: object) -> bool:

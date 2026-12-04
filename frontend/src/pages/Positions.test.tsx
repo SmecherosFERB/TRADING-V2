@@ -66,3 +66,14 @@ test('a failed dismiss and an invalid stop show an error', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Save/ }))
   expect(await screen.findByText(/Enter a stop price above 0/)).toBeInTheDocument()
 })
+
+test('a failed background refresh keeps showing the positions already loaded', async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['positions'], data)
+  vi.spyOn(api, 'getPositions').mockRejectedValue(new Error('blip'))
+  render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><Positions /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  await waitFor(() => expect(api.getPositions).toHaveBeenCalled())
+  await new Promise((r) => setTimeout(r, 20))
+  expect(screen.getByText(/4\.2% of 6%/)).toBeInTheDocument()
+  expect(screen.queryByText(/Could not load your positions/)).not.toBeInTheDocument()
+})

@@ -157,7 +157,10 @@ stay on your server (the secret is never shown again in the page) and are used o
   symbol (404, no data) never counts.
 - **Smarter retries:** the server's Retry-After is respected (at most 10 s), with jitter so workers don't retry
   together. Yahoo retries once before handing over to Stooq.
-- **Retry pass:** symbols that still failed are tried once more after a short pause, with fewer workers.
+- **Retry pass:** symbols that still failed — or came back without the session's bar (a backup that hasn't
+  published yet) — are tried once more, after waiting for a paused source to come back (at most ~2 minutes).
+- **Automatic re-run:** if more than 10% of symbols were skipped, the hourly catch-up runs the session again (up to
+  3 runs per session); re-runs only download what is still missing.
 - **Run summary** (Admin → Runs, click a run):
   - how many symbols came from each source;
   - how many were retried, and how long the downloads took;

@@ -69,3 +69,20 @@ def test_reschedule_moves_job_time(tmp_path):
     reschedule(sched)
     trig = str(sched.get_job("crypto").trigger)
     assert "hour='3'" in trig and "minute='7'" in trig
+
+
+def test_catch_up_reruns_an_incomplete_session_at_most_three_times(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    rid = db.start_run(conn, "crypto", date(2026, 12, 1))
+    db.finish_run(conn, rid, "ok", {})
+    rid = db.start_run(conn, "stocks", date(2026, 12, 1))
+    db.finish_run(conn, rid, "ok", {"bars": {"incomplete": True}})
+    r = FakeRunner()
+    catch_up(r, conn, NOW)
+    assert r.started == ["stocks"]                       # many symbols were skipped: try the session again
+    for _ in range(2):
+        rid = db.start_run(conn, "stocks", date(2026, 12, 1))
+        db.finish_run(conn, rid, "ok", {"bars": {"incomplete": True}})
+    r2 = FakeRunner()
+    catch_up(r2, conn, NOW)
+    assert r2.started == []                              # three runs for this session: stop retrying

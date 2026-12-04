@@ -561,3 +561,42 @@ def test_failed_symbols_get_a_retry_pass_and_the_summary_explains_skips(tmp_path
     assert isinstance(bars["seconds"], float)
     again = run_market("stocks", ctx(tmp_path, fetch=flaky))        # same session again: nothing re-downloaded
     assert again["bars"]["sources"].get("up to date", 0) >= 4
+
+
+def test_retry_pass_waits_for_an_open_breaker_and_stale_bars_are_retried(tmp_path, monkeypatch):
+    from app.engine import pipeline as pl
+
+    waits = []
+    monkeypatch.setattr(pl.time, "sleep", lambda s: waits.append(s))
+    monkeypatch.setattr(pl, "seconds_until_a_source_reopens", lambda: 37.0)
+    attempts: dict[str, int] = {}
+
+    def stale_first(symbol, start=None):
+        attempts[symbol] = attempts.get(symbol, 0) + 1
+        df, _ = fake_fetch_stock(symbol, start)
+        if symbol == "AAA" and attempts[symbol] == 1:
+            return df.iloc[:-1], "stooq"                      # backup without the session's bar yet
+        if symbol == "BBB":
+            return df.iloc[:-1], "stooq"                      # never gets it
+        return df, "yahoo"
+
+    summary = run_market("stocks", ctx(tmp_path, fetch=stale_first))
+    bars = summary["bars"]
+    assert waits and waits[0] == 37.0                          # waited for the source to come back
+    assert attempts["AAA"] == 2 and bars["retried"] == 2
+    assert bars["skipped"] == [{"symbol": "BBB", "reason": "no bar for 2026-12-01 from stooq"}]
+    assert bars["skipped_count"] == 1 and bars["incomplete"] is True    # 1 of 6 symbols > 10%
+
+
+def test_skipped_list_is_capped(tmp_path, monkeypatch):
+    from datetime import date as _date
+
+    from app.engine import pipeline as pl
+
+    monkeypatch.setattr(pl, "MAX_SKIPPED_LISTED", 2)
+
+    def down(symbol, start=None):
+        raise SourceError("down")
+
+    _, failed, report = pl._update_bars("stocks", ["A", "B", "C"], ctx(tmp_path, fetch=down), _date(2026, 12, 1))
+    assert failed == ["A", "B", "C"] and len(report["skipped"]) == 2 and report["skipped_count"] == 3

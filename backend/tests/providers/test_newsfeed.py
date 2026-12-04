@@ -207,3 +207,18 @@ def test_counts_before_merging_empty_titles_and_bad_links():
 def test_relative_links_are_resolved():
     it = newsfeed._item("news", "Finviz", "x", "/news/123/abc", NOW, base_url="https://finviz.com/")
     assert it["url"] == "https://finviz.com/news/123/abc"
+
+
+def test_name_matches_common_casings_but_not_a_lowercase_word():
+    assert newsfeed.relevant(item("Nvidia stock jumps after earnings"), "NVDA", "NVIDIA Corporation")
+    assert newsfeed.relevant(item("APPLE SHARES SURGE"), "AAPL", "Apple Inc.")
+    assert newsfeed.relevant(item("bitcoin hits new high"), "BTC", "Bitcoin", market="crypto")   # coins: any case
+    assert not newsfeed.relevant(item("Analyst raises price target on Foo"), "TGT", "Target Corporation")
+
+
+@responses.activate
+def test_crypto_tickers_keep_the_normal_reddit_search():
+    responses.add(responses.GET, re.compile(r"https://www\.reddit\.com/.*"), body=(NEWS / "reddit.json").read_text())
+    newsfeed.reddit_posts("BTC", "crypto", NOW - timedelta(days=7))
+    url = responses.calls[0].request.url
+    assert url.startswith("https://www.reddit.com/search.json") and "%22BTC%22" in url

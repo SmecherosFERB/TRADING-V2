@@ -30,7 +30,7 @@ from app.indicators import sma
 from app.logs import run_context
 from app.models import Market, RegimeResult, Signal
 from app.providers import macro as macro_module
-from app.providers.base import SourceError
+from app.providers.base import SourceError, seconds_until_a_source_reopens
 from app.providers.context import (
     fetch_dilution_news,
     fetch_earnings_dates,
@@ -97,6 +97,9 @@ def _universe(market: Market, ctx: Context, watchlist: list[str]) -> tuple[list[
 
 
 RETRY_PAUSE = 2.0  # seconds before the retry pass (lets a rate limit cool down)
+MAX_BREAKER_WAIT = 130.0  # the retry pass waits at most this long for a paused source to come back
+MAX_SKIPPED_LISTED = 100  # the run summary lists this many skipped symbols (the count is always complete)
+INCOMPLETE_SHARE = 0.10  # more skipped than this → the run is marked incomplete and catch-up tries again
 
 
 def _skip_reason(e: Exception) -> str:
@@ -127,17 +130,23 @@ def _update_bars(market: Market, symbols: list[str], ctx: Context, session=None
                 except Exception as e:  # noqa: BLE001
                     reasons[sym] = _skip_reason(e)
                     continue
-                if df is not None and not df.empty:
-                    bars[sym] = df
-                    reasons.pop(sym, None)
-                else:
+                if df is None or df.empty:
                     reasons[sym] = "no data"
+                    continue
+                bars[sym] = df  # kept even if stale (positions, tracking), but retried and reported
+                if session is not None and df.index[-1].date() < session:
+                    src = ctx.store.last_source.get((market, sym), "the source")
+                    reasons[sym] = f"no bar for {session.isoformat()} from {src}"
+                else:
+                    reasons.pop(sym, None)
 
     run(symbols, workers)
     retry = sorted(reasons)
     if retry:
-        log.info("retrying %d symbols after a short pause", len(retry))
-        time.sleep(RETRY_PAUSE)
+        # wait for a paused source (breaker) to come back, else the retry pass would fail the same way
+        pause = max(RETRY_PAUSE, min(seconds_until_a_source_reopens(), MAX_BREAKER_WAIT))
+        log.info("retrying %d symbols after %.0f s", len(retry), pause)
+        time.sleep(pause)
         run(retry, min(2, workers))
     for sym in sorted(reasons):
         log.warning("bars skipped for %s: %s", sym, reasons[sym])
@@ -145,8 +154,11 @@ def _update_bars(market: Market, symbols: list[str], ctx: Context, session=None
     for sym in bars:
         src = ctx.store.last_source.get((market, sym), "unknown")
         sources[src] = sources.get(src, 0) + 1
+    skipped = sorted(reasons)
     report = {"sources": sources, "retried": len(retry), "seconds": round(time.monotonic() - started, 1),
-              "skipped": [{"symbol": s, "reason": reasons[s]} for s in sorted(reasons)]}
+              "skipped": [{"symbol": s, "reason": reasons[s]} for s in skipped[:MAX_SKIPPED_LISTED]],
+              "skipped_count": len(skipped),
+              "incomplete": bool(symbols) and len(skipped) / len(symbols) > INCOMPLETE_SHARE}
     return bars, sorted(reasons), report
 
 

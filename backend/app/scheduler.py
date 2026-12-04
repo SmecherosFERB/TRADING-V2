@@ -53,13 +53,20 @@ class Runner:
         return {m: lock.locked() for m, lock in self._locks.items()}
 
 
+MAX_RUNS_PER_SESSION = 3
+
+
 def catch_up(runner, conn, now: datetime) -> list[str]:
     started = []
     for market in MARKETS:
         last = db.last_ok_run(conn, market)
-        if last is None or last["session_date"] < last_completed_session(market, now):
-            if runner.start(market):
-                started.append(market)
+        session = last_completed_session(market, now)
+        stale = last is None or last["session_date"] < session
+        # a run that skipped many symbols (e.g. rate limits) is tried again, at most 3 runs per session
+        incomplete = (not stale and bool(((last.get("summary") or {}).get("bars") or {}).get("incomplete"))
+                      and db.runs_for_session(conn, market, session) < MAX_RUNS_PER_SESSION)
+        if (stale or incomplete) and runner.start(market):
+            started.append(market)
     return started
 
 

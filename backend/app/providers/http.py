@@ -1,6 +1,7 @@
 """Shared HTTP session with timeout and small retry/backoff."""
 from __future__ import annotations
 
+import math
 import random
 import threading
 import time
@@ -29,9 +30,12 @@ def _wait(r: requests.Response, attempt: int) -> float:
     """The server's Retry-After (seconds, capped) when given, else the backoff with jitter so parallel workers don't
     retry in lockstep."""
     try:
-        return min(float(r.headers.get("Retry-After", "")), MAX_RETRY_AFTER)
+        wait = float(r.headers.get("Retry-After", ""))
     except ValueError:
-        return BACKOFF[attempt] * random.uniform(0.75, 1.25)
+        wait = math.nan  # missing, or an HTTP date
+    if math.isfinite(wait) and wait >= 0:
+        return min(wait, MAX_RETRY_AFTER)
+    return BACKOFF[attempt] * random.uniform(0.75, 1.25)
 
 
 def _request(method: str, url: str, **kw) -> requests.Response:

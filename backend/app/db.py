@@ -139,6 +139,11 @@ def _run_row(r: sqlite3.Row) -> dict:
     return d
 
 
+def runs_for_session(conn, market: str, session: date) -> int:
+    return conn.execute("SELECT COUNT(*) FROM runs WHERE market=? AND session_date=?",
+                        (market, session.isoformat())).fetchone()[0]
+
+
 def last_ok_run(conn, market: str) -> dict | None:
     r = conn.execute("SELECT * FROM runs WHERE market=? AND status='ok' ORDER BY session_date DESC, id DESC "
                      "LIMIT 1", (market,)).fetchone()
