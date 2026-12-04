@@ -154,7 +154,8 @@ def test_rows_have_exit_dates():
     out = setup_stats([("A", b)], "pullback", "stocks", b.copy(), collect=rows)
     assert len(rows) == out["all"].n > 0
     r = rows[0]
-    assert set(r) == {"symbol", "signal_date", "exit_date", "r", "bucket"} and r["symbol"] == "A"
+    assert set(r) == {"symbol", "signal_date", "exit_date", "r", "bucket", "quality", "dollar_volume"}
+    assert r["symbol"] == "A" and 0 <= r["quality"] <= 1 and r["dollar_volume"] > 0
     assert all(x["exit_date"] >= x["signal_date"] for x in rows)
 
 

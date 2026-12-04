@@ -84,3 +84,23 @@ def test_brier():
     assert brier([(1.0, True), (0.0, False)]) == 0.0
     assert brier([(1.0, False)]) == 1.0
     assert brier([]) is None
+
+
+def test_walk_forward_expectancy_uses_only_exited_trades():
+    from datetime import date, timedelta
+
+    from app.config import set_overrides
+    from app.engine.validation import predict_walk_forward
+
+    set_overrides({"odds.min_setup_cases": 2, "odds.min_cases": 50})
+    d = date(2020, 1, 1)
+    rows = [{"symbol": f"S{i}", "signal_date": d + timedelta(days=10 * i), "exit_date": d + timedelta(days=10 * i + 5),
+             "r": r, "bucket": None} for i, r in enumerate([2.0, -1.0, 0.5, 3.0])]
+    rows.append({"symbol": "Z", "signal_date": d + timedelta(days=36), "exit_date": d + timedelta(days=40), "r": 1.0,
+                 "bucket": None})
+    exp = predict_walk_forward(rows, 0, field="r")
+    assert exp[:2] == [None, None]                      # fewer than 2 exited trades
+    assert exp[2] == pytest.approx(0.5)                 # (2 − 1) / 2
+    assert exp[3] == pytest.approx(0.5)                 # day 30: trades 0–2 exited, (2 − 1 + 0.5) / 3
+    assert exp[4] == pytest.approx(1.125)               # day 36: trade 3 exited on day 35 too
+    assert predict_walk_forward(rows, 0)[2] == pytest.approx(0.5)   # win rate unchanged by default

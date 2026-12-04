@@ -46,3 +46,29 @@ def test_gate_filter_drops_trades_in_losing_market_state():
     bull = {**later, "bucket": "bull"}
     kept = gate_filter(bad + [later, bull])
     assert later not in kept and bull in kept and len(kept) == 31
+
+
+def test_variant_overrides_reach_crypto_even_when_crypto_has_its_own_value(monkeypatch):
+    import copy
+
+    from app import config
+    from scripts.strategy_lab import market_overrides
+
+    d = copy.deepcopy(config.load_defaults())
+    d["crypto_overrides"]["plan"] = {"exit_mode": "fixed"}
+    monkeypatch.setattr(config, "load_defaults", lambda: d)
+    ov = market_overrides({"plan.exit_mode": "chandelier", "odds.shrink_k": 10}, "crypto")
+    assert ov == {"crypto_overrides.plan.exit_mode": "chandelier", "odds.shrink_k": 10}
+    config.set_overrides(ov)
+    assert config.get_param("plan.exit_mode", "crypto") == "chandelier"
+    assert market_overrides({"plan.exit_mode": "chandelier"}, "stocks") == {"plan.exit_mode": "chandelier"}
+
+
+def test_run_lab_on_crypto_with_btc_benchmark(tmp_path):
+    store = BarStore(tmp_path)
+    for k in range(3):
+        store.save("crypto", f"C{k}", random_walk(900, seed=k, drift=0.002, vol=0.04))
+    store.save("crypto", "BTC", random_walk(900, seed=98, drift=0.001, vol=0.03))
+    rows, trades = run_lab(store, "crypto", ["pullback"], {"fixed": {"plan.exit_mode": "fixed"}}, benchmark="BTC")
+    assert trades["fixed"] and all(t["symbol"] != "BTC" for t in trades["fixed"])
+    assert any(t["bucket"] for t in trades["fixed"])

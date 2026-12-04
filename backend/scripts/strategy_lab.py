@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app import config  # noqa: E402
 from app.config import get_overrides, get_param, set_overrides  # noqa: E402
 from app.engine.insights import expectancy_ci, wilson  # noqa: E402
 from app.engine.odds import setup_stats  # noqa: E402
@@ -26,6 +27,14 @@ EXIT_VARIANTS = {"fixed": {}, "partial_trail": {"plan.exit_mode": "partial_trail
                  "trail_ema20": {"plan.exit_mode": "trail_ema20"}, "chandelier": {"plan.exit_mode": "chandelier"}}
 LONG_SETUPS = ["vcp", "momentum_burst", "pullback", "high52"]
 SHRINK_KS = [0, 10, 20, 40]
+
+
+def market_overrides(ov: dict, market: str) -> dict:
+    """For crypto, a variant setting that crypto_overrides already sets must override that crypto value instead."""
+    if market != "crypto":
+        return dict(ov)
+    co = config.load_defaults().get("crypto_overrides", {})
+    return {(f"crypto_overrides.{k}" if config._lookup(co, k) is not config._MISSING else k): v for k, v in ov.items()}
 
 
 def _symbols(store: BarStore, market: str, benchmark: str) -> list[str]:
@@ -89,7 +98,7 @@ def run_lab(store: BarStore, market: str, setups: list[str], variants: dict[str,
     all_trades: dict[str, list[dict]] = {}
     try:
         for name, ov in variants.items():
-            set_overrides({**base, **ov})
+            set_overrides({**base, **market_overrides(ov, market)})
             pooled: list[dict] = []
             for setup in setups:
                 collected: list[dict] = []
@@ -167,8 +176,11 @@ def main() -> None:
     store = BarStore(Path(a.bars))
     today = date.today()
     cut = cutoff_for(today, get_param("validation.recent_years"))
-    rows, trades = run_lab(store, a.market, LONG_SETUPS, EXIT_VARIANTS, today=today)
-    mode = adopt(rows, "fixed", [v for v in EXIT_VARIANTS if v != "fixed"])
+    bench = "SPY" if a.market == "stocks" else "BTC"
+    variants = {name: {"plan.exit_mode": name} for name in EXIT_VARIANTS}
+    rows, trades = run_lab(store, a.market, LONG_SETUPS, variants, today=today, benchmark=bench)
+    current = get_param("plan.exit_mode", a.market)  # the baseline is whatever this market uses today
+    mode = adopt(rows, current, [v for v in variants if v != current])
     base_trades = trades[mode]
     gated = gate_filter(sorted(base_trades, key=lambda t: t["signal_date"]))
     gate_rows = _period_rows(f"{mode}+gate", "ALL", gated, cut) + [r for r in rows if r["variant"] == mode and r["setup"] == "ALL"]
@@ -176,7 +188,8 @@ def main() -> None:
                     "base", [f"{mode}+gate"]) != "base"
     briers = brier_by_k(base_trades, SHRINK_KS, cut)
     best_k = min((k for k in SHRINK_KS if briers[k]["recent"] is not None), key=lambda k: briers[k]["recent"])
-    lines = [f"Exit mode adopted: **{mode}**", f"Market-state gate adopted: **{gate_on}**",
+    lines = [f"Market: **{a.market}** (benchmark {bench}) · exit mode in use before this run: **{current}**",
+             f"Exit mode adopted: **{mode}**", f"Market-state gate adopted: **{gate_on}**",
              f"Shrinkage k adopted: **{best_k}**", "", "## All long setups pooled", _fmt_rows(rows, ["ALL"]), "",
              "## Market-state gate (under the adopted exit mode)", _fmt_rows(gate_rows, ["ALL"]), "",
              "## Odds shrinkage — calibration error (Brier, lower is better)", "| k | Older | Recent | Recent predictions |",

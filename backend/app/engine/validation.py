@@ -29,14 +29,19 @@ def agg(rs: list[float]) -> dict:
 class _Prefix:
     """Win counts of trades exiting strictly before a date, by binary search."""
 
-    def __init__(self, rows: list[dict]):
+    def __init__(self, rows: list[dict], field: str = "win"):
         rows = sorted(rows, key=lambda r: r["exit_date"])
         self.exits = [r["exit_date"] for r in rows]
-        self.wins = np.concatenate([[0], np.cumsum([1 if r["r"] > 0 else 0 for r in rows])])
+        vals = [_value(r, field) for r in rows]
+        self.wins = np.concatenate([[0.0], np.cumsum(vals)])
 
-    def before(self, day: date) -> tuple[int, int]:
+    def before(self, day: date) -> tuple[int, float]:
         k = bisect_left(self.exits, day)
-        return k, int(self.wins[k])
+        return k, float(self.wins[k])
+
+
+def _value(r: dict, field: str) -> float:
+    return float(r["r"]) if field == "r" else (1.0 if r["r"] > 0 else 0.0)
 
 
 def brier(pairs: list[tuple[float, bool]]) -> float | None:
@@ -46,7 +51,8 @@ def brier(pairs: list[tuple[float, bool]]) -> float | None:
     return float(np.mean([(p - (1.0 if won else 0.0)) ** 2 for p, won in pairs]))
 
 
-def predict_walk_forward(rows: list[dict], k: float = 0) -> list[float | None]:
+def predict_walk_forward(rows: list[dict], k: float = 0, field: str = "win") -> list[float | None]:
+    """Walk-forward prediction per trade: the win rate (field="win") or the expectancy in R (field="r")."""
     p = get_param("odds")
     min_sym, min_set, years = p["min_cases"], p["min_setup_cases"], p["max_years"]
     by_sym: dict[str, list[dict]] = defaultdict(list)
@@ -55,14 +61,14 @@ def predict_walk_forward(rows: list[dict], k: float = 0) -> list[float | None]:
         by_sym[r["symbol"]].append(r)
         if r.get("bucket"):
             by_bucket[r["bucket"]].append(r)
-    every = _Prefix(rows)
-    buckets = {k: _Prefix(v) for k, v in by_bucket.items()}
+    every = _Prefix(rows, field)
+    buckets = {b: _Prefix(v, field) for b, v in by_bucket.items()}
     out: list[float | None] = []
     for t in rows:
         day = t["signal_date"]
         horizon = day - timedelta(days=365 * years)
         own = [r for r in by_sym[t["symbol"]] if r["exit_date"] < day and r["signal_date"] >= horizon]
-        sym_wr = sum(1 for r in own if r["r"] > 0) / len(own) if own else None
+        sym_wr = sum(_value(r, field) for r in own) / len(own) if own else None
         if k <= 0 and len(own) >= min_sym:
             out.append(sym_wr)
             continue
