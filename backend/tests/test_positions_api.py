@@ -101,8 +101,7 @@ def test_delete_mistaken_position(setup):
 
 def test_short_position_validation_and_direction(setup):
     client, conn, _ids = setup
-    from app.models import OddsResult, Signal, TradePlan
-    from app.models import Candidate
+    from app.models import Candidate, OddsResult, Signal, TradePlan
 
     run = db.start_run(conn, "stocks", date(2026, 12, 1))
     c = Candidate("SHRT", "stocks", "breakdown", date(2026, 12, 1), "next_open", 100.0, 104.0, 2.0, 0.8, {}, 5e7, direction="short")
