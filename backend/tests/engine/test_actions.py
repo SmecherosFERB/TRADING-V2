@@ -75,3 +75,17 @@ def test_second_setup_on_same_symbol_waits():
     assert act(out, 1)["action"] == "buy"
     assert act(out, 2) == {"action": "wait", "qty": 0, "risk_amount": 0.0,
                            "reasons": ["Already buying ABSI from a higher-scored setup"]}
+
+
+
+def test_shorts_allocate_with_risk_above_entry():
+    s = {**sig(1, "SHRT", 80, action="short", entry=100.0, stop=105.0), "direction": "short"}
+    out = apply_limits([s], [], SETTINGS)
+    a = act(out, 1)
+    assert a["action"] == "short" and a["qty"] > 0 and a["risk_amount"] > 0
+
+
+def test_open_risk_short_positions():
+    p = {**pos("S", entry=100, stop=105, qty=10), "direction": "short"}
+    assert open_risk([p]) == 50.0
+    assert open_risk([{**p, "stop": 95}]) == 0.0  # stop moved below entry = locked-in profit

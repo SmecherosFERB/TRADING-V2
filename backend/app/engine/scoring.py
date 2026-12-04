@@ -43,7 +43,9 @@ def pick_odds(symbol: OddsResult, setup: OddsResult | None) -> OddsResult | None
 
 
 def score_signal(c: Candidate, rs_pct: float, odds: OddsResult | None, regime: RegimeResult,
-                 market: Market, sentiment: float = 0.0) -> tuple[float, dict[str, float]]:
+                 market: Market, sentiment: float = 0.0, direction: str = "long") -> tuple[float, dict[str, float]]:
+    """0–100 score. Shorts are mirrored: weak relative strength and a weak market score high; sentiment adds 0."""
+    short = direction == "short"
     liq = get_param(f"scoring.liquidity.{market}")
     w = get_param("scoring.weights")
     hist = 0.0
@@ -51,45 +53,52 @@ def score_signal(c: Candidate, rs_pct: float, odds: OddsResult | None, regime: R
         hist = clamp((odds.expectancy + 0.2) / 0.8, 0, 1) * w["history"]
     br = {
         "setup": c.quality * w["setup"],
-        "relative_strength": clamp(rs_pct, 0, 1) * w["relative_strength"],
+        "relative_strength": clamp(1 - rs_pct if short else rs_pct, 0, 1) * w["relative_strength"],
         "history": hist,
         "liquidity": clamp((c.dollar_volume - liq["zero"]) / (liq["full"] - liq["zero"]), 0, 1) * w["liquidity"],
-        "regime": regime.score / 100 * w["regime"],
-        "sentiment": float(sentiment),
+        "regime": (100 - regime.score if short else regime.score) / 100 * w["regime"],
+        "sentiment": 0.0 if short else float(sentiment),
     }
     br = {k: round(v, 2) for k, v in br.items()}
     return round(sum(br.values()), 1), br
 
 
-def base_action(status: str, score: float, odds: OddsResult | None, regime_entries: str) -> str:
-    """BUY for Confirmed; BUY ½ when only the reduced-entry regime held a signal back (risk is already halved)."""
+def base_action(status: str, score: float, odds: OddsResult | None, regime_entries: str,
+                direction: str = "long") -> str:
+    """BUY / SHORT for Confirmed; BUY ½ / SHORT ½ when only the reduced-entry regime held a signal back."""
+    short = direction == "short"
     if status == "confirmed":
-        return "buy"
+        return "short" if short else "buy"
     if status == "no_buy":
         return "skip"
     positive = odds is not None and odds.expectancy is not None and odds.expectancy > 0
     if score >= get_param("scoring.confirm_min_score") and positive and regime_entries == "reduced":
-        return "buy_half"
+        return "short_half" if short else "buy_half"
     return "wait"
 
 
-def decide_status(score: float, odds: OddsResult | None, regime: RegimeResult, vetoes: list[str]
-                  ) -> tuple[Status | None, list[str]]:
+def decide_status(score: float, odds: OddsResult | None, regime: RegimeResult, vetoes: list[str],
+                  direction: str = "long") -> tuple[Status | None, list[str]]:
     confirm = get_param("scoring.confirm_min_score")
     watch = get_param("scoring.watch_min_score")
+    short = direction == "short"
     if vetoes:
         return "no_buy", list(vetoes)
-    if regime.entries == "no":
+    if regime.entries == "no" and not short:
         return "no_buy", ["Market regime does not allow new entries"]
     if odds is not None and odds.expectancy is not None and odds.expectancy <= 0:
         return "no_buy", [f"Negative history: expectancy {odds.expectancy:+.2f}R over {odds.n} cases"]
     positive = odds is not None and odds.expectancy is not None and odds.expectancy > 0
-    if score >= confirm and regime.entries == "yes" and positive:
-        return "confirmed", [f"Score {score:.0f}, supportive regime, positive history "
+    best_regime = "no" if short else "yes"
+    if score >= confirm and regime.entries == best_regime and positive:
+        what = "weak market" if short else "supportive regime"
+        return "confirmed", [f"Score {score:.0f}, {what}, positive history "
                              f"({odds.expectancy:+.2f}R over {odds.n} cases)"]
     if score >= watch:
         reasons = []
-        if regime.entries != "yes":
+        if short and regime.entries == "yes":
+            reasons.append("Market too strong for shorts")
+        elif regime.entries != best_regime:
             reasons.append("Market regime allows only reduced entries")
         if odds is None:
             reasons.append("Historical sample too small to confirm")

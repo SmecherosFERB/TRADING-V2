@@ -129,3 +129,26 @@ def test_market_state_gate():
     status, reasons = apply_gate("confirmed", ["ok"], bad)
     assert status == "watch" and reasons[-1] == "This setup has lost money in this market state (-0.05R over 40 cases)"
     assert apply_gate("confirmed", ["ok"], OddsResult(n=10, win_rate=0.3, avg_r=1, expectancy=-0.5, low_sample=True))[0] == "confirmed"
+
+
+
+def test_short_score_mirrors_strength_and_regime():
+    from dataclasses import replace
+
+    c = replace(cand(), direction="short")
+    weak = regime(20.0, entries="no")
+    s_short, br = score_signal(c, 0.1, odds(20, exp=0.6), weak, "stocks", direction="short")
+    assert br["relative_strength"] == pytest.approx(0.9 * 20) and br["regime"] == pytest.approx(0.8 * 15)
+
+
+def test_short_status_and_action_by_regime():
+    from app.engine.scoring import base_action
+
+    good = odds(20, exp=0.4)
+    st, _ = decide_status(80, good, regime(20, entries="no"), [], direction="short")
+    assert st == "confirmed" and base_action(st, 80, good, "no", "short") == "short"
+    st, reasons = decide_status(80, good, regime(50, entries="reduced"), [], direction="short")
+    assert st == "watch" and base_action(st, 80, good, "reduced", "short") == "short_half"
+    st, reasons = decide_status(80, good, regime(80, entries="yes"), [], direction="short")
+    assert st == "watch" and "Market too strong for shorts" in reasons
+    assert base_action(st, 80, good, "yes", "short") == "wait"

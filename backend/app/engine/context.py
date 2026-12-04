@@ -139,7 +139,7 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
 
     tagged = [{**n, "tags": tag_headline(n["title"], c.market)} for n in (news or [])]
     for tag in cfg["veto"][c.market]:
-        if not enabled.get(tag, True):
+        if not enabled.get(tag, True) or c.direction == "short":  # bad news supports a short
             continue
         if tag == "dilution" and fl is not None and fl["covered"]:  # filings are the authority when complete
             continue

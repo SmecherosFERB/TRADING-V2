@@ -87,3 +87,25 @@ def test_resize_tiny_capital_and_zero_risk():
     assert resize(sig, {"capital": 1000, "risk_pct": 2.0})["qty"] == 0
     sig2 = {"market": "stocks", "entry": 500.0, "stop": 400.0, "sizing": None}
     assert resize(sig2, {"capital": 10, "risk_pct": 1.0})["qty"] == 0
+
+
+
+def test_short_plan_levels_and_half_risk():
+    from dataclasses import replace
+
+    c = replace(_cand(entry=100.0, low=104.0, atr=2.0), direction="short")  # structure = recent high 104
+    reg = RegimeResult("stocks", date(2026, 12, 1), 30.0, "Risk-off", 80.0, "no", "high", {})
+    plan, sizing = build_plan(c, reg, 10000, 1.0)
+    assert plan.stop == pytest.approx(104.0 * 1.001)
+    risk = plan.stop - 100.0
+    assert plan.target_2r == pytest.approx(100.0 - 2 * risk) and plan.target_3r == pytest.approx(100.0 - 3 * risk)
+    assert sizing["effective_risk_pct"] == pytest.approx(0.5)  # shorts: × plan.short_risk_mult
+    assert plan.risk_amount <= 50.0 + 1e-6 and plan.qty > 0
+
+
+def test_short_half_risk_again_in_reduced_regime():
+    from app.engine.plan import effective_risk_pct
+
+    assert effective_risk_pct(1.0, "reduced", "short") == pytest.approx(0.25)
+    assert effective_risk_pct(1.0, "no", "short") == pytest.approx(0.5)
+    assert effective_risk_pct(1.0, "reduced") == pytest.approx(0.5)

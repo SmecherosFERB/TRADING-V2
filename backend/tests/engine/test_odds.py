@@ -216,3 +216,13 @@ def test_short_sell_stop_trigger():
     rows = [(100, 101, 99, 100), (99, 99, 96, 97)]
     o = simulate_from_levels(bars(rows), "buy_stop", 98, 102, cost=0.0, direction="short", target_r=2.0)
     assert o.entry_price == 98 and o.state == "open"
+
+
+
+def test_monte_carlo_short():
+    from app.engine.odds import monte_carlo
+
+    down = random_walk(400, seed=3, drift=-0.003, vol=0.02)
+    last = float(down["close"].iloc[-1])
+    p = monte_carlo(down, last, last * 1.05, last * 0.90)
+    assert p is not None and 0 <= p <= 1

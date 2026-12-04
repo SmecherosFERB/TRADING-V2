@@ -26,7 +26,7 @@ def compute_stop(entry: float, structure: float, atr: float, direction: str = "l
 
 def size_position(entry: float, stop: float, capital: float, risk_pct: float,
                   exposure_ceiling: float, market: Market) -> tuple[float, float, float]:
-    per_unit = entry - stop
+    per_unit = abs(entry - stop)
     if per_unit <= 0 or entry <= 0:
         return 0, 0.0, 0.0
     qty = capital * risk_pct / 100 / per_unit
@@ -36,8 +36,14 @@ def size_position(entry: float, stop: float, capital: float, risk_pct: float,
     return qty, round(qty * per_unit, 2), round(qty * entry, 2)
 
 
-def effective_risk_pct(risk_pct: float, entries: str) -> float:
-    """Risk per trade after the regime adjustment (reduced/no entries → × plan.reduced_risk_mult)."""
+def effective_risk_pct(risk_pct: float, entries: str, direction: str = "long") -> float:
+    """Risk per trade after the regime adjustment. Longs: reduced/no entries → × plan.reduced_risk_mult.
+    Shorts: always × plan.short_risk_mult (squeeze/gap risk), and × reduced_risk_mult again in a reduced regime."""
+    if direction == "short":
+        eff = risk_pct * float(get_param("plan.short_risk_mult"))
+        if entries == "reduced":
+            eff *= float(get_param("plan.reduced_risk_mult"))
+        return round(eff, 4)
     if entries in ("reduced", "no"):
         return round(risk_pct * float(get_param("plan.reduced_risk_mult")), 4)
     return risk_pct
@@ -46,9 +52,9 @@ def effective_risk_pct(risk_pct: float, entries: str) -> float:
 def build_plan(c: Candidate, regime: RegimeResult, capital: float, risk_pct: float
                ) -> tuple[TradePlan, dict]:
     entry = c.entry_ref
-    stop = compute_stop(entry, c.structure_low, c.atr)
-    r = entry - stop
-    eff = effective_risk_pct(risk_pct, regime.entries)
+    stop = compute_stop(entry, c.structure_low, c.atr, c.direction)
+    r = entry - stop  # negative for shorts: targets land below the entry
+    eff = effective_risk_pct(risk_pct, regime.entries, c.direction)
     qty, risk_amount, value = size_position(entry, stop, capital, eff, regime.exposure_ceiling, c.market)
     sizing = {"capital": capital, "risk_pct": risk_pct, "effective_risk_pct": eff,
               "exposure_ceiling": regime.exposure_ceiling, "entries": regime.entries}
@@ -59,7 +65,7 @@ def resize(signal: dict, settings: dict) -> dict:
     """The stored plan re-sized with the current account settings (stored plans are never rewritten)."""
     sz = signal.get("sizing") or {}
     entries = sz.get("entries", "yes")
-    eff = effective_risk_pct(float(settings["risk_pct"]), entries)
+    eff = effective_risk_pct(float(settings["risk_pct"]), entries, signal.get("direction") or "long")
     qty, risk_amount, value = size_position(float(signal["entry"]), float(signal["stop"]),
                                             float(settings["capital"]), eff,
                                             float(sz.get("exposure_ceiling", 100.0)), signal["market"])

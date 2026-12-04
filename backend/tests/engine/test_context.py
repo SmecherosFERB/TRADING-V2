@@ -220,3 +220,14 @@ def test_partial_filing_list_keeps_keyword_dilution_veto():
     _, vetoes, _ = build_context(cand(), None, news("Company prices $500M share offering"), None, None, 0, [],
                                  filings=fs)
     assert vetoes and vetoes[0].startswith("News: dilution")
+
+
+
+def test_bearish_news_does_not_veto_shorts():
+    from dataclasses import replace
+
+    short = replace(cand(), direction="short")
+    _, vetoes, _ = build_context(short, None, news("Company prices $500M share offering"), None, None, 0, [])
+    assert vetoes == []
+    _, vetoes, _ = build_context(short, D, [], None, None, 0, [])
+    assert vetoes and vetoes[0].startswith("Earnings")

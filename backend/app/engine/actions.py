@@ -16,7 +16,11 @@ MIN_FRACTION = 0.25  # a BUY resized below a quarter of its normal size becomes 
 
 
 def open_risk(positions: list[dict]) -> float:
-    return round(sum(max(0.0, float(p["entry"]) - float(p["stop"])) * float(p["qty"]) for p in positions), 2)
+    """Money lost if every stop is hit now: (entry − stop) for longs, (stop − entry) for shorts, never below 0."""
+    def one(p: dict) -> float:
+        diff = float(p["entry"]) - float(p["stop"])
+        return max(0.0, -diff if p.get("direction") == "short" else diff) * float(p["qty"])
+    return round(sum(one(p) for p in positions), 2)
 
 
 def sector_of(market: str, sector: str | None) -> str | None:
@@ -46,10 +50,10 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
         now = resize(s, settings)
         res = {"action": base, "qty": now["qty"], "risk_amount": now["risk_amount"], "reasons": []}
         state = (s.get("outcome") or {}).get("state")
-        if base in ("buy", "buy_half", "wait") and state not in LIVE_STATES:
+        if base in ("buy", "buy_half", "short", "short_half", "wait") and state not in LIVE_STATES:
             res = {"action": "expired", "qty": 0, "risk_amount": 0.0,
                    "reasons": ["The buy order is no longer valid (triggered or expired)"]}
-        elif base in ("buy", "buy_half"):
+        elif base in ("buy", "buy_half", "short", "short_half"):
             sec = sector_of(s["market"], (s.get("context") or {}).get("sector"))
             wait = None
             if (s["market"], s["symbol"]) in held:
@@ -61,7 +65,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
             elif sec is not None and by_sector.get(sec, 0) >= lim["max_per_sector"]:
                 wait = f"{by_sector[sec]} of {lim['max_per_sector']} positions in {sec}"
             else:
-                per_unit = float(s["entry"]) - float(s["stop"])
+                per_unit = abs(float(s["entry"]) - float(s["stop"]))
                 remaining = max(0.0, budget - used)
                 if res["risk_amount"] > remaining and per_unit > 0:
                     qty = _floor_qty(remaining / per_unit, s["market"])

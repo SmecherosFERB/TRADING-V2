@@ -467,9 +467,9 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                                                        p["mc_seed"])
                 odds_setup = pick_setup_odds(ctx.conn, market, name, bucket)
                 chosen = pick_odds(odds_sym, odds_setup)
-                score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market)
+                score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market, direction=cand.direction)
                 bucket_odds = db.get_setup_stats(ctx.conn, market, name, bucket) if bucket != "all" else None
-                pre_status, pre_reasons = decide_status(score, chosen, regime, vetoes=[])
+                pre_status, pre_reasons = decide_status(score, chosen, regime, vetoes=[], direction=cand.direction)
                 if pre_status is not None:
                     pre_status, _ = apply_gate(pre_status, pre_reasons, bucket_odds)
                 if pre_status is None:
@@ -482,21 +482,24 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         for item in shortlist:
             cand = item["cand"]
             context, vetoes, points = contexts[(cand.symbol, cand.setup)]
-            score, breakdown = score_signal(cand, item["rs"], item["chosen"], regime, market, sentiment=points)
+            score, breakdown = score_signal(cand, item["rs"], item["chosen"], regime, market, sentiment=points,
+                                            direction=cand.direction)
             # A veto only "counts" (and is tracked) if it blocked a trade the app would otherwise allow.
             counted = bool(vetoes) and item["pre_status"] in ("confirmed", "watch")
-            status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes if counted else [])
+            status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes if counted else [],
+                                            direction=cand.direction)
             if status is None:
                 continue
             status, reasons = apply_gate(status, reasons, item["bucket_odds"])
             if vetoes and not counted:
                 reasons = reasons + vetoes
             context["vetoed"] = counted
-            action = base_action(status, score, item["chosen"], regime.entries)
+            action = base_action(status, score, item["chosen"], regime.entries, cand.direction)
             db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
                                                       score, breakdown, status, reasons, context=context,
                                                       vetoed=counted, sizing=item["sizing"], action=action,
-                                                      exit_mode=get_param("plan.exit_mode")))
+                                                      exit_mode=get_param("plan.exit_mode"),
+                                                      direction=cand.direction))
             log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
                      " (vetoed)" if counted else "")
             counts[status] += 1

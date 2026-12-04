@@ -25,6 +25,7 @@ class Candidate:
     quality: float
     checks: dict[str, bool]
     dollar_volume: float
+    direction: str = "long"  # "short": structure_low holds the structure HIGH the stop goes above
 
 
 @dataclass

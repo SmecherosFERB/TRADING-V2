@@ -45,6 +45,7 @@ def unit(x: float) -> float:
 class BaseSetup:
     name: str = ""
     entry_type: EntryType = "next_open"
+    direction: str = "long"
 
     def min_bars(self, market: Market) -> int:
         raise NotImplementedError
@@ -91,5 +92,5 @@ class BaseSetup:
             symbol=symbol, market=market, setup=self.name, signal_date=b.index[j].date(),
             entry_type=self.entry_type, entry_ref=float(entry_ref), structure_low=float(structure_low),
             atr=float(a) if not math.isnan(a) else 0.0, quality=round(unit(quality), 4),
-            checks={k: bool(v) for k, v in checks.items()}, dollar_volume=float(dv),
+            checks={k: bool(v) for k, v in checks.items()}, dollar_volume=float(dv), direction=self.direction,
         )

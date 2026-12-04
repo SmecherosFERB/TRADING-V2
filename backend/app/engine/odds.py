@@ -200,8 +200,9 @@ def symbol_history(bars: pd.DataFrame, setup_name: str, market: Market, max_year
 def monte_carlo(bars: pd.DataFrame, entry: float, stop: float, target: float, max_bars: int = 20,
                 n_paths: int = 10_000, lookback: int = 500, seed: int = 19) -> float | None:
     b = clean(bars).iloc[-(lookback + 1):]
-    if len(b) < 101 or entry <= stop:
+    if len(b) < 101 or entry == stop:
         return None
+    short = entry < stop
     prev = b["close"].shift(1)
     ratios = np.column_stack([(b[k] / prev).to_numpy() for k in ("high", "low", "close")])[1:]
     ratios = ratios[np.isfinite(ratios).all(axis=1)]
@@ -209,8 +210,12 @@ def monte_carlo(bars: pd.DataFrame, entry: float, stop: float, target: float, ma
     pick = ratios[rng.integers(0, len(ratios), size=(n_paths, max_bars))]  # (paths, bars, 3)
     closes = entry * np.cumprod(pick[:, :, 2], axis=1)
     prev_close = np.concatenate([np.full((n_paths, 1), entry), closes[:, :-1]], axis=1)
-    hit_stop = prev_close * pick[:, :, 1] <= stop
-    hit_target = prev_close * pick[:, :, 0] >= target
+    if short:
+        hit_stop = prev_close * pick[:, :, 0] >= stop
+        hit_target = prev_close * pick[:, :, 1] <= target
+    else:
+        hit_stop = prev_close * pick[:, :, 1] <= stop
+        hit_target = prev_close * pick[:, :, 0] >= target
     big = max_bars + 1
     t_stop = np.where(hit_stop.any(axis=1), hit_stop.argmax(axis=1), big)
     t_target = np.where(hit_target.any(axis=1), hit_target.argmax(axis=1), big)
