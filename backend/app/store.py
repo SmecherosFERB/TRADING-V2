@@ -70,6 +70,8 @@ class BarStore:
         self._guard = threading.Lock()
         # (market, symbol) -> new/old price factor detected on the last update (split, etc.)
         self.adjustments: dict[tuple[str, str], float] = {}
+        # (market, symbol) -> where the last update got its bars ("yahoo", "stooq", …, or "up to date")
+        self.last_source: dict[tuple[str, str], str] = {}
 
     def path(self, market: Market, symbol: str) -> Path:
         return self.root / market / f"{_safe(symbol)}.parquet"
@@ -93,16 +95,22 @@ class BarStore:
         df.to_parquet(tmp)
         tmp.replace(p)
 
-    def update(self, market: Market, symbol: str, fetch: Fetch, now: datetime) -> pd.DataFrame:
+    def update(self, market: Market, symbol: str, fetch: Fetch, now: datetime, session: date | None = None
+               ) -> pd.DataFrame:
+        """Download what is missing and merge it. With `session`, a cache that already holds that session's bar is
+        returned as is (no request): re-runs and catch-ups cost nothing."""
         with self._lock(f"{market}:{symbol}"):
             cached = self.load(market, symbol)
+            if session is not None and cached is not None and not cached.empty and cached.index[-1].date() >= session:
+                self.last_source[(market, symbol)] = "up to date"
+                return cached
             start = None
             if cached is not None and not cached.empty:
                 start = (cached.index[-1] - pd.Timedelta(days=OVERLAP_DAYS)).date()
-            fresh, _source = fetch(start)
+            fresh, source = fetch(start)
             factor = _adjustment_factor(cached, fresh)
             if factor is not None:
-                fresh, _source = fetch(None)
+                fresh, source = fetch(None)
                 cached = None
                 self.adjustments[(market, symbol)] = factor
             if cached is not None and not cached.empty:
@@ -112,4 +120,5 @@ class BarStore:
                 merged = fresh.sort_index()
             merged = drop_incomplete(merged, market, now)
             self.save(market, symbol, merged)
+            self.last_source[(market, symbol)] = source
             return merged

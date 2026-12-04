@@ -11,6 +11,16 @@ def _reset_overrides():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_breakers_and_no_retry_pause(monkeypatch):
+    from app.providers import base
+
+    base.BREAKERS.clear()
+    monkeypatch.setattr("app.engine.pipeline.RETRY_PAUSE", 0)
+    yield
+    base.BREAKERS.clear()
+
+
+@pytest.fixture(autouse=True)
 def _offline_export_enrichment(monkeypatch):
     """Export enrichment calls TradingView/Nasdaq/Yahoo; keep tests offline."""
     def stub(signal, bars, **kw):

@@ -536,3 +536,28 @@ def test_meta_rows_are_not_user_settings(tmp_path):
     conn = db.connect(tmp_path / "t.db")
     db.set_meta(conn, "stats_rules.stocks", "abc")
     assert not any(k.startswith("meta.") for k in db.get_settings(conn))
+
+
+def test_failed_symbols_get_a_retry_pass_and_the_summary_explains_skips(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.engine.pipeline.RETRY_PAUSE", 0)
+    attempts: dict[str, int] = {}
+
+    def flaky(symbol, start=None):
+        attempts[symbol] = attempts.get(symbol, 0) + 1
+        if symbol == "AAA" and attempts[symbol] == 1:
+            raise SourceError("yahoo: HTTPError: 429; stooq: timeout")   # recovers on the retry pass
+        if symbol == "QQQ":
+            raise SourceError("yahoo: HTTPError: 429; stooq: ValueError: unexpected stooq payload")
+        df, _ = fake_fetch_stock(symbol, start)
+        return df, "stooq" if symbol == "BBB" else "yahoo"
+
+    c = ctx(tmp_path, fetch=flaky)
+    summary = run_market("stocks", c)
+    assert summary["failed_symbols"] == ["QQQ"]
+    bars = summary["bars"]
+    assert bars["retried"] == 2 and bars["sources"]["stooq"] == 1 and bars["sources"]["yahoo"] >= 3
+    assert bars["skipped"] == [{"symbol": "QQQ", "reason": "all sources failed — yahoo: HTTPError: 429; stooq: "
+                                                           "ValueError: unexpected stooq payload"}]
+    assert isinstance(bars["seconds"], float)
+    again = run_market("stocks", ctx(tmp_path, fetch=flaky))        # same session again: nothing re-downloaded
+    assert again["bars"]["sources"].get("up to date", 0) >= 4

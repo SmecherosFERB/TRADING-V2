@@ -30,6 +30,7 @@ from app.indicators import sma
 from app.logs import run_context
 from app.models import Market, RegimeResult, Signal
 from app.providers import macro as macro_module
+from app.providers.base import SourceError
 from app.providers.context import (
     fetch_dilution_news,
     fetch_earnings_dates,
@@ -95,29 +96,58 @@ def _universe(market: Market, ctx: Context, watchlist: list[str]) -> tuple[list[
     return syms, source
 
 
-def _update_bars(market: Market, symbols: list[str], ctx: Context) -> tuple[dict[str, pd.DataFrame], list[str]]:
+RETRY_PAUSE = 2.0  # seconds before the retry pass (lets a rate limit cool down)
+
+
+def _skip_reason(e: Exception) -> str:
+    text = f"all sources failed — {e}" if isinstance(e, SourceError) else f"{type(e).__name__}: {e}"
+    return text[:300]
+
+
+def _update_bars(market: Market, symbols: list[str], ctx: Context, session=None
+                 ) -> tuple[dict[str, pd.DataFrame], list[str], dict]:
+    """Bars for every symbol: up-to-date caches cost no request, failures get one slower retry pass, and the
+    returned report says where the bars came from and why anything was skipped."""
     fetch = ctx.fetch_stock if market == "stocks" else ctx.fetch_crypto
     workers = ctx.max_workers if market == "stocks" else min(4, ctx.max_workers)
+    started = time.monotonic()
     bars: dict[str, pd.DataFrame] = {}
-    failed: list[str] = []
+    reasons: dict[str, str] = {}
 
     def one(sym: str) -> pd.DataFrame:
-        return ctx.store.update(market, sym, lambda start: fetch(sym, start), ctx.now)
+        return ctx.store.update(market, sym, lambda start: fetch(sym, start), ctx.now, session=session)
 
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(contextvars.copy_context().run, one, s): s for s in symbols}
-        for f in as_completed(futs):
-            sym = futs[f]
-            try:
-                df = f.result()
+    def run(todo: list[str], n_workers: int) -> None:
+        with ThreadPoolExecutor(max_workers=max(1, n_workers)) as ex:
+            futs = {ex.submit(contextvars.copy_context().run, one, s): s for s in todo}
+            for f in as_completed(futs):
+                sym = futs[f]
+                try:
+                    df = f.result()
+                except Exception as e:  # noqa: BLE001
+                    reasons[sym] = _skip_reason(e)
+                    continue
                 if df is not None and not df.empty:
                     bars[sym] = df
+                    reasons.pop(sym, None)
                 else:
-                    failed.append(sym)
-            except Exception as e:  # noqa: BLE001
-                log.warning("bars failed for %s: %s", sym, e)
-                failed.append(sym)
-    return bars, sorted(failed)
+                    reasons[sym] = "no data"
+
+    run(symbols, workers)
+    retry = sorted(reasons)
+    if retry:
+        log.info("retrying %d symbols after a short pause", len(retry))
+        time.sleep(RETRY_PAUSE)
+        run(retry, min(2, workers))
+    for sym in sorted(reasons):
+        log.warning("bars skipped for %s: %s", sym, reasons[sym])
+    sources: dict[str, int] = {}
+    for sym in bars:
+        src = ctx.store.last_source.get((market, sym), "unknown")
+        sources[src] = sources.get(src, 0) + 1
+    report = {"sources": sources, "retried": len(retry), "seconds": round(time.monotonic() - started, 1),
+              "skipped": [{"symbol": s, "reason": reasons[s]} for s in sorted(reasons)]}
+    return bars, sorted(reasons), report
 
 
 def _regime(market: Market, bars: dict[str, pd.DataFrame], universe: list[str], ctx: Context,
@@ -433,8 +463,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
 
         tracked = {o["symbol"] for o in db.open_outcomes(ctx.conn) if o["market"] == market}
         tracked |= {p["symbol"] for p in db.list_positions(ctx.conn, "open") if p["market"] == market}
-        bars, failed = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked), ctx)
-        summary.update(updated=len(bars), failed_symbols=failed)
+        bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked), ctx, session)
+        summary.update(updated=len(bars), failed_symbols=failed, bars=report)
         _check_quality(market, bars, set(benchmarks), session, run_id, ctx, summary)
         for (mk, sym), factor in list(ctx.store.adjustments.items()):
             if mk == market:

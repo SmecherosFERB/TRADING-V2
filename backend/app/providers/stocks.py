@@ -65,6 +65,7 @@ def fetch_yahoo_chart(yahoo_sym: str, start: date) -> pd.DataFrame:
             "events": "div,splits",
             "includeAdjustedClose": "true",
         },
+        retries=1,  # Stooq is the backup: hand over quickly when Yahoo rate-limits
     )
     return parse_yahoo_chart(r.json())
 

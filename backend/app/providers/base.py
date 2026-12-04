@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pandas as pd
+import requests
 
 from app.logs import RUN_CONTEXT
 
@@ -58,6 +60,49 @@ def source_status() -> list[SourceStatus]:
         return sorted(STATUS.values(), key=lambda s: s.name)
 
 
+# ---- breaker: a source that keeps rate-limiting or erroring is skipped for a while -------------------------------
+BREAKER_FAILURES = 5     # consecutive rate-limit / server / network failures before a source is skipped
+BREAKER_COOLDOWN = 120   # seconds; then the source is tried again
+
+
+@dataclass
+class Breaker:
+    failures: int = 0
+    open_until: float = 0.0
+
+
+BREAKERS: dict[str, Breaker] = {}
+_mono = time.monotonic
+
+
+def _transient(e: Exception) -> bool:
+    """Rate limits, refusals (403, 451 "blocked in this region"), server errors and network problems say something
+    about the source; a 404 or empty answer is about one symbol and must not take the source out for everyone."""
+    if isinstance(e, requests.HTTPError):
+        code = getattr(e.response, "status_code", None)
+        return code in (403, 429, 451) or (code is not None and code >= 500)
+    return isinstance(e, (requests.ConnectionError, requests.Timeout))
+
+
+def breaker_open(name: str) -> bool:
+    with _lock:
+        b = BREAKERS.get(name)
+        return b is not None and b.open_until > _mono()
+
+
+def _breaker_result(name: str, ok: bool, transient: bool = False) -> None:
+    with _lock:
+        b = BREAKERS.setdefault(name, Breaker())
+        if ok:
+            b.failures, b.open_until = 0, 0.0
+        elif transient:
+            b.failures += 1
+            if b.failures >= BREAKER_FAILURES:
+                b.open_until = _mono() + BREAKER_COOLDOWN
+                log.warning("source %s skipped for %ds after %d failures in a row", name, BREAKER_COOLDOWN,
+                            b.failures)
+
+
 def _is_empty(result: object) -> bool:
     if isinstance(result, (pd.DataFrame, pd.Series)):
         return result.empty
@@ -67,11 +112,15 @@ def _is_empty(result: object) -> bool:
 def first_ok[T](fetchers: list[tuple[str, Callable[[], T]]]) -> tuple[T, str]:
     errors: list[str] = []
     for name, fn in fetchers:
+        if breaker_open(name):
+            errors.append(f"{name}: skipped (cooling down after repeated failures)")
+            continue
         try:
             result = fn()
         except Exception as e:  # noqa: BLE001 - any source failure falls through
             msg = f"{type(e).__name__}: {e}"
             record_failure(name, msg)
+            _breaker_result(name, False, _transient(e))
             errors.append(f"{name}: {msg}")
             continue
         if _is_empty(result):
@@ -79,5 +128,6 @@ def first_ok[T](fetchers: list[tuple[str, Callable[[], T]]]) -> tuple[T, str]:
             errors.append(f"{name}: empty result")
             continue
         record_success(name)
+        _breaker_result(name, True)
         return result, name
     raise SourceError("; ".join(errors))

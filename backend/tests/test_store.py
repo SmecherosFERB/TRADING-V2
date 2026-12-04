@@ -102,3 +102,12 @@ def test_no_refetch_when_overlap_matches(tmp_path):
 
     store.update("stocks", "AAA", fetch, now=datetime(2026, 12, 1, 18, 0, tzinfo=NY))
     assert len(calls) == 1 and ("stocks", "AAA") not in store.adjustments
+
+
+def test_update_skips_the_request_when_the_cache_has_the_session(tmp_path):
+    store = BarStore(tmp_path)
+    store.save("stocks", "AAPL", make_bars([100 + i for i in range(10)], start="2026-11-17"))   # ends Fri Nov 28
+    calls = []
+    out = store.update("stocks", "AAPL", lambda start: calls.append(start) or (None, "x"),
+                       now=datetime(2026, 12, 1, 18, 0, tzinfo=NY), session=date(2026, 11, 28))
+    assert calls == [] and len(out) == 10 and store.last_source == {("stocks", "AAPL"): "up to date"}

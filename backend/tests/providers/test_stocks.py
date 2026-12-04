@@ -59,3 +59,22 @@ def test_stock_uses_yahoo_when_up():
     df, source = stocks.fetch_stock_daily("AAPL")
     assert source == "yahoo"
     assert len(df) > 10
+
+
+@responses.activate
+def test_yahoo_retries_once_then_hands_over_to_stooq(monkeypatch):
+    import re as _re
+    from datetime import date as _date
+
+    from app.providers import http as _http
+    from app.providers import stocks as _stocks
+
+    monkeypatch.setattr(_http.time, "sleep", lambda s: None)
+    responses.add(responses.GET, _re.compile(r"https://query1\.finance\.yahoo\.com/.*"), status=429)
+    responses.add(responses.GET, _re.compile(r"https://query1\.finance\.yahoo\.com/.*"), status=429)
+    responses.add(responses.GET, _re.compile(r"https://query1\.finance\.yahoo\.com/.*"), status=429)
+    responses.add(responses.GET, _re.compile(r"https://stooq\.com/.*"),
+                  body="Date,Open,High,Low,Close,Volume\n2026-12-01,1,2,0.5,1.5,100\n")
+    _, source = _stocks.fetch_stock_daily("AAPL", _date(2026, 11, 1))
+    yahoo_calls = [c for c in responses.calls if "yahoo" in c.request.url]
+    assert source == "stooq" and len(yahoo_calls) == 2

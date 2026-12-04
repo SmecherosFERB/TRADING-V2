@@ -148,6 +148,21 @@ stay on your server (the secret is never shown again in the page) and are used o
 - **Out-of-sample check**: each setup's history split into older years vs the last 3 years vs live tracked signals. The rules were written in 2026, so live tracked signals are the true out-of-sample test.
 - **Calibration**: "when the app says X% win rate, does X% win?" Every past trade is scored with only the trades that had already finished (no look-ahead), bucketed, and compared with what happened. Measured on 317 large/mid caps, the setups' universe-wide win rates hold up, but a single symbol's own win rate (e.g. "78% on 9 cases") does **not** predict its next trade — high claims win much less often. Treat small-sample symbol history as noise.
 
+## Daily runs: rate limits and backups
+
+- **Already up to date → no download.** A symbol whose stored prices already include the session is not requested
+  again, so a re-run or an hourly catch-up finishes in seconds.
+- **Automatic switch to the backup.** After 5 rate-limit, refusal or server errors in a row, a source is skipped for
+  2 minutes and requests go straight to the backup (Stooq for stocks, the Binance mirror/Yahoo for crypto). A missing
+  symbol (404, no data) never counts.
+- **Smarter retries:** the server's Retry-After is respected (at most 10 s), with jitter so workers don't retry
+  together. Yahoo retries once before handing over to Stooq.
+- **Retry pass:** symbols that still failed are tried once more after a short pause, with fewer workers.
+- **Run summary** (Admin → Runs, click a run):
+  - how many symbols came from each source;
+  - how many were retried, and how long the downloads took;
+  - every skipped symbol with its reason, e.g. "all sources failed — yahoo: HTTPError 429; stooq: timeout".
+
 ## Data quality
 
 Every run checks each symbol's price bars before using them (pandera): zero/negative prices, high/low outside the open–close range, duplicate dates, negative volume (recent problems skip the symbol for that run), plus warnings for suspicious daily moves and stale data. **Admin → Data quality** lists what the last run found.
