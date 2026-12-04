@@ -123,6 +123,20 @@ def _params(market: Market) -> dict:
             "cost": get_param(f"costs.{market}")}
 
 
+def trade_rules(setup_name: str, market: Market) -> dict:
+    """Exit rule of a setup: the market's (plan.exit_mode, odds.target_r, odds.max_bars) unless the setup has its own
+    `setups.<name>.exit` (per market through crypto_overrides)."""
+    rules = {"mode": get_param("plan.exit_mode", market), "target_r": get_param("odds.target_r", market),
+             "max_bars": get_param("odds.max_bars", market)}
+    try:
+        own = get_param(f"setups.{setup_name}.exit", market)
+    except KeyError:
+        own = None
+    if isinstance(own, dict):
+        rules.update(own)
+    return rules
+
+
 def exit_kwargs(mode: str, market: Market, direction: str, bars: pd.DataFrame | None = None, start: int = 0) -> dict:
     """Keyword arguments for simulate_from_levels: exit mode, direction and the indicator arrays it needs
     (aligned with bars.iloc[start:])."""
@@ -145,9 +159,11 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
     sig[-1] = False
     first_day = pd.Timestamp(b.index[-1].date() - timedelta(days=365 * max_years))
     kw = _params(market)
+    rules = trade_rules(setup_name, market)
+    kw.update(target_r=rules["target_r"], max_bars=rules["max_bars"])
     direction = getattr(setup, "direction", "long")
     sgn = 1.0 if direction == "long" else -1.0
-    ex = exit_kwargs(get_param("plan.exit_mode", market), market, direction, b)
+    ex = exit_kwargs(rules["mode"], market, direction, b)
     e20, at = ex.pop("ema20", None), ex.pop("atr", None)
     trades: list[dict] = []
     not_triggered: list = []

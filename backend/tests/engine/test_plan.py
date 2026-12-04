@@ -109,3 +109,18 @@ def test_short_half_risk_again_in_reduced_regime():
     assert effective_risk_pct(1.0, "reduced", "short") == pytest.approx(0.25)
     assert effective_risk_pct(1.0, "no", "short") == pytest.approx(0.5)
     assert effective_risk_pct(1.0, "reduced") == pytest.approx(0.5)
+
+
+def test_short_exposure_cap_is_mirrored_in_a_weak_market():
+    from dataclasses import replace
+
+    from app.engine.regime_common import classify
+
+    zone, exposure, entries = classify(11.0, "high")                   # Risk-off: longs capped at 0%
+    assert exposure == 0
+    reg = RegimeResult("crypto", date(2026, 12, 3), 11.0, zone, exposure, entries, "high", {})
+    c = replace(_cand(entry=100.0, low=104.0, atr=2.0, market="crypto"), direction="short")
+    plan, sizing = build_plan(c, reg, 10000, 1.0)
+    assert plan.qty > 0 and sizing["exposure_ceiling"] == 100.0       # a weak market is the short's best case
+    long_plan, _ = build_plan(_cand(market="crypto"), reg, 10000, 1.0)
+    assert long_plan.qty == 0                                          # longs stay capped

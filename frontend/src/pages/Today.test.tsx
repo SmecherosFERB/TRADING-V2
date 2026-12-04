@@ -50,3 +50,19 @@ test('short chip counts and filters shorts', async () => {
   expect(screen.getByRole('button', { name: /Short/ })).toHaveTextContent('1')
   expect(within(list).getByText(/Sell short/)).toBeInTheDocument()
 })
+
+test('explains when the market regime pauses longs and can show the blocked signals', async () => {
+  const blocked = (id: number, symbol: string) => ({ ...sig(id, symbol, 'no_buy'), market: 'crypto', action: 'skip',
+    reasons: ['Market regime does not allow new entries'] }) as unknown as Signal
+  vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: { market: 'crypto', as_of: '2026-12-03', score: 11,
+    zone: 'Risk-off', exposure_ceiling: 0, entries: 'no', confidence: 'low', components: {} } } as never)
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
+  vi.spyOn(api, 'getSignals').mockResolvedValue([blocked(1, 'SOL'), blocked(2, 'NEAR')])
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
+  const note = await screen.findByRole('status', { name: 'Crypto longs paused' })
+  expect(within(note).getByText(/Risk-off \(score 11\)/)).toBeInTheDocument()
+  expect(within(note).getByText(/2 setups fired today/)).toBeInTheDocument()
+  await userEvent.click(within(note).getByRole('button', { name: 'Show the 2 blocked signals' }))
+  expect(within(screen.getByRole('list', { name: 'Signals list' })).getAllByRole('link')).toHaveLength(2)
+})

@@ -28,7 +28,7 @@ regime:
     weights: {btc_trend: 25, alt_breadth: 20, dominance: 15, funding: 15, drawdown_vol: 15, momentum: 10}
 
 setups:
-  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true, gap_up: false, breakdown: false, failed_rally: false}
+  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true, gap_up: false, breakdown: false, failed_rally: false, oversold_bounce: false}
   gap_up:
     min_gap: 0.08          # open at least 8% above the prior close
     volume_mult: 3.0       # volume ≥ 3× the 50-day average
@@ -42,6 +42,11 @@ setups:
     max_range_pos: 0.5
     min_rally: 0.05
     structure_lookback: 3
+  oversold_bounce:         # research only (crypto lab 2026-12-04: lost money after costs) — not in Settings
+    min_drop: 0.15         # 3-day drop of at least 15%
+    max_rsi: 15            # RSI(3) at most this
+    min_dollar_volume: 10000000
+    exit: {mode: fixed, target_r: 1.5, max_bars: 5}
   lookback_52w: 252
   high52:
     volume_mult: 1.5
@@ -128,6 +133,7 @@ crypto_overrides:
     weights: {setup: 30, relative_strength: 20, history: 25, liquidity: 10, regime: 15}
   setups:
     lookback_52w: 365
+
     vcp:
       max_last_contraction: 0.15
     momentum_burst:

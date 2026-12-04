@@ -49,15 +49,26 @@ def effective_risk_pct(risk_pct: float, entries: str, direction: str = "long") -
     return risk_pct
 
 
+def exposure_ceiling_for(regime: RegimeResult, direction: str) -> float:
+    """Position cap (% of capital). Longs: the regime's ceiling. Shorts: mirrored — a weak market (low score) allows
+    the most short exposure, a strong one the least."""
+    if direction != "short":
+        return regime.exposure_ceiling
+    from app.engine.regime_common import classify
+
+    return classify(100.0 - regime.score, regime.confidence)[1]
+
+
 def build_plan(c: Candidate, regime: RegimeResult, capital: float, risk_pct: float
                ) -> tuple[TradePlan, dict]:
     entry = c.entry_ref
     stop = compute_stop(entry, c.structure_low, c.atr, c.direction)
     r = entry - stop  # negative for shorts: targets land below the entry
     eff = effective_risk_pct(risk_pct, regime.entries, c.direction)
-    qty, risk_amount, value = size_position(entry, stop, capital, eff, regime.exposure_ceiling, c.market)
+    ceiling = exposure_ceiling_for(regime, c.direction)
+    qty, risk_amount, value = size_position(entry, stop, capital, eff, ceiling, c.market)
     sizing = {"capital": capital, "risk_pct": risk_pct, "effective_risk_pct": eff,
-              "exposure_ceiling": regime.exposure_ceiling, "entries": regime.entries}
+              "exposure_ceiling": ceiling, "entries": regime.entries}
     return TradePlan(entry, stop, entry + 2 * r, entry + 3 * r, qty, risk_amount, value), sizing
 
 

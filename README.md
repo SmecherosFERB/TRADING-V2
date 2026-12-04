@@ -148,6 +148,17 @@ stay on your server (the secret is never shown again in the page) and are used o
 - **Out-of-sample check**: each setup's history split into older years vs the last 3 years vs live tracked signals. The rules were written in 2026, so live tracked signals are the true out-of-sample test.
 - **Calibration**: "when the app says X% win rate, does X% win?" Every past trade is scored with only the trades that had already finished (no look-ahead), bucketed, and compared with what happened. Measured on 317 large/mid caps, the setups' universe-wide win rates hold up, but a single symbol's own win rate (e.g. "78% on 9 cases") does **not** predict its next trade — high claims win much less often. Treat small-sample symbol history as noise.
 
+## Crypto in a Risk-off market
+
+When the crypto (or stock) regime is Risk-off, the app doesn't buy, and Today says so ("Crypto longs paused" + how
+many setups were held back, with a button to see them). This was measured on crypto
+([results](docs/research/2026-12-04-crypto-short-term.md)):
+- **The block helps.** Longs bought in Risk-off earned −0.01R per trade over the last 3 years, against +0.26R
+  otherwise.
+- **Short-term alternatives lost money after costs:** a 5-day oversold bounce, and breakdown / failed-rally shorts
+  with a 10-day exit. They stay off.
+- Buying resumes on its own when the regime score is back above 40.
+
 ## Daily runs: rate limits and backups
 
 - **Already up to date → no download.** A symbol whose stored prices already include the session is not requested

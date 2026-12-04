@@ -67,7 +67,8 @@ def volatile_crypto_burst(move):
 def lookahead_bars(name, market):
     """Bars on which the named setup fires at least once, with history after the signal."""
     freq = "B" if market == "stocks" else "D"
-    heads = {"vcp": vcp_series, "breakdown": lambda: breakdown_series(420), "gap_up": gap_up_series}
+    heads = {"vcp": vcp_series, "breakdown": lambda: breakdown_series(420), "gap_up": gap_up_series,
+             "oversold_bounce": oversold_series}
     if name in heads:
         head = heads[name]()
         tail = random_walk(120, seed=5, drift=0.001, vol=0.02, freq=freq)
@@ -105,3 +106,8 @@ def gap_up_series(gap=0.10, volume_mult=4.0):
     o = prev * (1 + gap)
     b.loc[i, ["open", "high", "low", "close"]] = [o, o * 1.045, o * 0.99, o * 1.035]
     return b
+
+
+def oversold_series():
+    closes = [100.0] * 400 + [95.0, 88.0, 80.0]  # −20% in 3 days on ~$500M a day
+    return make_bars(closes, 5e6)

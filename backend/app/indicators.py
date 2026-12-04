@@ -35,3 +35,14 @@ def lerp(x: float, x0: float, x1: float, y0: float, y1: float) -> float:
         return y1
     t = max(0.0, min(1.0, (x - x0) / (x1 - x0)))
     return y0 + t * (y1 - y0)
+
+
+def rsi(s: pd.Series, n: int = 14) -> pd.Series:
+    """Wilder's RSI (0–100). All gains → 100, all losses → 0."""
+    d = s.diff()
+    gain = d.clip(lower=0).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
+    loss = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
+    rs = gain / loss
+    out = 100 - 100 / (1 + rs)
+    out = out.where(loss > 0, 100.0).where(gain > 0, out.where(loss > 0, 50.0))
+    return out.where(~((gain == 0) & (loss > 0)), 0.0)

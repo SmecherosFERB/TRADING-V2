@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getPositions, getRegime, getRuns, getSignals } from '../lib/api'
 import { ActionNeededCard } from '../components/ActionNeededCard'
 import { actionOf } from '../components/ActionBadge'
-import type { ActionKind } from '../lib/types'
+import type { ActionKind, Market, Regime, Signal } from '../lib/types'
+import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
 import { RegimeCard } from '../components/RegimeCard'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
@@ -16,6 +17,31 @@ const CHIPS: { value: Chip; label: string; dot: 'green' | 'amber' | 'red' | 'vio
   { value: 'skip', label: 'Skip', dot: 'red' }, { value: 'expired', label: 'Expired', dot: undefined },
 ]
 const chipOf = (a: ActionKind): Chip => (a === 'buy_half' ? 'buy' : a === 'short_half' ? 'short' : a)
+
+const REGIME_BLOCK = 'Market regime does not allow new entries'
+
+/** When the regime blocks new longs, say so (and how many setups it held back) instead of an empty list. */
+function PausedNotice({ market, regime, blocked, onShow }: { market: Market; regime: Regime; blocked: Signal[]; onShow: () => void }) {
+  const label = `${MARKET_LABEL[market]} longs paused`
+  return (
+    <Card className="border-amber-500/30 bg-amber-500/5 p-4">
+      <div role="status" aria-label={label} className="space-y-1.5 text-sm">
+        <div className="font-medium text-amber-200">{label} — market {regime.zone} (score {Math.round(regime.score)})</div>
+        <p className="text-zinc-300">
+          {blocked.length ? `${blocked.length} setup${blocked.length === 1 ? '' : 's'} fired today, but` : 'No setups fired today, and'} the app
+          doesn't buy {market === 'crypto' ? 'coins' : 'stocks'} in this market state.
+          {market === 'crypto' && ' Measured on crypto history: longs bought in this state earned about nothing over the last 3 years (−0.01R per trade), against +0.26R otherwise.'}
+          {' '}Buying resumes on its own when the regime score climbs back above 40. Open positions keep their stops and SELL alerts.
+        </p>
+        {blocked.length > 0 && (
+          <button type="button" onClick={onShow} className="text-xs font-medium text-amber-300 underline-offset-2 hover:underline">
+            Show the {blocked.length} blocked signal{blocked.length === 1 ? '' : 's'}
+          </button>
+        )}
+      </div>
+    </Card>
+  )
+}
 
 export default function Today() {
   const regime = useQuery({ queryKey: ['regime'], queryFn: getRegime })
@@ -36,6 +62,12 @@ export default function Today() {
   }, [signals.data, market])
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
   const toggle = (s: Chip) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
+  const paused = (['stocks', 'crypto'] as const).flatMap((m) => {
+    const r = regime.data?.[m]
+    if (!r || r.entries !== 'no') return []
+    const blocked = (signals.data ?? []).filter((s) => s.market === m && s.status === 'no_buy' && s.reasons.includes(REGIME_BLOCK))
+    return [{ market: m, regime: r, blocked }]
+  })
 
   return (
     <div className="space-y-6">
@@ -44,6 +76,9 @@ export default function Today() {
         <RegimeCard market="stocks" regime={regime.data?.stocks} loading={regime.isLoading} />
         <RegimeCard market="crypto" regime={regime.data?.crypto} loading={regime.isLoading} />
       </div>
+      {paused.map((p) => (
+        <PausedNotice key={p.market} {...p} onShow={() => { setMarket(p.market); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
+      ))}
       <Card>
         <CardHeader
           title={`Signals (${rows.length})`}
