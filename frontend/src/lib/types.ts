@@ -176,7 +176,7 @@ export interface SystemInfo {
   setup_stats_counts?: Record<string, Record<string, Record<string, number>>>
 }
 
-export interface InsiderTrade { insider: string; relation: string; date: string; type: string; shares: number; price: number | null; open_market?: boolean }
+export interface InsiderTrade { insider: string; relation: string; date: string; type: string; shares: number; price: number | null; open_market?: boolean; planned?: boolean }
 export interface Insiders {
   summary: { buys_3m: number; sells_3m: number; buys_12m: number; sells_12m: number; net_shares_3m: number; net_shares_12m: number }
   trades: InsiderTrade[]

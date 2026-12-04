@@ -17,13 +17,14 @@ export function CardHeader({ title, right, sub }: { title: ReactNode; right?: Re
   )
 }
 
-type Tone = 'neutral' | 'green' | 'amber' | 'red' | 'blue'
+type Tone = 'neutral' | 'green' | 'amber' | 'red' | 'blue' | 'violet'
 const tones: Record<Tone, string> = {
   neutral: 'bg-zinc-800 text-zinc-300 ring-zinc-700',
   green: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30',
   amber: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
   red: 'bg-rose-500/10 text-rose-300 ring-rose-500/30',
   blue: 'bg-sky-500/10 text-sky-300 ring-sky-500/30',
+  violet: 'bg-violet-500/15 text-violet-200 ring-violet-500/30',
 }
 
 export function Badge({ tone = 'neutral', className, children }: { tone?: Tone; className?: string; children: ReactNode }) {
@@ -66,7 +67,7 @@ export function IconButton({ label, icon: Icon, variant = 'ghost', size = 'sm', 
   )
 }
 
-const DOT = { green: 'bg-emerald-400', amber: 'bg-amber-400', red: 'bg-rose-400' }
+const DOT = { green: 'bg-emerald-400', amber: 'bg-amber-400', red: 'bg-rose-400', violet: 'bg-violet-400' }
 
 export function ToggleChip({ pressed, onClick, dot, count, children }:
   { pressed: boolean; onClick: () => void; dot?: keyof typeof DOT; count?: number; children: ReactNode }) {

@@ -34,3 +34,12 @@ test('greys trades that are not open-market', async () => {
   expect(await screen.findByText('SIROSH JOSEPH')).toBeInTheDocument()
   expect(screen.getAllByText(/not an open-market trade/)).toHaveLength(1)
 })
+
+test('labels planned (10b5-1) trades', async () => {
+  vi.spyOn(api, 'getInsiders').mockResolvedValue({
+    summary: { buys_3m: 0, sells_3m: 1, buys_12m: 0, sells_12m: 1, net_shares_3m: -5, net_shares_12m: -5 },
+    trades: [{ insider: 'PLAN SELLER', relation: 'Officer', date: '2026-06-30', type: 'Automatic Sell', shares: 5, price: 10, open_market: true, planned: true }],
+  } as never)
+  wrap(<InsidersCard signalId={7} />)
+  expect(await screen.findByText(/planned 10b5-1 trade/)).toBeInTheDocument()
+})

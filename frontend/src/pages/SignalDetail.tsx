@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Download, Newspaper } from 'lucide-react'
 import { ApiError, getBars, getSignal, signalExportUrl } from '../lib/api'
 import { MARKET_LABEL, SETUP_LABEL } from '../lib/labels'
-import { fmtDate } from '../lib/format'
+import { fmtDate, fmtPrice, fmtQty, todayLocal } from '../lib/format'
 import { PriceChart, type Level } from '../components/PriceChart'
 import { OddsCard } from '../components/OddsCard'
 import { NewsCard } from '../components/NewsCard'
@@ -70,9 +70,11 @@ export default function SignalDetail() {
             </div>
             {s.position ? (
               <Link to="/positions" className={buttonClass('secondary', 'sm')}>
-                Position open: {s.position.qty} @ {s.position.entry} — view
+                {s.position.status === 'closed'
+                  ? <>Position closed: sold {fmtQty(s.position.qty, s.market)} at {fmtPrice(s.position.exit_price)} — view</>
+                  : <>Position open: {fmtQty(s.position.qty, s.market)} @ {fmtPrice(s.position.entry)} — view</>}
               </Link>
-            ) : <BuyForm signal={s} today={new Date().toISOString().slice(0, 10)} />}
+            ) : <BuyForm signal={s} today={todayLocal()} />}
           </Card>
           <WarningsCard warnings={s.insights?.warnings ?? []} />
           <OddsCard symbol={s.odds_symbol} setup={s.odds_setup}

@@ -11,8 +11,8 @@ import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '.
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
 type Chip = 'buy' | 'short' | 'wait' | 'skip' | 'expired'
-const CHIPS: { value: Chip; label: string; dot: 'green' | 'amber' | 'red' | undefined }[] = [
-  { value: 'buy', label: 'Buy', dot: 'green' }, { value: 'short', label: 'Short', dot: 'red' }, { value: 'wait', label: 'Wait', dot: 'amber' },
+const CHIPS: { value: Chip; label: string; dot: 'green' | 'amber' | 'red' | 'violet' | undefined }[] = [
+  { value: 'buy', label: 'Buy', dot: 'green' }, { value: 'short', label: 'Short', dot: 'violet' }, { value: 'wait', label: 'Wait', dot: 'amber' },
   { value: 'skip', label: 'Skip', dot: 'red' }, { value: 'expired', label: 'Expired', dot: undefined },
 ]
 const chipOf = (a: ActionKind): Chip => (a === 'buy_half' ? 'buy' : a === 'short_half' ? 'short' : a)

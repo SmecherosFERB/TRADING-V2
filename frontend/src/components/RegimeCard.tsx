@@ -22,20 +22,21 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
   return (
     <Card>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        aria-label={`${MARKET_LABEL[market]} regime: ${regime.zone}, score ${Math.round(regime.score)} — ${open ? 'hide' : 'show'} details`}
         className={clsx('flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-zinc-800/30', focusRing)}>
         <ScoreRing score={regime.score} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2">
+        <span className="block min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2">
             <span className="whitespace-nowrap text-xs font-medium uppercase tracking-wide text-zinc-400">{MARKET_LABEL[market]}</span>
             <span className="whitespace-nowrap text-xs text-zinc-500">· {fmtDate(regime.as_of)}</span>
-          </div>
-          <div className="mt-0.5 text-xl font-semibold" style={{ color: scoreColor(regime.score) }}>{regime.zone}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+          </span>
+          <span className="mt-0.5 block text-xl font-semibold" style={{ color: scoreColor(regime.score) }}>{regime.zone}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
             <span>Max exposure <span className="num font-medium text-zinc-200">{Math.round(regime.exposure_ceiling)}%</span></span>
             <Badge tone={entriesTone[regime.entries]}>{ENTRIES_LABEL[regime.entries]}</Badge>
             <span className={clsx(regime.confidence === 'low' && 'text-amber-400')}>{CONFIDENCE_LABEL[regime.confidence]}</span>
-          </div>
-        </div>
+          </span>
+        </span>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 ring-1 ring-zinc-800">
           {open ? 'Hide' : 'Details'}<ChevronDown className={clsx('size-3.5 transition', open && 'rotate-180')} />
         </span>

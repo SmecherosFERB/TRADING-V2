@@ -70,3 +70,11 @@ test('trailing exits are closed trades', () => {
   expect(resultOf('trail', 1.4)).toBe('Win (trailing exit)')
   expect(resultOf('trail', -0.2)).toBe('Loss (trailing exit)')
 })
+
+test('the short marker is violet, not the red used for losses', async () => {
+  vi.spyOn(api, 'getTrackedTrades').mockResolvedValue([{ ...t(4, 'SHRT', 'target', 2), direction: 'short' } as TrackedTrade])
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ ...positions, open: [], closed: [] })
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TradeTables market="" setup="" /></MemoryRouter></QueryClientProvider>)
+  const auto = await screen.findByRole('table', { name: 'All signals picked automatically' })
+  expect(within(auto).getByText('Short').className).toMatch(/violet/)
+})

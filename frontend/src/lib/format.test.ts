@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { fmtMoney, fmtPct, fmtPrice, fmtR } from './format'
 
 test('fmtR uses sign, one decimal and en-US formatting', () => {
@@ -18,4 +19,12 @@ test('fmtPct and fmtMoney', () => {
   expect(fmtPct(0.6123, 1)).toBe('61.2%')
   expect(fmtPct(undefined)).toBe('—')
   expect(fmtMoney(10000)).toBe('10,000')
+})
+
+test('todayLocal uses the local calendar date, not UTC', async () => {
+  const { todayLocal } = await import('./format')
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-04T23:30:00-08:00'))       // 07:30 UTC on Dec 5
+  vi.stubEnv('TZ', 'America/Los_Angeles')
+  try { expect(todayLocal()).toBe('2026-12-04') } finally { vi.unstubAllEnvs(); vi.useRealTimers() }
 })

@@ -30,7 +30,7 @@ export default function Admin() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-zinc-50">Admin</h1>
-        <div className="overflow-x-auto"><Segmented value={tab} options={TABS} onChange={(t) => go(t)} /></div>
+        <div className="-m-1 overflow-x-auto p-1"><Segmented value={tab} options={TABS} onChange={(t) => go(t)} /></div>
       </div>
       {tab === 'logs' && <LogsTab runId={runId} onRunId={(r) => go('logs', r)} />}
       {tab === 'runs' && <RunsTab onLogs={(id) => go('logs', String(id))} />}

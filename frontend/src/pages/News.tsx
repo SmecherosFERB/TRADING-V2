@@ -17,6 +17,10 @@ const VETO = new Set(['dilution', 'investigation', 'hack', 'delisting'])
 const PAGE = 60
 const input = 'rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500'
 
+function minutesSince(iso: string) {
+  return Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000))
+}
+
 function ago(iso: string) {
   const m = (Date.now() - Date.parse(iso)) / 60000
   if (m < 60) return `${Math.max(1, Math.round(m))}m ago`
@@ -52,15 +56,20 @@ function Row({ it }: { it: FeedItem }) {
 export default function News() {
   const [params, setParams] = useSearchParams()
   const symbol = (params.get('symbol') || '').toUpperCase()
-  const market = (params.get('market') as Market) || 'stocks'
-  const hours = Number(params.get('hours') || 24)
+  const market: Market = params.get('market') === 'crypto' ? 'crypto' : 'stocks'
+  const asked = Number(params.get('hours'))
+  const hours = WINDOWS.some((w) => w.hours === asked) ? asked : 24  // a hand-edited link can't break the page
   const [draft, setDraft] = useState(symbol)
   const [draftMarket, setDraftMarket] = useState<Market>(market)
   const [platform, setPlatform] = useState<FeedPlatform | 'all'>('all')
   const [all, setAll] = useState(false)
+  const [urlKey, setUrlKey] = useState(`${symbol}|${market}`)
+  if (urlKey !== `${symbol}|${market}`) {  // the URL changed (Back / Forward): show it in the inputs
+    setUrlKey(`${symbol}|${market}`); setDraft(symbol); setDraftMarket(market)
+  }
   const q = useQuery({ queryKey: ['news-check', market, symbol, hours], queryFn: () => getNewsCheck(market, symbol, hours),
     enabled: Boolean(symbol), staleTime: 600_000 })
-  const go = (next: Record<string, string>) => { setAll(false); setParams({ symbol, market, hours: String(hours), ...next }) }
+  const go = (next: Record<string, string>) => { setAll(false); setPlatform('all'); setParams({ symbol, market, hours: String(hours), ...next }) }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const s = draft.trim().toUpperCase()
@@ -103,7 +112,7 @@ export default function News() {
             sub={<>
               {q.data.sources.filter((s) => s.status === 'ok').map((s) => `${s.name} ${s.count}`).join(' · ')}
               {down.length > 0 && <span className="text-amber-300"> · {down.map((s) => `${s.name}: unavailable`).join(' · ')}</span>}
-              {q.data.cached && <span className="text-zinc-500"> · cached (refreshes after 10 minutes)</span>}
+              {q.data.cached && <span className="text-zinc-500"> · cached {minutesSince(q.data.fetched_at)} min ago (refreshes after 10 minutes)</span>}
             </>}
             right={
               <div role="group" aria-label="Filter by platform" className="flex flex-wrap gap-1.5">

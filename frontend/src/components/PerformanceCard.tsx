@@ -20,7 +20,9 @@ export function PerformanceCard({ market, setup }: { market?: string; setup?: st
             <Download className="size-3.5" />Download full report
           </a>
         ) : undefined} />
-      {q.isPending ? <div className="p-4"><Skeleton className="h-24" /></div> : !d?.enough ? (
+      {q.isPending ? <div className="p-4"><Skeleton className="h-24" /></div> : q.isError ? (
+        <EmptyState title="Could not load performance">{(q.error as Error).message}</EmptyState>
+      ) : !d?.enough ? (
         <EmptyState title="Not enough data yet">Needs at least 5 closed signals (now {d?.n ?? 0}).</EmptyState>
       ) : (
         <div className="space-y-4 p-4">

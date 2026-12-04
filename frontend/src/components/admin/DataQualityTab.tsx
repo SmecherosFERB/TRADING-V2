@@ -8,7 +8,8 @@ import { Badge, Card, CardHeader, EmptyState, Segmented, Skeleton } from '../ui'
 const CHECK_LABEL: Record<string, string> = {
   positive_prices: 'Zero / negative price', negative_volume: 'Negative volume',
   high_low_consistency: 'High / low inconsistent', dates_unique_increasing: 'Duplicate dates',
-  big_move: 'Suspicious move', stale: 'Stale data',
+  big_move: 'Suspicious move', stale: 'Stale data', non_finite_price: 'Infinite price',
+  invalid_data: 'Missing / non-numeric data',
 }
 
 export function DataQualityTab() {
@@ -16,10 +17,12 @@ export function DataQualityTab() {
   const q = useQuery({ queryKey: ['data-quality', market], queryFn: () => getDataQuality(market) })
   const issues = q.data?.issues ?? []
   const skipped = new Set(issues.filter((i) => i.severity === 'error').map((i) => i.symbol)).size
+  const warned = new Set(issues.filter((i) => i.severity !== 'error').map((i) => i.symbol)).size
+  const plural = (n: number) => `${n} symbol${n === 1 ? '' : 's'}`
   return (
     <Card>
       <CardHeader title="Data quality"
-        sub={q.data?.run_id ? `Last run #${q.data.run_id}: ${skipped} symbol${skipped === 1 ? '' : 's'} skipped, ${issues.length - issues.filter((i) => i.severity === 'error').length} warning(s). Broken recent bars skip a symbol for that run; warnings are only listed.` : 'Price bars are checked on every run before signals are computed.'}
+        sub={q.data?.run_id ? `Last run #${q.data.run_id}: ${plural(skipped)} skipped, ${plural(warned)} with warnings. Broken recent bars skip a symbol for that run; warnings are only listed.` : 'Price bars are checked on every run before signals are computed.'}
         right={<Segmented value={market} onChange={setMarket} options={[{ value: 'stocks', label: MARKET_LABEL.stocks }, { value: 'crypto', label: MARKET_LABEL.crypto }]} />} />
       {q.isPending ? <div className="p-4"><Skeleton className="h-24" /></div> : !issues.length ? (
         <EmptyState title="No data problems">The last run found no broken or suspicious price bars.</EmptyState>

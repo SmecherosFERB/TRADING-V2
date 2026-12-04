@@ -24,3 +24,10 @@ test('explains when there is not enough data', async () => {
   wrap(<PerformanceCard />)
   expect(await screen.findByText(/Needs at least 5 closed signals \(now 2\)/)).toBeInTheDocument()
 })
+
+test('a failed request shows an error, not "not enough data"', async () => {
+  vi.spyOn(api, 'getPerformance').mockRejectedValue(new Error('server down'))
+  wrap(<PerformanceCard />)
+  expect(await screen.findByText(/Could not load performance/)).toBeInTheDocument()
+  expect(screen.queryByText(/Not enough data/)).not.toBeInTheDocument()
+})

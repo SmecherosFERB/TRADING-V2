@@ -33,6 +33,12 @@ export function fmtQty(x: Num, market: string): string {
   return market === 'crypto' ? nf({ maximumFractionDigits: 6 }).format(x) : nf({ maximumFractionDigits: 0 }).format(x)
 }
 
+/** Today's date (YYYY-MM-DD) in the user's own time zone — `toISOString()` would give the UTC date. */
+export function todayLocal(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)

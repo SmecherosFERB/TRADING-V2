@@ -34,3 +34,9 @@ test('empty validation message', () => {
   render(<OutOfSampleCard data={{ setups: {}, live_calibration: [], recent_years: 3 }} />)
   expect(screen.getByText(/computed at the next universe-stats refresh/)).toBeInTheDocument()
 })
+
+test('the live series says it covers all setups', () => {
+  const live = [{ bucket: '40–50', n: 12, predicted: 0.45, actual: 0.5, ci: [0.3, 0.7] as [number, number] }]
+  render(<CalibrationCard backtest={[]} live={live} setupLabel="Pullback" />)
+  expect(screen.getByText('Live tracked signals (all setups)')).toBeInTheDocument()
+})

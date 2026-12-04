@@ -170,7 +170,9 @@ years, with an adoption rule fixed before looking at results. On 317 stocks / 10
   recent cases. Both can be switched on in Admin → Settings → Setups; shorts are labelled "start on paper", risk half
   size and count against the same portfolio limits.
 
-Universe statistics recompute automatically whenever a rule that affects them changes.
+Universe statistics recompute automatically whenever a rule that affects them changes (only those rules: risk
+sizes and warning thresholds don't trigger it). Note: signals still being tracked are re-checked with the current exit
+settings (time limit, trailing distance, costs), so changing those in Admin also changes how open tracked signals end.
 
 ## Does the score predict results? (score lab) · Crypto measured separately
 

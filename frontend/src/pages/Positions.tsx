@@ -5,12 +5,11 @@ import clsx from 'clsx'
 import { Check, Trash2 } from 'lucide-react'
 import { ApiError, closePosition, deletePosition, dismissAlert, getPositions, updateStop } from '../lib/api'
 import type { Position } from '../lib/types'
-import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR } from '../lib/format'
+import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR, todayLocal } from '../lib/format'
 import { useToast } from '../components/Toast'
 import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
 
 const input = 'w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-emerald-500'
-const todayIso = () => new Date().toISOString().slice(0, 10)
 
 function StopEditor({ p }: { p: Position }) {
   const [v, setV] = useState(fmtPrice(p.stop).replace(/,/g, ''))
@@ -25,19 +24,22 @@ function StopEditor({ p }: { p: Position }) {
   return (
     <div className="flex items-center gap-1">
       <input aria-label={`Stop for ${p.symbol}`} inputMode="decimal" className={input} value={v} onChange={(e) => setV(e.target.value)} />
-      {changed && <Button size="sm" variant="secondary" onClick={() => Number(v) > 0 && m.mutate(Number(v))}><Check className="size-3.5" />Save</Button>}
+      {changed && <Button size="sm" variant="secondary" onClick={() => (Number(v) > 0 ? m.mutate(Number(v)) : toast('Enter a stop price above 0', 'error'))}><Check className="size-3.5" />Save</Button>}
     </div>
   )
 }
 
 function CloseForm({ p, onDone }: { p: Position; onDone: () => void }) {
   const [px, setPx] = useState('')
-  const [day, setDay] = useState(todayIso())
+  const [day, setDay] = useState(todayLocal())
   const [error, setError] = useState<string | null>(null)
   const qc = useQueryClient()
   const m = useMutation({
     mutationFn: () => closePosition(p.id, Number(px), day),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['positions'] }); qc.invalidateQueries({ queryKey: ['signals'] }); onDone() },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['positions'] }); qc.invalidateQueries({ queryKey: ['signals'] })
+      qc.invalidateQueries({ queryKey: ['signal'] }); onDone()
+    },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'Could not close the position'),
   })
   return (
@@ -56,9 +58,11 @@ function CloseForm({ p, onDone }: { p: Position; onDone: () => void }) {
 function OpenRow({ p }: { p: Position }) {
   const [closing, setClosing] = useState(false)
   const qc = useQueryClient()
+  const toast = useToast()
   const dismiss = useMutation({
     mutationFn: (aid: number) => dismissAlert(p.id, aid),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['positions'] }),
+    onError: (e) => toast(`Could not dismiss: ${e.message}`, 'error'),
   })
   const remove = useMutation({
     mutationFn: () => deletePosition(p.id),
@@ -87,7 +91,7 @@ function OpenRow({ p }: { p: Position }) {
             <li key={a.id} className={clsx('flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-inset',
               a.level === 'sell' ? 'bg-rose-500/10 text-rose-200 ring-rose-500/30' : 'bg-amber-500/10 text-amber-200 ring-amber-500/30')}>
               <span className="flex-1">{a.text}</span>
-              <Button size="sm" variant="ghost" onClick={() => dismiss.mutate(a.id)}>Keep position (dismiss)</Button>
+              <Button size="sm" variant="ghost" aria-label={`Keep ${p.symbol} position — dismiss: ${a.text}`} onClick={() => dismiss.mutate(a.id)}>Keep position (dismiss)</Button>
             </li>
           ))}
         </ul>
@@ -100,6 +104,7 @@ function OpenRow({ p }: { p: Position }) {
 export default function Positions() {
   const q = useQuery({ queryKey: ['positions'], queryFn: getPositions })
   const d = q.data
+  if (q.isError) return <Card><EmptyState title="Could not load your positions">{(q.error as Error).message} — try again in a moment.</EmptyState></Card>
   if (!d) return <Skeleton className="h-64" />
   const used = Math.min(100, (d.risk.open_risk_pct / d.risk.max_pct) * 100)
   return (
@@ -113,7 +118,8 @@ export default function Positions() {
           <div className="flex items-baseline justify-between text-xs text-zinc-400">
             <span>Open risk</span><span className="num text-zinc-200">{d.risk.open_risk_pct.toFixed(1)}% of {d.risk.max_pct}% ({fmtMoney(d.risk.open_risk)} at risk)</span>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-800">
+          <div role="meter" aria-label="Open risk" aria-valuemin={0} aria-valuemax={d.risk.max_pct} aria-valuenow={d.risk.open_risk_pct}
+            aria-valuetext={`${d.risk.open_risk_pct.toFixed(1)}% of ${d.risk.max_pct}%`} className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-800">
             <div className={clsx('h-full rounded-full', used >= 90 ? 'bg-rose-500' : used >= 60 ? 'bg-amber-400' : 'bg-emerald-500')} style={{ width: `${used}%` }} />
           </div>
           <p className="mt-1.5 text-xs text-zinc-500">New BUYs are resized or wait when this limit, the position count or the per-sector limit is reached.</p>

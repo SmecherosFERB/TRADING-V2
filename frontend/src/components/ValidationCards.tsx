@@ -115,13 +115,13 @@ export function CalibrationCard({ backtest, live, setupLabel }: { backtest: CalB
                 <Tooltip cursor={false} contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', fontSize: 12 }}
                   formatter={(val, name) => [name === 'n' ? val : `${val}%`, name === 'x' ? 'App said' : name === 'y' ? 'Actually won' : 'Cases']} />
                 <Scatter name="History" data={pts(backtest)} fill="#34d399"><ErrorBar dataKey="err" direction="y" stroke="#34d399" /></Scatter>
-                {live.length > 0 && <Scatter name="Live" data={pts(live)} fill="#fbbf24"><ErrorBar dataKey="err" direction="y" stroke="#fbbf24" /></Scatter>}
+                {live.length > 0 && <Scatter name="Live (all setups)" data={pts(live)} fill="#fbbf24"><ErrorBar dataKey="err" direction="y" stroke="#fbbf24" /></Scatter>}
               </ScatterChart>
             </ResponsiveContainer>
           </div>
           <div className="space-y-4">
             <div><div className="mb-1 text-xs font-medium text-emerald-300">History (walk-forward)</div><Table rows={backtest} /></div>
-            <div><div className="mb-1 text-xs font-medium text-amber-300">Live tracked signals</div>
+            <div><div className="mb-1 text-xs font-medium text-amber-300">Live tracked signals (all setups)</div>
               {live.length ? <Table rows={live} /> : <p className="text-xs text-zinc-500">No closed live signals yet.</p>}</div>
           </div>
         </div>

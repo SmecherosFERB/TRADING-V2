@@ -34,7 +34,8 @@ export function InsidersCard({ signalId }: { signalId: number }) {
                     <span className="font-medium text-zinc-200">{t.insider}</span>
                     <span className="text-xs text-zinc-500">{fmtDate(t.date)}</span>
                     <span className="w-full text-xs text-zinc-400">{t.relation} · {t.type} · <span>{num(t.shares)}</span>{t.price ? ` @ ${fmtPrice(t.price)}` : ''}
-                      {t.open_market === false && <span className="ml-1 text-zinc-500">(not an open-market trade)</span>}</span>
+                      {t.open_market === false && <span className="ml-1 text-zinc-500">(not an open-market trade)</span>}
+                      {t.planned && <span className="ml-1 text-zinc-500">(planned 10b5-1 trade)</span>}</span>
                   </li>
                 ))}
               </ul>

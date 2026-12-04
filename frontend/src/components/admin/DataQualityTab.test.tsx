@@ -24,3 +24,14 @@ test('says when there are no problems', async () => {
   wrap(<DataQualityTab />)
   expect(await screen.findByText('No data problems')).toBeInTheDocument()
 })
+
+test('warnings and skips are both counted per symbol, with labels for every check', async () => {
+  vi.spyOn(api, 'getDataQuality').mockResolvedValue({ run_id: 9, issues: [
+    { run_id: 9, symbol: 'AAA', check: 'big_move', severity: 'warning', detail: 'x', first_date: null },
+    { run_id: 9, symbol: 'AAA', check: 'stale', severity: 'warning', detail: 'y', first_date: null },
+    { run_id: 9, symbol: 'BBB', check: 'invalid_data', severity: 'error', detail: 'z', first_date: null },
+  ] })
+  wrap(<DataQualityTab />)
+  expect(await screen.findByText(/1 symbol skipped, 1 symbol with warnings/)).toBeInTheDocument()
+  expect(screen.getByText('Missing / non-numeric data')).toBeInTheDocument()
+})

@@ -49,3 +49,21 @@ test('typing a symbol and pressing Check news', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Check news' }))
   await waitFor(() => expect(get).toHaveBeenCalledWith('stocks', 'ABSI', 24))
 })
+
+test('a bad hours value in the link falls back to 24h, and the cached label shows its age', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-04T08:35:00Z') })
+  const get = vi.spyOn(api, 'getNewsCheck').mockResolvedValue({ ...data, cached: true })
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/news?symbol=NVDA&market=bogus&hours=abc']}><News /></MemoryRouter></QueryClientProvider>)
+  await screen.findByRole('link', { name: 'Nvidia wins export approval' })
+  expect(get).toHaveBeenCalledWith('stocks', 'NVDA', 24)
+  expect(screen.getByText(/cached 5 min ago/)).toBeInTheDocument()
+  vi.useRealTimers()
+})
+
+test('changing the window resets the platform filter', async () => {
+  setup()
+  await screen.findByRole('link', { name: 'Nvidia wins export approval' })
+  await userEvent.click(within(screen.getByRole('group', { name: 'Filter by platform' })).getByRole('button', { name: /Reddit/ }))
+  await userEvent.click(screen.getByRole('button', { name: '72h' }))
+  expect(await screen.findByRole('link', { name: 'Nvidia wins export approval' })).toBeInTheDocument()
+})
