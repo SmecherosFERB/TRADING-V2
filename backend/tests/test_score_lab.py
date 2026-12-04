@@ -100,3 +100,17 @@ def test_build_rows_components_without_lookahead(tmp_path):
         assert r2["u"]["relative_strength"] == pytest.approx(r["u"]["relative_strength"])
         assert r2["u"]["regime"] == r["u"]["regime"]
     assert isinstance(first["signal_date"], date)
+
+
+def test_group_labels_show_share_not_quintile_numbers():
+    from scripts.score_lab import _fmt_q
+
+    txt = _fmt_q([{"group": 0, "n": 25, "expectancy": 0.1, "win_rate": 0.4},
+                  {"group": 1, "n": 75, "expectancy": 0.2, "win_rate": 0.5}])
+    assert txt.startswith("G1 (25%): +0.100R / 40%") and "G2 (75%)" in txt and "Q1" not in txt
+
+
+def test_crypto_override_helper_is_public():
+    from app.config import has_crypto_override
+
+    assert has_crypto_override("plan.exit_mode") and not has_crypto_override("odds.max_bars")

@@ -384,6 +384,22 @@ def _save_overrides(conn, ov: dict) -> dict:
     return ov
 
 
+PER_MARKET_KEYS = ("plan.exit_mode", "scoring.weights.")  # became separate for crypto on 2026-12-04
+
+
+def migrate_market_overrides(conn) -> None:
+    """Once: Admin overrides of settings that later got a crypto-only value applied to both markets when they were
+    saved, so copy them to the crypto key (the user's choice wins over the new crypto default)."""
+    if get_meta(conn, "migrated.market_overrides"):
+        return
+    ov = get_overrides(conn)
+    copy = {f"crypto_overrides.{k}": v for k, v in ov.items()
+            if k.startswith(PER_MARKET_KEYS) and f"crypto_overrides.{k}" not in ov}
+    if copy:
+        put_overrides(conn, copy)
+    set_meta(conn, "migrated.market_overrides", True)
+
+
 def put_overrides(conn, flat: dict) -> dict:
     return _save_overrides(conn, {**get_overrides(conn), **flat})
 

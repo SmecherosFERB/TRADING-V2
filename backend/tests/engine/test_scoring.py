@@ -22,10 +22,10 @@ def test_pick_odds_prefers_symbol_then_setup():
     from app.config import set_overrides
 
     set_overrides({"odds.shrink_k": 0})  # the pre-shrinkage rule
-    assert pick_odds(odds(12), odds(100)).n == 12
-    assert pick_odds(odds(5), odds(40)).n == 40
-    assert pick_odds(odds(5), odds(20)) is None
-    assert pick_odds(odds(5), None) is None
+    assert pick_odds(odds(12), odds(100), "stocks").n == 12
+    assert pick_odds(odds(5), odds(40), "stocks").n == 40
+    assert pick_odds(odds(5), odds(20), "stocks") is None
+    assert pick_odds(odds(5), None, "stocks") is None
 
 
 def test_score_max_is_100_without_sentiment():
@@ -114,9 +114,9 @@ def test_pick_odds_uses_blend_only_when_k_set():
 
     sym, uni = odds(12, exp=1.0), odds(100, exp=0.1)
     set_overrides({"odds.shrink_k": 0})
-    assert pick_odds(sym, uni).expectancy == 1.0
+    assert pick_odds(sym, uni, "stocks").expectancy == 1.0
     set_overrides({"odds.shrink_k": 12})
-    assert pick_odds(sym, uni).expectancy == pytest.approx(0.55)
+    assert pick_odds(sym, uni, "stocks").expectancy == pytest.approx(0.55)
 
 
 def test_market_state_gate():
@@ -124,11 +124,11 @@ def test_market_state_gate():
     from app.engine.scoring import apply_gate
 
     bad = OddsResult(n=40, win_rate=0.4, avg_r=1.5, expectancy=-0.05, low_sample=False, bucket="bear")
-    assert apply_gate("confirmed", ["ok"], bad) == ("confirmed", ["ok"])  # gate off by default
+    assert apply_gate("confirmed", ["ok"], bad, "stocks") == ("confirmed", ["ok"])  # gate off by default
     set_overrides({"odds.require_positive_bucket": True})
-    status, reasons = apply_gate("confirmed", ["ok"], bad)
+    status, reasons = apply_gate("confirmed", ["ok"], bad, "stocks")
     assert status == "watch" and reasons[-1] == "This setup has lost money in this market state (-0.05R over 40 cases)"
-    assert apply_gate("confirmed", ["ok"], OddsResult(n=10, win_rate=0.3, avg_r=1, expectancy=-0.5, low_sample=True))[0] == "confirmed"
+    assert apply_gate("confirmed", ["ok"], OddsResult(n=10, win_rate=0.3, avg_r=1, expectancy=-0.5, low_sample=True), "stocks")[0] == "confirmed"
 
 
 

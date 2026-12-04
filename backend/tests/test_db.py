@@ -211,3 +211,15 @@ def test_odds_used_roundtrip(tmp_path):
     assert got["win_rate"] == 0.47 and got["expectancy"] == 0.21
     old = db.upsert_signal(conn, run, make_signal("OLD"))
     assert db.get_signal(conn, old)["odds_used"] is None
+
+
+def test_pre_per_market_overrides_are_copied_to_crypto_once(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.put_overrides(conn, {"plan.exit_mode": "chandelier", "scoring.weights.setup": 40, "odds.max_bars": 25})
+    db.migrate_market_overrides(conn)
+    ov = db.get_overrides(conn)
+    assert ov["crypto_overrides.plan.exit_mode"] == "chandelier"
+    assert ov["crypto_overrides.scoring.weights.setup"] == 40 and "crypto_overrides.odds.max_bars" not in ov
+    db.put_overrides(conn, {"crypto_overrides.plan.exit_mode": "fixed"})   # a later choice is never overwritten
+    db.migrate_market_overrides(conn)
+    assert db.get_overrides(conn)["crypto_overrides.plan.exit_mode"] == "fixed"

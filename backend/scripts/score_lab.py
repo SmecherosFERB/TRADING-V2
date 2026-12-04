@@ -182,7 +182,10 @@ def build_rows(store: BarStore, market: str, setups: list[str], benchmark: str, 
 # ---------- report ----------
 
 def _fmt_q(table: list[dict]) -> str:
-    return " · ".join(f"Q{g['group'] + 1}: {g['expectancy']:+.3f}R / {g['win_rate'] * 100:.0f}% (n={g['n']})" for g in table)
+    """Groups low → high with their share of trades (tied values stay together, so there can be fewer than 5)."""
+    total = sum(g["n"] for g in table) or 1
+    return " · ".join(f"G{g['group'] + 1} ({g['n'] / total * 100:.0f}%): {g['expectancy']:+.3f}R / "
+                      f"{g['win_rate'] * 100:.0f}%" for g in table)
 
 
 def analyse(rows: list[dict], cut: date, current: dict[str, int]) -> dict:
@@ -212,9 +215,10 @@ def render(res: dict, market: str) -> str:
     cur, new = res["current"], res["fitted"]
     lines = [f"# Score lab — {market}", "",
              f"Trades scored: older {res['periods']['older']['n']}, recent {res['periods']['recent']['n']}", "",
-             "## What each part predicts (expectancy and win rate by quintile, low → high)", ""]
+             "## What each part predicts (expectancy and win rate by group, low → high)", "",
+             "Groups are quintiles by rank; tied values stay in one group, so lumpy parts have fewer groups.", ""]
     for p in ("older", "recent"):
-        lines += [f"### {p.capitalize()} years", "", "| Part | Top − bottom quintile | Rank corr. with R | Quintiles |",
+        lines += [f"### {p.capitalize()} years", "", "| Part | Top − bottom group | Rank corr. with R | Groups (share of trades) |",
                   "|---|---:|---:|---|"]
         for c in COMPONENTS + ["score"]:
             d = res["periods"][p]["components"][c]

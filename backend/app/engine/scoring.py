@@ -22,7 +22,7 @@ def blend_odds(symbol: OddsResult | None, setup: OddsResult | None, k: float) ->
                       low_sample=False, not_triggered=setup.not_triggered, cases=[], bucket=setup.bucket)
 
 
-def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None, market: Market | None = None
+def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None, market: Market
                ) -> tuple[str, list[str]]:
     """With odds.require_positive_bucket: no Confirmed when the setup lost money in today's market state."""
     if (status != "confirmed" or not get_param("odds.require_positive_bucket", market) or bucket_odds is None
@@ -33,7 +33,7 @@ def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None, 
                                f"({bucket_odds.expectancy:+.2f}R over {bucket_odds.n} cases)"]
 
 
-def pick_odds(symbol: OddsResult, setup: OddsResult | None, market: Market | None = None) -> OddsResult | None:
+def pick_odds(symbol: OddsResult, setup: OddsResult | None, market: Market) -> OddsResult | None:
     if (k := get_param("odds.shrink_k", market)) and k > 0:
         return blend_odds(symbol, setup, k)
     if symbol is not None and symbol.n >= get_param("odds.min_cases"):

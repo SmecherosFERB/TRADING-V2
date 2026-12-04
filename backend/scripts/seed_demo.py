@@ -125,7 +125,7 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
                     odds_sym.mc_target_first = monte_carlo(hist, plan.entry, plan.stop, plan.target_2r,
                                                            p["max_bars"], 2000, p["mc_lookback"], p["mc_seed"])
                     odds_setup = db.get_setup_stats(conn, market, name, "all")
-                    chosen = pick_odds(odds_sym, odds_setup)
+                    chosen = pick_odds(odds_sym, odds_setup, market)
                     context, vetoes, pts = _demo_context(cand, rng, total)
                     score, br = score_signal(cand, float(rng.uniform(0.3, 1.0)), chosen, regime, market,
                                              sentiment=pts)

@@ -86,3 +86,8 @@ def get_param(path: str, market: str | None = None) -> Any:
     if v is _MISSING:
         raise KeyError(path)
     return v
+
+
+def has_crypto_override(path: str) -> bool:
+    """True when defaults.yaml gives `path` a crypto-only value under crypto_overrides."""
+    return _lookup(load_defaults().get("crypto_overrides", {}), path) is not _MISSING

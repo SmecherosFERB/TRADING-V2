@@ -134,6 +134,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     db_path = data / "trading.db"
     store = BarStore(data / "bars")
     boot = db.connect(db_path)
+    db.migrate_market_overrides(boot)
     set_overrides(db.get_overrides(boot))
     db.prune_logs(boot)
     boot.close()

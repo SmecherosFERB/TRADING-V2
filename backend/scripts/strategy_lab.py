@@ -33,8 +33,7 @@ def market_overrides(ov: dict, market: str) -> dict:
     """For crypto, a variant setting that crypto_overrides already sets must override that crypto value instead."""
     if market != "crypto":
         return dict(ov)
-    co = config.load_defaults().get("crypto_overrides", {})
-    return {(f"crypto_overrides.{k}" if config._lookup(co, k) is not config._MISSING else k): v for k, v in ov.items()}
+    return {(f"crypto_overrides.{k}" if config.has_crypto_override(k) else k): v for k, v in ov.items()}
 
 
 def _symbols(store: BarStore, market: str, benchmark: str) -> list[str]:
