@@ -8,12 +8,12 @@ Reddit credentials (optional) go only to reddit.com.
 from __future__ import annotations
 
 import html
-import math
 import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
 from app.config import get_param
@@ -28,6 +28,7 @@ TIMEOUT = 6
 EXCERPT = 400
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
 REDDIT_UA = {"User-Agent": "TRADING-V2/1.0 (personal research app)"}
+FINANCE_SUBS = "stocks+investing+wallstreetbets+StockMarket+options+pennystocks+CryptoCurrency"
 NY = ZoneInfo("America/New_York")
 CACHE: dict[tuple, tuple[float, dict]] = {}
 NAMES: dict[tuple, tuple[float, str | None]] = {}  # company/coin names, 24 h
@@ -44,7 +45,9 @@ def _clean(text: str | None) -> str:
 
 
 def _item(platform: str, source: str, title: str, url: str, published: datetime, text: str = "",
-          author: str | None = None) -> Item:
+          author: str | None = None, base_url: str | None = None) -> Item:
+    if base_url and url and not url.startswith(("http://", "https://")):
+        url = urljoin(base_url, url)
     return {"platform": platform, "source": source, "title": _clean(title)[:300], "text": _clean(text), "url": url,
             "published": published.astimezone(UTC).isoformat(), "author": author}
 
@@ -72,8 +75,13 @@ def yahoo_news(symbol: str, market: str, since: datetime) -> list[Item]:
     return _rss(YAHOO_RSS, {"s": ysym, "region": "US", "lang": "en-US"}, "Yahoo Finance", "news_yahoo")
 
 
+def _window_days(since: datetime) -> int:
+    """Whole days of the requested window (24h → 1); the seconds that pass before the call don't add a day."""
+    return max(1, round((datetime.now(UTC) - since).total_seconds() / 86400))
+
+
 def google_news(symbol: str, market: str, since: datetime, name: str | None = None) -> list[Item]:
-    days = max(1, math.ceil((datetime.now(UTC) - since).total_seconds() / 86400))
+    days = _window_days(since)
     subject = f'"{name}"' if name else f'"{symbol}"'
     q = f"{subject} {'crypto' if market == 'crypto' else 'stock'} when:{days}d"
     return _rss(GOOGLE_RSS, {"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}, "Google News", "news_google")
@@ -103,26 +111,28 @@ def finviz_news(symbol: str, market: str, since: datetime) -> list[Item]:
     try:
         r = http.get("https://finviz.com/quote.ashx", params={"t": symbol.replace(".", "-")}, headers=UA,
                      timeout=TIMEOUT, retries=0)
-        rows = _FINVIZ_ROW.findall(r.text)
         if 'id="news-table"' not in r.text:
             raise ValueError("no news table")
+        rows = _FINVIZ_ROW.findall(r.text)
+        if not rows and "<tr" in r.text.split('id="news-table"', 1)[1]:
+            raise ValueError("news table layout changed")
+        out, day = [], None
+        for when, url, title, source in rows:  # parsed before success is recorded: a format change is a failure
+            parts = when.strip().split()
+            if len(parts) == 2:
+                day = datetime.now(NY).date() if parts[0] == "Today" else datetime.strptime(parts[0], "%b-%d-%y").date()
+                clock = parts[1]
+            else:
+                clock = parts[0]
+            if day is None:
+                continue
+            t = datetime.strptime(clock, "%I:%M%p").time()
+            out.append(_item("news", source.strip() or "Finviz", title, url, datetime.combine(day, t, tzinfo=NY),
+                             base_url="https://finviz.com/"))
     except Exception as e:
         record_failure("news_finviz", f"{symbol}: {e}")
         raise
     record_success("news_finviz")
-    out, day = [], None
-    for when, url, title, source in rows:
-        when = when.strip()
-        parts = when.split()
-        if len(parts) == 2:
-            day = datetime.now(NY).date() if parts[0] == "Today" else datetime.strptime(parts[0], "%b-%d-%y").date()
-            clock = parts[1]
-        else:
-            clock = parts[0]
-        if day is None:
-            continue
-        t = datetime.strptime(clock, "%I:%M%p").time()
-        out.append(_item("news", source.strip() or "Finviz", title, url, datetime.combine(day, t, tzinfo=NY)))
     return out
 
 
@@ -161,16 +171,21 @@ def _reddit_token() -> str | None:
 
 
 def reddit_posts(symbol: str, market: str, since: datetime, name: str | None = None) -> list[Item]:
-    span = "day" if datetime.now(UTC) - since <= timedelta(days=1) else "week"
-    q = f'"{symbol}" OR "${symbol}"' + (f' OR "{name}"' if name else "")
+    span = "day" if _window_days(since) <= 1 else "week"
+    short = len(symbol) < 4  # "ON", "ALL": the bare ticker matches everything, so search finance subreddits
+    q = (f'"${symbol}"' if short else f'"{symbol}" OR "${symbol}"') + (f' OR "{name}"' if name else "")
     params = {"q": q, "sort": "new", "t": span, "limit": 50, "raw_json": 1}
+    path = "/search"
+    if short:
+        path = f"/r/{FINANCE_SUBS}/search"
+        params["restrict_sr"] = 1
     try:
         token = _reddit_token()
         if token:
-            r = http.get("https://oauth.reddit.com/search", params=params,
+            r = http.get(f"https://oauth.reddit.com{path}", params=params,
                          headers={**REDDIT_UA, "Authorization": f"bearer {token}"}, timeout=TIMEOUT, retries=0)
         else:
-            r = http.get("https://www.reddit.com/search.json", params=params, headers=REDDIT_UA, timeout=TIMEOUT,
+            r = http.get(f"https://www.reddit.com{path}.json", params=params, headers=REDDIT_UA, timeout=TIMEOUT,
                          retries=0)
         children = r.json()["data"]["children"]
     except Exception as e:
@@ -188,6 +203,8 @@ def reddit_posts(symbol: str, market: str, since: datetime, name: str | None = N
 
 
 def hn_posts(symbol: str, market: str, since: datetime, name: str | None = None) -> list[Item]:
+    if not name and len(symbol) < 4:
+        return []  # a 2–3 letter ticker alone ("ON") returns only noise
     params = {"query": name or symbol, "tags": "story", "hitsPerPage": 30,
               "numericFilters": f"created_at_i>{int(since.timestamp())}"}
     try:
@@ -248,7 +265,8 @@ def relevant(item: Item, symbol: str, name: str | None) -> bool:
             and re.search(rf"(?<![A-Za-z0-9.$]){sym}(?![A-Za-z0-9])", text)):
         return True
     sn = short_name(name)
-    return bool(sn and re.search(rf"(?<![A-Za-z0-9]){re.escape(sn)}(?![A-Za-z0-9])", text, re.I))
+    # case-sensitive: "Target" is the company, "price target" is not
+    return bool(sn and re.search(rf"(?<![A-Za-z0-9]){re.escape(sn)}(?![A-Za-z0-9])", text))
 
 
 def lookup_name(symbol: str, market: str) -> str | None:
@@ -314,9 +332,12 @@ def check_news(symbol: str, market: str, hours: int, now: datetime | None = None
                     continue
             except (TypeError, ValueError):
                 continue
+            if not str(it.get("url") or "").startswith(("http://", "https://")):
+                continue  # only web links reach the browser
             if not trusted and not relevant(it, symbol, name):
                 continue
-            k = _norm(it["title"])
+            count += 1  # found by this source, even if another source had it first
+            k = _norm(it["title"]) or it["url"]  # posts without a title (images) are told apart by their link
             if k in seen:
                 dup = seen[k]
                 if it["source"] != dup["source"] and it["source"] not in dup["also_in"]:
@@ -325,7 +346,6 @@ def check_news(symbol: str, market: str, hours: int, now: datetime | None = None
             entry = {**it, "tags": tag_headline(it["title"], market), "also_in": []}
             seen[k] = entry
             items.append(entry)
-            count += 1
         sources.append({"name": nm, "platform": platform, "status": "ok", "count": count, "error": None})
     items.sort(key=lambda i: i["published"], reverse=True)
     result = {"symbol": symbol, "market": market, "hours": hours, "name": name, "items": items, "sources": sources,

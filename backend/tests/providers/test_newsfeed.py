@@ -156,3 +156,54 @@ def test_reddit_token_cached(monkeypatch):
     newsfeed.reddit_posts("NVDA", "stocks", NOW - timedelta(days=7))
     assert sum(1 for c in responses.calls if "access_token" in c.request.url) == 1
     set_overrides({})
+
+
+@responses.activate
+def test_google_and_reddit_windows_follow_hours():
+    responses.add(responses.GET, re.compile(r"https://news\.google\.com/.*"), body=(FIX / "google_rss_dated.xml").read_text())
+    responses.add(responses.GET, re.compile(r"https://www\.reddit\.com/.*"), body=(NEWS / "reddit.json").read_text())
+    since = datetime.now(UTC) - timedelta(hours=24) - timedelta(seconds=5)   # a few seconds pass before the call
+    newsfeed.google_news("ABSI", "stocks", since)
+    newsfeed.reddit_posts("NVDA", "stocks", since)
+    assert "when%3A1d" in responses.calls[0].request.url
+    assert "t=day" in responses.calls[1].request.url
+
+
+@responses.activate
+def test_short_ticker_reddit_searches_finance_subreddits_without_bare_ticker_and_hn_skips():
+    responses.add(responses.GET, re.compile(r"https://www\.reddit\.com/.*"), body=(NEWS / "reddit.json").read_text())
+    newsfeed.reddit_posts("ON", "stocks", NOW - timedelta(days=7))
+    url = responses.calls[0].request.url
+    assert "/r/stocks+" in url and "restrict_sr=1" in url and "%22ON%22+OR" not in url and "%24ON" in url
+    assert newsfeed.hn_posts("ON", "stocks", NOW - timedelta(days=7)) == []   # no request: "ON" alone is noise
+    assert len(responses.calls) == 1
+
+
+def test_company_name_match_is_case_sensitive():
+    assert not newsfeed.relevant(item("Analyst raises price target on Foo"), "TGT", "Target Corporation")
+    assert newsfeed.relevant(item("Target beats on holiday sales"), "TGT", "Target Corporation")
+
+
+@responses.activate
+def test_finviz_layout_change_is_unavailable():
+    responses.add(responses.GET, re.compile(r"https://finviz\.com/.*"), body='<table id="news-table"><tr><td>new markup</td></tr></table>')
+    with pytest.raises(ValueError):
+        newsfeed.finviz_news("AAPL", "stocks", NOW - timedelta(days=7))
+    assert base.STATUS["news_finviz"].ok is False
+
+
+def test_counts_before_merging_empty_titles_and_bad_links():
+    a = [item("Apple beats estimates"), {**item(""), "url": "https://st/1"}, {**item(""), "url": "https://st/2"},
+         {**item("Apple bad link"), "url": "javascript:alert(1)"}]
+    b = [item("Apple beats estimates", source="Other")]
+    out = newsfeed.check_news("AAPL", "stocks", 24, now=NOW, name="Apple Inc.",
+                              adapters=[("A", "news", lambda *x: a, True), ("B", "news", lambda *x: b, True)])
+    st = {s["name"]: s["count"] for s in out["sources"]}
+    assert st == {"A": 3, "B": 1}                              # B found 1 (a duplicate of A's) — not 0
+    assert len([i for i in out["items"] if i["title"] == ""]) == 2    # two image-only posts stay two
+    assert not any(i["url"].startswith("javascript") for i in out["items"])
+
+
+def test_relative_links_are_resolved():
+    it = newsfeed._item("news", "Finviz", "x", "/news/123/abc", NOW, base_url="https://finviz.com/")
+    assert it["url"] == "https://finviz.com/news/123/abc"
