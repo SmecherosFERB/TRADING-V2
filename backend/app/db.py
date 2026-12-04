@@ -239,7 +239,7 @@ def list_signals(conn, market: str | None = None, status: str | None = None,
         if val is not None:
             where.append(f"{col}=?")
             args.append(val)
-    sql = _SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.score DESC"
+    sql = _SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.score DESC, s.id"
     return [_signal_row(r) for r in conn.execute(sql, args)]
 
 

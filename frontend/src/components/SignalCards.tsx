@@ -34,9 +34,9 @@ export function ScoreCard({ s }: { s: Signal }) {
         {Object.entries(s.breakdown).filter(([k, v]) => k !== 'sentiment' && (max[k] !== 0 || v !== 0)).map(([k, v]) => (
           <li key={k}>
             <div className="flex justify-between text-xs"><span className="text-zinc-400">{BREAKDOWN_LABEL[k] ?? k}</span>
-              <span className="num text-zinc-300">{v.toFixed(1)} / {max[k] ?? '—'}</span></div>
+              <span className="num text-zinc-300">{v.toFixed(1)} / {max[k] || '—'}</span></div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800">
-              <div className="h-full rounded-full bg-emerald-400/80" style={{ width: `${Math.min(100, (v / (max[k] || 1)) * 100)}%` }} />
+              <div className="h-full rounded-full bg-emerald-400/80" style={{ width: `${max[k] ? Math.min(100, (v / max[k]) * 100) : 0}%` }} />
             </div>
           </li>
         ))}

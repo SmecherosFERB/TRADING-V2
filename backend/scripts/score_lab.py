@@ -5,8 +5,8 @@ Usage:  uv run python scripts/score_lab.py --bars ../data/bars [--market stocks|
 Every historical trade (live exit mode, enabled long setups) gets its score parts rebuilt as of its signal date, without
 look-ahead: setup quality; relative strength (63-day return percentile across the universe that day); history (the
 walk-forward blended expectancy the app would have shown); liquidity (20-day dollar volume); market (proxy: benchmark
-trend score). Sentiment has no history (0). Only trades the app could have acted on are scored (history expectancy
-above 0, or no history yet).
+trend score). Sentiment has no history (0). Only trades the app could have acted on are scored: history expectancy
+above 0 (or no history yet) AND a market reading of at least 40 (below that the regime blocks long entries).
 
 New weights follow the pre-registered rule in docs/superpowers/specs/2026-12-04-score-and-crypto-lab-design.md: fitted
 on the older years only (∝ positive top-minus-bottom-quintile expectancy spread, whole numbers summing to 100) and
@@ -34,6 +34,7 @@ from app.indicators import clamp, sma  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import LONG_SETUPS, _symbols, cutoff_for, run_lab  # noqa: E402
 
+ENTRIES_MIN = 40  # regime_common.classify: below 40 the regime allows no new long entries
 COMPONENTS = ["setup", "relative_strength", "history", "liquidity", "regime"]
 LABEL = {"setup": "Setup quality", "relative_strength": "Relative strength", "history": "History (walk-forward)",
          "liquidity": "Liquidity", "regime": "Market (benchmark trend proxy)", "score": "Total score"}
@@ -165,13 +166,15 @@ def build_rows(store: BarStore, market: str, setups: list[str], benchmark: str, 
             if exp is not None and exp <= 0:
                 continue  # the app would have said No buy
             day = pd.Timestamp(t["signal_date"])
-            rs = rs_pct[t["symbol"]].get(day) if t["symbol"] in rs_pct else None
             tr = trend.asof(day) if trend is not None else None
+            if tr is None or pd.isna(tr) or tr < ENTRIES_MIN:
+                continue  # no market reading, or the regime would block long entries (No buy) — not acted on
+            rs = rs_pct[t["symbol"]].get(day) if t["symbol"] in rs_pct else None
             u = {"setup": float(t["quality"]),
                  "relative_strength": 0.0 if rs is None or pd.isna(rs) else float(rs),
                  "history": 0.0 if exp is None else clamp((exp + 0.2) / 0.8, 0, 1),
                  "liquidity": clamp((t["dollar_volume"] - liq["zero"]) / (liq["full"] - liq["zero"]), 0, 1),
-                 "regime": 0.0 if tr is None or pd.isna(tr) else float(tr) / 100}
+                 "regime": float(tr) / 100}
             out.append({**t, "hist_exp": exp, "u": u})
     return sorted(out, key=lambda t: t["signal_date"])
 
@@ -245,12 +248,16 @@ def main() -> None:
     ap.add_argument("--bars", required=True)
     ap.add_argument("--market", default="stocks", choices=["stocks", "crypto"])
     ap.add_argument("--out", default=None)
+    ap.add_argument("--weights", default=None,
+                    help="baseline weights setup,relative_strength,history,liquidity,regime (default: current setting)")
     a = ap.parse_args()
     store = BarStore(Path(a.bars))
+    base = (dict(zip(COMPONENTS, (int(x) for x in a.weights.split(",")), strict=True)) if a.weights
+            else dict(get_param("scoring.weights", a.market)))
     bench = "SPY" if a.market == "stocks" else "BTC"
     today = date.today()
     rows = build_rows(store, a.market, LONG_SETUPS, bench, today=today)
-    res = analyse(rows, cutoff_for(today, get_param("validation.recent_years")), dict(get_param("scoring.weights", a.market)))
+    res = analyse(rows, cutoff_for(today, get_param("validation.recent_years")), base)
     text = render(res, a.market)
     print(text)
     if a.out:

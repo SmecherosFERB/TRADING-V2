@@ -310,7 +310,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s = _with_actions(conn, [s])[0]
         s["position"] = next((p for p in db.list_positions(conn) if p["signal_id"] == s["id"]), None)
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
-        s["score_max"] = {**get_param("scoring.weights", s["market"]), "sentiment": 10}
+        stored = (s.get("context") or {}).get("score_weights")  # weights at scoring time; older signals: today's
+        s["score_max"] = {**(stored or get_param("scoring.weights", s["market"])), "sentiment": 10}
         return s
 
     @app.get("/api/events")

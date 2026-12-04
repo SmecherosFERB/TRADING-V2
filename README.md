@@ -182,12 +182,12 @@ actually predicts results, and changes weights only by a rule fixed in advance
   +0.19R). Past history even predicted backwards (best-looking history → worst trades). The fitted weights failed the
   out-of-sample test, so the stock weights are unchanged. Treat the score as a filter, not a ranking: the edge comes
   from the setups and the exit rule.
-- **Crypto now has its own rules** (`crypto_overrides`, editable in Admin → Settings):
-  - **Exit rule `trail_ema20`:** sell on a close below EMA20. It beat the other exits in both periods (recent
-    +0.21R vs +0.08R).
-  - **Score = market regime only.** On crypto, only the market part predicted results, and those weights passed the
-    test (top 30% recent: +0.31R vs +0.13R).
-  - Stocks keep their settings.
+- **Crypto: no part of the score ranks trades reliably either.** Its fitted weights also failed the test, so crypto
+  keeps the same weights. They are a separate setting now, so changing the stock weights does not change crypto.
+- **Crypto exit rule is now `trail_ema20`** (sell on a close below EMA20, `crypto_overrides`, editable in Admin →
+  Settings → Plan → "Exit rule (crypto)"). It beat the other exits in both periods (recent +0.21R vs +0.08R). Stocks
+  keep their exit rule.
+- Weights in Settings must add up to at least the Confirmed threshold, otherwise nothing could ever be Confirmed.
 
 Re-run on your own data:
 

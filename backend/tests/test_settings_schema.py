@@ -101,14 +101,25 @@ def test_crypto_exit_rule_is_its_own_setting():
     assert get_param("plan.exit_mode", "crypto") == "fixed" and get_param("plan.exit_mode", "stocks") == "chandelier"
 
 
-def test_crypto_score_weights_adopted_by_score_lab():
+def test_crypto_score_weights_are_their_own_setting():
     from app.config import get_param
     from app.settings_schema import SCHEMA
 
-    assert get_param("scoring.weights", "crypto") == {"setup": 0, "relative_strength": 0, "history": 0,
-                                                      "liquidity": 0, "regime": 100}
+    assert get_param("scoring.weights", "crypto") == {"setup": 30, "relative_strength": 20, "history": 25,
+                                                      "liquidity": 10, "regime": 15}   # crypto score lab: not adopted
     assert get_param("scoring.weights", "stocks") == {"setup": 30, "relative_strength": 20, "history": 25,
                                                       "liquidity": 10, "regime": 15}
     keys = {f.key for f in SCHEMA}
     assert {f"crypto_overrides.scoring.weights.{c}" for c in ("setup", "relative_strength", "history", "liquidity",
                                                                "regime")} <= keys
+
+
+def test_weights_must_add_up_to_at_least_the_confirmed_threshold():
+    from app.settings_schema import validate
+
+    _, err = validate({"crypto_overrides.scoring.weights.regime": 0, "crypto_overrides.scoring.weights.setup": 0}, {})
+    assert "crypto_overrides.scoring.weights.regime" in err and "Confirmed" in err["crypto_overrides.scoring.weights.regime"]
+    _, err = validate({"scoring.weights.setup": 0}, {})                 # stocks: 70 left — still reachable
+    assert err == {}
+    _, err = validate({"scoring.weights.setup": 0, "scoring.weights.history": 0}, {})
+    assert "scoring.weights.setup" in err

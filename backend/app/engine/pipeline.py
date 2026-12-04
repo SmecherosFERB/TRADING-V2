@@ -494,6 +494,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             if vetoes and not counted:
                 reasons = reasons + vetoes
             context["vetoed"] = counted
+            context["score_weights"] = dict(get_param("scoring.weights", market))  # shown as each part's maximum
             action = base_action(status, score, item["chosen"], regime.entries, cand.direction)
             db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
                                                       score, breakdown, status, reasons, context=context,

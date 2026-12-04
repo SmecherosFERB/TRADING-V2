@@ -89,3 +89,16 @@ def test_open_risk_short_positions():
     p = {**pos("S", entry=100, stop=105, qty=10), "direction": "short"}
     assert open_risk([p]) == 50.0
     assert open_risk([{**p, "stop": 95}]) == 0.0  # stop moved below entry = locked-in profit
+
+
+def test_equal_scores_are_ranked_by_history_then_signal_id_not_by_input_order():
+    one = [pos(f"P{i}", qty=1, sector=f"S{i}") for i in range(7)]       # one slot left
+    a = {**sig(5, "A", 70), "odds_used": {"expectancy": 0.1}}
+    b = {**sig(9, "B", 70), "odds_used": {"expectancy": 0.4}}
+    for rows in ([a, b], [b, a]):
+        out = apply_limits(rows, one, SETTINGS)
+        assert act(out, 9)["action"] == "buy" and act(out, 5)["action"] == "wait"
+    c, d = sig(3, "C", 70), sig(4, "D", 70)                           # no history: lower id first
+    for rows in ([c, d], [d, c]):
+        out = apply_limits(rows, one, SETTINGS)
+        assert act(out, 3)["action"] == "buy" and act(out, 4)["action"] == "wait"

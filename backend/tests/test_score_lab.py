@@ -78,7 +78,7 @@ def test_build_rows_components_without_lookahead(tmp_path):
     assert rows, "synthetic data should produce trades"
     for r in rows:
         assert set(r["u"]) == set(COMPONENTS) and all(0 <= v <= 1 for v in r["u"].values())
-        assert r["u"]["regime"] in (0, 0.25, 0.5, 0.75, 1.0)
+        assert r["u"]["regime"] in (0.5, 0.75, 1.0)    # regime < 40 → the live app says No buy to longs
         assert r["hist_exp"] is None or r["hist_exp"] > 0          # only trades the app could act on
     # the first trades have no exited history yet → history component 0
     first = min(rows, key=lambda r: r["signal_date"])

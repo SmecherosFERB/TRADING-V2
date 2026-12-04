@@ -31,6 +31,12 @@ def _floor_qty(qty: float, market: str) -> float:
     return math.floor(qty) if market == "stocks" else math.floor(qty * 1e6) / 1e6
 
 
+def _rank(s: dict) -> tuple:
+    """Highest score first; equal scores → better historical expectancy, then the older signal (lower id)."""
+    exp = (s.get("odds_used") or {}).get("expectancy")
+    return (-(s.get("score") or 0), -(exp if exp is not None else -1e9), s.get("id") or 0)
+
+
 def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> list[dict]:
     lim = get_param("risk")
     capital = float(settings["capital"])
@@ -44,7 +50,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict) -> 
         if (sec := sector_of(p["market"], p.get("sector"))) is not None:
             by_sector[sec] = by_sector.get(sec, 0) + 1
     result: dict[int, dict] = {}
-    order = sorted(signals, key=lambda s: -(s.get("score") or 0))
+    order = sorted(signals, key=_rank)
     for s in order:
         base = s.get("action") or DERIVED.get(s["status"], "skip")
         now = resize(s, settings)

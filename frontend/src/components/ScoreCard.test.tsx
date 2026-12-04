@@ -19,3 +19,9 @@ test('falls back to the default weights when the API sends none', () => {
   expect(screen.getByText('15.0 / 30')).toBeInTheDocument()
   expect(screen.getByText('10.0 / 15')).toBeInTheDocument()
 })
+
+test('a part worth 0 points now but scored earlier shows a dash, not "/ 0"', () => {
+  const s = { score: 60, breakdown: { setup: 22.5 }, score_max: { setup: 0 } } as unknown as Signal
+  render(<ScoreCard s={s} />)
+  expect(screen.getByText('22.5 / —')).toBeInTheDocument()
+})

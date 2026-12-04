@@ -80,11 +80,11 @@ SCHEMA: list[Field] = [
     F("scoring.weights.history", "Scoring", "Stock weight: history", "Points for historical expectancy (default 25).", "int", 0, 50, "pts"),
     F("scoring.weights.liquidity", "Scoring", "Stock weight: liquidity", "Points for dollar volume (default 10).", "int", 0, 50, "pts"),
     F("scoring.weights.regime", "Scoring", "Stock weight: market regime", "Points for the regime score (default 15).", "int", 0, 50, "pts"),
-    F("crypto_overrides.scoring.weights.setup", "Scoring", "Crypto weight: setup quality", "Points for setup quality on crypto signals (default 0 — the crypto score lab found only the market part predicted results).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.relative_strength", "Scoring", "Crypto weight: relative strength", "Points for relative strength on crypto signals (default 0 — the crypto score lab found only the market part predicted results).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.history", "Scoring", "Crypto weight: history", "Points for history on crypto signals (default 0 — the crypto score lab found only the market part predicted results).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.liquidity", "Scoring", "Crypto weight: liquidity", "Points for liquidity on crypto signals (default 0 — the crypto score lab found only the market part predicted results).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.regime", "Scoring", "Crypto weight: market regime", "Points for market regime on crypto signals (default 100 — the crypto score lab found only the market part predicted results).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.setup", "Scoring", "Crypto weight: setup quality", "Points for setup quality on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.relative_strength", "Scoring", "Crypto weight: relative strength", "Points for relative strength on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.history", "Scoring", "Crypto weight: history", "Points for history on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.liquidity", "Scoring", "Crypto weight: liquidity", "Points for liquidity on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.regime", "Scoring", "Crypto weight: market regime", "Points for market regime on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
     F("news.lookback_days", "News & sentiment", "News lookback", "Headlines older than this are ignored.", "int", 1, 30, "days"),
     F("news.earnings_veto_days", "News & sentiment", "Earnings veto window", "Block stock signals with earnings within this many trading days (0 = off).", "int", 0, 20, "days"),
     F("news.veto_enabled.earnings", "News & sentiment", "Veto: upcoming earnings", "Block stock signals before earnings.", "bool"),
@@ -183,4 +183,11 @@ def validate(patch: dict[str, Any], overrides: dict[str, Any]) -> tuple[dict[str
         for low, high, msg in rules:
             if _lookup(eff, low) >= _lookup(eff, high):
                 errors[low if low in patch or high not in patch else high] = msg
+        confirm = _lookup(eff, "scoring.confirm_min_score")
+        for prefix in ("scoring.weights.", "crypto_overrides.scoring.weights."):
+            total = sum(_lookup(eff, prefix.rstrip(".")).values())
+            touched = [k for k in patch if k.startswith(prefix)] or (["scoring.confirm_min_score"] if "scoring.confirm_min_score" in patch else [])
+            if total < confirm and touched:
+                errors[touched[0]] = (f"The weights add up to {total:g} — below the Confirmed threshold ({confirm:g}), "
+                                      "so no signal could ever be Confirmed")
     return cleaned, errors

@@ -368,3 +368,13 @@ def test_signal_detail_has_score_max_for_its_market(setup):
     d = client.get(f"/api/signals/{sid}").json()
     assert d["score_max"] == {"setup": 30, "relative_strength": 20, "history": 25, "liquidity": 10, "regime": 15,
                               "sentiment": 10}
+
+
+def test_score_max_uses_the_weights_stored_with_the_signal(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sig = make_signal("SW")
+    sig.context = {"score_weights": {"setup": 40, "relative_strength": 10, "history": 20, "liquidity": 10, "regime": 20}}
+    sid = db.upsert_signal(conn, run, sig)
+    d = client.get(f"/api/signals/{sid}").json()
+    assert d["score_max"]["setup"] == 40 and d["score_max"]["sentiment"] == 10

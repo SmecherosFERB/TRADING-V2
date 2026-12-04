@@ -11,41 +11,50 @@ bars from the Binance public mirror (Aug 2017 → Dec 2026); 94 coins had enough
 - **Score weights:** fitted on the older years only, each part's weight ∝ its positive top-minus-bottom-quintile
   expectancy spread (whole numbers summing to 100); adopted only if, in the recent years, the top 30% of trades by the
   new score has higher expectancy than the top 30% by today's score **and** the new score's rank correlation with R is
-  higher. Thresholds (Confirmed 70, Watch 50) unchanged.
-- **Crypto exits / gate / shrinkage:** the same rule as the stock strategy lab. A variant replaces the mode crypto uses
-  today (partial_trail) only with higher expectancy in both periods and a recent total R that is not lower. The k with
-  the lowest recent Brier score is used.
-- Only trades the app could have acted on are scored (walk-forward history expectancy above 0, or no history yet).
+  higher. Thresholds (Confirmed 70, Watch 50) unchanged. The baseline for both markets is 30/20/25/10/15.
+- **Crypto exits / gate / shrinkage:** the same rule as the stock strategy lab. A variant replaces the mode crypto used
+  (partial_trail) only with higher expectancy in both periods and a recent total R that is not lower. The k with the
+  lowest recent Brier score is used.
+- **Only trades the app could have acted on are scored:**
+  - walk-forward history expectancy above 0, or no history yet;
+  - **and** a market reading of at least 40. Below 40 the regime blocks long entries (No buy).
 
 How the score parts are rebuilt for each trade, as of its signal date:
 - **Setup quality:** as live.
 - **Relative strength:** the 63-day return percentile across the universe that day.
 - **History:** the walk-forward blended expectancy, k = 40.
 - **Liquidity:** 20-day dollar volume.
-- **Market:** a *proxy*, the benchmark's 4-point trend score. Breadth, VIX and funding history are not available.
+- **Market:** a *proxy*, the benchmark's 4-point trend score (0/25/50/75/100). Breadth, VIX, funding and
+  dominance history are not available.
 - **Sentiment:** 0, because it has no history.
+
+Groups with tied values stay together, so a lumpy part (the market proxy has only 3 values above the gate, and
+liquidity is mostly capped) has fewer than 5 "quintiles".
+
+> Correction: a first run forgot the regime gate and compared crypto against weights that had just been changed. It
+> adopted "crypto score = market only". The independent review caught this. The corrected run below does not adopt it.
 
 ## 1. Stocks: the score does not pick better trades
 
-| | Older (9,518 trades) | Recent (6,495 trades) |
+| | Older (8,500 trades) | Recent (6,465 trades) |
 |---|---|---|
-| Score ≥ 70 | +0.066R, 40.1% wins | +0.124R, 41.3% wins |
-| Score 50–69 | +0.109R, 40.9% wins | +0.193R, 42.9% wins |
-| Score < 50 | +0.188R (550 trades) | +0.617R (83 trades) |
-| Rank correlation, score vs R | +0.008 | +0.021 |
+| Score ≥ 70 | +0.067R, 40.1% wins | +0.123R, 41.2% wins |
+| Score 50–69 | +0.139R, 42.0% wins | +0.188R, 42.7% wins |
+| Score < 50 | +0.195R (253 trades) | +0.510R (74 trades) |
+| Rank correlation, score vs R | +0.008 | +0.026 |
 
-Per part (top-minus-bottom quintile expectancy, older / recent):
-- **Setup quality:** +0.015R / −0.037R. Its rank correlation is slightly positive (+0.04 / +0.05), but the quintiles
+Per part (top-minus-bottom group expectancy, older / recent):
+- **Setup quality:** +0.015R / −0.028R. Its rank correlation is slightly positive (+0.04 / +0.05), but the groups
   are flat.
-- **Relative strength:** −0.006R / −0.019R. The rank correlation is slightly positive and the quintiles are flat.
-- **History:** −0.237R / −0.113R. It **predicts backwards**: trades whose history looked best did worst. This is the
+- **Relative strength:** −0.006R / −0.006R. The rank correlation is slightly positive and the groups are flat.
+- **History:** −0.245R / −0.116R. It **predicts backwards**: trades whose history looked best did worst. This is the
   same mean reversion that made the symbol odds anti-calibrated before shrinkage. With k = 40 it is weaker, but still
   there.
 - **Liquidity:** every stock in this universe is liquid enough for full points, so it cannot rank anything.
-- **Market proxy:** +0.051R / −0.149R. It is inconsistent between periods.
+- **Market proxy:** +0.021R / −0.131R. It is inconsistent between periods.
 
-**Pre-registered test:** fitted weights setup 23 / market 77 (everything else 0). Recent top 30%: +0.132R vs +0.115R
-(better), but rank correlation +0.001 vs +0.021 (worse). **Not adopted. Stock weights stay 30/20/25/10/15.**
+**Pre-registered test:** fitted weights setup 42 / market 58 (everything else 0). Recent top 30%: +0.135R vs +0.116R
+(better), but rank correlation +0.010 vs +0.026 (worse). **Not adopted. Stock weights stay 30/20/25/10/15.**
 
 What this means: on stocks the score is close to noise for *ranking* signals. A Confirmed (≥ 70) stock signal has not
 historically done better than a Watch one. The value of a signal comes from the setup and the exit rule (positive
@@ -71,31 +80,27 @@ expectancy overall), not from its score. Do not read a score of 85 as "better th
 
 ## 3. Crypto score lab (with the new exit rule)
 
-| | Older (2,090 trades) | Recent (3,206 trades) |
+| | Older (1,662 trades) | Recent (2,679 trades) |
 |---|---|---|
-| Score ≥ 70 | +0.506R | +0.171R |
-| Score 50–69 | +0.491R | +0.211R |
-| Score < 50 | +0.279R | +0.437R |
+| Score ≥ 70 | +0.551R | +0.161R |
+| Score 50–69 | +0.556R | +0.242R |
+| Score < 50 | +0.371R (82 trades) | +2.243R (86 trades, a few huge winners) |
+| Rank correlation, score vs R | −0.017 | −0.015 |
 
 Per part (older / recent spread):
-- setup quality: −0.014R / −0.250R
-- relative strength: −0.077R / −0.395R
-- history: −0.297R / +0.294R
-- liquidity: −0.192R / −0.450R
-- market proxy: +0.527R / +0.099R. **Only the market part predicted results in both periods.**
+- setup quality: −0.088R / −0.463R
+- relative strength: −0.210R / −0.533R
+- history: −0.132R / +0.133R
+- liquidity: −0.199R / −0.558R
+- market proxy: +0.479R / +0.131R
 
-**Pre-registered test:** the fitted weights put all 100 points on the market part. Recent top 30%: +0.310R vs +0.129R;
-rank correlation +0.008 vs +0.002. Both conditions pass, so **the weights are adopted for crypto only**: market regime 100,
-everything else 0.
+On crypto, no part ranks trades reliably. The top groups by quality, relative strength and liquidity did *worse*
+recently, and the market proxy's edge shrank sharply.
 
-Honest reading:
-- Both rank correlations are near zero. What the new weights really do is **favour crypto signals that come in a
-  strong market**: the top 30% by market trend earned more than twice as much.
-- Live, the market part uses the full crypto regime score (BTC trend, alt breadth, dominance, funding), not the BTC
-  trend proxy measured here.
-- On a given day, every crypto signal now gets the same score (the regime score). The score no longer ranks crypto
-  signals against each other; the portfolio limits keep their order of arrival.
-- You can change all of this in **Admin → Settings → Scoring** ("Crypto weight: …").
+**Pre-registered test:** the fitted weights put all 100 points on the market part. Recent top 30%: +0.310R vs
++0.175R (better), but rank correlation −0.021 vs −0.015 (worse). **Not adopted.** Crypto keeps 30/20/25/10/15. It is
+a separate setting now ("Crypto weight: …" in Admin → Settings → Scoring), so changing the stock weights does not
+change crypto.
 
 ## Caveats
 - **Survivorship:** today's top 100 coins and today's stocks only, so absolute numbers are optimistic. Crypto

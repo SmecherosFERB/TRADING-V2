@@ -137,7 +137,8 @@ def _signal(s: dict) -> list[str]:
            f"- **Signal date:** {s['signal_date']}",
            f"- **Status:** {STATUS.get(s['status'], s['status'])}{' (vetoed by news/earnings)' if s.get('vetoed') else ''}",
            f"- **Score:** {s['score']:.1f}", "", "| Score component | Points | Max |", "|---|---:|---:|"]
-    weights = {**get_param("scoring.weights", s["market"]), "sentiment": 10}
+    weights = {**((s.get("context") or {}).get("score_weights") or get_param("scoring.weights", s["market"])),
+               "sentiment": 10}
     for k, v in (s.get("breakdown") or {}).items():
         mx = "−10…0" if k == "sentiment" else weights.get(k, "")
         out.append(f"| {BREAKDOWN.get(k, k)} | {v:.1f} | {mx} |")

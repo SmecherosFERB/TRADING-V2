@@ -83,6 +83,8 @@ def test_pipeline_end_to_end_offline(tmp_path):
     s = db.get_signal(c.conn, stored[0]["id"])
     assert s["entry"] > s["stop"] > 0 and s["qty"] >= 0
     assert "n" in s["odds_symbol"]
+    assert s["context"]["score_weights"] == {"setup": 30, "relative_strength": 20, "history": 25, "liquidity": 10,
+                                             "regime": 15}   # the weights the score was computed with
     assert db.last_ok_run(c.conn, "stocks")["session_date"] == SESSION
     assert db.latest_regime(c.conn, "stocks") is not None
     assert db.setup_stats_updated(c.conn, "stocks") is not None

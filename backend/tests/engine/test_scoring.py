@@ -46,9 +46,6 @@ def test_score_components():
 
 
 def test_crypto_liquidity_scale():
-    from app.config import set_overrides
-
-    set_overrides({"crypto_overrides.scoring.weights.liquidity": 10})  # crypto default weight is 0 since 2026-12-04
     _, br = score_signal(cand(dv=55e6, market="crypto"), 0.5, None, regime(), "crypto")
     assert br["liquidity"] == pytest.approx(5)
 
