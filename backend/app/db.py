@@ -630,6 +630,7 @@ def delete_position(conn, pid: int) -> bool:
 def tracked_trades(conn, market: str | None = None, setup: str | None = None) -> list[dict]:
     """Every signal the app tracks automatically (Confirmed/Watch, vetoed excluded) with its outcome, newest first."""
     sql = ("SELECT s.id, s.market, s.symbol, s.setup, s.signal_date, s.status, s.action, s.score, s.entry_type, "
+           "COALESCE(s.direction, 'long') direction, COALESCE(s.exit_mode, 'fixed') exit_mode, "
            "s.entry, s.stop, s.target_2r, o.state, o.entry_date, o.entry_price, o.exit_date, o.exit_price, o.r, "
            "o.bars_held FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE s.vetoed = 0")
     args: list = []

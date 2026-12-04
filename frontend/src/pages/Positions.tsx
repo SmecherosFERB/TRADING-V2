@@ -70,7 +70,7 @@ function OpenRow({ p }: { p: Position }) {
   return (
     <li className="space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Link to={`/signal/${p.signal_id}`} className="w-20 text-base font-semibold text-zinc-100 hover:underline">{p.symbol}</Link>
+        <Link to={`/signal/${p.signal_id}`} className="w-24 text-base font-semibold text-zinc-100 hover:underline">{p.symbol}{p.direction === 'short' && <span className="ml-1.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-xs text-violet-200">Short</span>}</Link>
         <Stat label="Entry" value={fmtPrice(p.entry)} hint={`${fmtQty(p.qty, p.market)} × · ${fmtDate(p.opened_at)}`} />
         <Stat label="Last" value={fmtPrice(p.last)} hint={p.last_date ? fmtDate(p.last_date) : undefined} />
         <Stat label="Now" value={fmtR(p.r_now)} tone={(p.r_now ?? 0) >= 0 ? 'green' : 'red'} hint={p.pnl_now != null ? `P&L ${fmtMoney(p.pnl_now)}` : undefined} />

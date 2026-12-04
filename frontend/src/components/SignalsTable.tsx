@@ -3,7 +3,7 @@ import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import { SETUP_LABEL } from '../lib/labels'
 import { fmtPrice, fmtR } from '../lib/format'
-import { ActionBadge, actionOf, orderLine } from './ActionBadge'
+import { ActionBadge, actionOf, isOrder, orderLine } from './ActionBadge'
 import { Sparkline } from './Sparkline'
 import { OddsSummary, bestOdds } from './OddsSummary'
 import { scoreColor } from './ScoreRing'
@@ -11,9 +11,10 @@ import { scoreColor } from './ScoreRing'
 /** The order for BUY actions, else the first reason. */
 export function ActionDetail({ s, className }: { s: Signal; className?: string }) {
   const a = actionOf(s)
-  const text = a === 'buy' || a === 'buy_half' ? orderLine(s) : s.action_now?.reasons[0]
+  const text = isOrder(a) ? orderLine(s) : s.action_now?.reasons[0]
   if (!text) return null
-  return <div className={`text-xs ${a === 'buy' || a === 'buy_half' ? 'text-emerald-200/80' : 'text-zinc-400'} ${className ?? ''}`}>{text}</div>
+  const tone = a === 'short' || a === 'short_half' ? 'text-violet-200/80' : isOrder(a) ? 'text-emerald-200/80' : 'text-zinc-400'
+  return <div className={`text-xs ${tone} ${className ?? ''}`}>{text}</div>
 }
 
 function ActionCell({ s }: { s: Signal }) {

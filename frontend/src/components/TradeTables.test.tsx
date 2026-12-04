@@ -56,3 +56,12 @@ test('my trades follow the market filter', async () => {
   const mine = await screen.findByRole('table', { name: 'My trades' })
   expect(within(mine).queryByText('SOL')).not.toBeInTheDocument()
 })
+
+test('shorts are marked in both tables', async () => {
+  vi.spyOn(api, 'getTrackedTrades').mockResolvedValue([{ ...t(4, 'SHRT', 'target', 2), direction: 'short' } as TrackedTrade])
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ ...positions, open: [{ ...positions.open[0], direction: 'short' }], closed: [] })
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TradeTables market="" setup="" /></MemoryRouter></QueryClientProvider>)
+  const auto = await screen.findByRole('table', { name: 'All signals picked automatically' })
+  expect(within(auto).getByText('Short')).toBeInTheDocument()
+  expect(within(await screen.findByRole('table', { name: 'My trades' })).getByText('Short')).toBeInTheDocument()
+})

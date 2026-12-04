@@ -90,6 +90,8 @@ export interface Signal {
   sizing?: { capital: number; risk_pct: number; effective_risk_pct: number; exposure_ceiling: number; entries: string } | null
   action?: ActionKind
   action_now?: ActionNow
+  direction?: Direction
+  exit_mode?: string
   position?: Position | null
   insights?: {
     winrate_ci_symbol: [number, number] | null
@@ -199,13 +201,15 @@ export interface SetupValidation {
 }
 export interface Validation { setups: Record<string, SetupValidation>; live_calibration: CalBucket[]; recent_years: number }
 
-export type ActionKind = 'buy' | 'buy_half' | 'wait' | 'skip' | 'expired'
+export type ActionKind = 'buy' | 'buy_half' | 'short' | 'short_half' | 'wait' | 'skip' | 'expired'
+export type Direction = 'long' | 'short'
 export interface ActionNow { action: ActionKind; qty: number; risk_amount: number; reasons: string[] }
 export interface PositionAlert { id: number; kind: string; key: string; level: 'sell' | 'review'; text: string; created_at: string; dismissed: boolean }
 export interface Position {
   id: number; signal_id: number; market: Market; symbol: string; setup: string; sector: string | null
   opened_at: string; entry: number; qty: number; initial_stop: number; stop: number; target: number | null
   status: 'open' | 'closed'; closed_at: string | null; exit_price: number | null; note: string | null
+  direction?: Direction; exit_mode?: string
   alerts: PositionAlert[]; r_now: number | null; pnl_now: number | null; days_held: number; last: number | null; last_date: string | null
 }
 export interface PositionsResp {
@@ -219,5 +223,5 @@ export interface TrackedTrade {
   score: number; entry_type: string; entry: number; stop: number; target_2r: number
   state: 'pending' | 'open' | 'target' | 'stop' | 'expired' | 'not_triggered'
   entry_date: string | null; entry_price: number | null; exit_date: string | null; exit_price: number | null
-  r: number | null; bars_held: number | null
+  r: number | null; bars_held: number | null; direction?: Direction; exit_mode?: string
 }

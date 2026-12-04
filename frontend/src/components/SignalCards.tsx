@@ -44,6 +44,13 @@ export function ScoreCard({ s }: { s: Signal }) {
   )
 }
 
+const EXIT_TEXT: Record<string, string> = {
+  fixed: 'Exit at the stop, at the 2R target or after 20 days.',
+  partial_trail: 'Exit: sell half at the 2R target and move the stop to entry; sell the rest on a close through EMA20 (max 40 days).',
+  trail_ema20: 'Exit at the stop or on a close through EMA20 (max 40 days).',
+  chandelier: 'Exit on a trailing stop 3 ATR from the best price (max 40 days).',
+}
+
 export function PlanCard({ s }: { s: Signal }) {
   const risk = s.entry - s.stop
   return (
@@ -66,7 +73,7 @@ export function PlanCard({ s }: { s: Signal }) {
         {s.plan_now && s.plan_now.qty !== s.qty && (
           <p className="text-amber-300">With your current settings: {fmtQty(s.plan_now.qty, s.market)} units, risk {fmtMoney(s.plan_now.risk_amount)}, value {fmtMoney(s.plan_now.position_value)}.</p>
         )}
-        <p>Exit at the stop, at the 2R target or after 20 days. The decision to enter is yours.</p>
+        <p>{EXIT_TEXT[s.exit_mode ?? 'fixed'] ?? EXIT_TEXT.fixed} The decision to enter is yours.</p>
       </div>
     </Card>
   )

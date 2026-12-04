@@ -12,7 +12,7 @@ import { WarningsCard } from '../components/WarningsCard'
 import { InsidersCard } from '../components/InsidersCard'
 import { EventsCard } from '../components/EventsCard'
 import { ChecklistCard, OutcomeCard, PlanCard, ScoreCard } from '../components/SignalCards'
-import { ActionBadge, actionOf, orderLine } from '../components/ActionBadge'
+import { ActionBadge, actionOf, isOrder, orderLine } from '../components/ActionBadge'
 import { BuyForm } from '../components/BuyForm'
 import { Card, EmptyState, Skeleton, buttonClass } from '../components/ui'
 
@@ -56,10 +56,12 @@ export default function SignalDetail() {
             <div className="min-w-0 flex-1">
               <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">What to do</div>
               <div className="mt-1 text-sm text-zinc-100">
-                {actionOf(s) === 'buy' || actionOf(s) === 'buy_half' ? orderLine(s)
-                  : (s.action_now?.reasons[0] ?? s.reasons[0] ?? '—')}
+                {isOrder(actionOf(s)) ? orderLine(s) : (s.action_now?.reasons[0] ?? s.reasons[0] ?? '—')}
               </div>
-              {s.action_now && s.action_now.reasons.length > 0 && (actionOf(s) === 'buy' || actionOf(s) === 'buy_half') && (
+              {s.direction === 'short' && (
+                <div className="mt-1 text-xs text-violet-300">Short signal — start on paper: borrow costs and squeeze risk.</div>
+              )}
+              {s.action_now && s.action_now.reasons.length > 0 && isOrder(actionOf(s)) && (
                 <div className="mt-1 text-xs text-zinc-400">{s.action_now.reasons.join(' · ')}</div>
               )}
             </div>

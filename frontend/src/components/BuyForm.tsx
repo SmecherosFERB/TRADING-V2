@@ -27,7 +27,7 @@ export function BuyForm({ signal, today }: { signal: Signal; today: string }) {
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'Could not save the position'),
   })
-  if (!open) return <Button variant="secondary" size="sm" onClick={() => setOpen(true)}><Briefcase className="size-4" />I bought this</Button>
+  if (!open) return <Button variant="secondary" size="sm" onClick={() => setOpen(true)}><Briefcase className="size-4" />{signal.direction === 'short' ? 'I shorted this' : 'I bought this'}</Button>
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
     const e = Number(entry), q = Number(qty)

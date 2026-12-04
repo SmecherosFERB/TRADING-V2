@@ -19,3 +19,9 @@ test('prefilled from the plan and posts the position', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save position' }))
   await waitFor(() => expect(add).toHaveBeenCalledWith({ signal_id: 7, entry: 10.4, qty: 30, opened_at: '2026-12-03' }))
 })
+
+test('shorts say "I shorted this"', async () => {
+  const s = { id: 8, entry: 50, qty: 10, market: 'stocks', direction: 'short', action_now: { action: 'short', qty: 8, risk_amount: 24, reasons: [] } } as unknown as Signal
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><BuyForm signal={s} today="2026-12-04" /></ToastProvider></QueryClientProvider>)
+  expect(screen.getByRole('button', { name: 'I shorted this' })).toBeInTheDocument()
+})

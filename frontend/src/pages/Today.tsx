@@ -10,12 +10,12 @@ import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '../components/ui'
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
-type Chip = 'buy' | 'wait' | 'skip' | 'expired'
+type Chip = 'buy' | 'short' | 'wait' | 'skip' | 'expired'
 const CHIPS: { value: Chip; label: string; dot: 'green' | 'amber' | 'red' | undefined }[] = [
-  { value: 'buy', label: 'Buy', dot: 'green' }, { value: 'wait', label: 'Wait', dot: 'amber' },
+  { value: 'buy', label: 'Buy', dot: 'green' }, { value: 'short', label: 'Short', dot: 'red' }, { value: 'wait', label: 'Wait', dot: 'amber' },
   { value: 'skip', label: 'Skip', dot: 'red' }, { value: 'expired', label: 'Expired', dot: undefined },
 ]
-const chipOf = (a: ActionKind): Chip => (a === 'buy_half' ? 'buy' : a)
+const chipOf = (a: ActionKind): Chip => (a === 'buy_half' ? 'buy' : a === 'short_half' ? 'short' : a)
 
 export default function Today() {
   const regime = useQuery({ queryKey: ['regime'], queryFn: getRegime })
@@ -23,7 +23,7 @@ export default function Today() {
   const runs = useQuery({ queryKey: ['runs'], queryFn: getRuns })
   const [market, setMarket] = useState<MarketFilter>('all')
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
-  const [statuses, setStatuses] = useState<Chip[]>(['buy', 'wait'])
+  const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
   const rows = useMemo(
     () => (signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(chipOf(actionOf(s)))),

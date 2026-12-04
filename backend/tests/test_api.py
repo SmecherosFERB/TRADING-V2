@@ -320,6 +320,7 @@ def test_stats_trades_lists_every_tracked_signal(setup):
     by = {r["symbol"]: r for r in rows}
     assert by["WIN"]["state"] == "target" and by["WIN"]["r"] == 1.98 and by["WIN"]["exit_price"] == 110.2
     assert by["LOSS"]["state"] == "stop" and by["WAIT"]["state"] == "pending"
-    assert {"entry", "stop", "target_2r", "entry_date", "exit_date", "bars_held", "action", "status"} <= set(by["WIN"])
+    assert {"entry", "stop", "target_2r", "entry_date", "exit_date", "bars_held", "action", "status", "direction",
+            "exit_mode"} <= set(by["WIN"])
     assert client.get("/api/stats/trades?market=crypto").json() == []
     assert len(client.get("/api/stats/trades?setup=vcp").json()) == 3
