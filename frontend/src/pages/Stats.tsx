@@ -7,6 +7,7 @@ import { MARKET_LABEL, SETUP_LABEL, STATUS_LABEL } from '../lib/labels'
 import { EquityChart } from '../components/EquityChart'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, Stat } from '../components/ui'
 import { PerformanceCard } from '../components/PerformanceCard'
+import { AnimatedNumber } from '../components/motion'
 import { TradeTables } from '../components/TradeTables'
 import { CalibrationCard, OutOfSampleCard } from '../components/ValidationCards'
 import { getValidation } from '../lib/api'
@@ -82,12 +83,12 @@ export default function Stats() {
       {q.isError && !s ? <Card><EmptyState title="Could not load stats">{(q.error as Error).message}</EmptyState></Card> : q.isLoading || !s ? <Skeleton className="h-64" /> : (
         <>
           <Card className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Closed signals" value={s.overall.n} />
+            <Stat label="Closed signals" value={<AnimatedNumber value={s.overall.n} />} />
             <Stat label="Win rate" value={fmtPct(s.overall.win_rate)} />
             <Stat label="Expectancy" value={fmtR(s.overall.expectancy)} tone={(s.overall.expectancy ?? 0) > 0 ? 'green' : s.overall.expectancy == null ? undefined : 'red'} />
             <Stat label="Cumulative R" value={fmtR(cum)} tone={cum > 0 ? 'green' : cum < 0 ? 'red' : undefined} />
-            <Stat label="Not triggered" value={s.overall.not_triggered} />
-            <Stat label="In progress" value={s.overall.open} />
+            <Stat label="Not triggered" value={<AnimatedNumber value={s.overall.not_triggered} />} />
+            <Stat label="In progress" value={<AnimatedNumber value={s.overall.open} />} />
           </Card>
           <TradeTables market={market} setup={setup} />
           <TrustSection market={market || 'stocks'} setup={setup} />

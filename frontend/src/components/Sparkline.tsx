@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { motion } from 'motion/react'
 import { getBars } from '../lib/api'
 
 export function Sparkline({ id, width = 96, height = 28 }: { id: number; width?: number; height?: number }) {
@@ -11,9 +12,14 @@ export function Sparkline({ id, width = 96, height = 28 }: { id: number; width?:
     .map((c, i) => `${(i / (closes.length - 1)) * width},${height - ((c - min) / (max - min || 1)) * (height - 2) - 1}`)
     .join(' ')
   const up = closes[closes.length - 1] >= closes[0]
+  const color = up ? '#3ddc97' : '#fb7185'
+  const lastY = height - ((closes[closes.length - 1] - min) / (max - min || 1)) * (height - 2) - 1
   return (
-    <svg width={width} height={height} aria-hidden>
-      <polyline points={pts} fill="none" stroke={up ? '#34d399' : '#fb7185'} strokeWidth="1.5" strokeLinejoin="round" />
+    <svg width={width + 4} height={height} aria-hidden className="overflow-visible">
+      <motion.polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round"
+        initial={{ pathLength: 0, opacity: 0.4 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.9, ease: 'easeOut' }} />
+      <motion.circle cx={width} cy={lastY} r="2.5" fill={color} initial={{ scale: 0 }} animate={{ scale: 1 }}
+        transition={{ delay: 0.85, type: 'spring', stiffness: 400, damping: 18 }} />
     </svg>
   )
 }

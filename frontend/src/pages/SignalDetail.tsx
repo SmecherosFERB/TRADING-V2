@@ -57,7 +57,7 @@ export default function SignalDetail() {
         <div className="space-y-5 lg:col-span-2">
           <Card className="flex flex-wrap items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">What to do</div>
+              <div className="text-xs font-medium text-zinc-400">What to do</div>
               <div className="mt-1 text-sm text-zinc-100">
                 {isOrder(actionOf(s)) ? orderLine(s) : (s.action_now?.reasons[0] ?? s.reasons[0] ?? '—')}
               </div>

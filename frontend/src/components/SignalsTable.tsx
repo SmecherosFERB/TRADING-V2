@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router'
+import { AnimatePresence, motion } from 'motion/react'
 import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import { SETUP_LABEL } from '../lib/labels'
@@ -27,7 +28,7 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
     <div className="hidden overflow-x-auto sm:block">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-400">
+          <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
             <th className="px-4 py-2 font-medium">Symbol</th>
             <th className="px-2 py-2 font-medium">Setup</th>
             <th className="px-2 py-2 text-right font-medium">Score</th>
@@ -39,11 +40,14 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
           </tr>
         </thead>
         <tbody>
-          {signals.map((s) => {
+          <AnimatePresence initial={false}>
+          {signals.map((s, i) => {
             const exp = bestOdds(s).odds?.expectancy
             return (
-              <tr key={s.id} onClick={() => nav(`/signal/${s.id}`)}
-                className="cursor-pointer border-b border-zinc-800/60 transition hover:bg-zinc-800/40">
+              <motion.tr key={s.id} onClick={() => nav(`/signal/${s.id}`)} layout="position"
+                initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0, transition: { delay: Math.min(i, 12) * 0.025 } }}
+                exit={{ opacity: 0, x: 8, transition: { duration: 0.15 } }}
+                className="group cursor-pointer border-b border-zinc-800/60 transition-colors hover:bg-zinc-800/40">
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-1.5 font-semibold text-zinc-100">
                     {s.symbol}
@@ -63,9 +67,10 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
                   {fmtPrice(s.entry)} <span className="text-zinc-600">/</span> <span className="text-rose-300">{fmtPrice(s.stop)}</span>
                 </td>
                 <td className="hidden px-4 py-2.5 lg:table-cell"><Sparkline id={s.id} /></td>
-              </tr>
+              </motion.tr>
             )
           })}
+          </AnimatePresence>
         </tbody>
       </table>
     </div>
@@ -76,10 +81,12 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
 export function SignalCards({ signals }: { signals: Signal[] }) {
   return (
     <ul aria-label="Signals list" className="divide-y divide-zinc-800/70 sm:hidden">
+      <AnimatePresence initial={false}>
       {signals.map((s) => {
         const exp = bestOdds(s).odds?.expectancy
         return (
-          <li key={s.id}>
+          <motion.li key={s.id} layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
             <Link to={`/signal/${s.id}`} className="block px-4 py-3 transition active:bg-zinc-800/50">
               <div className="flex items-center gap-2">
                 <span className="text-base font-semibold text-zinc-100">{s.symbol}</span>
@@ -97,9 +104,10 @@ export function SignalCards({ signals }: { signals: Signal[] }) {
                   <div className={`num ${exp == null ? 'text-zinc-500' : exp > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtR(exp)}</div></div>
               </div>
             </Link>
-          </li>
+          </motion.li>
         )
       })}
+      </AnimatePresence>
     </ul>
   )
 }

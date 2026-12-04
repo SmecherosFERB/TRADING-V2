@@ -10,7 +10,7 @@ function Column({ title, odds, showMc, note, range }: { title: string; odds: Odd
   if (!odds || odds.n === 0)
     return (
       <div className="space-y-1">
-        <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</div>
+        <div className="text-xs font-medium text-zinc-400">{title}</div>
         <div className="text-sm text-zinc-500">No historical cases yet.</div>
       </div>
     )
@@ -18,7 +18,7 @@ function Column({ title, odds, showMc, note, range }: { title: string; odds: Odd
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</div>
+        <div className="text-xs font-medium text-zinc-400">{title}</div>
         {odds.low_sample && <Badge tone="amber">Small sample</Badge>}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

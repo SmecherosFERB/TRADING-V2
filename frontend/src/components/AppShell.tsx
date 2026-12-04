@@ -1,9 +1,11 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import { motion } from 'motion/react'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Activity, BarChart3, Briefcase, LayoutDashboard, Newspaper, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { getHealth, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
+import { MarketTape } from './MarketTape'
 import { focusRing } from './ui'
 
 const links = [
@@ -22,6 +24,8 @@ export function AppShell() {
   })
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: Infinity })
   const failing = runs.data?.sources.filter((s) => !s.ok) ?? []
+  const location = useLocation()
+  const page = '/' + (location.pathname.split('/')[1] ?? '')
   return (
     <div className="min-h-screen">
       {health.data?.demo && (
@@ -38,24 +42,32 @@ export function AppShell() {
           <nav aria-label="Primary" className="hidden min-w-0 gap-1 sm:flex">
             {links.map((l) => (
               <NavLink key={l.to} to={l.to} end
-                className={({ isActive }) => clsx('inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition',
-                  focusRing, isActive ? 'bg-zinc-800/90 text-white ring-1 ring-zinc-700' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200')}>
-                <l.icon className="size-4" />{l.label}
+                className={({ isActive }) => clsx('relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                  focusRing, isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+                {({ isActive }) => (<>
+                  {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-zinc-800/90 ring-1 ring-zinc-700"
+                    transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                  <l.icon className="relative size-4" /><span className="relative">{l.label}</span>
+                </>)}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <span title={failing.length ? failing.map((s) => `${s.name}: ${s.last_error}`).join('\n') : 'All sources responding'}
               className={clsx('hidden items-center gap-1.5 text-xs sm:flex', failing.length ? 'text-amber-400' : 'text-zinc-500')}>
-              <span className={clsx('size-2 rounded-full', failing.length ? 'bg-amber-400' : 'bg-emerald-500')} />
+              <span className={clsx('size-2 rounded-full animate-pulse-dot', failing.length ? 'bg-amber-400 text-amber-400' : 'bg-emerald-500 text-emerald-500')} />
               {failing.length ? `${failing.length} ${failing.length === 1 ? 'source' : 'sources'} failing` : 'Sources OK'}
             </span>
             <RunButton running={runs.data?.running} />
           </div>
         </div>
       </header>
+      <MarketTape />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:pb-8">
-        <Outlet />
+        <motion.div key={page} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: 'easeOut' }}>
+          <Outlet />
+        </motion.div>
       </main>
       <nav aria-label="Primary mobile"
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
@@ -64,7 +76,11 @@ export function AppShell() {
             className={({ isActive }) => clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', focusRing,
               isActive ? 'text-emerald-300' : 'text-zinc-400')}>
             {({ isActive }) => (<>
-              <span className={clsx('grid h-7 w-12 place-items-center rounded-full transition', isActive && 'bg-emerald-500/15')}><l.icon className="size-5" /></span>
+              <span className="relative grid h-7 w-12 place-items-center">
+                {isActive && <motion.span layoutId="nav-pill-mobile" className="absolute inset-0 rounded-full bg-emerald-500/15"
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                <l.icon className="relative size-5" />
+              </span>
               {l.label}
             </>)}
           </NavLink>

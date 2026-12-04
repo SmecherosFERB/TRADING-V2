@@ -15,7 +15,7 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
   if (!regime)
     return (
       <Card className="p-4">
-        <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{MARKET_LABEL[market]}</div>
+        <div className="text-xs font-medium text-zinc-400">{MARKET_LABEL[market]}</div>
         <div className="mt-2 text-sm text-zinc-400">No analysis yet. Start a run.</div>
       </Card>
     )
@@ -27,7 +27,7 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
         <ScoreRing score={regime.score} />
         <span className="block min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
-            <span className="whitespace-nowrap text-xs font-medium uppercase tracking-wide text-zinc-400">{MARKET_LABEL[market]}</span>
+            <span className="whitespace-nowrap text-xs font-medium text-zinc-300">{MARKET_LABEL[market]}</span>
             <span className="whitespace-nowrap text-xs text-zinc-500">· {fmtDate(regime.as_of)}</span>
           </span>
           <span className="mt-0.5 block text-xl font-semibold" style={{ color: scoreColor(regime.score) }}>{regime.zone}</span>

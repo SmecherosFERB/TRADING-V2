@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { motion } from 'motion/react'
 import { ExternalLink, Search } from 'lucide-react'
 import { getNewsCheck } from '../lib/api'
 import type { FeedItem, FeedPlatform, Market } from '../lib/types'
@@ -28,11 +29,12 @@ function ago(iso: string) {
   return `${Math.round(m / 1440)}d ago`
 }
 
-function Row({ it }: { it: FeedItem }) {
+function Row({ it, i }: { it: FeedItem; i: number }) {
   const p = PLATFORM[it.platform]
   const showText = it.text && !it.text.startsWith(it.title.replace(/…$/, ''))
   return (
-    <li className="space-y-1 px-4 py-3">
+    <motion.li initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(i, 15) * 0.03, duration: 0.25, ease: 'easeOut' }} className="space-y-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
         <Badge tone={p.tone}>{p.label}</Badge>
         <span className="text-zinc-300">{it.source}</span>
@@ -49,7 +51,7 @@ function Row({ it }: { it: FeedItem }) {
           {it.tags.map((t) => <Badge key={t} tone={VETO.has(t) ? 'red' : 'neutral'}>{t}</Badge>)}
         </div>
       )}
-    </li>
+    </motion.li>
   )
 }
 
@@ -123,8 +125,8 @@ export default function News() {
               </div>
             } />
           {!shown.length ? <EmptyState title="Nothing in this window">Try a longer window — or this stock is simply quiet.</EmptyState> : (
-            <ul className="divide-y divide-zinc-800/70">
-              {(all ? shown : shown.slice(0, PAGE)).map((it, k) => <Row key={`${it.url}-${k}`} it={it} />)}
+            <ul key={`${symbol}-${hours}-${platform}`} className="divide-y divide-zinc-800/70">
+              {(all ? shown : shown.slice(0, PAGE)).map((it, k) => <Row key={`${it.url}-${k}`} it={it} i={k} />)}
             </ul>
           )}
           {!all && shown.length > PAGE && (

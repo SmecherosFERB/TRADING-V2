@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { motion } from 'motion/react'
 import { getCoreTrend } from '../lib/api'
 import type { CoreTrendCoin } from '../lib/types'
 import { fmtMoney, fmtQty } from '../lib/format'
@@ -30,7 +31,7 @@ export function CoreTrendCard() {
       <CardHeader title="Crypto core trend"
         sub={`${d.budget_pct}% of capital (${fmtMoney(d.budget)}): in BTC/ETH while their trend is up, cash when it turns down. Adjust when your holding is more than ${pct(d.band)} of the budget off target.`} />
       <ul className="space-y-3 px-4 pb-3 text-sm">
-        {d.coins.map((c) => {
+        {d.coins.map((c, ci) => {
           const ch = change(c, d.band)
           return (
             <li key={c.symbol} className="space-y-1">
@@ -38,10 +39,12 @@ export function CoreTrendCard() {
                 <span className="font-medium text-zinc-100">{line(c)}</span>
                 <span className="flex gap-1" aria-label={`Trend votes for ${c.symbol}`}>
                   {c.votes.map((v, i) => (
-                    <span key={i} title={`${c.horizons[i]}-day trend ${v ? 'up' : 'down'}`}
+                    <motion.span key={i} title={`${c.horizons[i]}-day trend ${v ? 'up' : 'down'}`}
+                      initial={{ opacity: 0, y: v ? 6 : -6 }} animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.25 + ci * 0.35 + i * 0.12, type: 'spring', stiffness: 420, damping: 22 }}
                       className={clsx('rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset', v ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30' : 'bg-zinc-800 text-zinc-400 ring-zinc-700')}>
                       {c.horizons[i]}d {v ? '▲' : '▼'}
-                    </span>
+                    </motion.span>
                   ))}
                 </span>
                 {c.vol != null && <span className="text-xs text-zinc-500">volatility {pct(c.vol)}/yr</span>}

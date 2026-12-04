@@ -7,6 +7,8 @@ import { ApiError, closePosition, deletePosition, dismissAlert, getPositions, up
 import type { Position } from '../lib/types'
 import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR, todayLocal } from '../lib/format'
 import { useToast } from '../components/Toast'
+import { TradePath } from '../components/TradePath'
+import { AnimatePresence, motion } from 'motion/react'
 import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
 
 const input = 'w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-emerald-500'
@@ -85,18 +87,29 @@ function OpenRow({ p }: { p: Position }) {
           <IconButton label={`Delete ${p.symbol} (recorded by mistake)`} icon={Trash2} variant="danger" onClick={askDelete} />
         </div>
       </div>
+      <TradePath entry={p.entry} stop={p.stop} target={p.target} last={p.last} r={p.r_now} short={p.direction === 'short'} />
       {p.alerts.length > 0 && (
         <ul className="space-y-1.5">
+          <AnimatePresence initial={false}>
           {p.alerts.map((a) => (
-            <li key={a.id} className={clsx('flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-inset',
+            <motion.li key={a.id} layout exit={{ opacity: 0, height: 0, marginTop: 0, transition: { duration: 0.2 } }}
+              className={clsx('flex flex-wrap items-center gap-2 overflow-hidden rounded-lg px-3 py-2 text-sm ring-1 ring-inset',
               a.level === 'sell' ? 'bg-rose-500/10 text-rose-200 ring-rose-500/30' : 'bg-amber-500/10 text-amber-200 ring-amber-500/30')}>
               <span className="flex-1">{a.text}</span>
               <Button size="sm" variant="ghost" aria-label={`Keep ${p.symbol} position — dismiss: ${a.text}`} onClick={() => dismiss.mutate(a.id)}>Keep position (dismiss)</Button>
-            </li>
+            </motion.li>
           ))}
+          </AnimatePresence>
         </ul>
       )}
-      {closing && <CloseForm p={p} onDone={() => setClosing(false)} />}
+      <AnimatePresence>
+        {closing && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }} className="overflow-hidden">
+            <CloseForm p={p} onDone={() => setClosing(false)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </li>
   )
 }
@@ -120,7 +133,8 @@ export default function Positions() {
           </div>
           <div role="meter" aria-label="Open risk" aria-valuemin={0} aria-valuemax={d.risk.max_pct} aria-valuenow={d.risk.open_risk_pct}
             aria-valuetext={`${d.risk.open_risk_pct.toFixed(1)}% of ${d.risk.max_pct}%`} className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-800">
-            <div className={clsx('h-full rounded-full', used >= 90 ? 'bg-rose-500' : used >= 60 ? 'bg-amber-400' : 'bg-emerald-500')} style={{ width: `${used}%` }} />
+            <motion.div className={clsx('h-full rounded-full', used >= 90 ? 'bg-rose-500' : used >= 60 ? 'bg-amber-400' : 'bg-emerald-500')}
+              initial={{ width: 0 }} animate={{ width: `${used}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
           </div>
           <p className="mt-1.5 text-xs text-zinc-500">New BUYs are resized or wait when this limit, the position count or the per-sector limit is reached.</p>
         </div>

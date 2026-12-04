@@ -1,8 +1,37 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/ibm-plex-sans";
 
+/* Trading-desk palette: a cool night slate instead of neutral grey-black. The zinc scale is remapped so every
+   component picks it up; semantic colours keep their meaning (jade = gain, rose = loss, amber = caution,
+   violet = short). */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-zinc-950: #0e1417;
+  --color-zinc-900: #151d21;
+  --color-zinc-800: #24313a;
+  --color-zinc-700: #34434d;
+  --color-zinc-600: #4f5f69;
+  --color-zinc-500: #71818b;
+  --color-zinc-400: #9aa8b0;
+  --color-zinc-300: #c3cdd2;
+  --color-zinc-200: #dde4e7;
+  --color-zinc-100: #eef2f3;
+  --color-zinc-50: #f7f9fa;
+  --color-emerald-300: #7ef0bd;
+  --color-emerald-400: #3ddc97;
+  --color-emerald-500: #22c07d;
+  --animate-tape: tape var(--tape-duration, 60s) linear infinite;
+  --animate-pulse-dot: pulse-dot 2.4s ease-in-out infinite;
+}
+
+@keyframes tape {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in oklab, currentColor 0%, transparent); }
 }
 
 :root {
@@ -11,8 +40,25 @@
 
 body {
   @apply bg-zinc-950 text-zinc-200 antialiased;
+  background-image: radial-gradient(1200px 500px at 10% -10%, rgb(61 220 151 / 0.05), transparent 60%);
+  background-attachment: fixed;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* the tape pauses while you read it */
+.tape:hover .tape-track,
+.tape:focus-within .tape-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .tape-track { animation: none !important; }
 }
