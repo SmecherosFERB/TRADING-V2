@@ -24,6 +24,7 @@ class Field:
 
 F = Field
 SCHEMA: list[Field] = [
+    F("core_trend.budget_pct", "Core trend", "Core trend budget", "Share of capital held in BTC/ETH by the core trend (in its trend, cash otherwise). Separate from the setups' risk budget. 0 hides the card.", "int", 0, 100, "%"),
     F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
     F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
     F("odds.shrink_k", "History", "Shrink symbol history", "0 = off. Otherwise a symbol's own history is blended with the setup's universe history: weight n / (n + k). Small samples count less.", "int", 0, 200),

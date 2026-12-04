@@ -7,6 +7,7 @@ import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
 import { RegimeCard } from '../components/RegimeCard'
+import { CoreTrendCard } from '../components/CoreTrendCard'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '../components/ui'
 
@@ -76,6 +77,7 @@ export default function Today() {
         <RegimeCard market="stocks" regime={regime.data?.stocks} loading={regime.isLoading} />
         <RegimeCard market="crypto" regime={regime.data?.crypto} loading={regime.isLoading} />
       </div>
+      <CoreTrendCard />
       {paused.map((p) => (
         <PausedNotice key={p.market} {...p} onShow={() => { setMarket(p.market); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
       ))}

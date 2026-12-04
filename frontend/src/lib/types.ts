@@ -239,3 +239,13 @@ export interface NewsCheck {
   sources: { name: string; platform: FeedPlatform; status: 'ok' | 'unavailable'; count: number; error: string | null }[]
   fetched_at: string; cached: boolean
 }
+
+export interface CoreTrendCoin {
+  symbol: string; as_of: string; close: number; votes: (boolean | null)[]; horizons: number[]; vol: number | null
+  weight: number | null; prev_weight: number | null; amount: number; qty: number
+}
+export interface CoreTrend {
+  available: boolean; budget_pct: number; budget: number; band: number; coins: CoreTrendCoin[]
+  research: { cagr_trend: number; cagr_hold: number; max_dd_trend: number; max_dd_hold: number; sharpe_trend: number
+    sharpe_hold: number; recent_cagr_trend: number; recent_cagr_hold: number }
+}

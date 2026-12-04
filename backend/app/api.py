@@ -319,6 +319,28 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s["score_max"] = {**(stored or get_param("scoring.weights", s["market"])), "sentiment": 10}
         return s
 
+    @app.get("/api/core-trend")
+    def core_trend(conn=Depends(get_conn)):
+        from app.engine.core_trend import BAND, current_targets
+        from app.engine.setups.base import clean
+
+        cfg = get_param("core_trend")
+        capital = float(db.get_settings(conn)["capital"])
+        budget = round(capital * cfg["budget_pct"] / 100, 2)
+        closes = {}
+        for sym in ("BTC", "ETH"):
+            b = store.load("crypto", sym)
+            if b is None or len(b) < 130:
+                return {"available": False, "coins": [], "budget_pct": cfg["budget_pct"], "budget": budget,
+                        "band": BAND, "research": cfg["research"]}
+            closes[sym] = clean(b)["close"]
+        coins = []
+        for sym, t in current_targets(closes).items():
+            amount = round((t["weight"] or 0.0) * budget, 2)
+            coins.append({"symbol": sym, **t, "amount": amount, "qty": amount / t["close"] if t["close"] else 0.0})
+        return {"available": True, "coins": coins, "budget_pct": cfg["budget_pct"], "budget": budget, "band": BAND,
+                "research": cfg["research"]}
+
     @app.get("/api/events")
     def events_list(symbol: str | None = None, market: Literal["stocks", "crypto"] | None = None,
                     upcoming: int = 0, conn=Depends(get_conn)):

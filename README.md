@@ -148,6 +148,19 @@ stay on your server (the secret is never shown again in the page) and are used o
 - **Out-of-sample check**: each setup's history split into older years vs the last 3 years vs live tracked signals. The rules were written in 2026, so live tracked signals are the true out-of-sample test.
 - **Calibration**: "when the app says X% win rate, does X% win?" Every past trade is scored with only the trades that had already finished (no look-ahead), bucketed, and compared with what happened. Measured on 317 large/mid caps, the setups' universe-wide win rates hold up, but a single symbol's own win rate (e.g. "78% on 9 cases") does **not** predict its next trade — high claims win much less often. Treat small-sample symbol history as noise.
 
+## Crypto core trend (BTC/ETH)
+
+A card on Today shows how much of a **core budget** (default 30% of capital, Admin → Settings → Core trend) to hold in
+BTC and ETH.
+- **When to hold:** a coin is held only while its own trend is up (votes over 20, 60 and 125 days).
+- **How much:** each coin is sized by its volatility; the rest sits in cash.
+- **What you see:** the target in money and in coins, the trend votes, and a BUY/SELL line when the target changes
+  by 10% or more of the budget.
+
+Tested 2017–2026 with costs: +29%/yr with a −43% worst drop, against +17%/yr and −87% for holding 50/50
+([results](docs/research/2026-12-04-crypto-core-trend.md)). In the last 3 years: +11%/yr against +0.2%/yr. It earns
+mostly by sitting in cash during crashes, so in strong bull years it can lag.
+
 ## Crypto in a Risk-off market
 
 When the crypto (or stock) regime is Risk-off, the app doesn't buy, and Today says so ("Crypto longs paused" + how

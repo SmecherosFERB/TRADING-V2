@@ -391,3 +391,29 @@ def test_older_signal_page_respects_budget_given_to_todays_buys(setup):
         db.add_position(conn, db.get_signal(conn, fid), 100.0, 1, date(2026, 11, 30), f"S{i}")
     d = client.get(f"/api/signals/{old}").json()
     assert d["action_now"]["action"] == "wait" and d["action_now"]["reasons"] == ["8 of 8 positions open"]
+
+
+def test_core_trend_endpoint_gives_targets_in_money(setup):
+    import numpy as np
+    import pandas as pd
+
+    client, conn, _runner, tmp = setup
+    store = BarStore(tmp / "bars")
+    idx = pd.date_range("2026-01-01", periods=300, freq="D", name="date")
+    for sym, top in (("BTC", 90000.0), ("ETH", 3000.0)):
+        close = np.linspace(top / 2, top, 300)
+        store.save("crypto", sym, pd.DataFrame({"open": close, "high": close, "low": close, "close": close,
+                                                "volume": 1e9}, index=idx))
+    db.put_settings(conn, {"capital": 20000})
+    d = client.get("/api/core-trend").json()
+    assert d["budget_pct"] == 30 and d["budget"] == 6000
+    btc = next(c for c in d["coins"] if c["symbol"] == "BTC")
+    assert btc["votes"] == [True, True, True] and 0 < btc["weight"] <= 0.5
+    assert btc["amount"] == round(btc["weight"] * 6000, 2) and btc["qty"] == pytest.approx(btc["amount"] / 90000, rel=1e-6)
+    assert d["research"]["cagr_trend"] and d["research"]["max_dd_hold"] < d["research"]["max_dd_trend"]
+
+
+def test_core_trend_endpoint_without_data(setup):
+    client, *_ = setup
+    d = client.get("/api/core-trend").json()
+    assert d["coins"] == [] and d["available"] is False
