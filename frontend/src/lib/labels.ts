@@ -33,6 +33,7 @@ export const OUTCOME_LABEL: Record<string, string> = {
   stop: 'Stop hit',
   expired: 'Expired',
   not_triggered: 'Not triggered',
+  trail: 'Trailing exit',
 }
 
 export const COMPONENT_LABEL: Record<string, string> = {

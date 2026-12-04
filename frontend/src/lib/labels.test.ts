@@ -2,11 +2,11 @@ import { CHECK_LABEL, ENTRIES_LABEL, OUTCOME_LABEL, SETUP_LABEL, STATUS_LABEL } 
 
 test('every status, setup and entries key has an English label', () => {
   expect(STATUS_LABEL).toEqual({ confirmed: 'Confirmed', watch: 'Watch', no_buy: 'No buy' })
-  expect(Object.keys(SETUP_LABEL).sort()).toEqual(['high52', 'momentum_burst', 'pullback', 'vcp'])
+  expect(Object.keys(SETUP_LABEL).sort()).toEqual(['breakdown', 'failed_rally', 'gap_up', 'high52', 'momentum_burst', 'pullback', 'vcp'])
   expect(ENTRIES_LABEL).toEqual({ yes: 'Entries allowed', reduced: 'Reduced entries', no: 'No new entries' })
   expect(OUTCOME_LABEL).toEqual({
     pending: 'Waiting for entry', open: 'In progress', target: 'Target hit', stop: 'Stop hit',
-    expired: 'Expired', not_triggered: 'Not triggered',
+    expired: 'Expired', not_triggered: 'Not triggered', trail: 'Trailing exit',
   })
 })
 
