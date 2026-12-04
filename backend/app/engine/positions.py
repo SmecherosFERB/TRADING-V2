@@ -41,6 +41,12 @@ def _fmt(d: date) -> str:
     return f"{d.strftime('%b')} {d.day}"
 
 
+def _px(x: float) -> str:
+    from app.export import fmt_px
+
+    return fmt_px(float(x))
+
+
 def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
     """SELL (or COVER, for shorts) alerts from the bars after the opening day, following the position's exit rule:
     stop hit, target (fixed) or half at the target (partial_trail), trailing exits (close through EMA20, chandelier
@@ -66,7 +72,7 @@ def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
         d = adverse.index[0].date()
         px = adverse["high" if short else "low"].iloc[0]
         out.append({"kind": "stop_hit", "key": f"{d.isoformat()} @ {stop}", "level": "sell",
-                    "text": f"{act} — stop hit ({'high' if short else 'low'} {px:.2f} on {_fmt(d)}, stop {stop:.2f})"})
+                    "text": f"{act} — stop hit ({'high' if short else 'low'} {_px(px)} on {_fmt(d)}, stop {_px(stop)})"})
     half_day = None
     if target is not None and mode in ("fixed", "partial_trail"):
         t = float(target)
@@ -76,39 +82,43 @@ def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
             px = reached["low" if short else "high"].iloc[0]
             if mode == "fixed":
                 out.append({"kind": "target_hit", "key": d.isoformat(), "level": "sell",
-                            "text": f"{act} — target reached ({'low' if short else 'high'} {px:.2f} on {_fmt(d)}, "
-                                    f"target {t:.2f})"})
+                            "text": f"{act} — target reached ({'low' if short else 'high'} {_px(px)} on {_fmt(d)}, "
+                                    f"target {_px(t)})"})
             else:
                 half_day = reached.index[0]
                 out.append({"kind": "half_target", "key": d.isoformat(), "level": "sell",
-                            "text": f"{act} HALF — target {t:.2f} reached on {_fmt(d)}; move the stop on the rest to "
-                                    f"the entry ({entry:.2f})"})
+                            "text": f"{act} HALF — target {_px(t)} reached on {_fmt(d)}; move the stop on the rest to "
+                                    f"the entry ({_px(entry)})"})
     if mode in ("partial_trail", "trail_ema20"):
         e20 = ema(bars["close"], 20)
         start = half_day if mode == "partial_trail" else None
         if mode == "trail_ema20" or start is not None:
-            span = after[after.index > start] if start is not None else after
+            span = after[after.index >= start] if start is not None else after  # the rest can go on the half-fill bar
             through = span[sgn * (span["close"] - e20.reindex(span.index)) < 0]
             if len(through):
                 d = through.index[0].date()
                 out.append({"kind": "trail_exit", "key": d.isoformat(), "level": "sell",
                             "text": f"{act} {'the rest' if mode == 'partial_trail' else ''} — close "
-                                    f"{through['close'].iloc[0]:.2f} {'above' if short else 'below'} EMA20 on {_fmt(d)} "
+                                    f"{_px(through['close'].iloc[0])} {'above' if short else 'below'} EMA20 on {_fmt(d)} "
                                     "(trailing exit)".replace("  ", " ")})
     if mode == "chandelier" and len(after):
+        # As the simulator: highest high since the opening day (inclusive), starting from the initial stop, so
+        # editing the stop never moves (or duplicates) the trailing exit.
         a = atr(bars)
         k = get_param("plan.chandelier_atr", pos.get("market"))
-        level = stop
-        for idx in range(1, len(after)):
-            prev = after.iloc[:idx]
+        span = bars[bars.index >= opened]
+        first = float(pos.get("initial_stop") or stop)
+        level = first
+        for idx in range(1, len(span)):
+            prev = span.iloc[:idx]
             ext = (prev["low"].min() + k * a.loc[prev.index[-1]]) if short else (prev["high"].max() - k * a.loc[prev.index[-1]])
             if ext == ext:
                 level = min(level, ext) if short else max(level, ext)
-            bar = after.iloc[idx]
-            if level != stop and ((short and bar["high"] >= level) or (not short and bar["low"] <= level)):
-                d = after.index[idx].date()
+            bar = span.iloc[idx]
+            if level != first and ((short and bar["high"] >= level) or (not short and bar["low"] <= level)):
+                d = span.index[idx].date()
                 out.append({"kind": "trail_exit", "key": d.isoformat(), "level": "sell",
-                            "text": f"{act} — trailing stop {level:.2f} hit on {_fmt(d)}"})
+                            "text": f"{act} — trailing stop {_px(level)} hit on {_fmt(d)}"})
                 break
     limit = max_bars if mode == "fixed" else get_param("plan.trail_max_bars", pos.get("market"))
     if len(after) >= limit:
@@ -142,8 +152,8 @@ def news_alerts(pos: dict, filings: list | None, news: list | None, earnings: da
                             "text": f'Review — news: {tags[0]} — "{n["title"]}"'})
     if earnings is not None and pos["market"] == "stocks":
         n = trading_days_until(session, earnings, "stocks")
-        if 0 <= n <= 2:
-            when = "today" if n == 0 else f"in {n} trading day{'s' if n != 1 else ''}"
+        if 0 <= n <= 2:  # the text is stored once, so it names the date rather than "in 2 days"
             out.append({"kind": "earnings", "key": earnings.isoformat(), "level": "review",
-                        "text": f"Consider selling or tightening the stop — earnings {when} (gap risk)"})
+                        "text": f"Consider selling or tightening the stop — earnings on {earnings.strftime('%a %b')} "
+                                f"{earnings.day} (gap risk)"})
     return out

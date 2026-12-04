@@ -84,7 +84,7 @@ def test_news_alerts():
     off = next(x for x in a if x["kind"] == "offering")
     assert off["text"] == "SELL — share offering filed Dec 4 (424B5)" and off["key"] == "424B5 2026-12-04"
     assert sum(1 for x in a if x["kind"] == "bad_news") == 1  # the headline before the position opened is ignored
-    assert "earnings in 2 trading days" in next(x for x in a if x["kind"] == "earnings")["text"]
+    assert "earnings on Tue Dec 8" in next(x for x in a if x["kind"] == "earnings")["text"]   # a date never goes stale
     assert news_alerts(P(), None, None, None, date(2026, 12, 4)) == []
 
 
@@ -140,3 +140,32 @@ def test_bad_news_does_not_alert_a_short():
     news = [{"title": "SEC opens investigation into ABSI accounting", "link": "", "source": "x", "published": "2026-12-03T10:00:00+00:00"}]
     a = news_alerts(P(direction="short"), filings, news, date(2026, 12, 8), date(2026, 12, 4))
     assert [x["kind"] for x in a] == ["earnings"]
+
+
+def test_alert_prices_keep_digits_for_cheap_coins():
+    coin = P(market="crypto", symbol="PEPE", entry=0.00001, initial_stop=0.000009, stop=0.000009, target=0.000012)
+    b = bars_from("2026-12-01", [0.00001, 0.0000102, 0.0000088])
+    a = price_alerts(coin, b, 20)
+    assert a[0]["kind"] == "stop_hit" and a[0]["text"] == "SELL — stop hit (low 0.0000088 on Dec 3, stop 0.000009)"
+
+
+def test_partial_trail_rest_can_exit_on_the_half_fill_bar():
+    pos_ = P(exit_mode="partial_trail")  # entry 10, stop 9, target 12
+    closes = [10.0 + 0.1 * i for i in range(25)]
+    b = bars_from("2026-11-01", closes + [9.5])
+    b.iloc[-1, b.columns.get_loc("high")] = 12.5      # reaches the target intraday, closes below EMA20 the same day
+    pos_ = {**pos_, "opened_at": b.index[24].date().isoformat()}
+    kinds = [x["kind"] for x in price_alerts(pos_, b, 20)]
+    assert kinds[:2] == ["half_target", "trail_exit"]
+
+
+def test_chandelier_alert_ignores_stop_edits_and_counts_the_opening_day():
+    base = P(exit_mode="chandelier", entry=10.0, initial_stop=8.0, stop=8.0, target=None)
+    b = bars_from("2026-10-01", [10.0] * 30 + [11, 11.2, 11.1, 11.0, 10.8, 10.6, 10.4, 10.2])
+    b.iloc[30, b.columns.get_loc("high")] = 14.0         # the opening day's high counts, as in the simulator
+    opened = b.index[30].date().isoformat()
+    a1 = [x for x in price_alerts({**base, "opened_at": opened}, b, 20) if x["kind"] == "trail_exit"]
+    assert a1 and a1[0]["key"] == b.index[31].date().isoformat()
+    edited = {**base, "opened_at": opened, "stop": 9.0, "stop_changed_at": b.index[31].date().isoformat()}
+    a2 = [x for x in price_alerts(edited, b, 20) if x["kind"] == "trail_exit"]
+    assert a2 and a2[0]["key"] == a1[0]["key"]           # editing the stop does not move the trailing exit
