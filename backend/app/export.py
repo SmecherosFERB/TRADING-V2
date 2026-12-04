@@ -11,7 +11,8 @@ from app.engine.setups.base import clean
 from app.indicators import atr, ema, sma
 
 SETUP_NAMES = {"vcp": "VCP (volatility contraction pattern)", "momentum_burst": "Momentum burst",
-               "pullback": "Trend pullback", "high52": "52-week high breakout"}
+               "pullback": "Trend pullback", "high52": "52-week high breakout", "gap_up": "News gap (long)",
+               "breakdown": "Breakdown (short)", "failed_rally": "Failed rally (short)"}
 SETUP_RULES = {
     "vcp": "Minervini trend template (close > SMA50 > SMA150 > SMA200, SMA200 rising, ≥25% above the 52w low, "
            "within 25% of the 52w high) + three shrinking contractions over a 40-bar base (15/15/10 bars), the last "
@@ -25,6 +26,12 @@ SETUP_RULES = {
                 "above the signal day's high.",
     "high52": "Close above the prior 52-week high on volume > 1.5× the 50-day average, closing in the top 25% of the "
               "day's range. Entry: next open.",
+    "gap_up": "Open ≥ 8% above the prior close on volume ≥ 3× the 50-day average, closing in the upper half of the day's "
+              "range (usually earnings or major news). Entry: buy stop just above the gap day's high; stop below its low.",
+    "breakdown": "SHORT. Close below the prior 52-week low on volume > 1.5× the 50-day average, closing in the bottom 25% "
+                 "of the range, with SMA50 below SMA200. Entry: sell short at the next open; stop above the last 10 bars' high.",
+    "failed_rally": "SHORT. Downtrend (SMA50 < SMA200, SMA50 falling, close < SMA200); a rally ≥ 5% off the 20-day low "
+                    "reaches EMA20/EMA50 and fails with a bearish candle. Entry: sell stop just below the day's low.",
 }
 
 
@@ -54,6 +61,10 @@ CHECK_LABELS = {
     "tight_last": "Tight last contraction", "near_pivot": "Near the pivot", "volume_dry_up": "Volume drying up",
     "big_move": "Big one-day gain", "tight_base": "Tight base beforehand",
     "not_too_deep": "Pullback not too deep", "above_sma20": "Close above 20-day average",
+    "big_gap": "Big gap up", "volume_surge": "Very high volume", "holds_gap": "Holds the gap into the close",
+    "new_low": "Close below the 52-week low", "weak_close": "Close near the low of the day",
+    "downtrend": "50-day average below 200-day", "sma50_falling": "50-day average falling",
+    "below_sma200": "Price below 200-day average", "bearish_candle": "Bearish candle", "real_rally": "Rally of at least 5%",
 }
 STATUS = {"confirmed": "Confirmed", "watch": "Watch", "no_buy": "No buy"}
 BREAKDOWN = {"setup": "Setup quality", "relative_strength": "Relative strength", "history": "History",

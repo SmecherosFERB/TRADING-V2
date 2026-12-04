@@ -67,8 +67,9 @@ def volatile_crypto_burst(move):
 def lookahead_bars(name, market):
     """Bars on which the named setup fires at least once, with history after the signal."""
     freq = "B" if market == "stocks" else "D"
-    if name == "vcp":
-        head = vcp_series()
+    heads = {"vcp": vcp_series, "breakdown": lambda: breakdown_series(420), "gap_up": gap_up_series}
+    if name in heads:
+        head = heads[name]()
         tail = random_walk(120, seed=5, drift=0.001, vol=0.02, freq=freq)
         scale = head["close"].iloc[-1] / tail["open"].iloc[0]
         tail = tail * [scale, scale, scale, scale, 1.0]
@@ -76,3 +77,31 @@ def lookahead_bars(name, market):
         b.index = pd.date_range("2020-01-01", periods=len(b), freq=freq, name="date")
         return b
     return random_walk(700, seed=1, drift=0.002, vol=0.03, freq=freq)
+
+
+def breakdown_series(n=300):
+    closes = [100 * 0.997**i for i in range(n)]
+    closes.append(closes[-1] * 0.95)  # breaks the 52-week low, closes near the day's low
+    vols = [1e6] * n + [2.5e6]
+    return make_bars(closes, vols)
+
+
+def failed_rally_series():
+    closes = [100 * 0.996**i for i in range(250)]
+    for _ in range(5):
+        closes.append(closes[-1] * 1.012)
+    b = make_bars(closes + [closes[-1]])
+    e = ema(b["close"].iloc[:-1], 20).iloc[-1]
+    i = b.index[-1]
+    b.loc[i, ["open", "high", "low", "close"]] = [e * 1.002, e * 1.005, e * 0.992, e * 0.996]
+    return b
+
+
+def gap_up_series(gap=0.10, volume_mult=4.0):
+    closes = [100 + np.sin(i / 7) for i in range(260)]
+    b = make_bars(closes + [closes[-1]], [1e6] * 260 + [1e6 * volume_mult])
+    prev = b["close"].iloc[-2]
+    i = b.index[-1]
+    o = prev * (1 + gap)
+    b.loc[i, ["open", "high", "low", "close"]] = [o, o * 1.045, o * 0.99, o * 1.035]
+    return b

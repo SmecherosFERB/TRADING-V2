@@ -9,6 +9,7 @@ export const SETUP_LABEL: Record<string, string> = {
   momentum_burst: 'Momentum burst',
   pullback: 'Trend pullback',
   high52: '52-week high breakout',
+  gap_up: 'News gap (long)', breakdown: 'Breakdown (short)', failed_rally: 'Failed rally (short)',
 }
 
 export const MARKET_LABEL: Record<string, string> = { stocks: 'US stocks', crypto: 'Crypto' }
@@ -74,6 +75,16 @@ export const CHECK_LABEL: Record<string, string> = {
   real_pullback: 'Pullback of at least 5%',
   not_too_deep: 'Pullback not too deep',
   above_sma20: 'Close above 20-day average',
+  big_gap: 'Big gap up',
+  volume_surge: 'Very high volume',
+  holds_gap: 'Holds the gap into the close',
+  new_low: 'Close below the 52-week low',
+  weak_close: 'Close near the low of the day',
+  downtrend: '50-day average below 200-day',
+  sma50_falling: '50-day average falling',
+  below_sma200: 'Price below 200-day average',
+  bearish_candle: 'Bearish candle',
+  real_rally: 'Rally of at least 5%',
   trend_template: 'Minervini trend template',
   contractions: 'Shrinking contractions',
   tight_last: 'Tight last contraction',

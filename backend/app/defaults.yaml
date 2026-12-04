@@ -28,7 +28,20 @@ regime:
     weights: {btc_trend: 25, alt_breadth: 20, dominance: 15, funding: 15, drawdown_vol: 15, momentum: 10}
 
 setups:
-  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true}
+  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true, gap_up: false, breakdown: false, failed_rally: false}
+  gap_up:
+    min_gap: 0.08          # open at least 8% above the prior close
+    volume_mult: 3.0       # volume ≥ 3× the 50-day average
+    min_range_pos: 0.5     # close in the upper half of the day's range
+  breakdown:
+    volume_mult: 1.5
+    max_range_pos: 0.25
+    structure_lookback: 10
+  failed_rally:
+    touch_tolerance: 0.99
+    max_range_pos: 0.5
+    min_rally: 0.05
+    structure_lookback: 3
   lookback_52w: 252
   high52:
     volume_mult: 1.5
