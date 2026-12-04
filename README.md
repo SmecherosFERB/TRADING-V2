@@ -142,7 +142,7 @@ Every run checks each symbol's price bars before using them (pandera): zero/nega
 
 ## Strategy lab: exits, odds, shorts
 
- replays every setup for each variant and judges it on older years vs the last 3
+`backend/scripts/strategy_lab.py` replays every setup for each variant and judges it on older years vs the last 3
 years, with an adoption rule fixed before looking at results. On 317 stocks / 10 years
 ([results](docs/research/2026-12-04-strategy-lab.md)):
 
