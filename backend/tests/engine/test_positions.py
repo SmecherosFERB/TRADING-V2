@@ -102,3 +102,41 @@ def test_target_alert_does_not_claim_2r():
     b = bars_from("2026-12-01", [10.0, 10.5, 12.3])
     t = price_alerts(P(), b, 20)[0]
     assert t["text"].startswith("SELL — target reached") and "2R" not in t["text"]
+
+
+def test_short_metrics_and_stop_alert():
+    s = P(entry=100.0, initial_stop=105.0, stop=105.0, target=90.0, direction="short")
+    m = position_metrics(s, last_close=95.0, today="2026-12-09")
+    assert m["r_now"] == pytest.approx(1.0) and m["pnl_now"] == pytest.approx(5.0 * 10)
+    b = bars_from("2026-12-01", [100.0, 101.0, 106.0])  # Dec 3 high ≥ 105
+    a = price_alerts(s, b, 20)
+    assert [x["kind"] for x in a] == ["stop_hit"] and a[0]["text"].startswith("COVER — stop hit")
+
+
+def test_short_target_alert():
+    s = P(entry=100.0, initial_stop=105.0, stop=105.0, target=90.0, direction="short")
+    b = bars_from("2026-12-01", [100.0, 95.0, 89.0])
+    assert [x["kind"] for x in price_alerts(s, b, 20)] == ["target_hit"]
+
+
+def test_partial_trail_alerts_in_order():
+    pos_ = P(exit_mode="partial_trail")  # entry 10, stop 9, target 12
+    rising = [10.0 + 0.1 * i for i in range(25)] + [12.5, 12.6]  # long run so EMA20 exists, then reaches 12
+    b = bars_from("2026-11-01", rising)
+    pos_ = {**pos_, "opened_at": b.index[24].date().isoformat()}
+    kinds = [x["kind"] for x in price_alerts(pos_, b, 20)]
+    assert kinds == ["half_target"]
+    assert "SELL HALF" in price_alerts(pos_, b, 20)[0]["text"]
+    falling = rising + [11.0, 10.4]  # later closes drop below EMA20 -> sell the rest
+    b2 = bars_from("2026-11-01", falling)
+    kinds2 = [x["kind"] for x in price_alerts(pos_, b2, 20)]
+    assert kinds2[:2] == ["half_target", "trail_exit"]
+
+
+def test_bad_news_does_not_alert_a_short():
+    from datetime import date
+
+    filings = [{"form": "424B5", "filed": "2026-12-04", "period": None}]
+    news = [{"title": "SEC opens investigation into ABSI accounting", "link": "", "source": "x", "published": "2026-12-03T10:00:00+00:00"}]
+    a = news_alerts(P(direction="short"), filings, news, date(2026, 12, 8), date(2026, 12, 4))
+    assert [x["kind"] for x in a] == ["earnings"]

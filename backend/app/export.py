@@ -116,10 +116,24 @@ def _request(s: dict) -> list[str]:
                 "the pre-market value is the previous session's. Say clearly if something important is missing.", ""]
 
 
+def exit_rule_text(mode: str, direction: str = "long") -> str:
+    side = "above" if direction == "short" else "below"
+    n, trail = get_param("odds.max_bars"), get_param("plan.trail_max_bars")
+    return {
+        "fixed": f"stop, 2R target, or close after {n} bars, whichever comes first",
+        "partial_trail": f"stop; sell half at the 2R target and move the stop on the rest to the entry; sell the rest on "
+                         f"a close {side} EMA20 or after {trail} bars",
+        "trail_ema20": f"stop, or a close {side} EMA20 (no fixed target), at most {trail} bars",
+        "chandelier": f"trailing stop {get_param('plan.chandelier_atr'):g} ATR from the best price since entry "
+                      f"(never looser than the initial stop), at most {trail} bars",
+    }.get(mode, mode)
+
+
 def _signal(s: dict) -> list[str]:
     out = ["## Signal", "",
            f"- **Symbol:** {s['symbol']} ({'US stock' if s['market'] == 'stocks' else 'crypto'})",
            f"- **Setup:** {SETUP_NAMES.get(s['setup'], s['setup'])}",
+           f"- **Direction:** {'Short — start on paper (borrow costs, squeeze risk)' if s.get('direction') == 'short' else 'Long'}",
            f"- **Signal date:** {s['signal_date']}",
            f"- **Status:** {STATUS.get(s['status'], s['status'])}{' (vetoed by news/earnings)' if s.get('vetoed') else ''}",
            f"- **Score:** {s['score']:.1f}", "", "| Score component | Points | Max |", "|---|---:|---:|"]
@@ -144,7 +158,7 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
            f"- **Target 2R:** {fmt_px(s['target_2r'])} · **Target 3R:** {fmt_px(s['target_3r'])}",
            f"- **Quantity:** {s['qty']:g} · **Risk amount:** {s['risk_amount']:,.2f} · "
            f"**Position value:** {s['position_value']:,.2f}",
-           f"- **Exit rule:** stop, 2R target, or close after {get_param('odds.max_bars')} bars, whichever comes first"]
+           f"- **Exit rule:** {exit_rule_text(s.get('exit_mode') or 'fixed', s.get('direction') or 'long')}"]
     sz = s.get("sizing")
     if sz:
         regime_txt = {"yes": "entries allowed", "reduced": "reduced entries", "no": "no new entries"}.get(

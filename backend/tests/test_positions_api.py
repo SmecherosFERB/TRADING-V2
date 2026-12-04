@@ -97,3 +97,19 @@ def test_delete_mistaken_position(setup):
     assert client.get("/api/positions").json()["open"] == []
     assert client.post("/api/positions", json={"signal_id": a, "entry": 100, "qty": 10, "opened_at": "2026-12-02"}).status_code == 200
     assert client.delete("/api/positions/999").status_code == 404
+
+
+def test_short_position_validation_and_direction(setup):
+    client, conn, _ids = setup
+    from app.models import OddsResult, Signal, TradePlan
+    from app.models import Candidate
+
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    c = Candidate("SHRT", "stocks", "breakdown", date(2026, 12, 1), "next_open", 100.0, 104.0, 2.0, 0.8, {}, 5e7, direction="short")
+    sid = db.upsert_signal(conn, run, Signal(c, TradePlan(100.0, 104.1, 91.8, 87.7, 12, 49.2, 1200.0),
+                                             OddsResult(12, 0.5, 1.8, 0.3, False), None, 72.0, {}, "watch", ["x"],
+                                             direction="short"))
+    r = client.post("/api/positions", json={"signal_id": sid, "entry": 105.0, "qty": 10, "opened_at": "2026-12-02"})
+    assert r.status_code == 422 and r.json()["detail"] == "Entry must be below the stop (104.10) for a short"
+    r = client.post("/api/positions", json={"signal_id": sid, "entry": 99.5, "qty": 10, "opened_at": "2026-12-02"})
+    assert r.status_code == 200 and r.json()["direction"] == "short"

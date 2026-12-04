@@ -231,7 +231,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             raise HTTPException(409, "Position already recorded for this signal")
         if db.open_position_for(conn, s["market"], s["symbol"]):
             raise HTTPException(409, f"Already holding {s['symbol']}")
-        if body.entry <= float(s["stop"]):
+        if s.get("direction") == "short":
+            if body.entry >= float(s["stop"]):
+                raise HTTPException(422, f"Entry must be below the stop ({float(s['stop']):.2f}) for a short")
+        elif body.entry <= float(s["stop"]):
             raise HTTPException(422, f"Entry must be above the stop ({float(s['stop']):.2f})")
         if body.opened_at < date.fromisoformat(s["signal_date"]):
             raise HTTPException(422, f"The buy date cannot be before the signal date ({s['signal_date']})")

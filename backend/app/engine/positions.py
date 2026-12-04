@@ -12,15 +12,17 @@ def _d(x) -> date:
 
 def position_metrics(pos: dict, last_close: float | None, today) -> dict:
     """R and P&L vs the position's own entry; 1R = entry − initial stop (a trailed stop does not change 1R)."""
-    one_r = float(pos["entry"]) - float(pos["initial_stop"])
+    sgn = -1.0 if pos.get("direction") == "short" else 1.0
+    one_r = sgn * (float(pos["entry"]) - float(pos["initial_stop"]))
     closed = pos.get("status") == "closed" and pos.get("exit_price") is not None
     px = float(pos["exit_price"]) if closed else last_close
     end = _d(pos["closed_at"]) if closed and pos.get("closed_at") else _d(today)
     days = max(0, trading_days_until(_d(pos["opened_at"]), end, pos.get("market", "stocks")))
     if px is None:
         return {"r_now": None, "pnl_now": None, "days_held": days, "last": None}
-    return {"r_now": round((px - float(pos["entry"])) / one_r, 4) if one_r > 0 else None,
-            "pnl_now": round((px - float(pos["entry"])) * float(pos["qty"]), 2), "days_held": days, "last": px}
+    move = sgn * (px - float(pos["entry"]))
+    return {"r_now": round(move / one_r, 4) if one_r > 0 else None,
+            "pnl_now": round(move * float(pos["qty"]), 2), "days_held": days, "last": px}
 
 
 def positions_summary(closed: list[dict]) -> dict:
@@ -40,31 +42,79 @@ def _fmt(d: date) -> str:
 
 
 def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
-    """Stop hit, target reached and time limit, from the bars after the opening day (the opening day's range
-    includes prices from before the entry)."""
+    """SELL (or COVER, for shorts) alerts from the bars after the opening day, following the position's exit rule:
+    stop hit, target (fixed) or half at the target (partial_trail), trailing exits (close through EMA20, chandelier
+    stop) and the time limit (`max_bars` for fixed, plan.trail_max_bars for trailing rules). A moved stop is only
+    checked on bars after the change."""
+    from app.config import get_param
+    from app.indicators import atr, ema
+
     if bars is None or len(bars) == 0:
         return []
-    after = bars[bars.index > str(pos["opened_at"])[:10]]
-    out = []
-    stop, target = float(pos["stop"]), pos.get("target")
-    since = max(str(pos["opened_at"])[:10], str(pos.get("stop_changed_at") or "")[:10])
+    short = pos.get("direction") == "short"
+    mode = pos.get("exit_mode") or "fixed"
+    act = "COVER" if short else "SELL"
+    sgn = -1.0 if short else 1.0
+    opened = str(pos["opened_at"])[:10]
+    after = bars[bars.index > opened]
+    out: list[dict] = []
+    entry, stop, target = float(pos["entry"]), float(pos["stop"]), pos.get("target")
+    since = max(opened, str(pos.get("stop_changed_at") or "")[:10])
     window = after[after.index > since]
-    hit = window[window["low"] <= stop]
-    if len(hit):
-        d = hit.index[0].date()
+    adverse = window[window["high"] >= stop] if short else window[window["low"] <= stop]
+    if len(adverse):
+        d = adverse.index[0].date()
+        px = adverse["high" if short else "low"].iloc[0]
         out.append({"kind": "stop_hit", "key": f"{d.isoformat()} @ {stop}", "level": "sell",
-                    "text": f"SELL — stop hit (low {hit['low'].iloc[0]:.2f} on {_fmt(d)}, stop {stop:.2f})"})
-    if target is not None:
-        reached = after[after["high"] >= float(target)]
+                    "text": f"{act} — stop hit ({'high' if short else 'low'} {px:.2f} on {_fmt(d)}, stop {stop:.2f})"})
+    half_day = None
+    if target is not None and mode in ("fixed", "partial_trail"):
+        t = float(target)
+        reached = after[after["low"] <= t] if short else after[after["high"] >= t]
         if len(reached):
             d = reached.index[0].date()
-            out.append({"kind": "target_hit", "key": d.isoformat(), "level": "sell",
-                        "text": f"SELL — target reached (high {reached['high'].iloc[0]:.2f} on {_fmt(d)}, "
-                                f"target {float(target):.2f})"})
-    if len(after) >= max_bars:
-        d = after.index[max_bars - 1].date()
+            px = reached["low" if short else "high"].iloc[0]
+            if mode == "fixed":
+                out.append({"kind": "target_hit", "key": d.isoformat(), "level": "sell",
+                            "text": f"{act} — target reached ({'low' if short else 'high'} {px:.2f} on {_fmt(d)}, "
+                                    f"target {t:.2f})"})
+            else:
+                half_day = reached.index[0]
+                out.append({"kind": "half_target", "key": d.isoformat(), "level": "sell",
+                            "text": f"{act} HALF — target {t:.2f} reached on {_fmt(d)}; move the stop on the rest to "
+                                    f"the entry ({entry:.2f})"})
+    if mode in ("partial_trail", "trail_ema20"):
+        e20 = ema(bars["close"], 20)
+        start = half_day if mode == "partial_trail" else None
+        if mode == "trail_ema20" or start is not None:
+            span = after[after.index > start] if start is not None else after
+            through = span[sgn * (span["close"] - e20.reindex(span.index)) < 0]
+            if len(through):
+                d = through.index[0].date()
+                out.append({"kind": "trail_exit", "key": d.isoformat(), "level": "sell",
+                            "text": f"{act} {'the rest' if mode == 'partial_trail' else ''} — close "
+                                    f"{through['close'].iloc[0]:.2f} {'above' if short else 'below'} EMA20 on {_fmt(d)} "
+                                    "(trailing exit)".replace("  ", " ")})
+    if mode == "chandelier" and len(after):
+        a = atr(bars)
+        k = get_param("plan.chandelier_atr")
+        level = stop
+        for idx in range(1, len(after)):
+            prev = after.iloc[:idx]
+            ext = (prev["low"].min() + k * a.loc[prev.index[-1]]) if short else (prev["high"].max() - k * a.loc[prev.index[-1]])
+            if ext == ext:
+                level = min(level, ext) if short else max(level, ext)
+            bar = after.iloc[idx]
+            if level != stop and ((short and bar["high"] >= level) or (not short and bar["low"] <= level)):
+                d = after.index[idx].date()
+                out.append({"kind": "trail_exit", "key": d.isoformat(), "level": "sell",
+                            "text": f"{act} — trailing stop {level:.2f} hit on {_fmt(d)}"})
+                break
+    limit = max_bars if mode == "fixed" else get_param("plan.trail_max_bars")
+    if len(after) >= limit:
+        d = after.index[limit - 1].date()
         out.append({"kind": "time_limit", "key": d.isoformat(), "level": "sell",
-                    "text": f"SELL — {max_bars}-day time limit reached on {_fmt(d)} (the historical odds assume an "
+                    "text": f"{act} — {limit}-day time limit reached on {_fmt(d)} (the historical odds assume an "
                             "exit here)"})
     return out
 
@@ -76,12 +126,13 @@ def news_alerts(pos: dict, filings: list | None, news: list | None, earnings: da
 
     opened = _d(pos["opened_at"])
     out: list[dict] = []
-    if filings:
+    short = pos.get("direction") == "short"  # offerings and bad news help a short: no alert for them
+    if filings and not short:
         f = classify_filings(filings, session)["offering"]
         if f and _d(f["filed"]) >= opened:
             out.append({"kind": "offering", "key": f"{f['form']} {f['filed']}", "level": "sell",
                         "text": f"SELL — share offering filed {_fmt(_d(f['filed']))} ({f['form']})"})
-    if news:
+    if news and not short:
         veto = get_param("news.veto")[pos["market"]]
         probe = Candidate(pos["symbol"], pos["market"], "", session, "buy_stop", 0, 0, 0, 0, {}, 0)
         for n in news:

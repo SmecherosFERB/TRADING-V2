@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS positions(
   id INTEGER PRIMARY KEY AUTOINCREMENT, signal_id INTEGER UNIQUE REFERENCES signals(id), market TEXT NOT NULL,
   symbol TEXT NOT NULL, setup TEXT, sector TEXT, opened_at TEXT NOT NULL, entry REAL NOT NULL, qty REAL NOT NULL,
   initial_stop REAL NOT NULL, stop REAL NOT NULL, target REAL, status TEXT NOT NULL DEFAULT 'open',
-  closed_at TEXT, exit_price REAL, note TEXT, created_at TEXT NOT NULL, stop_changed_at TEXT);
+  closed_at TEXT, exit_price REAL, note TEXT, created_at TEXT NOT NULL, stop_changed_at TEXT,
+  direction TEXT NOT NULL DEFAULT 'long', exit_mode TEXT NOT NULL DEFAULT 'fixed');
 CREATE TABLE IF NOT EXISTS position_alerts(
   id INTEGER PRIMARY KEY AUTOINCREMENT, position_id INTEGER NOT NULL REFERENCES positions(id), kind TEXT NOT NULL,
   key TEXT NOT NULL, level TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -109,8 +110,10 @@ def _migrate(conn) -> None:
         if name not in cols:
             conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
     pcols = {r[1] for r in conn.execute("PRAGMA table_info(positions)")}
-    if pcols and "stop_changed_at" not in pcols:
-        conn.execute("ALTER TABLE positions ADD COLUMN stop_changed_at TEXT")
+    for name, ddl in (("stop_changed_at", "TEXT"), ("direction", "TEXT NOT NULL DEFAULT 'long'"),
+                      ("exit_mode", "TEXT NOT NULL DEFAULT 'fixed'")):
+        if pcols and name not in pcols:
+            conn.execute(f"ALTER TABLE positions ADD COLUMN {name} {ddl}")
     conn.commit()
 
 
@@ -545,9 +548,10 @@ def add_position(conn, signal: dict, entry: float, qty: float, opened_at: date, 
                  note: str = "") -> int:
     cur = conn.execute(
         "INSERT INTO positions(signal_id, market, symbol, setup, sector, opened_at, entry, qty, initial_stop, stop, "
-        "target, status, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?)",
+        "target, status, note, created_at, direction, exit_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?, ?)",
         (signal["id"], signal["market"], signal["symbol"], signal["setup"], sector, opened_at.isoformat(), entry, qty,
-         signal["stop"], signal["stop"], signal.get("target_2r"), note, _now()))
+         signal["stop"], signal["stop"], signal.get("target_2r"), note, _now(), signal.get("direction") or "long",
+         signal.get("exit_mode") or "fixed"))
     conn.commit()
     return int(cur.lastrowid)
 

@@ -342,3 +342,17 @@ def test_export_shows_my_position(tmp_path):
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", position=position)
     sec = md.split("## My position")[1].split("\n## ")[0]
     assert "100.50" in sec and "19" in sec and "SELL — share offering filed Dec 4 (424B5)" in sec
+
+
+def test_export_exit_rule_and_short_direction(tmp_path):
+    from app.config import set_overrides
+
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s["exit_mode"] = "partial_trail"
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    assert "sell half at the 2R target" in md.split("## Trade plan")[1].split("## Historical odds")[0]
+    s["direction"] = "short"
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    assert "Short — start on paper" in md.split("## Signal")[1].split("## Trade plan")[0]
+    set_overrides({})
