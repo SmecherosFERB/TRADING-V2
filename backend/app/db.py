@@ -105,7 +105,7 @@ def _migrate(conn) -> None:
     """Add columns introduced after the first release to existing databases."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
     for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0"), ("sizing_json", "TEXT"),
-                      ("action", "TEXT")):
+                      ("action", "TEXT"), ("exit_mode", "TEXT"), ("direction", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
     pcols = {r[1] for r in conn.execute("PRAGMA table_info(positions)")}
@@ -188,6 +188,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
         checks_json=dumps(c.checks), reasons_json=dumps(s.reasons), created_at=_now(),
         context_json=dumps(s.context) if s.context is not None else None, vetoed=int(bool(s.vetoed)),
         sizing_json=dumps(s.sizing) if s.sizing is not None else None, action=s.action,
+        exit_mode=s.exit_mode, direction=s.direction,
     )
     cols = ", ".join(vals)
     qs = ", ".join("?" for _ in vals)
@@ -210,6 +211,8 @@ def _signal_row(r: sqlite3.Row) -> dict:
     for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context", "sizing"):
         d[k] = _loads(d.pop(f"{k}_json"))
     d["vetoed"] = bool(d.get("vetoed"))
+    d["exit_mode"] = d.get("exit_mode") or "fixed"
+    d["direction"] = d.get("direction") or "long"
     d["action"] = d.get("action") or {"confirmed": "buy", "watch": "wait", "no_buy": "skip"}.get(d["status"], "skip")
     outcome_keys = ("state", "entry_date", "entry_price", "exit_date", "exit_price", "r", "mfe_r",
                     "mae_r", "bars_held", "updated_at")
@@ -249,7 +252,7 @@ def get_signal(conn, signal_id: int) -> dict | None:
 def open_outcomes(conn) -> list[dict]:
     rows = conn.execute(
         "SELECT o.signal_id, o.state, s.market, s.symbol, s.signal_date, s.entry_type, s.entry, s.stop, "
-        "s.target_2r "
+        "s.target_2r, COALESCE(s.exit_mode, 'fixed') exit_mode, COALESCE(s.direction, 'long') direction "
         "FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE o.state IN ('pending', 'open')"
     ).fetchall()
     return [dict(r) for r in rows]

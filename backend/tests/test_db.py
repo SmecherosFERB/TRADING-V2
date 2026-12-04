@@ -185,3 +185,16 @@ def test_alerts_deduplicated_and_dismissed_stay_dismissed(tmp_path):
     aid = db.get_position(conn, pid)["alerts"][0]["id"]
     assert db.dismiss_alert(conn, pid, aid) is True
     assert db.add_alert(conn, pid, alert) is False and db.get_position(conn, pid)["alerts"] == []
+
+
+def test_exit_mode_direction_columns_default(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("AAA"))
+    s = db.get_signal(conn, sid)
+    assert s["exit_mode"] == "fixed" and s["direction"] == "long"
+    conn.execute("UPDATE signals SET exit_mode = NULL, direction = NULL WHERE id = ?", (sid,))
+    s = db.get_signal(conn, sid)
+    assert s["exit_mode"] == "fixed" and s["direction"] == "long"
+    o = db.open_outcomes(conn)[0]
+    assert o["exit_mode"] == "fixed" and o["direction"] == "long"

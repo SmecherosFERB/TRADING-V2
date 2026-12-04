@@ -14,16 +14,22 @@ class Field:
     group: str
     label: str
     help: str
-    type: Literal["int", "float", "bool", "time"]
+    type: Literal["int", "float", "bool", "time", "choice"]
     min: float | None = None
     max: float | None = None
     unit: str = ""
+    choices: tuple[str, ...] = ()
 
 
 F = Field
 SCHEMA: list[Field] = [
     F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
     F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("plan.exit_mode", "Plan", "Exit rule", "fixed = stop / 2R target / 20 days; partial_trail = sell half at 2R, stop to entry, rest on a close below EMA20; trail_ema20 = exit on a close below EMA20; chandelier = trailing stop 3 ATR below the highest high. Applies to new signals, history and alerts.", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
+    F("plan.trail_max_bars", "Plan", "Maximum holding (trailing exits)", "Trailing exit modes close the trade after this many bars.", "int", 5, 120, "bars"),
+    F("plan.chandelier_atr", "Plan", "Chandelier distance", "Trailing stop distance below the highest high, in ATR(14).", "float", 1, 6, "ATR"),
+    F("plan.short_risk_mult", "Plan", "Risk on shorts", "Shorts risk this fraction of the normal risk per trade (squeeze and gap risk).", "float", 0.1, 1),
+    F("costs.short_daily", "Costs", "Short borrow / funding per day", "Daily cost of holding a short (stock borrow, crypto funding), as a fraction of the price.", "float", 0, 0.01),
     F("risk.max_open_risk_pct", "Portfolio risk", "Maximum open risk", "Total risk of all open positions (entry − stop) × quantity, as % of capital. New BUYs are resized or wait.", "float", 1, 30, "%"),
     F("risk.max_positions", "Portfolio risk", "Maximum open positions", "New BUYs wait when this many positions are open.", "int", 1, 50),
     F("risk.max_per_sector", "Portfolio risk", "Maximum positions per sector", "Crypto counts as one sector; stocks with an unknown sector are not limited.", "int", 1, 20),
@@ -110,6 +116,10 @@ def _coerce(f: Field, raw: Any) -> tuple[dict[str, Any], str | None]:
         if not m or int(m[1]) > 23 or int(m[2]) > 59:
             return {}, "Use HH:MM (24h)"
         return {f"{f.key}.hour": int(m[1]), f"{f.key}.minute": int(m[2])}, None
+    if f.type == "choice":
+        if raw not in f.choices:
+            return {}, f"Must be one of: {', '.join(f.choices)}"
+        return {f.key: raw}, None
     if f.type == "bool":
         if not isinstance(raw, bool):
             return {}, "Must be true or false"

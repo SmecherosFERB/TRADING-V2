@@ -7,9 +7,17 @@ from app.config import get_param
 from app.models import Candidate, Market, RegimeResult, TradePlan
 
 
-def compute_stop(entry: float, structure_low: float, atr: float) -> float:
+def compute_stop(entry: float, structure: float, atr: float, direction: str = "long") -> float:
+    """Stop beyond the structure level (below the low for longs, above the high for shorts), limited to
+    min..max ATR multiples of risk."""
     p = get_param("plan")
-    stop = structure_low * (1 - p["stop_buffer"])
+    if direction == "short":
+        stop = structure * (1 + p["stop_buffer"])
+        if atr > 0:
+            risk = min(max(stop - entry, p["min_atr_mult"] * atr), p["max_atr_mult"] * atr)
+            stop = entry + risk
+        return stop
+    stop = structure * (1 - p["stop_buffer"])
     if atr > 0:
         risk = min(max(entry - stop, p["min_atr_mult"] * atr), p["max_atr_mult"] * atr)
         stop = entry - risk

@@ -156,3 +156,63 @@ def test_rows_have_exit_dates():
     r = rows[0]
     assert set(r) == {"symbol", "signal_date", "exit_date", "r", "bucket"} and r["symbol"] == "A"
     assert all(x["exit_date"] >= x["signal_date"] for x in rows)
+
+
+def _ema(n, value):
+    import numpy as np
+    return np.full(n, float(value))
+
+
+def test_partial_trail_half_at_2r_rest_on_ema20():
+    rows = [(100, 101, 99, 100), (100, 105, 99, 104), (104, 111, 103, 109), (109, 110, 103, 104)]
+    ema = _ema(len(rows), 0.0)
+    ema[3] = 106.0  # the 4th close (104) is below EMA20 -> rest exits at 104
+    o = simulate_from_levels(bars(rows), "next_open", None, 95, cost=0.0, mode="partial_trail", ema20=ema)
+    assert o.state == "trail" and o.exit_price == 104
+    assert o.r == pytest.approx(0.5 * 2.0 + 0.5 * 0.8)
+
+
+def test_partial_same_bar_stop_first():
+    o = simulate_from_levels(bars([(100, 112, 94, 100)]), "next_open", None, 95, cost=0.0, mode="partial_trail",
+                             ema20=_ema(1, 0))
+    assert o.state == "stop" and o.r == pytest.approx(-1.0)
+
+
+def test_partial_breakeven_after_half():
+    rows = [(100, 101, 99, 100), (100, 111, 99, 110), (110, 110, 99, 100)]  # half at 110, rest stopped at entry 100
+    o = simulate_from_levels(bars(rows), "next_open", None, 95, cost=0.0, mode="partial_trail", ema20=_ema(3, 0))
+    assert o.r == pytest.approx(0.5 * 2.0 + 0.0) and o.exit_price == 100
+
+
+def test_trail_ema20_exit_and_no_target():
+    rows = [(100, 101, 99, 100), (100, 120, 99, 119), (119, 125, 118, 124), (124, 124, 112, 113)]
+    ema = _ema(4, 0.0)
+    ema[3] = 115.0
+    o = simulate_from_levels(bars(rows), "next_open", None, 95, cost=0.0, mode="trail_ema20", ema20=ema)
+    assert o.state == "trail" and o.exit_price == 113 and o.r == pytest.approx(13 / 5)
+
+
+def test_chandelier_trails_up_never_below_initial():
+    rows = [(100, 101, 99, 100), (100, 120, 99, 119), (119, 121, 105, 106)]
+    atr = _ema(3, 2.0)  # level after bar 2: max(95, 120 - 3*2) = 114 -> bar 3 low 105 hits it
+    o = simulate_from_levels(bars(rows), "next_open", None, 95, cost=0.0, mode="chandelier", atr=atr)
+    assert o.state == "trail" and o.exit_price == 114 and o.r == pytest.approx(14 / 5)
+
+
+def test_short_fixed_stop_target_with_borrow_cost():
+    rows = [(100, 101, 99, 100), (100, 101, 89, 90)]
+    o = simulate_from_levels(bars(rows), "next_open", None, 105, cost=0.0, direction="short", short_daily=0.001)
+    assert o.state == "target" and o.exit_price == 90
+    assert o.r == pytest.approx(2.0 - 0.001 * 2 * 100 / 5)
+
+
+def test_short_gap_through_stop_exits_at_open():
+    o = simulate_from_levels(bars([(100, 101, 99, 100), (110, 112, 109, 111)]), "next_open", None, 105, cost=0.0,
+                             direction="short")
+    assert o.state == "stop" and o.exit_price == 110 and o.r == pytest.approx(-2.0)
+
+
+def test_short_sell_stop_trigger():
+    rows = [(100, 101, 99, 100), (99, 99, 96, 97)]
+    o = simulate_from_levels(bars(rows), "buy_stop", 98, 102, cost=0.0, direction="short", target_r=2.0)
+    assert o.entry_price == 98 and o.state == "open"

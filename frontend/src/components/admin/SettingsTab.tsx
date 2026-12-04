@@ -49,7 +49,7 @@ export function SettingsTab() {
       const v = draft[f.key]
       const original = f.type === 'bool' ? Boolean(f.value) : String(f.value)
       if (v === original) continue
-      patch[f.key] = f.type === 'bool' || f.type === 'time' || String(v).trim() === '' ? v : Number(v)
+      patch[f.key] = f.type === 'bool' || f.type === 'time' || f.type === 'choice' || String(v).trim() === '' ? v : Number(v)
     }
     if (Object.keys(patch).length === 0) return toast('Nothing changed')
     save.mutate(patch)
@@ -73,6 +73,11 @@ export function SettingsTab() {
                   {f.type === 'bool' ? (
                     <input id={f.key} type="checkbox" checked={Boolean(draft[f.key])} className="size-5 accent-emerald-500"
                       onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.checked }))} />
+                  ) : f.type === 'choice' ? (
+                    <select id={f.key} className={clsx(input, errors[f.key] && 'border-rose-500')} value={String(draft[f.key] ?? '')}
+                      onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}>
+                      {(f.choices ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
                   ) : (
                     <input id={f.key} className={clsx(input, errors[f.key] && 'border-rose-500')}
                       type={f.type === 'time' ? 'time' : 'number'} step={f.type === 'int' ? 1 : 'any'}

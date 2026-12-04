@@ -50,3 +50,16 @@ def test_tracker_uses_plan_target_price(tmp_path):
     update_outcomes(conn, store, {"stocks": 0.001, "crypto": 0.002})
     o = db.get_signal(conn, sid)["outcome"]
     assert o["state"] == "target" and o["exit_price"] == pytest.approx(110.2)
+
+
+def test_tracker_uses_stored_exit_mode(tmp_path):
+    from app.config import set_overrides
+
+    conn = db.connect(tmp_path / "t.db")
+    store = BarStore(tmp_path / "bars")
+    run = db.start_run(conn, "stocks", date(2026, 11, 27))
+    a = db.upsert_signal(conn, run, make_signal("AAA", d=date(2026, 11, 27), entry_type="next_open"))
+    set_overrides({"plan.exit_mode": "trail_ema20"})  # changed after the signal was stored (as fixed)
+    store.save("stocks", "AAA", _bars([(99, 100, 98, 99), (100, 101, 99, 100), (101, 112, 100, 111)]))
+    update_outcomes(conn, store, {"stocks": 0.001, "crypto": 0.002})
+    assert db.get_signal(conn, a)["outcome"]["state"] == "target"  # fixed rules, not trailing

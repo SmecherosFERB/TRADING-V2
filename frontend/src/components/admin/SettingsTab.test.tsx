@@ -9,6 +9,7 @@ import { SettingsTab } from './SettingsTab'
 const fields: AdminField[] = [
   { key: 'odds.max_bars', group: 'Tracking', label: 'Maximum holding period', help: 'Exit after N bars.', type: 'int', min: 3, max: 120, unit: 'bars', value: 20, default: 20, overridden: false },
   { key: 'setups.enabled.vcp', group: 'Setups', label: 'VCP enabled', help: 'VCP.', type: 'bool', min: null, max: null, unit: '', value: true, default: true, overridden: false },
+  { key: 'plan.exit_mode', group: 'Plan', label: 'Exit rule', help: 'Exit.', type: 'choice', choices: ['fixed', 'partial_trail', 'trail_ema20', 'chandelier'], min: null, max: null, unit: '', value: 'fixed', default: 'fixed', overridden: false },
 ]
 
 function setup() {
@@ -47,4 +48,12 @@ test('clearing a number field sends the empty value instead of 0', async () => {
   await userEvent.clear(input)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalledWith({ 'odds.max_bars': '' }))
+})
+
+test('choice settings use a dropdown and send the chosen value', async () => {
+  const put = vi.spyOn(api, 'putAdminSettings').mockResolvedValue(fields)
+  setup()
+  await userEvent.selectOptions(await screen.findByLabelText('Exit rule'), 'partial_trail')
+  await userEvent.click(screen.getByRole('button', { name: /Save/ }))
+  await waitFor(() => expect(put).toHaveBeenCalledWith({ 'plan.exit_mode': 'partial_trail' }))
 })

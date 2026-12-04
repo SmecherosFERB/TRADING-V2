@@ -139,3 +139,12 @@ def test_data_quality_shows_latest_clean_run(setup):
     r2 = db.start_run(conn, "stocks", date(2026, 12, 2))
     db.finish_run(conn, r2, "ok", {})
     assert client.get("/api/admin/data-quality?market=stocks").json() == {"run_id": r2, "issues": []}
+
+
+def test_exit_mode_choice_setting(setup):
+    client, conn, _ = setup
+    f = next(x for x in client.get("/api/admin/settings").json() if x["key"] == "plan.exit_mode")
+    assert f["type"] == "choice" and f["choices"] == ["fixed", "partial_trail", "trail_ema20", "chandelier"]
+    assert client.put("/api/admin/settings", json={"plan.exit_mode": "wild"}).status_code == 422
+    r = client.put("/api/admin/settings", json={"plan.exit_mode": "partial_trail"})
+    assert r.status_code == 200 and next(x for x in r.json() if x["key"] == "plan.exit_mode")["value"] == "partial_trail"

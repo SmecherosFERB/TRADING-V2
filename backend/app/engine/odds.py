@@ -14,7 +14,7 @@ from app.config import get_param
 from app.engine.plan import compute_stop
 from app.engine.setups import SETUPS
 from app.engine.setups.base import clean
-from app.indicators import sma
+from app.indicators import atr, ema, sma
 from app.models import EntryType, Market, OddsResult, TradeOutcome
 
 
@@ -28,55 +28,111 @@ def simulate_from_levels(
     trigger_bars: int = 3,
     cost: float = 0.001,
     target: float | None = None,
+    *,
+    mode: str = "fixed",
+    direction: str = "long",
+    ema20=None,
+    atr=None,
+    trail_max_bars: int = 40,
+    chandelier_atr: float = 3.0,
+    short_daily: float = 0.0,
 ) -> TradeOutcome:
-    """Simulate one trade. `target` is a fixed price (the plan's 2R level); if omitted it is
-    entry-relative (entry + target_r * risk)."""
+    """Simulate one trade on the bars after the signal.
+
+    `target` is a fixed price (the plan's 2R level); if omitted it is entry ± target_r × risk. Exit modes: `fixed`
+    (stop / target / time), `partial_trail` (half at the target, stop to entry, rest on a close through EMA20),
+    `trail_ema20` (close through EMA20, no target) and `chandelier` (highest high − k·ATR trailing stop). Shorts
+    mirror everything and pay `short_daily` per bar held. A stop and a target on the same bar count as the stop; a
+    gap through a level exits at the open.
+    """
     o, h, lo_, c = (after[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     n = len(after)
     if n == 0:
         return TradeOutcome("pending")
+    sgn = 1.0 if direction == "long" else -1.0
     if entry_type == "next_open":
         e, entry = 0, o[0]
     else:
-        e = next((k for k in range(min(trigger_bars, n)) if h[k] >= trigger), None)
+        hit = (lambda k: h[k] >= trigger) if sgn > 0 else (lambda k: lo_[k] <= trigger)
+        e = next((k for k in range(min(trigger_bars, n)) if hit(k)), None)
         if e is None:
             return TradeOutcome("not_triggered" if n >= trigger_bars else "pending")
-        entry = max(o[e], trigger)
+        entry = max(o[e], trigger) if sgn > 0 else min(o[e], trigger)
     entry_date = after.index[e].date()
+    risk = sgn * (entry - stop)
     if target is None:
-        target = entry + target_r * (entry - stop)
-    if entry <= stop or entry >= target:
+        target = entry + sgn * target_r * risk
+    if risk <= 0 or (mode in ("fixed", "partial_trail") and sgn * (target - entry) <= 0):
         return TradeOutcome("not_triggered", entry_date=entry_date, entry_price=float(entry))
-    risk = entry - stop
-    hi, lo = entry, entry
-    for t in range(e, min(n, e + max_bars)):
-        first = t == e
-        hi, lo = max(hi, h[t]), min(lo, lo_[t])
-        exit_px = state = None
-        if lo_[t] <= stop:
-            state, exit_px = "stop", (o[t] if (not first and o[t] <= stop) else stop)
-        elif h[t] >= target:
-            state, exit_px = "target", (o[t] if (not first and o[t] >= target) else target)
-        elif t == e + max_bars - 1:
+    limit = max_bars if mode == "fixed" else trail_max_bars
+
+    def r_of(px: float) -> float:
+        return sgn * (px - entry) / risk
+
+    def adverse(t: int, level: float) -> float | None:
+        """Exit price if the bar trades through `level` against the trade (open when it gaps through)."""
+        if (sgn > 0 and lo_[t] <= level) or (sgn < 0 and h[t] >= level):
+            return o[t] if t > e and sgn * (o[t] - level) <= 0 else level
+        return None
+
+    def favorable(t: int, level: float) -> float | None:
+        if (sgn > 0 and h[t] >= level) or (sgn < 0 and lo_[t] <= level):
+            return o[t] if t > e and sgn * (o[t] - level) >= 0 else level
+        return None
+
+    best = worst = entry
+    half_r: float | None = None  # partial_trail: R banked on the first half
+    level = stop
+    for t in range(e, min(n, e + limit)):
+        best = max(best, h[t]) if sgn > 0 else min(best, lo_[t])
+        worst = min(worst, lo_[t]) if sgn > 0 else max(worst, h[t])
+        state = exit_px = None
+        if mode == "chandelier" and t > e and atr is not None:
+            ext = (max(h[e:t]) - chandelier_atr * atr[t - 1]) if sgn > 0 else (min(lo_[e:t]) + chandelier_atr * atr[t - 1])
+            if not np.isnan(ext):
+                level = max(level, ext) if sgn > 0 else min(level, ext)
+        if (px := adverse(t, level)) is not None:
+            exit_px = px
+            state = "stop" if half_r is None and level == stop else "trail"
+        elif mode in ("fixed", "partial_trail") and half_r is None and (px := favorable(t, target)) is not None:
+            if mode == "fixed":
+                state, exit_px = "target", px
+            else:
+                half_r, level = r_of(px), entry
+        if state is None and mode in ("partial_trail", "trail_ema20") and ema20 is not None \
+                and (mode == "trail_ema20" or half_r is not None) and not np.isnan(ema20[t]) \
+                and sgn * (c[t] - ema20[t]) < 0:
+            state, exit_px = "trail", c[t]
+        if state is None and t == e + limit - 1:
             state, exit_px = "expired", c[t]
         if state:
-            return _closed(state, entry_date, entry, after.index[t].date(), exit_px, risk, cost,
-                           hi, lo, t - e + 1)
+            held = t - e + 1
+            r = r_of(exit_px) if half_r is None else 0.5 * half_r + 0.5 * r_of(exit_px)
+            r -= cost * entry / risk
+            if sgn < 0:
+                r -= short_daily * held * entry / risk
+            return TradeOutcome(state, entry_date, float(entry), after.index[t].date(), float(exit_px), round(r, 4),
+                                round(r_of(best), 4), round(r_of(worst), 4), held)
     return TradeOutcome("open", entry_date=entry_date, entry_price=float(entry),
-                        mfe_r=round((hi - entry) / risk, 4), mae_r=round((lo - entry) / risk, 4),
-                        bars_held=n - e)
-
-
-def _closed(state, entry_date, entry, exit_date, exit_px, risk, cost, hi, lo, held) -> TradeOutcome:
-    r = (exit_px - entry) / risk - cost * entry / risk
-    return TradeOutcome(state, entry_date, float(entry), exit_date, float(exit_px), round(r, 4),
-                        round((hi - entry) / risk, 4), round((lo - entry) / risk, 4), held)
+                        mfe_r=round(r_of(best), 4), mae_r=round(r_of(worst), 4), bars_held=n - e)
 
 
 def _params(market: Market) -> dict:
     p = get_param("odds")
     return {"target_r": p["target_r"], "max_bars": p["max_bars"], "trigger_bars": p["trigger_bars"],
             "cost": get_param(f"costs.{market}")}
+
+
+def exit_kwargs(mode: str, market: Market, direction: str, bars: pd.DataFrame | None = None, start: int = 0) -> dict:
+    """Keyword arguments for simulate_from_levels: exit mode, direction and the indicator arrays it needs
+    (aligned with bars.iloc[start:])."""
+    plan = get_param("plan")
+    kw = {"mode": mode, "direction": direction, "trail_max_bars": plan["trail_max_bars"],
+          "chandelier_atr": plan["chandelier_atr"], "short_daily": get_param("costs.short_daily")}
+    if bars is not None and mode != "fixed":
+        kw["ema20"] = ema(bars["close"], 20).to_numpy()[start:]
+        kw["atr"] = atr(bars).to_numpy()[start:]
+    return kw
 
 
 def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], list]:
@@ -89,6 +145,10 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
     sig[-1] = False
     first_day = pd.Timestamp(b.index[-1].date() - timedelta(days=365 * max_years))
     kw = _params(market)
+    direction = getattr(setup, "direction", "long")
+    sgn = 1.0 if direction == "long" else -1.0
+    ex = exit_kwargs(get_param("plan.exit_mode"), market, direction, b)
+    e20, at = ex.pop("ema20", None), ex.pop("atr", None)
     trades: list[dict] = []
     not_triggered: list = []
     busy_until = -1
@@ -98,10 +158,11 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
         if i < busy_until:
             continue
         cand = cands[i]
-        stop = compute_stop(cand.entry_ref, cand.structure_low, cand.atr)
+        stop = compute_stop(cand.entry_ref, cand.structure_low, cand.atr, direction)
         trigger = cand.entry_ref if cand.entry_type == "buy_stop" else None
-        target = cand.entry_ref + kw["target_r"] * (cand.entry_ref - stop)
-        out = simulate_from_levels(b.iloc[i + 1:], cand.entry_type, trigger, stop, target=target, **kw)
+        target = cand.entry_ref + sgn * kw["target_r"] * abs(cand.entry_ref - stop)
+        out = simulate_from_levels(b.iloc[i + 1:], cand.entry_type, trigger, stop, target=target, **kw, **ex,
+                                   ema20=None if e20 is None else e20[i + 1:], atr=None if at is None else at[i + 1:])
         if out.state in ("pending", "open"):
             continue
         if out.state == "not_triggered":

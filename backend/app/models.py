@@ -8,7 +8,7 @@ from typing import Literal
 Market = Literal["stocks", "crypto"]
 EntryType = Literal["next_open", "buy_stop"]
 Status = Literal["confirmed", "watch", "no_buy"]
-OutcomeState = Literal["pending", "open", "target", "stop", "expired", "not_triggered"]
+OutcomeState = Literal["pending", "open", "target", "stop", "expired", "not_triggered", "trail"]
 MARKETS: tuple[Market, ...] = ("stocks", "crypto")
 
 
@@ -90,3 +90,5 @@ class Signal:
     vetoed: bool = False
     sizing: dict | None = None
     action: str | None = None
+    exit_mode: str = "fixed"
+    direction: str = "long"

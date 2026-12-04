@@ -6,6 +6,7 @@ account:
 costs:
   stocks: 0.001
   crypto: 0.002
+  short_daily: 0.0003   # borrow (stocks) / funding (crypto) per day held, for shorts
 
 schedule:
   stocks: {hour: 16, minute: 20, timezone: America/New_York}
@@ -59,6 +60,10 @@ plan:
   max_atr_mult: 3.0
   max_position_pct: 25
   trigger_buffer: 0.001
+  exit_mode: fixed         # fixed | partial_trail | trail_ema20 | chandelier (history, tracking and alerts)
+  trail_max_bars: 40       # maximum holding for the trailing exit modes
+  chandelier_atr: 3.0      # chandelier trailing stop = highest high since entry − this × ATR(14)
+  short_risk_mult: 0.5     # shorts risk at most this fraction of the normal risk per trade
 
 odds:
   mc_mismatch: 0.25        # warn when history and Monte Carlo win odds differ by this much

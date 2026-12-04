@@ -150,7 +150,8 @@ export interface AdminField {
   group: string
   label: string
   help: string
-  type: 'int' | 'float' | 'bool' | 'time'
+  type: 'int' | 'float' | 'bool' | 'time' | 'choice'
+  choices?: string[]
   min: number | null
   max: number | null
   unit: string

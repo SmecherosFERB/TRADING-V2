@@ -477,7 +477,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             action = base_action(status, score, item["chosen"], regime.entries)
             db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
                                                       score, breakdown, status, reasons, context=context,
-                                                      vetoed=counted, sizing=item["sizing"], action=action))
+                                                      vetoed=counted, sizing=item["sizing"], action=action,
+                                                      exit_mode=get_param("plan.exit_mode")))
             log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
                      " (vetoed)" if counted else "")
             counts[status] += 1
