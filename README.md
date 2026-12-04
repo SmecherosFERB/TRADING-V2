@@ -172,6 +172,33 @@ years, with an adoption rule fixed before looking at results. On 317 stocks / 10
 
 Universe statistics recompute automatically whenever a rule that affects them changes.
 
+## Does the score predict results? (score lab) · Crypto measured separately
+
+`backend/scripts/score_lab.py` rebuilds every historical trade's score parts as of its signal date. It then checks what
+actually predicts results, and changes weights only by a rule fixed in advance
+([results](docs/research/2026-12-04-score-and-crypto.md)):
+
+- **Stocks: the score does not rank signals well.** Score ≥ 70 trades did no better than 50–69 (recent: +0.12R vs
+  +0.19R). Past history even predicted backwards (best-looking history → worst trades). The fitted weights failed the
+  out-of-sample test, so the stock weights are unchanged. Treat the score as a filter, not a ranking: the edge comes
+  from the setups and the exit rule.
+- **Crypto now has its own rules** (`crypto_overrides`, editable in Admin → Settings):
+  - **Exit rule `trail_ema20`:** sell on a close below EMA20. It beat the other exits in both periods (recent
+    +0.21R vs +0.08R).
+  - **Score = market regime only.** On crypto, only the market part predicted results, and those weights passed the
+    test (top 30% recent: +0.31R vs +0.13R).
+  - Stocks keep their settings.
+
+Re-run on your own data:
+
+```bash
+cd backend && uv run python scripts/score_lab.py --bars ../data/bars --market stocks
+```
+
+```bash
+cd backend && uv run python scripts/strategy_lab.py --bars ../data/bars --market crypto
+```
+
 ## Optional pullback filters
 
 **Admin → Settings → Setups** has three optional pullback rules, off by default: maximum depth below the 20-day
