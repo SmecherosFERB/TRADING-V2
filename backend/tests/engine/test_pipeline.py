@@ -257,6 +257,9 @@ def test_pipeline_falls_back_to_all_bucket(tmp_path):
             "all": OddsResult(40, 0.5, 1.8, 0.3, False, bucket="all"),
             "bull": OddsResult(0, None, None, None, True, bucket="bull"),
             "bear": OddsResult(0, None, None, None, True, bucket="bear")})
+    from app.engine.pipeline import _rules_fingerprint
+
+    db.set_meta(c.conn, "stats_rules.stocks", _rules_fingerprint("stocks"))  # injected stats are current
     run_market("stocks", c)
     s = db.get_signal(c.conn, _brk(c)["id"])
     assert s["odds_setup"]["bucket"] == "all" and s["odds_setup"]["n"] == 40
@@ -488,3 +491,24 @@ def test_pipeline_passes_bucket_odds_to_gate(tmp_path, monkeypatch):
     seen.clear()
     run_market("stocks", c)
     assert any(b is not None and b.expectancy == -0.05 for b in seen)
+
+
+def test_stats_recompute_when_rules_change(tmp_path):
+    from app.config import set_overrides
+
+    c = ctx(tmp_path)
+    run_market("stocks", c)
+    first = db.setup_stats_updated(c.conn, "stocks")
+    summary = run_market("stocks", c)
+    assert summary["setup_stats_refreshed"] is False and db.setup_stats_updated(c.conn, "stocks") == first
+    set_overrides({"plan.exit_mode": "chandelier"})  # e.g. a new default after an app update
+    summary = run_market("stocks", c)
+    assert summary["setup_stats_refreshed"] is True
+
+
+def test_stats_recompute_after_update_without_fingerprint(tmp_path):
+    c = ctx(tmp_path)
+    run_market("stocks", c)
+    c.conn.execute("DELETE FROM settings WHERE key LIKE 'meta.stats_rules.%'")  # database from before this version
+    c.conn.commit()
+    assert run_market("stocks", c)["setup_stats_refreshed"] is True

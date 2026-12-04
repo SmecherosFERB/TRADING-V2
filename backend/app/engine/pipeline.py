@@ -288,8 +288,10 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
                          benchmark, ctx: Context) -> bool:
     updated = db.setup_stats_updated(ctx.conn, market)
     max_age = timedelta(days=get_param("odds.setup_stats_max_age_days"))
+    rules = _rules_fingerprint(market)
     if (updated is not None and datetime.now(UTC) - updated < max_age
-            and not db.setup_stats_has_legacy(ctx.conn, market)):
+            and not db.setup_stats_has_legacy(ctx.conn, market)
+            and db.get_meta(ctx.conn, f"stats_rules.{market}") == rules):  # unknown (first run after update) = changed
         return False
     histories = [(s, bars[s]) for s in universe if s in bars]
     names = enabled_setups()
@@ -303,7 +305,18 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
                                                 get_param("odds.shrink_k")))
         except Exception:  # noqa: BLE001 - validation is informational
             log.exception("validation records failed for %s %s", market, name)
+    db.set_meta(ctx.conn, f"stats_rules.{market}", rules)
     return True
+
+
+def _rules_fingerprint(market: Market) -> str:
+    """Hash of every setting that changes simulated trades; a change (new defaults after an update, or an Admin
+    change) forces universe statistics to be recomputed on the next run."""
+    import hashlib
+    import json
+
+    eff = {k: get_param(k, market) for k in ("setups", "plan", "odds", "costs")}
+    return hashlib.sha256(json.dumps(eff, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def _redownload(market: Market, sym: str, ctx: Context) -> pd.DataFrame | None:

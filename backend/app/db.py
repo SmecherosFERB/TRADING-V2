@@ -636,3 +636,13 @@ def tracked_trades(conn, market: str | None = None, setup: str | None = None) ->
     rows = conn.execute(sql + " ORDER BY s.signal_date DESC, s.id DESC", args).fetchall()
     derived = {"confirmed": "buy", "watch": "wait", "no_buy": "skip"}
     return [{**dict(r), "action": r["action"] or derived.get(r["status"], "skip")} for r in rows]
+
+
+def get_meta(conn, key: str):
+    r = conn.execute("SELECT json FROM settings WHERE key = ?", (f"meta.{key}",)).fetchone()
+    return _loads(r["json"]) if r else None
+
+
+def set_meta(conn, key: str, value) -> None:
+    conn.execute("INSERT OR REPLACE INTO settings(key, json) VALUES(?, ?)", (f"meta.{key}", dumps(value)))
+    conn.commit()

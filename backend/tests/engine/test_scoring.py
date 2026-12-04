@@ -19,6 +19,9 @@ def cand(quality=1.0, dv=1e9, market="stocks"):
 
 
 def test_pick_odds_prefers_symbol_then_setup():
+    from app.config import set_overrides
+
+    set_overrides({"odds.shrink_k": 0})  # the pre-shrinkage rule
     assert pick_odds(odds(12), odds(100)).n == 12
     assert pick_odds(odds(5), odds(40)).n == 40
     assert pick_odds(odds(5), odds(20)) is None
@@ -110,6 +113,7 @@ def test_pick_odds_uses_blend_only_when_k_set():
     from app.config import set_overrides
 
     sym, uni = odds(12, exp=1.0), odds(100, exp=0.1)
+    set_overrides({"odds.shrink_k": 0})
     assert pick_odds(sym, uni).expectancy == 1.0
     set_overrides({"odds.shrink_k": 12})
     assert pick_odds(sym, uni).expectancy == pytest.approx(0.55)
