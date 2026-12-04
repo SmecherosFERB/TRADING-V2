@@ -42,3 +42,14 @@ sample is days when BTC is below its 200-day average.
 
 ## Non-goals
 Intraday data, leverage, futures-specific orders, changing the stock rules.
+
+## Addendum (written after the short-term results, before this test was run)
+The short-term candidates all failed. A separate question decides whether crypto can show any BUY in a Risk-off
+market: **does the regime block help on crypto?**
+- **Proxy for "entries = no":** BTC trend score below 40 (the 4-point trend, as in the score lab), because the full
+  regime has no history.
+- **Rule:** crypto longs are allowed during "no entries", at the reduced risk, only if all of these hold:
+  - the enabled long setups pooled, with the crypto exit (trail_ema20), on proxy-blocked days, have expectancy > 0
+    in **both** periods;
+  - ≥ 100 cases and ≥ 30 recent.
+- Otherwise the block stays, and the app explains it on Today instead of looking empty.
