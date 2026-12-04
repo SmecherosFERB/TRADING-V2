@@ -24,6 +24,49 @@ the adopted exit). Shrinkage: the k ∈ {0, 10, 20, 40} with the lowest recent B
 Today's universe has no delisted names (survivorship), so absolute numbers are optimistic; comparisons between
 variants are less affected. Live tracked signals remain the real test (Stats → Can I trust the numbers?).
 
+## Phase 3 — new setups (measured with the adopted exit rule)
+
+Pre-registered: the news gap is enabled only if expectancy is positive in both periods with ≥ 100 recent cases; shorts
+only if positive in both periods of the bear sample (SPY below SMA200) with ≥ 100 cases overall and ≥ 30 recent.
+
+- **News gap (long) → stays disabled.** Positive in both periods (+0.17R on 139 older cases, +0.36R on 78 recent) but
+  below the 100-recent-case bar, and both ranges include zero. Promising; switch it on in Admin → Settings → Setups if
+  you want to follow it, ideally on paper first.
+- **Breakdown and failed rally (short) → stay disabled.** They lose in every sample: −0.50R (older) / −0.71R (recent)
+  on bear days, −0.37R / −0.51R on all days. With the fixed exit they are about −0.26R / −0.38R — no better than
+  shorting random days (−0.29R on the same data, while random longs make +0.13R). On a universe of today's surviving
+  stocks over a mostly rising decade, simple short setups have no edge; the survivorship bias also works against shorts.
+  The short machinery (plan, odds, tracking, positions, alerts, UI) is in place for better short ideas.
+
+### New setups — raw output
+### gap_up — all days
+| Variant | Setup | Period | Cases | Win rate (95%) | Expectancy (95%) | Total R | Max DD (R) | Profit factor |
+|---|---|---|---:|---|---|---:|---:|---:|
+| current | gap_up | older | 139 | 46.8% (39–55%) | +0.167R (-0.07…+0.40) | +23.2 | -16.5 | 1.31 |
+| current | gap_up | recent | 78 | 39.7% (30–51%) | +0.362R (-0.13…+0.85) | +28.2 | -7.2 | 1.62 |
+| current | ALL | older | 139 | 46.8% (39–55%) | +0.167R (-0.07…+0.40) | +23.2 | -16.5 | 1.31 |
+| current | ALL | recent | 78 | 39.7% (30–51%) | +0.362R (-0.13…+0.85) | +28.2 | -7.2 | 1.62 |
+
+### shorts — bear days (SPY below SMA200)
+| Variant | Setup | Period | Cases | Win rate (95%) | Expectancy (95%) | Total R | Max DD (R) | Profit factor |
+|---|---|---|---:|---|---|---:|---:|---:|
+| current | breakdown | older | 331 | 25.7% (21–31%) | -0.472R (-0.59…-0.36) | -156.2 | -161.0 | 0.36 |
+| current | breakdown | recent | 49 | 16.3% (9–29%) | -0.655R (-0.86…-0.45) | -32.1 | -32.1 | 0.17 |
+| current | failed_rally | older | 1489 | 23.8% (22–26%) | -0.504R (-0.56…-0.45) | -750.1 | -750.1 | 0.39 |
+| current | failed_rally | recent | 184 | 16.8% (12–23%) | -0.723R (-0.86…-0.59) | -133.1 | -133.1 | 0.23 |
+| current | ALL | older | 1820 | 24.2% (22–26%) | -0.498R (-0.55…-0.45) | -906.3 | -906.8 | 0.38 |
+| current | ALL | recent | 233 | 16.7% (12–22%) | -0.709R (-0.82…-0.59) | -165.2 | -165.2 | 0.21 |
+
+### shorts — all days
+| Variant | Setup | Period | Cases | Win rate (95%) | Expectancy (95%) | Total R | Max DD (R) | Profit factor |
+|---|---|---|---:|---|---|---:|---:|---:|
+| current | breakdown | older | 506 | 29.2% (25–33%) | -0.333R (-0.44…-0.23) | -168.7 | -174.2 | 0.53 |
+| current | breakdown | recent | 186 | 22.6% (17–29%) | -0.559R (-0.68…-0.43) | -104.0 | -104.0 | 0.26 |
+| current | failed_rally | older | 3249 | 28.1% (27–30%) | -0.378R (-0.42…-0.34) | -1228.4 | -1235.3 | 0.52 |
+| current | failed_rally | recent | 1296 | 24.4% (22–27%) | -0.504R (-0.57…-0.44) | -652.8 | -652.8 | 0.41 |
+| current | ALL | older | 3755 | 28.2% (27–30%) | -0.372R (-0.41…-0.33) | -1397.1 | -1404.0 | 0.52 |
+| current | ALL | recent | 1482 | 24.2% (22–26%) | -0.511R (-0.57…-0.45) | -756.8 | -756.8 | 0.39 |
+
 ## Full output
 Exit mode adopted: **partial_trail**
 Market-state gate adopted: **False**

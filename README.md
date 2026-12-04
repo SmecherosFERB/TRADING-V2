@@ -140,6 +140,26 @@ All windows, thresholds and each veto can be changed in **Admin → Settings →
 
 Every run checks each symbol's price bars before using them (pandera): zero/negative prices, high/low outside the open–close range, duplicate dates, negative volume (recent problems skip the symbol for that run), plus warnings for suspicious daily moves and stale data. **Admin → Data quality** lists what the last run found.
 
+## Strategy lab: exits, odds, shorts
+
+ replays every setup for each variant and judges it on older years vs the last 3
+years, with an adoption rule fixed before looking at results. On 317 stocks / 10 years
+([results](docs/research/2026-12-04-strategy-lab.md)):
+
+- **Exit rule now: sell half at 2R, move the stop to entry, sell the rest on a close below EMA20** (max 40 days).
+  Expectancy rose in both periods (+0.085R → +0.128R older, +0.128R → +0.175R recent). The plan, history, tracking and
+  SELL alerts all follow it ("SELL HALF … move the stop to entry", then "SELL the rest — close below EMA20"). Other
+  rules (fixed 2R, EMA20 trail, chandelier) are in **Admin → Settings → Plan → Exit rule**.
+- **Odds shrinkage on (k = 40):** a stock's own short history is blended with the setup's universe history — 9 cases
+  count about 18%. Calibration error dropped.
+- **Market-state gate:** tested, not adopted (it skipped good trades). Opt-in setting.
+- **Short signals (SHORT / SHORT ½)** and a **news-gap** long setup are built in but **disabled**: the shorts lost
+  money in every test (no better than shorting at random on this data), and the news gap looked good but had too few
+  recent cases. Both can be switched on in Admin → Settings → Setups; shorts are labelled "start on paper", risk half
+  size and count against the same portfolio limits.
+
+Universe statistics recompute automatically whenever a rule that affects them changes.
+
 ## Optional pullback filters
 
 **Admin → Settings → Setups** has three optional pullback rules, off by default: maximum depth below the 20-day
