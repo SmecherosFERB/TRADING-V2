@@ -17,11 +17,14 @@ TOL = 0.005  # adjusted prices can leave the high a hair below the close
 def _hl_ok(df: pd.DataFrame) -> pd.Series:
     top = df[["open", "close"]].max(axis=1)
     bottom = df[["open", "close"]].min(axis=1)
-    return (df["high"] >= top * (1 - TOL)) & (df["low"] <= bottom * (1 + TOL))
+    finite = np.isfinite(df[PRICES]).all(axis=1)  # non-finite prices are reported by their own check
+    return ~finite | ((df["high"] >= top * (1 - TOL)) & (df["low"] <= bottom * (1 + TOL)))
 
 
 SCHEMA = pa.DataFrameSchema(
-    {c: pa.Column(float, pa.Check.gt(0, name="positive_prices"), coerce=True) for c in PRICES}
+    {c: pa.Column(float, [pa.Check.gt(0, name="positive_prices"),
+                          pa.Check(lambda x: np.isfinite(x), element_wise=False, name="non_finite_price")],
+                  coerce=True) for c in PRICES}
     | {"volume": pa.Column(float, pa.Check.ge(0, name="negative_volume"), coerce=True, nullable=True)},
     checks=[pa.Check(_hl_ok, name="high_low_consistency")],
     index=pa.Index(pa.DateTime, checks=[
@@ -30,7 +33,8 @@ SCHEMA = pa.DataFrameSchema(
     strict=False,
 )
 
-LABEL = {"positive_prices": "zero or negative price", "negative_volume": "negative volume",
+LABEL = {"positive_prices": "zero or negative price", "non_finite_price": "non-finite price (inf)",
+         "negative_volume": "negative volume", "invalid_data": "missing column or values that are not numbers",
          "high_low_consistency": "high/low outside the open-close range",
          "dates_unique_increasing": "duplicate or out-of-order dates"}
 
@@ -38,6 +42,17 @@ LABEL = {"positive_prices": "zero or negative price", "negative_volume": "negati
 def _issue(check: str, severity: str, detail: str, first: pd.Timestamp | None) -> dict:
     return {"check": check, "severity": severity, "detail": detail,
             "first_date": first.date().isoformat() if first is not None else None}
+
+
+def _located(check: str, pos: np.ndarray, b: pd.DataFrame, window_start: int) -> dict:
+    """An issue at bar positions `pos`: an error if any is inside the recent window, else a warning."""
+    recent = pos[pos >= window_start]
+    severity = "error" if len(recent) else "warning"
+    use = recent if len(recent) else pos
+    first = b.index[use.min()] if len(use) else None
+    more = f" (and {len(use) - 1} more)" if len(use) > 1 else ""
+    when = f" on {first.date().isoformat()}" if first is not None else ""
+    return _issue(check, severity, f"{LABEL[check]}{when}{more}", first)
 
 
 def check_bars(bars: pd.DataFrame, market: str, session: date) -> list[dict]:
@@ -54,26 +69,25 @@ def check_bars(bars: pd.DataFrame, market: str, session: date) -> list[dict]:
         SCHEMA.validate(b, lazy=True)
     except pa.errors.SchemaErrors as err:
         fc = err.failure_cases.copy()
-        ctx, col = fc["schema_context"].astype(str), fc["column"].astype(str)
+        named, ctx, col = fc["check"].astype(str), fc["schema_context"].astype(str), fc["column"].astype(str)
+        builtin = ctx.eq("Column") & named.str.startswith("greater_than")  # pandera names built-ins by their rule
         fc["check"] = np.select(
-            [ctx.eq("Index"), ctx.eq("Column") & col.isin(PRICES), ctx.eq("Column") & col.eq("volume")],
-            ["dates_unique_increasing", "positive_prices", "negative_volume"], default="high_low_consistency")
-        for check in ("positive_prices", "negative_volume", "high_low_consistency"):
+            [named.isin(list(LABEL)), builtin & col.isin(PRICES), builtin & col.eq("volume")],
+            [named, "positive_prices", "negative_volume"], default="invalid_data")  # missing column, bad type…
+        if (fc["check"] == "invalid_data").any():
+            # structure problems make every row suspect: always an error, and nothing else is reliable
+            return [_issue("invalid_data", "error", LABEL["invalid_data"], None)]
+        bad_dates = (fc["check"] == "dates_unique_increasing").any()
+        for check in ("positive_prices", "non_finite_price", "negative_volume", "high_low_consistency"):
             rows = fc[fc["check"] == check]
             if rows.empty:
                 continue
             pos = np.flatnonzero(b.index.isin(pd.DatetimeIndex(rows["index"].dropna().unique())))
-            recent = pos[pos >= window_start]
-            severity = "error" if len(recent) else "warning"
-            use = recent if len(recent) else pos
-            first = b.index[use.min()] if len(use) else None
-            more = f" (and {len(use) - 1} more)" if len(use) > 1 else ""
-            when = f" on {first.date().isoformat()}" if first is not None else ""
-            out.append(_issue(check, severity, f"{LABEL[check]}{when}{more}", first))
-        if (fc["check"] == "dates_unique_increasing").any():
-            dup = b.index[b.index.duplicated()]
-            out.append(_issue("dates_unique_increasing", "error", LABEL["dates_unique_increasing"],
-                              dup[0] if len(dup) else None))
+            out.append(_located(check, pos, b, window_start))
+        if bad_dates:
+            idx = b.index
+            pos = np.flatnonzero(idx.duplicated() | np.r_[False, idx[1:] < idx[:-1]])
+            out.append(_located("dates_unique_increasing", pos, b, window_start))
     recent_close = b["close"].iloc[window_start:]
     moves = recent_close[recent_close > 0].pct_change().abs()
     big = moves[moves > q["max_move"]]

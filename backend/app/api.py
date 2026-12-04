@@ -436,14 +436,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/stats/performance")
     def stats_performance(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
-        return performance(_taken(conn, market, setup), db.get_settings(conn)["risk_pct"])
+        return performance(_taken(conn, market, setup), db.get_settings(conn)["risk_pct"], market=market)
 
     @app.get("/api/stats/report.html")
     def stats_report(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
         rows = _taken(conn, market, setup)
         if len(rows) < MIN_TRADES:
             raise HTTPException(404, "Not enough closed signals")
-        html = report_html(rows, db.get_settings(conn)["risk_pct"])
+        html = report_html(rows, db.get_settings(conn)["risk_pct"], market=market)
         return Response(html, media_type="text/html; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="trading-v2-report.html"'})
 

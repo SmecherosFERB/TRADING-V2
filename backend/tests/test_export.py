@@ -388,3 +388,26 @@ def test_export_short_plan_wording(tmp_path):
     plan = md.split("## Trade plan")[1].split("## Historical odds")[0]
     assert "sell stop: only if price trades down to this level" in plan
     assert "risk 3.00 per unit = 6.0% of entry" in plan and "-3.00" not in plan
+
+
+def test_export_labels_insider_trade_kinds(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    trades = [{"insider": "A", "relation": "Officer", "date": "2026-10-29", "type": "Disposition (Non Open Market)",
+               "shares": 10, "price": 12.1, "open_market": False, "planned": False},
+              {"insider": "B", "relation": "Director", "date": "2026-10-28", "type": "Automatic Sell",
+               "shares": 20, "price": 12.0, "open_market": True, "planned": True}]
+    enr = {"profile": None, "short": None, "etf": None, "big_moves": [], "unavailable": [],
+           "insiders": {"summary": {"buys_3m": 0, "sells_3m": 1, "buys_12m": 0, "sells_12m": 1,
+                                    "net_shares_3m": -20, "net_shares_12m": -20}, "trades": trades}}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev", None, enr)
+    assert "Disposition (Non Open Market) — not an open-market trade" in md
+    assert "Automatic Sell — planned (10b5-1)" in md
+
+
+def test_exit_rule_text_uses_the_market():
+    from app.config import set_overrides
+    from app.export import exit_rule_text
+
+    set_overrides({"crypto_overrides.plan.exit_mode": "trail_ema20"})
+    assert "at most 40 bars" in exit_rule_text("trail_ema20", "long", "crypto")

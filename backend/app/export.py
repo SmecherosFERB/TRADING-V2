@@ -116,15 +116,15 @@ def _request(s: dict) -> list[str]:
                 "the pre-market value is the previous session's. Say clearly if something important is missing.", ""]
 
 
-def exit_rule_text(mode: str, direction: str = "long") -> str:
+def exit_rule_text(mode: str, direction: str = "long", market: str | None = None) -> str:
     side = "above" if direction == "short" else "below"
-    n, trail = get_param("odds.max_bars"), get_param("plan.trail_max_bars")
+    n, trail = get_param("odds.max_bars", market), get_param("plan.trail_max_bars", market)
     return {
         "fixed": f"stop, 2R target, or close after {n} bars, whichever comes first",
         "partial_trail": f"stop; sell half at the 2R target and move the stop on the rest to the entry; sell the rest on "
                          f"a close {side} EMA20 or after {trail} bars",
         "trail_ema20": f"stop, or a close {side} EMA20 (no fixed target), at most {trail} bars",
-        "chandelier": f"trailing stop {get_param('plan.chandelier_atr'):g} ATR from the best price since entry "
+        "chandelier": f"trailing stop {get_param('plan.chandelier_atr', market):g} ATR from the best price since entry "
                       f"(never looser than the initial stop), at most {trail} bars",
     }.get(mode, mode)
 
@@ -162,7 +162,7 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
            f"- **Target 2R:** {fmt_px(s['target_2r'])} · **Target 3R:** {fmt_px(s['target_3r'])}",
            f"- **Quantity:** {s['qty']:g} · **Risk amount:** {s['risk_amount']:,.2f} · "
            f"**Position value:** {s['position_value']:,.2f}",
-           f"- **Exit rule:** {exit_rule_text(s.get('exit_mode') or 'fixed', s.get('direction') or 'long')}"]
+           f"- **Exit rule:** {exit_rule_text(s.get('exit_mode') or 'fixed', s.get('direction') or 'long', s['market'])}"]
     sz = s.get("sizing")
     if sz:
         regime_txt = {"yes": "entries allowed", "reduced": "reduced entries", "no": "no new entries"}.get(
@@ -410,7 +410,9 @@ def _insider_lines(ins: dict | None) -> list[str]:
         out += ["", "  | Date | Insider | Relation | Type | Shares | Price |", "  |---|---|---|---|---|---|"]
         for t in ins["trades"]:
             px = fmt_px(t["price"]) if t.get("price") else "n/a"
-            out.append(f"  | {t['date']} | {t['insider']} | {t['relation']} | {t['type']} | {t['shares']:,} | {px} |")
+            kind = t["type"] + (" — not an open-market trade" if t.get("open_market") is False else "") \
+                + (" — planned (10b5-1)" if t.get("planned") else "")
+            out.append(f"  | {t['date']} | {t['insider']} | {t['relation']} | {kind} | {t['shares']:,} | {px} |")
     return out
 
 

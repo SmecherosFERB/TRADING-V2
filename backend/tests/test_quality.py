@@ -63,3 +63,23 @@ def test_duplicate_dates_and_negative_volume_are_errors():
     b = pd.concat([b, b.iloc[[-1]]])
     checks = {(i["check"], i["severity"]) for i in check_bars(b, "stocks", S)}
     assert {("negative_volume", "error"), ("dates_unique_increasing", "error")} <= checks
+
+
+def test_old_duplicate_date_is_only_a_warning():
+    b = _bars(400)
+    b = pd.concat([b.iloc[:10], b.iloc[[9]], b.iloc[10:]])           # duplicate far back (outside the last 300 bars)
+    issues = [i for i in check_bars(b, "stocks", S) if i["check"] == "dates_unique_increasing"]
+    assert [i["severity"] for i in issues] == ["warning"]
+
+
+def test_missing_column_and_infinite_price_are_errors_with_the_right_label():
+    import numpy as np
+
+    b = _bars().drop(columns=["volume"])
+    issues = check_bars(b, "stocks", S)
+    assert [(i["check"], i["severity"]) for i in issues] == [("invalid_data", "error")]
+    c = _bars()
+    c.iloc[-3, c.columns.get_loc("close")] = np.inf
+    issues = check_bars(c, "stocks", S)
+    assert ("non_finite_price", "error") in {(i["check"], i["severity"]) for i in issues}
+    assert not any(i["check"] == "high_low_consistency" for i in issues)

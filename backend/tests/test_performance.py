@@ -40,3 +40,43 @@ def test_report_loads_nothing_from_the_internet():
     html = report_html(rows([2.0, -1.0, 2.0, -1.0, -1.0, 2.0]), 1.0)
     assert "qtpylib.io" not in html
     assert not re.search(r"<(?:link|script|img)[^>]+(?:href|src)=[\"']?https?://", html, re.I)
+
+
+def test_stored_zero_risk_is_kept():
+    s = daily_returns(rows([2.0], sized=0.0), fallback_risk_pct=1.0)
+    assert s.loc["2026-01-02"] == 0.0
+
+
+def test_crypto_uses_calendar_days_and_365():
+    r = rows([1.0]) + [{"r": -1.0, "exit_date": "2026-01-09", "sizing": {"effective_risk_pct": 1}}]
+    assert len(daily_returns(r, 1.0, calendar=True)) == 8                         # Fri 2 … Fri 9 incl. the weekend
+    six = rows([2.0, -1.0, 2.0, -1.0, -1.0, 2.0])
+    stocks, crypto = performance(six, 1.0), performance(six, 1.0, market="crypto")
+    assert crypto["sharpe"] != stocks["sharpe"]
+
+
+def test_report_generation_is_serialised(monkeypatch):
+    import threading
+    import time
+
+    from app import performance as perf
+
+    active, peak = [0], [0]
+
+    class FakeQS:
+        class reports:
+            @staticmethod
+            def html(ret, output=None, **kw):
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+                time.sleep(0.05)
+                open(output, "w").write("<html></html>")
+                active[0] -= 1
+
+    monkeypatch.setattr(perf, "_qs", lambda: FakeQS)
+    ts = [threading.Thread(target=perf.report_html, args=(rows([1.0] * 5), 1.0)) for _ in range(3)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert peak[0] == 1
