@@ -2,7 +2,12 @@ import pytest
 
 from app.engine.pipeline import enabled_setups
 from app.engine.setups import SETUPS
-from tests.engine.setups.helpers import breakdown_series, failed_rally_series, gap_up_series, random_walk
+from tests.engine.setups.helpers import (
+    breakdown_series,
+    failed_rally_series,
+    gap_up_series,
+    random_walk,
+)
 
 
 def last(name, b):
