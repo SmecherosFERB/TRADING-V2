@@ -155,6 +155,7 @@ export interface AdminField {
   help: string
   type: 'int' | 'float' | 'bool' | 'time' | 'choice' | 'text'
   choices?: string[]
+  secret?: boolean
   min: number | null
   max: number | null
   unit: string

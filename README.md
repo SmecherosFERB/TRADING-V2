@@ -139,8 +139,8 @@ Yahoo Finance, Google News, Nasdaq, Finviz, Benzinga (stocks) or Cointelegraph /
 dropped, and each source's count (or "unavailable") is shown. Results are cached for 10 minutes.
 
 **Reddit:** read through its public search, which Reddit may refuse from some connections. For reliable access, create
-a free app at reddit.com/prefs/apps (type "script") and paste its ID and secret in **Admin → Settings → News** — they
-are sent only to reddit.com.
+a free app at reddit.com/prefs/apps (type "script") and paste its ID and secret in **Admin → Settings → News**. They
+stay on your server (the secret is never shown again in the page) and are used only for requests to reddit.com.
 
 ## Can I trust the numbers? (Stats page)
 

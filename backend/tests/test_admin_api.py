@@ -148,3 +148,13 @@ def test_exit_mode_choice_setting(setup):
     assert client.put("/api/admin/settings", json={"plan.exit_mode": "wild"}).status_code == 422
     r = client.put("/api/admin/settings", json={"plan.exit_mode": "partial_trail"})
     assert r.status_code == 200 and next(x for x in r.json() if x["key"] == "plan.exit_mode")["value"] == "partial_trail"
+
+
+def test_reddit_secret_never_sent_back(setup):
+    client, conn, _ = setup
+    assert client.put("/api/admin/settings", json={"reddit.client_secret": "s3cr3t"}).status_code == 200
+    f = next(x for x in client.get("/api/admin/settings").json() if x["key"] == "reddit.client_secret")
+    assert f["value"] != "s3cr3t" and f["secret"] is True and f["overridden"] is True
+    assert "s3cr3t" not in client.get("/api/admin/settings").text
+    client.put("/api/admin/settings", json={"reddit.client_secret": ""})  # empty = keep the stored secret
+    assert db.get_overrides(conn)["reddit.client_secret"] == "s3cr3t"

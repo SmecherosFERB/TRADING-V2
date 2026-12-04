@@ -30,6 +30,8 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/1
 REDDIT_UA = {"User-Agent": "TRADING-V2/1.0 (personal research app)"}
 NY = ZoneInfo("America/New_York")
 CACHE: dict[tuple, tuple[float, dict]] = {}
+NAMES: dict[tuple, tuple[float, str | None]] = {}  # company/coin names, 24 h
+TOKEN: dict[str, tuple[float, str]] = {}  # Reddit app token until it expires
 
 Item = dict
 Adapter = Callable[[str, str, datetime], list[Item]]
@@ -55,7 +57,13 @@ def _rss(url: str, params: dict | None, default_source: str, name: str) -> list[
         record_failure(name, str(e))
         raise
     record_success(name)
-    return [_item("news", x["source"], x["title"], x["link"], datetime.fromisoformat(x["published"])) for x in rows]
+    out = []
+    for x in rows:
+        title = x["title"]
+        if x["source"] and title.endswith(f" - {x['source']}"):  # Google News appends " - Publisher"
+            title = title[: -len(x["source"]) - 3]
+        out.append(_item("news", x["source"], title, x["link"], datetime.fromisoformat(x["published"])))
+    return out
 
 
 # ---- adapters ---------------------------------------------------------------------------------
@@ -142,9 +150,14 @@ def _reddit_token() -> str | None:
     cid, secret = get_param("reddit.client_id"), get_param("reddit.client_secret")
     if not cid or not secret:
         return None
+    hit = TOKEN.get(cid)
+    if hit and hit[0] > time.monotonic():
+        return hit[1]
     r = http.post("https://www.reddit.com/api/v1/access_token", data={"grant_type": "client_credentials"},
-                  auth=(cid, secret), headers=REDDIT_UA, timeout=TIMEOUT, retries=0)
-    return r.json()["access_token"]
+                  auth=(cid, secret), headers=REDDIT_UA, timeout=4, retries=0)
+    body = r.json()
+    TOKEN[cid] = (time.monotonic() + float(body.get("expires_in", 3600)) - 60, body["access_token"])
+    return body["access_token"]
 
 
 def reddit_posts(symbol: str, market: str, since: datetime, name: str | None = None) -> list[Item]:
@@ -206,6 +219,11 @@ def default_adapters(market: str, name: str | None) -> list[tuple[str, str, Adap
 
 
 # ---- relevance, names ----------------------------------------------------------------------
+COMMON_WORDS = {"A", "I", "IT", "ON", "ALL", "ARE", "CAN", "NOW", "ONE", "FOR", "ANY", "BIG", "OUT", "SEE", "NEW",
+                "OPEN", "GOOD", "BEST", "LOVE", "FAST", "REAL", "TRUE", "CASH", "PLAY", "HOPE", "GO", "SO", "AN",
+                "AS", "AT", "BE", "BY", "DO", "IF", "IN", "IS", "NO", "OF", "OR", "TO", "UP", "US", "WE", "ME",
+                "MY", "HE", "AI", "EV", "TV", "CEO", "ETF", "IPO", "USA", "API"}
+
 _SUFFIX = re.compile(r"[,.]?\s+(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|holdings?|group|"
                      r"class [a-z]|n\.?v|s\.?a|ag|se)\.?$", re.I)
 
@@ -213,7 +231,7 @@ _SUFFIX = re.compile(r"[,.]?\s+(inc|incorporated|corp|corporation|co|company|ltd
 def short_name(name: str | None) -> str | None:
     if not name:
         return None
-    n = name.strip()
+    n = re.sub(r"^the\s+", "", name.strip(), flags=re.I)
     for _ in range(3):
         n = _SUFFIX.sub("", n).strip()
     return n if len(n) >= 4 else None
@@ -224,7 +242,10 @@ def relevant(item: Item, symbol: str, name: str | None) -> bool:
     sym = re.escape(symbol)
     if re.search(rf"(?:\$|\b(?:NASDAQ|NYSE|AMEX|NYSE ?AMERICAN|OTC)\s*:\s*){sym}(?![A-Za-z0-9])", text):
         return True
-    if len(symbol) >= 4 and re.search(rf"(?<![A-Za-z0-9.$]){sym}(?![A-Za-z0-9])", text):
+    if re.search(rf"\({sym}\)", text):
+        return True
+    if (len(symbol) >= 3 and symbol not in COMMON_WORDS
+            and re.search(rf"(?<![A-Za-z0-9.$]){sym}(?![A-Za-z0-9])", text)):
         return True
     sn = short_name(name)
     return bool(sn and re.search(rf"(?<![A-Za-z0-9]){re.escape(sn)}(?![A-Za-z0-9])", text, re.I))
@@ -264,7 +285,13 @@ def check_news(symbol: str, market: str, hours: int, now: datetime | None = None
     now = now or datetime.now(UTC)
     since = now - timedelta(hours=hours)
     if name is _LOOKUP:
-        name = lookup_name(symbol, market)
+        nk = (market, symbol)
+        cached_name = NAMES.get(nk)
+        if cached_name and cached_name[0] > time.monotonic():
+            name = cached_name[1]
+        else:
+            name = lookup_name(symbol, market)
+            NAMES[nk] = (time.monotonic() + 86400, name)
     adapters = adapters if adapters is not None else default_adapters(market, short_name(name))
     pool = ThreadPoolExecutor(max_workers=max(1, len(adapters)))
     futs = {pool.submit(fn, symbol, market, since): (nm, platform, trusted) for nm, platform, fn, trusted in adapters}
@@ -303,5 +330,9 @@ def check_news(symbol: str, market: str, hours: int, now: datetime | None = None
     items.sort(key=lambda i: i["published"], reverse=True)
     result = {"symbol": symbol, "market": market, "hours": hours, "name": name, "items": items, "sources": sources,
               "fetched_at": now.isoformat(), "cached": False}
-    CACHE[key] = (time.monotonic() + TTL, result)
+    now_m = time.monotonic()
+    for k in [k for k, (exp, _) in CACHE.items() if exp <= now_m]:
+        CACHE.pop(k, None)
+    if any(s["status"] == "ok" for s in sources):  # a total failure (e.g. network outage) is not cached
+        CACHE[key] = (now_m + TTL, result)
     return result

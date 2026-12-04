@@ -16,6 +16,8 @@ NOW = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
 def _clear():
     base.STATUS.clear()
     newsfeed.CACHE.clear()
+    newsfeed.NAMES.clear()
+    newsfeed.TOKEN.clear()
 
 
 @responses.activate
@@ -95,3 +97,62 @@ def test_short_ticker_needs_cashtag_or_name():
 def test_no_results_is_fine():
     out = newsfeed.check_news("ZZZZ", "stocks", 72, now=NOW, adapters=[("G", "news", lambda *a: [], False)], name=None)
     assert out["items"] == [] and out["sources"][0]["status"] == "ok"
+
+
+@responses.activate
+def test_google_titles_lose_publisher_suffix_and_merge_with_yahoo():
+    responses.add(responses.GET, re.compile(r"https://news\.google\.com/.*"), body=(FIX / "google_rss_dated.xml").read_text())
+    items = newsfeed.google_news("ABSI", "stocks", datetime(2026, 11, 1, tzinfo=UTC))
+    assert items and not any(i["title"].endswith(" - " + i["source"]) for i in items)
+    yahoo_copy = {**items[0], "source": "Yahoo Finance"}
+    out = newsfeed.check_news("ABSI", "stocks", 168, now=datetime(2026, 11, 20, tzinfo=UTC), name="Absci Corporation",
+                              adapters=[("Yahoo", "news", lambda *a: [yahoo_copy], True),
+                                        ("Google", "news", lambda *a: [items[0]], False)])
+    assert len([i for i in out["items"] if i["title"] == items[0]["title"]]) <= 1
+
+
+def test_three_letter_tickers_and_names():
+    assert newsfeed.relevant(item("AMD stock jumps on AI deal"), "AMD", "Advanced Micro Devices")
+    assert newsfeed.relevant(item("XRP price rallies 10%"), "XRP", None)
+    assert newsfeed.relevant(item("Chipmaker (AMD) slides"), "AMD", None)
+    assert not newsfeed.relevant(item("Turn ON the lights"), "ON", None)
+    assert not newsfeed.relevant(item("ALL eyes on the Fed"), "ALL", None)
+    assert newsfeed.short_name("The Allstate Corporation") == "Allstate"
+
+
+def test_failed_checks_are_not_cached_and_name_is_cached():
+    lookups = []
+
+    def broken(*a):
+        raise RuntimeError("down")
+
+    def fake_lookup(symbol, market):
+        lookups.append(symbol)
+        return "Apple Inc."
+
+    import app.providers.newsfeed as nf
+
+    orig = nf.lookup_name
+    nf.lookup_name = fake_lookup
+    try:
+        out = nf.check_news("AAPL", "stocks", 24, now=NOW, adapters=[("B", "news", broken, False)])
+        assert out["cached"] is False
+        again = nf.check_news("AAPL", "stocks", 24, now=NOW, adapters=[("B", "news", broken, False)])
+        assert again["cached"] is False  # every source failed -> not served from cache
+        nf.check_news("AAPL", "stocks", 48, now=NOW, adapters=[("G", "news", lambda *a: [], False)])
+        assert lookups == ["AAPL"]  # company name looked up once per symbol
+    finally:
+        nf.lookup_name = orig
+
+
+@responses.activate
+def test_reddit_token_cached(monkeypatch):
+    from app.config import set_overrides
+
+    set_overrides({"reddit.client_id": "id", "reddit.client_secret": "sec"})
+    responses.add(responses.POST, "https://www.reddit.com/api/v1/access_token", json={"access_token": "tok", "expires_in": 3600})
+    responses.add(responses.GET, re.compile(r"https://oauth\.reddit\.com/search.*"), body=(NEWS / "reddit.json").read_text())
+    newsfeed.reddit_posts("NVDA", "stocks", NOW - timedelta(days=7))
+    newsfeed.reddit_posts("NVDA", "stocks", NOW - timedelta(days=7))
+    assert sum(1 for c in responses.calls if "access_token" in c.request.url) == 1
+    set_overrides({})

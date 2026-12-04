@@ -19,6 +19,7 @@ class Field:
     max: float | None = None
     unit: str = ""
     choices: tuple[str, ...] = ()
+    secret: bool = False  # never sent back to the browser; an empty value on save keeps the stored one
 
 
 F = Field
@@ -33,7 +34,7 @@ SCHEMA: list[Field] = [
     F("plan.short_risk_mult", "Plan", "Risk on shorts", "Shorts risk this fraction of the normal risk per trade (squeeze and gap risk).", "float", 0.1, 1),
     F("costs.short_daily", "Costs", "Short borrow / funding per day", "Daily cost of holding a short (stock borrow, crypto funding), as a fraction of the price.", "float", 0, 0.01),
     F("reddit.client_id", "News", "Reddit app client ID (optional)", "Without it, Reddit is read through its public search, which Reddit may refuse. Create a free app at reddit.com/prefs/apps (type: script) and paste its ID here. Sent only to reddit.com.", "text"),
-    F("reddit.client_secret", "News", "Reddit app secret (optional)", "The secret of the same Reddit app. Stored in this app's database and sent only to reddit.com.", "text"),
+    F("reddit.client_secret", "News", "Reddit app secret (optional)", "The secret of the same Reddit app. Stored in this app's database, never shown again here, used only for requests to reddit.com. Leave empty to keep the stored one.", "text", secret=True),
     F("risk.max_open_risk_pct", "Portfolio risk", "Maximum open risk", "Total risk of all open positions (entry − stop) × quantity, as % of capital. New BUYs are resized or wait.", "float", 1, 30, "%"),
     F("risk.max_positions", "Portfolio risk", "Maximum open positions", "New BUYs wait when this many positions are open.", "int", 1, 50),
     F("risk.max_per_sector", "Portfolio risk", "Maximum positions per sector", "Crypto counts as one sector; stocks with an unknown sector are not limited.", "int", 1, 20),
@@ -114,7 +115,11 @@ def current(overrides: dict[str, Any]) -> list[dict]:
     out = []
     for f in SCHEMA:
         value, default = _read(eff, f), _read(base, f)
-        out.append({**asdict(f), "value": value, "default": default, "overridden": value != default})
+        row = {**asdict(f), "value": value, "default": default, "overridden": value != default}
+        if f.secret:
+            row["value"] = "" if not value else "•••• set"
+            row["default"] = ""
+        out.append(row)
     return out
 
 
@@ -158,6 +163,8 @@ def validate(patch: dict[str, Any], overrides: dict[str, Any]) -> tuple[dict[str
         if f is None:
             errors[key] = "Unknown setting"
             continue
+        if f.secret and (raw in (None, "") or str(raw).startswith("••••")):
+            continue  # unchanged
         vals, err = _coerce(f, raw)
         if err:
             errors[key] = err

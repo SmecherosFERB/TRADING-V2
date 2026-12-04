@@ -9,6 +9,7 @@ import { SettingsTab } from './SettingsTab'
 const fields: AdminField[] = [
   { key: 'odds.max_bars', group: 'Tracking', label: 'Maximum holding period', help: 'Exit after N bars.', type: 'int', min: 3, max: 120, unit: 'bars', value: 20, default: 20, overridden: false },
   { key: 'setups.enabled.vcp', group: 'Setups', label: 'VCP enabled', help: 'VCP.', type: 'bool', min: null, max: null, unit: '', value: true, default: true, overridden: false },
+  { key: 'reddit.client_secret', group: 'News', label: 'Reddit app secret (optional)', help: 'Secret.', type: 'text', secret: true, min: null, max: null, unit: '', value: '•••• set', default: '', overridden: true },
   { key: 'plan.exit_mode', group: 'Plan', label: 'Exit rule', help: 'Exit.', type: 'choice', choices: ['fixed', 'partial_trail', 'trail_ema20', 'chandelier'], min: null, max: null, unit: '', value: 'fixed', default: 'fixed', overridden: false },
 ]
 
@@ -56,4 +57,10 @@ test('choice settings use a dropdown and send the chosen value', async () => {
   await userEvent.selectOptions(await screen.findByLabelText('Exit rule'), 'partial_trail')
   await userEvent.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() => expect(put).toHaveBeenCalledWith({ 'plan.exit_mode': 'partial_trail' }))
+})
+
+test('secret settings use a password box', async () => {
+  setup()
+  const box = await screen.findByLabelText('Reddit app secret (optional)')
+  expect(box).toHaveAttribute('type', 'password')
 })

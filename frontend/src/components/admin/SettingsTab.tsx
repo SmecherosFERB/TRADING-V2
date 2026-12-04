@@ -80,7 +80,7 @@ export function SettingsTab() {
                     </select>
                   ) : (
                     <input id={f.key} className={clsx(input, errors[f.key] && 'border-rose-500')}
-                      type={f.type === 'time' ? 'time' : f.type === 'text' ? 'text' : 'number'} step={f.type === 'int' ? 1 : 'any'}
+                      type={f.secret ? 'password' : f.type === 'time' ? 'time' : f.type === 'text' ? 'text' : 'number'} step={f.type === 'int' ? 1 : 'any'}
                       min={f.min ?? undefined} max={f.max ?? undefined} value={String(draft[f.key] ?? '')}
                       onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
                   )}
