@@ -1,6 +1,6 @@
-import pytest
-
 from datetime import date, timedelta
+
+import pytest
 
 from app.engine.validation import build_validation, calibration, periods, predict_walk_forward
 
