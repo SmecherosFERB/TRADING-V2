@@ -97,7 +97,7 @@ def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
                                     "(trailing exit)".replace("  ", " ")})
     if mode == "chandelier" and len(after):
         a = atr(bars)
-        k = get_param("plan.chandelier_atr")
+        k = get_param("plan.chandelier_atr", pos.get("market"))
         level = stop
         for idx in range(1, len(after)):
             prev = after.iloc[:idx]
@@ -110,7 +110,7 @@ def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
                 out.append({"kind": "trail_exit", "key": d.isoformat(), "level": "sell",
                             "text": f"{act} — trailing stop {level:.2f} hit on {_fmt(d)}"})
                 break
-    limit = max_bars if mode == "fixed" else get_param("plan.trail_max_bars")
+    limit = max_bars if mode == "fixed" else get_param("plan.trail_max_bars", pos.get("market"))
     if len(after) >= limit:
         d = after.index[limit - 1].date()
         out.append({"kind": "time_limit", "key": d.isoformat(), "level": "sell",

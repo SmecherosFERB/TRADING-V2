@@ -137,7 +137,7 @@ def _signal(s: dict) -> list[str]:
            f"- **Signal date:** {s['signal_date']}",
            f"- **Status:** {STATUS.get(s['status'], s['status'])}{' (vetoed by news/earnings)' if s.get('vetoed') else ''}",
            f"- **Score:** {s['score']:.1f}", "", "| Score component | Points | Max |", "|---|---:|---:|"]
-    weights = {**get_param("scoring.weights"), "sentiment": 10}
+    weights = {**get_param("scoring.weights", s["market"]), "sentiment": 10}
     for k, v in (s.get("breakdown") or {}).items():
         mx = "−10…0" if k == "sentiment" else weights.get(k, "")
         out.append(f"| {BREAKDOWN.get(k, k)} | {v:.1f} | {mx} |")
@@ -236,9 +236,9 @@ def _odds(s: dict, bars=None) -> list[str]:
             "- Caveat: universe history uses today's symbols (survivors); delisted names are missing, so it is "
             "slightly optimistic.", ""]
     ou = s.get("odds_used")
-    if ou and get_param("odds.shrink_k") and ou.get("win_rate") is not None:
+    if ou and get_param("odds.shrink_k", s["market"]) and ou.get("win_rate") is not None:
         used = (f"a blend of this symbol's history and the universe history (weight n / (n + "
-                f"{get_param('odds.shrink_k')}) on the symbol's {sym.get('n', 0)} cases) — win rate "
+                f"{get_param('odds.shrink_k', s['market'])}) on the symbol's {sym.get('n', 0)} cases) — win rate "
                 f"{_pct(ou['win_rate'], 0)}, expectancy {_r(ou.get('expectancy'))}")
     elif sym.get("n", 0) >= min_sym:
         used = f"symbol history (≥ {min_sym} cases)"
@@ -501,7 +501,7 @@ def _prices(s: dict, bars: pd.DataFrame | None, enr: dict | None = None) -> list
 
 
 def _how(market: str) -> list[str]:
-    w = get_param("scoring.weights")
+    w = get_param("scoring.weights", market)
     news, sent = get_param("news"), get_param("sentiment")
     out = ["## How this app works", "",
            "- **Data:** free end-of-day data — Yahoo Finance/Stooq (stocks), Binance/Yahoo (crypto), TradingView "

@@ -22,9 +22,10 @@ def blend_odds(symbol: OddsResult | None, setup: OddsResult | None, k: float) ->
                       low_sample=False, not_triggered=setup.not_triggered, cases=[], bucket=setup.bucket)
 
 
-def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None) -> tuple[str, list[str]]:
+def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None, market: Market | None = None
+               ) -> tuple[str, list[str]]:
     """With odds.require_positive_bucket: no Confirmed when the setup lost money in today's market state."""
-    if (status != "confirmed" or not get_param("odds.require_positive_bucket") or bucket_odds is None
+    if (status != "confirmed" or not get_param("odds.require_positive_bucket", market) or bucket_odds is None
             or bucket_odds.expectancy is None or bucket_odds.n < get_param("odds.min_setup_cases")
             or bucket_odds.expectancy > 0):
         return status, reasons
@@ -32,8 +33,8 @@ def apply_gate(status: str, reasons: list[str], bucket_odds: OddsResult | None) 
                                f"({bucket_odds.expectancy:+.2f}R over {bucket_odds.n} cases)"]
 
 
-def pick_odds(symbol: OddsResult, setup: OddsResult | None) -> OddsResult | None:
-    if (k := get_param("odds.shrink_k")) and k > 0:
+def pick_odds(symbol: OddsResult, setup: OddsResult | None, market: Market | None = None) -> OddsResult | None:
+    if (k := get_param("odds.shrink_k", market)) and k > 0:
         return blend_odds(symbol, setup, k)
     if symbol is not None and symbol.n >= get_param("odds.min_cases"):
         return symbol
@@ -47,7 +48,7 @@ def score_signal(c: Candidate, rs_pct: float, odds: OddsResult | None, regime: R
     """0–100 score. Shorts are mirrored: weak relative strength and a weak market score high; sentiment adds 0."""
     short = direction == "short"
     liq = get_param(f"scoring.liquidity.{market}")
-    w = get_param("scoring.weights")
+    w = get_param("scoring.weights", market)
     hist = 0.0
     if odds is not None and odds.expectancy is not None:
         hist = clamp((odds.expectancy + 0.2) / 0.8, 0, 1) * w["history"]

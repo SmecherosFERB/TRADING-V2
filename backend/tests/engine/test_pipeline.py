@@ -480,7 +480,7 @@ def test_pipeline_passes_bucket_odds_to_gate(tmp_path, monkeypatch):
 
     seen = []
 
-    def spy(status, reasons, bucket_odds):
+    def spy(status, reasons, bucket_odds, market=None):
         seen.append(bucket_odds)
         return status, reasons
 

@@ -161,3 +161,50 @@ def test_blend_treats_small_universe_as_missing():
     small = OddsResult(n=5, win_rate=0.8, avg_r=2, expectancy=1.2, low_sample=True, bucket="bull")
     assert blend_odds(None, small, 40) is None
     assert blend_odds(odds(12, exp=0.4), small, 40).expectancy == 0.4  # symbol alone, it has ≥ min_cases
+
+
+@pytest.fixture
+def crypto_defaults(monkeypatch):
+    """defaults.yaml with crypto-only values for the settings the labs may change."""
+    import copy
+
+    from app import config
+
+    d = copy.deepcopy(config.load_defaults())
+    d["crypto_overrides"].update({"scoring": {"weights": {"setup": 100, "relative_strength": 0, "history": 0,
+                                                          "liquidity": 0, "regime": 0}},
+                                  "odds": {"shrink_k": 0, "require_positive_bucket": True},
+                                  "plan": {"exit_mode": "fixed"}})
+    monkeypatch.setattr(config, "load_defaults", lambda: d)
+    config.set_overrides({})
+    yield
+    config.set_overrides({})
+
+
+def test_crypto_overrides_change_crypto_only(crypto_defaults):
+    from app.engine.scoring import apply_gate
+
+    c = Candidate("X", "crypto", "vcp", date(2026, 12, 1), "buy_stop", 100, 95, 2, 0.5, {}, 1e9)
+    s_crypto, br = score_signal(c, 1.0, odds(100, 0.6), regime(), "crypto")
+    assert s_crypto == 50.0 and br["relative_strength"] == 0
+    s_stock, _ = score_signal(cand(quality=0.5), 1.0, odds(100, 0.6), regime(), "stocks")
+    assert s_stock > 50
+    sym, uni = odds(12, exp=1.0), odds(100, exp=0.1)
+    assert pick_odds(sym, uni, "crypto").expectancy == 1.0               # crypto: k = 0 → symbol's own odds
+    assert pick_odds(sym, uni, "stocks").expectancy < 1.0                # stocks: blended (k = 40)
+    bad = OddsResult(n=40, win_rate=0.4, avg_r=1.5, expectancy=-0.05, low_sample=False, bucket="bear")
+    assert apply_gate("confirmed", [], bad, "crypto")[0] == "watch"
+    assert apply_gate("confirmed", [], bad, "stocks")[0] == "confirmed"
+
+
+def test_exit_mode_per_market(crypto_defaults, monkeypatch):
+    from app.engine import odds as odds_mod
+    from tests.engine.setups.helpers import random_walk
+
+    seen = []
+    real = odds_mod.exit_kwargs
+    monkeypatch.setattr(odds_mod, "exit_kwargs", lambda mode, *a, **k: seen.append(mode) or real(mode, *a, **k))
+    b = random_walk(400, seed=3)
+    odds_mod._trades(b, "pullback", "crypto", 5)
+    odds_mod._trades(b, "pullback", "stocks", 5)
+    assert seen == ["fixed", "partial_trail"]

@@ -126,7 +126,7 @@ def _params(market: Market) -> dict:
 def exit_kwargs(mode: str, market: Market, direction: str, bars: pd.DataFrame | None = None, start: int = 0) -> dict:
     """Keyword arguments for simulate_from_levels: exit mode, direction and the indicator arrays it needs
     (aligned with bars.iloc[start:])."""
-    plan = get_param("plan")
+    plan = get_param("plan", market)
     kw = {"mode": mode, "direction": direction, "trail_max_bars": plan["trail_max_bars"],
           "chandelier_atr": plan["chandelier_atr"], "short_daily": get_param("costs.short_daily")}
     if bars is not None and mode != "fixed":
@@ -147,7 +147,7 @@ def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int)
     kw = _params(market)
     direction = getattr(setup, "direction", "long")
     sgn = 1.0 if direction == "long" else -1.0
-    ex = exit_kwargs(get_param("plan.exit_mode"), market, direction, b)
+    ex = exit_kwargs(get_param("plan.exit_mode", market), market, direction, b)
     e20, at = ex.pop("ema20", None), ex.pop("atr", None)
     trades: list[dict] = []
     not_triggered: list = []
