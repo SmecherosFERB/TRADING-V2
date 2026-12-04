@@ -47,7 +47,8 @@ def insights(signal: dict, bars: pd.DataFrame | None) -> dict:
 
     mc = sym.get("mc_target_first")
     states = [c.get("state") for c in sym.get("cases") or [] if c.get("state")]
-    if mc is not None and len(states) >= 5:
+    # Monte Carlo answers "target before stop" — only comparable with history under the fixed exit rule
+    if mc is not None and len(states) >= 5 and (signal.get("exit_mode") or "fixed") == "fixed":
         hit = sum(1 for st in states if st == "target") / len(states)
         if abs(hit - mc) >= get_param("odds.mc_mismatch"):
             warnings.append({"code": "mc_mismatch", "text":
@@ -61,18 +62,18 @@ def insights(signal: dict, bars: pd.DataFrame | None) -> dict:
         if not b.empty:
             lb = int(get_param("setups.lookback_52w", signal["market"]))
             hi = float(b["high"].iloc[-lb:].max())
-            if signal["target_2r"] > hi:
+            if signal.get("direction") != "short" and signal["target_2r"] > hi:
                 warnings.append({"code": "target_above_52w_high", "text":
                                  f"The 2R target {_fmt(signal['target_2r'])} is above the 52-week high {_fmt(hi)} — "
                                  f"price has to break untested resistance to get there."})
 
     entry, stop = float(signal["entry"]), float(signal["stop"])
     if entry > 0:
-        pct = (entry - stop) / entry * 100
+        pct = abs(entry - stop) / entry * 100
         limit = float(get_param("plan.wide_stop_pct"))
         if pct > limit:
             warnings.append({"code": "wide_stop", "text":
-                             f"Wide stop: {pct:.1f}% below entry (above {limit:g}%). The position is small and the "
+                             f"Wide stop: {pct:.1f}% {'above' if signal.get('direction') == 'short' else 'below'} entry (above {limit:g}%). The position is small and the "
                              f"setup is loose; a gap can still cost more than 1R."})
 
     for f in ((signal.get("context") or {}).get("shelf") or [])[:1]:

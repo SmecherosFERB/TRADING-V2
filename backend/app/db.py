@@ -106,7 +106,7 @@ def _migrate(conn) -> None:
     """Add columns introduced after the first release to existing databases."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(signals)")}
     for name, ddl in (("context_json", "TEXT"), ("vetoed", "INTEGER DEFAULT 0"), ("sizing_json", "TEXT"),
-                      ("action", "TEXT"), ("exit_mode", "TEXT"), ("direction", "TEXT")):
+                      ("action", "TEXT"), ("exit_mode", "TEXT"), ("direction", "TEXT"), ("odds_used_json", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE signals ADD COLUMN {name} {ddl}")
     pcols = {r[1] for r in conn.execute("PRAGMA table_info(positions)")}
@@ -192,6 +192,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
         context_json=dumps(s.context) if s.context is not None else None, vetoed=int(bool(s.vetoed)),
         sizing_json=dumps(s.sizing) if s.sizing is not None else None, action=s.action,
         exit_mode=s.exit_mode, direction=s.direction,
+        odds_used_json=dumps(s.odds_used) if s.odds_used is not None else None,
     )
     cols = ", ".join(vals)
     qs = ", ".join("?" for _ in vals)
@@ -211,7 +212,7 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
 
 def _signal_row(r: sqlite3.Row) -> dict:
     d = dict(r)
-    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context", "sizing"):
+    for k in ("breakdown", "odds_symbol", "odds_setup", "checks", "reasons", "context", "sizing", "odds_used"):
         d[k] = _loads(d.pop(f"{k}_json"))
     d["vetoed"] = bool(d.get("vetoed"))
     d["exit_mode"] = d.get("exit_mode") or "fixed"
@@ -289,7 +290,7 @@ def rescale_open_signals(conn, market: str, symbol: str, factor: float) -> int:
 
 def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -> list[dict]:
     sql = ("SELECT s.id, s.market, s.setup, s.status, s.vetoed, s.signal_date, o.state, o.r, o.exit_date, "
-           "s.sizing_json, s.odds_symbol_json, s.odds_setup_json "
+           "s.sizing_json, s.odds_symbol_json, s.odds_setup_json, s.odds_used_json "
            "FROM outcomes o "
            "JOIN signals s ON s.id = o.signal_id WHERE 1=1")
     args: list = []
@@ -305,6 +306,7 @@ def closed_outcomes(conn, market: str | None = None, setup: str | None = None) -
         d["sizing"] = _loads(d.pop("sizing_json"))
         d["odds_symbol"] = _loads(d.pop("odds_symbol_json"))
         d["odds_setup"] = _loads(d.pop("odds_setup_json"))
+        d["odds_used"] = _loads(d.pop("odds_used_json"))
         out.append(d)
     return out
 

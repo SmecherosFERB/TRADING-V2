@@ -93,3 +93,4 @@ class Signal:
     action: str | None = None
     exit_mode: str = "fixed"
     direction: str = "long"
+    odds_used: OddsResult | None = None

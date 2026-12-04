@@ -324,3 +324,29 @@ def test_stats_trades_lists_every_tracked_signal(setup):
             "exit_mode"} <= set(by["WIN"])
     assert client.get("/api/stats/trades?market=crypto").json() == []
     assert len(client.get("/api/stats/trades?setup=vcp").json()) == 3
+
+
+
+def test_trailing_exits_count_in_stats(setup):
+    from app.models import TradeOutcome
+
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("TRL", d=date(2026, 11, 2)))
+    db.update_outcome(conn, sid, TradeOutcome("trail", date(2026, 11, 3), 100, date(2026, 11, 20), 106, 1.4, 2.2, -0.3, 13))
+    st = client.get("/api/stats").json()
+    assert st["overall"]["n"] == 1 and st["overall"]["win_rate"] == 1.0
+
+
+def test_live_calibration_uses_stored_odds_used(setup):
+    from app.models import OddsResult, TradeOutcome
+
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    s = make_signal("USED", d=date(2026, 11, 2))
+    s.odds_symbol = OddsResult(12, 0.78, 1.5, 0.4, False)
+    s.odds_used = OddsResult(1626, 0.47, 1.6, 0.2, False, bucket="all")
+    sid = db.upsert_signal(conn, run, s)
+    db.update_outcome(conn, sid, TradeOutcome("stop", date(2026, 11, 3), 100, date(2026, 11, 6), 95, -1.0, 0, -1, 3))
+    cal = client.get("/api/stats/validation?market=stocks").json()["live_calibration"]
+    assert cal[0]["bucket"] == "40–50" and cal[0]["predicted"] == 0.47

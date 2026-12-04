@@ -92,6 +92,7 @@ export interface Signal {
   action_now?: ActionNow
   direction?: Direction
   exit_mode?: string
+  odds_used?: Odds | null
   position?: Position | null
   insights?: {
     winrate_ci_symbol: [number, number] | null
@@ -221,7 +222,7 @@ export interface PositionsResp {
 export interface TrackedTrade {
   id: number; market: Market; symbol: string; setup: string; signal_date: string; status: string; action: ActionKind
   score: number; entry_type: string; entry: number; stop: number; target_2r: number
-  state: 'pending' | 'open' | 'target' | 'stop' | 'expired' | 'not_triggered'
+  state: 'pending' | 'open' | 'target' | 'stop' | 'expired' | 'not_triggered' | 'trail'
   entry_date: string | null; entry_price: number | null; exit_date: string | null; exit_price: number | null
   r: number | null; bars_held: number | null; direction?: Direction; exit_mode?: string
 }

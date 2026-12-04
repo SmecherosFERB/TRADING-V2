@@ -198,3 +198,16 @@ def test_exit_mode_direction_columns_default(tmp_path):
     assert s["exit_mode"] == "fixed" and s["direction"] == "long"
     o = db.open_outcomes(conn)[0]
     assert o["exit_mode"] == "fixed" and o["direction"] == "long"
+
+
+
+def test_odds_used_roundtrip(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    s = make_signal("AAA")
+    s.odds_used = OddsResult(1626, 0.47, 1.6, 0.21, False, bucket="all")
+    sid = db.upsert_signal(conn, run, s)
+    got = db.get_signal(conn, sid)["odds_used"]
+    assert got["win_rate"] == 0.47 and got["expectancy"] == 0.21
+    old = db.upsert_signal(conn, run, make_signal("OLD"))
+    assert db.get_signal(conn, old)["odds_used"] is None

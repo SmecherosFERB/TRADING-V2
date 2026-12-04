@@ -8,7 +8,7 @@ from app.models import Candidate, Market, OddsResult, RegimeResult, Status
 
 def blend_odds(symbol: OddsResult | None, setup: OddsResult | None, k: float) -> OddsResult | None:
     """Shrink a symbol's (usually small) history toward the setup's universe odds: w = n / (n + k)."""
-    if setup is None or setup.win_rate is None:
+    if setup is None or setup.win_rate is None or setup.n < get_param("odds.min_setup_cases"):
         return symbol if symbol is not None and symbol.n >= get_param("odds.min_cases") else None
     n = symbol.n if symbol is not None and symbol.win_rate is not None else 0
     w = n / (n + k) if n else 0.0

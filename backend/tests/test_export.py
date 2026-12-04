@@ -356,3 +356,35 @@ def test_export_exit_rule_and_short_direction(tmp_path):
     md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
     assert "Short — start on paper" in md.split("## Signal")[1].split("## Trade plan")[0]
     set_overrides({})
+
+
+
+def test_export_trailing_exit_outcome_label():
+    from app.export import OUTCOME
+
+    assert OUTCOME["trail"] == "Trailing exit"
+
+
+
+def test_export_names_blended_odds(tmp_path):
+    from app.config import set_overrides
+
+    set_overrides({"odds.shrink_k": 40})
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s["odds_used"] = {"n": 1626, "win_rate": 0.47, "expectancy": 0.21, "bucket": "all"}
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    sec = md.split("## Historical odds")[1].split("## Tracked outcome")[0]
+    assert "blend of this symbol's history and the universe history" in sec and "47%" in sec and "+0.21R" in sec
+    set_overrides({})
+
+
+
+def test_export_short_plan_wording(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    s = stored_signal(conn)
+    s.update(direction="short", entry=50.0, stop=53.0, target_2r=44.0, target_3r=41.0, entry_type="buy_stop")
+    md = render_signal_markdown(s, bars_until("2026-12-01"), None, NOW, "dev")
+    plan = md.split("## Trade plan")[1].split("## Historical odds")[0]
+    assert "sell stop: only if price trades down to this level" in plan
+    assert "risk 3.00 per unit = 6.0% of entry" in plan and "-3.00" not in plan

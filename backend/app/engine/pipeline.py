@@ -499,7 +499,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                                                       score, breakdown, status, reasons, context=context,
                                                       vetoed=counted, sizing=item["sizing"], action=action,
                                                       exit_mode=get_param("plan.exit_mode"),
-                                                      direction=cand.direction))
+                                                      direction=cand.direction, odds_used=item["chosen"]))
             log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
                      " (vetoed)" if counted else "")
             counts[status] += 1

@@ -13,6 +13,7 @@ export function resultOf(state: TrackedTrade['state'], r: number | null): string
   if (state === 'target') return 'Win'
   if (state === 'stop') return 'Loss'
   if (state === 'expired') return (r ?? 0) > 0 ? 'Win (time exit)' : 'Loss (time exit)'
+  if (state === 'trail') return (r ?? 0) > 0 ? 'Win (trailing exit)' : 'Loss (trailing exit)'
   if (state === 'not_triggered') return 'Not triggered'
   if (state === 'pending') return 'Waiting for entry'
   return 'In progress'

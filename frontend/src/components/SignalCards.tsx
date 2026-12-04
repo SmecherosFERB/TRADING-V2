@@ -52,13 +52,14 @@ const EXIT_TEXT: Record<string, string> = {
 }
 
 export function PlanCard({ s }: { s: Signal }) {
-  const risk = s.entry - s.stop
+  const short = s.direction === 'short'
+  const risk = Math.abs(s.entry - s.stop)
   return (
     <Card>
       <CardHeader title="Trade plan"
-        right={<Badge tone="blue">{s.entry_type === 'next_open' ? 'At the open' : `Buy stop at ${fmtPrice(s.entry)}`}</Badge>} />
+        right={<Badge tone="blue">{s.entry_type === 'next_open' ? (short ? 'Short at the open' : 'At the open') : `${short ? 'Sell stop' : 'Buy stop'} at ${fmtPrice(s.entry)}`}</Badge>} />
       <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
-        <Stat label="Entry" value={fmtPrice(s.entry)} hint={s.entry_type === 'next_open' ? 'estimated, next open' : 'only if price rises to this level'} />
+        <Stat label="Entry" value={fmtPrice(s.entry)} hint={s.entry_type === 'next_open' ? 'estimated, next open' : short ? 'only if price falls to this level' : 'only if price rises to this level'} />
         <Stat label="Stop" value={<span className="text-rose-400">{fmtPrice(s.stop)}</span>} hint={`risk ${fmtPrice(risk)} / unit`} />
         <Stat label="Target 2R / 3R" value={<span className="text-emerald-400">{fmtPrice(s.target_2r)}</span>} hint={fmtPrice(s.target_3r)} />
         <Stat label="Quantity" value={fmtQty(s.qty, s.market)} />
@@ -80,7 +81,7 @@ export function PlanCard({ s }: { s: Signal }) {
 }
 
 const outcomeTone: Record<string, 'green' | 'red' | 'amber' | 'neutral' | 'blue'> = {
-  target: 'green', stop: 'red', expired: 'neutral', open: 'blue', pending: 'amber', not_triggered: 'neutral',
+  target: 'green', stop: 'red', expired: 'neutral', open: 'blue', pending: 'amber', not_triggered: 'neutral', trail: 'green',
 }
 
 export function OutcomeCard({ s }: { s: Signal }) {

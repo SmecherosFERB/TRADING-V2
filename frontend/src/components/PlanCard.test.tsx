@@ -19,3 +19,11 @@ test('hides the current-settings line when identical', () => {
   render(<PlanCard s={{ ...base, plan_now: { ...base.plan_now!, qty: 24 } } as Signal} />)
   expect(screen.queryByText(/With your current settings/)).not.toBeInTheDocument()
 })
+
+test('short plan wording and positive risk', () => {
+  const short = { ...base, direction: 'short', entry: 50, stop: 53, target_2r: 44, target_3r: 41, entry_type: 'buy_stop' } as unknown as Signal
+  render(<PlanCard s={short} />)
+  expect(screen.getByText('Sell stop at 50.00')).toBeInTheDocument()
+  expect(screen.getByText('only if price falls to this level')).toBeInTheDocument()
+  expect(screen.getByText('risk 3.00 / unit')).toBeInTheDocument()
+})

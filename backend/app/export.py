@@ -148,12 +148,15 @@ def _signal(s: dict) -> list[str]:
 
 
 def _plan(s: dict, settings: dict | None) -> list[str]:
-    risk = s["entry"] - s["stop"]
+    short = s.get("direction") == "short"
+    risk = abs(s["entry"] - s["stop"])
+    stop_order = (f"sell stop: only if price trades down to this level within {get_param('odds.trigger_bars')} bars"
+                  if short else
+                  f"buy stop: only if price trades up to this level within {get_param('odds.trigger_bars')} bars")
     out = ["## Trade plan", "",
            f"- **Entry:** {fmt_px(s['entry'])} — "
-           + (f"buy stop: only if price trades up to this level within {get_param('odds.trigger_bars')} bars"
-              if s["entry_type"] == "buy_stop"
-              else "at the next open (price shown is the signal-day close, an estimate)"),
+           + (stop_order if s["entry_type"] == "buy_stop"
+              else ("sell short " if short else "") + "at the next open (price shown is the signal-day close, an estimate)"),
            f"- **Stop:** {fmt_px(s['stop'])} (risk {fmt_px(risk)} per unit = {_pct(risk / s['entry'])} of entry)",
            f"- **Target 2R:** {fmt_px(s['target_2r'])} · **Target 3R:** {fmt_px(s['target_3r'])}",
            f"- **Quantity:** {s['qty']:g} · **Risk amount:** {s['risk_amount']:,.2f} · "
@@ -179,7 +182,7 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
 
 
 def _cap_binding(s: dict, sz: dict) -> bool:
-    per_unit = s["entry"] - s["stop"]
+    per_unit = abs(s["entry"] - s["stop"])
     if per_unit <= 0:
         return False
     risk_qty = sz["capital"] * sz["effective_risk_pct"] / 100 / per_unit
@@ -232,7 +235,12 @@ def _odds(s: dict, bars=None) -> list[str]:
     out += [f"- Universe history covers {bucket_txt.get(uni.get('bucket'), 'a market state not recorded (statistics predate bucket labels)')}.",
             "- Caveat: universe history uses today's symbols (survivors); delisted names are missing, so it is "
             "slightly optimistic.", ""]
-    if sym.get("n", 0) >= min_sym:
+    ou = s.get("odds_used")
+    if ou and get_param("odds.shrink_k") and ou.get("win_rate") is not None:
+        used = (f"a blend of this symbol's history and the universe history (weight n / (n + "
+                f"{get_param('odds.shrink_k')}) on the symbol's {sym.get('n', 0)} cases) — win rate "
+                f"{_pct(ou['win_rate'], 0)}, expectancy {_r(ou.get('expectancy'))}")
+    elif sym.get("n", 0) >= min_sym:
         used = f"symbol history (≥ {min_sym} cases)"
     elif uni.get("n", 0) >= min_uni:
         used = f"universe history (the symbol has fewer than {min_sym} cases)"
@@ -248,7 +256,7 @@ def _odds(s: dict, bars=None) -> list[str]:
 
 
 OUTCOME = {"pending": "Waiting for entry", "open": "In the trade", "target": "Target hit", "stop": "Stop hit",
-           "expired": "Closed at max holding period", "not_triggered": "Not triggered"}
+           "expired": "Closed at max holding period", "not_triggered": "Not triggered", "trail": "Trailing exit"}
 
 
 def _outcome(s: dict) -> list[str]:

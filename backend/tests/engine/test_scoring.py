@@ -152,3 +152,12 @@ def test_short_status_and_action_by_regime():
     st, reasons = decide_status(80, good, regime(80, entries="yes"), [], direction="short")
     assert st == "watch" and "Market too strong for shorts" in reasons
     assert base_action(st, 80, good, "yes", "short") == "wait"
+
+
+
+def test_blend_treats_small_universe_as_missing():
+    from app.engine.scoring import blend_odds
+
+    small = OddsResult(n=5, win_rate=0.8, avg_r=2, expectancy=1.2, low_sample=True, bucket="bull")
+    assert blend_odds(None, small, 40) is None
+    assert blend_odds(odds(12, exp=0.4), small, 40).expectancy == 0.4  # symbol alone, it has ≥ min_cases

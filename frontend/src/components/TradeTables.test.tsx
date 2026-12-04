@@ -65,3 +65,8 @@ test('shorts are marked in both tables', async () => {
   expect(within(auto).getByText('Short')).toBeInTheDocument()
   expect(within(await screen.findByRole('table', { name: 'My trades' })).getByText('Short')).toBeInTheDocument()
 })
+
+test('trailing exits are closed trades', () => {
+  expect(resultOf('trail', 1.4)).toBe('Win (trailing exit)')
+  expect(resultOf('trail', -0.2)).toBe('Loss (trailing exit)')
+})

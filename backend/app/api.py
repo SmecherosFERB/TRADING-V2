@@ -47,7 +47,7 @@ log = logging.getLogger(__name__)
 DEFAULT_DATA = Path(__file__).resolve().parent.parent / "var"
 DEFAULT_STATIC = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 SYMBOL_RE = re.compile(r"^[A-Z0-9.\-]{1,15}$")
-CLOSED = ("target", "stop", "expired")
+CLOSED = ("target", "stop", "expired", "trail")
 LEGACY_ZONES = {"Neutru": "Neutral", "Prudent": "Cautious", "necunoscut": "unknown"}
 
 
@@ -401,7 +401,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         live = _taken(conn, market, None)
         need_sym, need_set = get_param("odds.min_cases"), get_param("odds.min_setup_cases")
 
-        def predicted(r: dict) -> float | None:  # the odds the score used (same rule as scoring.pick_odds)
+        def predicted(r: dict) -> float | None:  # the odds the score used (stored; older signals: the old rule)
+            if r.get("odds_used"):
+                return r["odds_used"].get("win_rate")
             sym, st = r.get("odds_symbol") or {}, r.get("odds_setup") or {}
             if (sym.get("n") or 0) >= need_sym:
                 return sym.get("win_rate")

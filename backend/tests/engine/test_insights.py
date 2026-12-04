@@ -76,3 +76,16 @@ def test_shelf_registration_warning():
     w = insights(s, None)["warnings"]
     assert any(x["code"] == "shelf_registration" and "can sell new shares" in x["text"] and "Nov 12" in x["text"]
                for x in w)
+
+
+
+def test_no_mc_warning_for_trailing_exit_modes():
+    cases = [{"r": 1.0, "state": "trail"}] * 6
+    s = sig(exit_mode="partial_trail", odds_symbol={"n": 6, "win_rate": 1.0, "expectancy": 1.0, "mc_target_first": 0.40,
+                                                    "cases": cases})
+    assert not any(w["code"] == "mc_mismatch" for w in insights(s, None)["warnings"])
+
+
+def test_wide_stop_warning_for_shorts():
+    s = sig(entry=100.0, stop=114.2, target_2r=71.6, direction="short")
+    assert any(w["code"] == "wide_stop" and "14.2%" in w["text"] for w in insights(s, None)["warnings"])
