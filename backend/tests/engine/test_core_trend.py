@@ -59,3 +59,26 @@ def test_current_targets_report_votes_vol_and_weight():
     out = current_targets({"BTC": up, "ETH": up * 0.1})
     assert out["BTC"]["votes"] == [True, True, True] and 0 < out["BTC"]["weight"] <= 0.5
     assert out["BTC"]["as_of"] == "2020-10-26"
+
+
+def test_a_hurdle_turns_a_small_gain_below_cash_into_a_down_vote():
+    up5 = series(np.linspace(100, 105, 300))
+    cash6 = series(np.linspace(100, 106, 300))
+    assert trend_fraction(up5, (20, 60, 125)).iloc[-1] == 1.0
+    assert trend_fraction(up5, (20, 60, 125), hurdle=cash6).iloc[-1] == 0.0
+
+
+def test_cash_earns_the_cash_return_in_the_backtest():
+    px = series([100.0] * 5)
+    cash = series([100.0, 101.0, 102.01, 103.03, 104.06])
+    targets = pd.DataFrame({"A": [0.0] * 5}, index=px.index)
+    eq, trades = backtest({"A": px}, targets, cost=0.0, cash=cash)
+    assert trades == 0 and eq.iloc[-1] == pytest.approx(1.0406, rel=1e-3)
+
+
+def test_market_configs():
+    from app.engine.core_trend import CONFIG
+
+    assert CONFIG["crypto"]["assets"] == ("BTC", "ETH") and CONFIG["crypto"]["periods"] == 365
+    assert CONFIG["stocks"]["assets"] == ("SPY", "QQQ") and CONFIG["stocks"]["hurdle"] == "BIL"
+    assert CONFIG["stocks"]["horizons"] == (63, 126, 252) and CONFIG["stocks"]["vol_target"] == 0.15

@@ -195,6 +195,12 @@ unchanged. Two portfolio rules were tested as a real 10-year portfolio and **not
 Crypto prices fall back from Binance and its mirror to OKX, Kraken and Coinbase (through ccxt), then Yahoo. Funding
 falls back from Binance and OKX to Gate. The same rate-limit breaker and run summary cover them.
 
+## Stock core trend (tested, not adopted)
+
+The same trend rule on SPY/QQQ against T-bills (2008–2026) cut the worst drop from −50% to −17%. But it earned
++7.9%/yr against +13.7%/yr for holding, and in the last 3 years its Sharpe was lower, so it is not in the app
+([results](docs/research/2026-12-05-stock-core-trend.md)).
+
 ## Crypto in a Risk-off market
 
 When the crypto (or stock) regime is Risk-off, the app doesn't buy, and Today says so ("Crypto longs paused" + how
