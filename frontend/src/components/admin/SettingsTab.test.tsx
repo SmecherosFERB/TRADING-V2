@@ -64,3 +64,16 @@ test('secret settings use a password box', async () => {
   const box = await screen.findByLabelText('Reddit app secret (optional)')
   expect(box).toHaveAttribute('type', 'password')
 })
+
+test('search and "changed only" narrow the list', async () => {
+  setup()
+  await screen.findByLabelText('Maximum holding period')
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'holding')
+  expect(screen.getByLabelText('Maximum holding period')).toBeInTheDocument()
+  expect(screen.queryByLabelText('VCP enabled')).not.toBeInTheDocument()
+  await userEvent.clear(screen.getByRole('searchbox', { name: 'Search settings' }))
+  await userEvent.click(screen.getByRole('button', { name: /Changed only/ }))
+  expect(screen.getByLabelText('Reddit app secret (optional)')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Maximum holding period')).not.toBeInTheDocument()
+  expect(screen.getByText('1 of 4 settings')).toBeInTheDocument()
+})

@@ -163,12 +163,32 @@ mostly by sitting in cash during crashes, so in strong bull years it can lag. A 
 settings plus a bootstrap) rated it **fragile**: it holds across most settings, but its edge over holding isn't
 statistically certain. The reliable benefit is much smaller drops.
 
+## Easier daily use
+
+- **Today → "Your plan for today":** a few lines on top — what to sell, what to buy (or short), which market is paused,
+  and what the core trend holds — each linked to its details.
+- **Settings → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
+  positions in one click:
+
+  | Profile | Risk per trade | Open-risk limit | Positions |
+  |---|---|---|---|
+  | Careful | 0.5% | 4% | 6 |
+  | Normal | 1% | 6% | 8 |
+  | Bold | 1.5% | 9% | 10 |
+
+  Any other mix shows as "Custom".
+- **Admin → Settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"
+  filter.
+
 ## Portfolio risk
 
 Positions shows how much your open positions swing together (yearly, as a share of capital), each position's share of
 that risk, and a warning when one of today's BUYs moves almost in step with something you hold (correlation ≥ 0.8).
 It uses PyPortfolioOpt's Ledoit-Wolf covariance over the last ~6 months. It only informs; position sizes are
-unchanged.
+unchanged. Two portfolio rules were tested as a real 10-year portfolio and **not adopted**
+([results](docs/research/2026-12-05-portfolio-risk.md)):
+- **Skipping such BUYs:** better recently, worse in the older years.
+- **Half size during a 10R drawdown:** smaller drops, but 44% less profit in the older years.
 
 ## Extra crypto sources (ccxt)
 

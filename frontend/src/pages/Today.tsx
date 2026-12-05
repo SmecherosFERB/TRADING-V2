@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getPositions, getRegime, getRuns, getSignals } from '../lib/api'
+import { getCoreTrend, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
+import { TodayPlan } from '../components/TodayPlan'
 import { ActionNeededCard } from '../components/ActionNeededCard'
 import { actionOf } from '../components/ActionBadge'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
@@ -50,6 +51,7 @@ export default function Today() {
   const runs = useQuery({ queryKey: ['runs'], queryFn: getRuns })
   const [market, setMarket] = useState<MarketFilter>('all')
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
+  const core = useQuery({ queryKey: ['core-trend'], queryFn: getCoreTrend })
   const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
   const rows = useMemo(
@@ -72,6 +74,9 @@ export default function Today() {
 
   return (
     <div className="space-y-6">
+      {signals.data && positions.data && (
+        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} core={core.data} />
+      )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
       <div className="grid items-start gap-4 md:grid-cols-2">
         <RegimeCard market="stocks" regime={regime.data?.stocks} loading={regime.isLoading} />
