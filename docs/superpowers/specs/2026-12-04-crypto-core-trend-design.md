@@ -34,3 +34,16 @@ crash like now it has nothing to offer except "wait".
 
 ## Non-goals
 Shorts, leverage, more coins (a later test), intraday rebalancing.
+
+## Robustness check (added 2026-12-05, before it was run)
+Tool: `backend/scripts/robustness_lab.py` (vectorbt, research-only dependency).
+- **Neighbouring settings:** 36 combinations, run in one vectorbt batch:
+  - horizons: (10, 40, 90), (20, 60, 125), (30, 90, 180) or (20, 60, 250);
+  - volatility target: 35%, 50% or 65%;
+  - trade band: 0.05, 0.10 or 0.20.
+  A combination "passes" if, in both periods, it has a higher Sharpe and a smaller worst drawdown than
+  buy-and-hold.
+- **Luck check:** a block bootstrap of the daily returns (blocks of 20 days, 1,000 samples, same days for both
+  strategies). We count the share of samples in which the trend's Sharpe beats buy-and-hold's.
+- **Verdict "robust":** at least 75% of the 36 combinations pass **and** the bootstrap share is at least 90%.
+  Otherwise the card says the result is fragile. The rule itself does not change either way.
