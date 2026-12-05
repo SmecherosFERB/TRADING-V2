@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
@@ -12,6 +13,20 @@ test('mobile bottom navigation and running status', async () => {
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
   expect(await screen.findByText('Running stocks…')).toBeInTheDocument()
   const mobile = screen.getByRole('navigation', { name: 'Primary mobile' })
-  expect(within(mobile).getAllByRole('link')).toHaveLength(6)
+  expect(within(mobile).getAllByRole('link')).toHaveLength(7)
   expect(within(mobile).getByRole('link', { name: /Stats/ })).toHaveAttribute('href', '/stats')
+})
+
+
+test('Crypto Pro runs in its own frame, started on its page and kept running elsewhere', async () => {
+  vi.spyOn(api, 'getHealth').mockResolvedValue({ ok: true, demo: false })
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={['/']}><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(screen.queryByTitle('Crypto Pro app')).not.toBeInTheDocument()       // not loaded until opened
+  unmount()
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={['/pro']}><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  const frame = screen.getByTitle('Crypto Pro app')
+  expect(frame).toHaveAttribute('src', '/crypto-pro/index.html')
+  await userEvent.click(screen.getAllByRole('link', { name: /Today/ })[0])
+  expect(screen.getByTitle('Crypto Pro app')).toHaveClass('hidden')           // still mounted, just hidden
 })

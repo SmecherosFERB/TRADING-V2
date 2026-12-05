@@ -212,6 +212,22 @@ many setups were held back, with a button to see them). This was measured on cry
   with a 10-day exit. They stay off.
 - Buying resumes on its own when the regime score is back above 40.
 
+## Crypto Pro (separate app)
+
+**Crypto Pro** (top menu) is a separate short-term crypto simulator: 1–15 minute charts, simulated leveraged
+futures, paper trades only. It shares nothing with the main signal engine — no tables, settings or code paths.
+- **The app:** runs unchanged in its own frame from `frontend/public/crypto-pro/index.html`. Prices come from
+  Binance/Bybit straight from your browser.
+- **Its own database:** `data/crypto_pro.db`, through its own API (`/api/pro/...`). A small bridge added to the HTML
+  copies the app's own saves (settings, simulation, signals) there. Every closed trade, partial close and signal is
+  archived permanently, even after the app trims its history to 300 or the browser is cleared. A new browser or
+  device starts from the last saved state.
+- **Saved trades tab:** all archived trades with win rate, total P&L and worst run.
+- **Runs in your browser:** once opened, it keeps running while TRADING-V2 is open in that browser (also on other
+  pages). It stops when the tab is closed.
+- **Not tested by our labs.** Its default 40× leverage on 1–15 minute signals is very risky; treat it as paper
+  trading.
+
 ## Daily runs: rate limits and backups
 
 - **Already up to date → no download.** A symbol whose stored prices already include the session is not requested

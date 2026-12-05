@@ -552,6 +552,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def put_settings(patch: SettingsPatch, conn=Depends(get_conn)):
         return db.put_settings(conn, patch.model_dump(exclude_none=True))
 
+    from app.pro.api import make_pro_router
+
+    app.include_router(make_pro_router(data / "crypto_pro.db"))  # Crypto Pro: its own database, nothing shared
+
     if static.is_dir() and (static / "index.html").exists():
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):

@@ -1,0 +1,2884 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crypto Signal Pro — Admin Panel</title>
+<style>
+  :root{--bg:#070a0f;--card:#111820;--card2:#161f2a;--border:#1f2a37;--border2:#2a3644;
+    --text:#e6edf3;--muted:#7d8a99;--green:#16c784;--red:#ea3943;--yellow:#f0b90b;
+    --accent:#3b82f6;--accent2:#8b5cf6;--admin:#0a1520;--admin-border:#1a2d3f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:radial-gradient(900px 500px at 20% -10%,#131e2b,transparent 60%),
+      radial-gradient(900px 500px at 80% 110%,#1a0f1f,transparent 60%),var(--bg);
+    color:var(--text);min-height:100vh;padding:16px;font-size:14px;line-height:1.5}
+  .wrap{max-width:1080px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    margin-bottom:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-icon{width:42px;height:42px;border-radius:12px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;font-size:20px;
+    box-shadow:0 8px 24px rgba(59,130,246,.35)}
+  h1{font-size:17px;margin:0;font-weight:700}
+  .sub{color:var(--muted);font-size:12px;margin-top:1px}
+  .live-badge{display:flex;align-items:center;gap:8px;
+    background:rgba(22,199,132,.08);border:1px solid rgba(22,199,132,.25);
+    padding:7px 14px;border-radius:99px;font-size:12px;font-weight:600;
+    color:var(--green);font-family:ui-monospace,Consolas,monospace}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+    animation:livePulse 1.6s ease-out infinite}
+  @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(22,199,132,.6)}
+    70%{box-shadow:0 0 0 10px rgba(22,199,132,0)}100%{box-shadow:0 0 0 0 rgba(22,199,132,0)}}
+  .live-badge.paused{color:var(--yellow);border-color:rgba(240,185,11,.3);
+    background:rgba(240,185,11,.08)}
+  .live-badge.paused .live-dot{background:var(--yellow);animation:none;box-shadow:none}
+  .ws-tag{font-size:10px;opacity:.75}
+
+  /* ADMIN BAR */
+  .admin-bar{background:linear-gradient(135deg,rgba(10,21,32,.95),rgba(16,28,44,.95));
+    border:1px solid var(--admin-border);border-radius:14px;margin-bottom:14px;
+    overflow:hidden;position:relative;
+    box-shadow:0 4px 20px rgba(0,0,0,.3),inset 0 1px 0 rgba(59,130,246,.1)}
+  .admin-bar::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent));
+    background-size:200% 100%;animation:adminShine 4s linear infinite}
+  @keyframes adminShine{0%{background-position:0% 0}100%{background-position:200% 0}}
+  .admin-header{display:flex;justify-content:space-between;align-items:center;
+    padding:12px 16px;cursor:pointer;user-select:none;gap:12px;flex-wrap:wrap}
+  .admin-header:hover{background:rgba(59,130,246,.04)}
+  .admin-badge{display:inline-flex;align-items:center;gap:6px;
+    background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.35);
+    color:#7eb3ff;padding:4px 10px;border-radius:6px;font-size:11px;
+    font-weight:700;letter-spacing:.5px}
+  .admin-mini{display:flex;align-items:center;gap:10px;font-size:12px;
+    color:var(--muted);flex-wrap:wrap;margin-left:auto;padding-right:8px}
+  .admin-mini b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+  .admin-mini .admin-sep{color:var(--border2)}
+  .admin-mini .bal-pos{color:var(--green)}
+  .admin-mini .bal-neg{color:var(--red)}
+  .admin-chevron{color:var(--muted);font-size:11px;transition:transform .25s ease}
+  .admin-bar.open .admin-chevron{transform:rotate(180deg)}
+  .admin-panel{display:none;padding:0 16px 16px;border-top:1px solid var(--admin-border)}
+  .admin-bar.open .admin-panel{display:block}
+  .admin-section{font-size:10px;color:var(--muted);letter-spacing:1.5px;
+    text-transform:uppercase;font-weight:700;margin:14px 0 10px}
+  .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:8px;margin-bottom:14px}
+  .admin-stat{background:rgba(0,0,0,.25);border:1px solid var(--admin-border);
+    padding:10px 12px;border-radius:8px}
+  .admin-stat .k{font-size:10px;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.5px;font-weight:600;margin-bottom:4px}
+  .admin-stat .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .admin-stat .v.small{font-size:13px}
+  .admin-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;
+    border-top:1px dashed var(--admin-border);margin-bottom:6px}
+  .admin-actions button{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);
+    color:#7eb3ff;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:600;
+    cursor:pointer;transition:all .15s ease;font-family:inherit}
+  .admin-actions button:hover{background:rgba(59,130,246,.2);border-color:rgba(59,130,246,.5)}
+  .admin-actions button.danger{background:rgba(234,57,67,.12);
+    border-color:rgba(234,57,67,.35);color:#ff9aa2}
+  .admin-actions button.danger:hover{background:rgba(234,57,67,.2)}
+  .admin-actions button.success{background:rgba(22,199,132,.12);
+    border-color:rgba(22,199,132,.35);color:var(--green)}
+  .admin-actions button.success:hover{background:rgba(22,199,132,.2)}
+  .admin-actions button:disabled{opacity:.4;cursor:not-allowed}
+
+  .admin-tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:12px 0 8px;
+    border-bottom:1px solid var(--admin-border);margin-bottom:4px}
+  .admin-tabs button{background:transparent;border:1px solid transparent;color:var(--muted);
+    padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600}
+  .admin-tabs button:hover{background:rgba(59,130,246,.06);border-color:var(--admin-border)}
+  .admin-tabs button.active{background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.35);color:#7eb3ff}
+  .admin-pane{display:none}.admin-pane.active{display:block}
+  .save-status{font-size:11px;color:var(--green);margin-left:auto;opacity:0;transition:opacity .3s;font-weight:600}
+  .save-status.show{opacity:1}
+
+  .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+  .f{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);font-weight:600}
+  .f input,.f select,.f textarea{width:100%;padding:8px 10px;font-size:13px;border-radius:8px;
+    background:rgba(0,0,0,.3);border:1px solid var(--admin-border);color:var(--text)}
+  .f input:focus,.f select:focus,.f textarea:focus{border-color:var(--accent)}
+  .f small{font-weight:400;font-size:10px;color:#64717f;line-height:1.35}
+  .f.chk{flex-direction:row;align-items:center;gap:8px;background:rgba(0,0,0,.2);
+    border:1px solid var(--admin-border);border-radius:8px;padding:9px 10px;cursor:pointer;
+    color:var(--text);align-self:end;min-height:38px}
+  .f.chk input{width:16px;height:16px;padding:0;accent-color:var(--accent);flex:none}
+  .f input.invalid{border-color:var(--red)}
+  .f.hidden{display:none}
+  .f textarea{font-family:ui-monospace,Consolas,monospace;font-size:11px;min-height:120px;resize:vertical;cursor:text}
+  .hint{font-size:11px;color:var(--muted);background:rgba(59,130,246,.06);
+    border:1px solid rgba(59,130,246,.18);border-radius:8px;padding:8px 10px;margin:10px 0 12px;line-height:1.55}
+  .hint b{color:var(--text)}
+  .block-banner{display:none;background:rgba(234,57,67,.1);border:1px solid rgba(234,57,67,.35);
+    color:#ff9aa2;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:600;margin-top:12px;
+    align-items:center;gap:10px;flex-wrap:wrap}
+  .block-banner.show{display:flex}
+  .block-banner button{margin-left:auto;padding:5px 10px;font-size:11px;border-radius:6px}
+  .preview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px}
+  .preview-card{background:rgba(0,0,0,.25);border:1px solid var(--admin-border);border-radius:10px;
+    padding:10px 12px;font-size:12px}
+  .preview-card .pc-title{font-weight:700;margin-bottom:6px;font-size:13px}
+  .preview-card .row{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-variant-numeric:tabular-nums}
+  .preview-card .row span:first-child{color:var(--muted)}
+  .preview-card .pc-notes{margin-top:6px;color:var(--yellow);font-size:11px;line-height:1.5}
+
+  .refresh-bar{height:2px;background:var(--border);border-radius:99px;overflow:hidden;
+    margin-bottom:16px}
+  .refresh-fill{height:100%;width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .1s linear}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  select,button,input{background:var(--card2);color:var(--text);border:1px solid var(--border);
+    border-radius:10px;padding:10px 14px;font-size:13px;font-family:inherit;
+    cursor:pointer;transition:all .15s ease;outline:none}
+  input{cursor:text;padding:6px 10px;font-size:12px}
+  select:hover,button:hover{border-color:var(--border2);background:#1c2632}
+  input:focus{border-color:var(--accent)}
+  button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border:none;font-weight:600;box-shadow:0 4px 16px rgba(59,130,246,.3)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;
+    padding:18px;margin-bottom:14px}
+  .section-title{font-size:11px;color:var(--muted);letter-spacing:1.5px;
+    text-transform:uppercase;font-weight:600;margin-bottom:14px}
+  .dashboard{display:grid;grid-template-columns:1fr 340px;gap:14px;margin-bottom:14px}
+  @media (max-width:820px){.dashboard{grid-template-columns:1fr}}
+  .chart-panel{padding:0;overflow:hidden}
+  .ticker-strip{display:flex;justify-content:space-between;align-items:center;
+    padding:16px 18px;border-bottom:1px solid var(--border);gap:16px;flex-wrap:wrap}
+  .price-box{display:flex;flex-direction:column;gap:2px;min-width:160px}
+  .price-label{font-size:11px;color:var(--muted);font-weight:600}
+  .price-main{font-size:26px;font-weight:800;letter-spacing:-.5px;
+    font-variant-numeric:tabular-nums;transition:color .3s;line-height:1.1}
+  .price-main.flash-up{animation:flashGreen .7s ease}
+  .price-main.flash-down{animation:flashRed .7s ease}
+  @keyframes flashGreen{0%,100%{color:var(--text)}25%{color:var(--green);text-shadow:0 0 24px rgba(22,199,132,.7)}}
+  @keyframes flashRed{0%,100%{color:var(--text)}25%{color:var(--red);text-shadow:0 0 24px rgba(234,57,67,.7)}}
+  .price-change{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .price-change.up{color:var(--green)}.price-change.down{color:var(--red)}
+  .ticker-stats{display:flex;gap:20px;flex-wrap:wrap;font-size:12px}
+  .ticker-stats > div{display:flex;flex-direction:column;gap:2px}
+  .ticker-stats .k{color:var(--muted);font-size:10px;text-transform:uppercase;font-weight:600}
+  .ticker-stats .v{font-weight:600;font-variant-numeric:tabular-nums}
+  #chart{display:block;width:100%;height:260px}
+  .signal-panel{display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
+  .signal-panel::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at top,rgba(59,130,246,.1),transparent 60%);transition:all .5s}
+  .signal-panel.buy::before{background:radial-gradient(circle at top,rgba(22,199,132,.15),transparent 60%)}
+  .signal-panel.sell::before{background:radial-gradient(circle at top,rgba(234,57,67,.15),transparent 60%)}
+  .signal-panel.buy{border-color:rgba(22,199,132,.35);box-shadow:0 0 40px rgba(22,199,132,.08)}
+  .signal-panel.sell{border-color:rgba(234,57,67,.35);box-shadow:0 0 40px rgba(234,57,67,.08)}
+  .signal-panel.hold{border-color:rgba(240,185,11,.25)}
+  .signal-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;font-weight:600;position:relative}
+  .signal-value{font-size:42px;font-weight:800;letter-spacing:-1px;line-height:1;position:relative}
+  .signal-value.buy{color:var(--green);text-shadow:0 0 30px rgba(22,199,132,.4)}
+  .signal-value.sell{color:var(--red);text-shadow:0 0 30px rgba(234,57,67,.4)}
+  .signal-value.hold{color:var(--yellow)}
+  .signal-sub{font-size:12px;color:var(--muted);position:relative}
+  .score-gauge{position:relative}
+  .gauge-track{height:10px;background:var(--card2);border-radius:99px;position:relative;
+    overflow:hidden;border:1px solid var(--border)}
+  .gauge-fill{position:absolute;top:0;bottom:0;border-radius:99px;
+    transition:all .5s cubic-bezier(.4,0,.2,1)}
+  .gauge-center{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;
+    background:var(--border2);transform:translateX(-50%);z-index:2}
+  .gauge-labels{display:flex;justify-content:space-between;font-size:10px;
+    color:var(--muted);margin-top:6px;font-weight:600}
+  .meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative}
+  .meta{background:var(--card2);padding:10px 12px;border-radius:10px;border:1px solid var(--border)}
+  .meta-k{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:600}
+  .meta-v{font-size:15px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:1px}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(255,255,255,.02)}
+  tr.partial-row td{opacity:.6;font-style:italic}
+  .num{font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+  .t-pos{background:rgba(22,199,132,.12);color:var(--green);border:1px solid rgba(22,199,132,.2)}
+  .t-neg{background:rgba(234,57,67,.12);color:var(--red);border:1px solid rgba(234,57,67,.2)}
+  .t-neu{background:rgba(125,138,153,.1);color:var(--muted);border:1px solid rgba(125,138,153,.15)}
+  .t-warn{background:rgba(240,185,11,.12);color:var(--yellow);border:1px solid rgba(240,185,11,.25)}
+  .t-open{background:rgba(240,185,11,.12);color:var(--yellow);border:1px solid rgba(240,185,11,.25);
+    animation:openPulse 2s ease-in-out infinite}
+  @keyframes openPulse{0%,100%{opacity:1}50%{opacity:.55}}
+  .contrib.pos{color:var(--green);font-weight:700}
+  .contrib.neg{color:var(--red);font-weight:700}
+  .contrib.neu{color:var(--muted)}
+  .levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .level{background:var(--card2);padding:12px 14px;border-radius:10px;border:1px solid var(--border)}
+  .level .k{font-size:10px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;font-weight:600}
+  .level .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .level.sl .v{color:var(--red)}.level.tp .v{color:var(--green)}
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));
+    gap:8px;margin-bottom:16px}
+  .stat-box{background:var(--card2);padding:12px 14px;border-radius:10px;border:1px solid var(--border)}
+  .stat-box .k{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:600}
+  .stat-box .v{font-size:20px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat-box.win .v{color:var(--green)}.stat-box.loss .v{color:var(--red)}
+  .stat-box.rate .v{color:var(--accent)}.stat-box.open .v{color:var(--yellow)}
+  .history-wrap{overflow-x:auto;margin:0 -6px}
+  .history-table{min-width:760px}.history-table.sim-table{min-width:820px}
+  .history-table th,.history-table td{padding:9px 6px;font-size:12px}
+  .dir-pos{color:var(--green);font-weight:600}.dir-neg{color:var(--red);font-weight:600}
+  .pnl-pos{color:var(--green);font-weight:700}.pnl-neg{color:var(--red);font-weight:700}
+  .pnl-neu{color:var(--muted);font-weight:700}
+  .foot{color:var(--muted);font-size:11px;line-height:1.7;text-align:center;
+    margin-top:20px;padding:0 12px}
+  .foot strong{color:#a8b4c0}
+  .err{background:rgba(234,57,67,.08);border:1px solid rgba(234,57,67,.3);
+    color:#ff9aa2;padding:12px 14px;border-radius:10px;margin-bottom:14px;font-size:13px;display:none}
+  .pulse{animation:pulseFade .6s ease}
+  @keyframes pulseFade{0%{background-color:rgba(59,130,246,.15)}100%{background-color:transparent}}
+  .sim-settings{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--muted);
+    margin-bottom:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  .sim-settings input[type=number]{width:64px;text-align:center}
+  .sim-settings label{display:flex;align-items:center;gap:6px}
+  .sim-summary{font-size:11px;color:#8d9aa8;flex-basis:100%}
+  .position-card{background:var(--card2);border:1px solid var(--border2);
+    border-radius:12px;padding:14px;margin-bottom:10px}
+  .position-card.long{border-color:rgba(22,199,132,.4);box-shadow:0 0 24px rgba(22,199,132,.08)}
+  .position-card.short{border-color:rgba(234,57,67,.4);box-shadow:0 0 24px rgba(234,57,67,.08)}
+  .position-head{display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:12px;gap:8px;flex-wrap:wrap}
+  .position-title{font-size:14px;font-weight:700}
+  .position-title .lev{font-size:11px;color:var(--muted);font-weight:500;margin-left:6px}
+  .position-pnl{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  .position-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));
+    gap:10px;font-size:11px}
+  .position-grid .k{color:var(--muted);text-transform:uppercase;font-weight:600;
+    font-size:9px;letter-spacing:.5px}
+  .position-grid .v{font-weight:700;font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .sl-chip{display:inline-block;font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;
+    margin-left:4px;vertical-align:middle;letter-spacing:.3px}
+  .sl-chip.INIT{background:rgba(234,57,67,.15);color:#ff9aa2}
+  .sl-chip.BE{background:rgba(240,185,11,.15);color:var(--yellow)}
+  .sl-chip.TRAIL{background:rgba(139,92,246,.18);color:#c4b0ff}
+  .sl-chip.MANUAL{background:rgba(59,130,246,.18);color:#7eb3ff}
+  .liq-warn{background:rgba(234,57,67,.1);border:1px solid rgba(234,57,67,.3);
+    color:#ff9aa2;padding:6px 10px;border-radius:6px;font-size:11px;margin-top:10px}
+  .ok-note{background:rgba(22,199,132,.08);border:1px solid rgba(22,199,132,.25);
+    color:var(--green);padding:6px 10px;border-radius:6px;font-size:11px;margin-top:10px}
+  .pos-events{margin-top:10px;font-size:11px;color:var(--muted);border-top:1px dashed var(--border);
+    padding-top:8px;line-height:1.6}
+  .pos-events b{color:#a8b4c0;font-weight:600}
+  .sim-over{text-align:center;padding:20px;background:rgba(234,57,67,.08);
+    border:1px solid rgba(234,57,67,.3);border-radius:10px;color:#ff9aa2;font-weight:600;margin-bottom:14px}
+  .sim-no-position{text-align:center;padding:18px;color:var(--muted);font-size:12px;
+    background:var(--card2);border:1px dashed var(--border);border-radius:10px;margin-bottom:14px}
+  .stale-badge{display:inline-block;background:rgba(240,185,11,.15);color:var(--yellow);
+    padding:1px 6px;border-radius:4px;font-size:10px;font-weight:600;margin-left:6px}
+  .multi-pos{background:var(--card2);border:1px solid var(--border);border-radius:10px;
+    padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;
+    align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
+  .multi-pos .sym{font-weight:700;min-width:70px}
+  .multi-pos .p{color:var(--muted);font-variant-numeric:tabular-nums}
+  .toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;
+    z-index:100;max-width:340px;pointer-events:none}
+  .toast{background:#18222e;border:1px solid var(--border2);border-left:3px solid var(--accent);
+    padding:10px 12px;border-radius:8px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);
+    animation:toastIn .25s ease;pointer-events:auto}
+  .toast.good{border-left-color:var(--green)}.toast.bad{border-left-color:var(--red)}
+  .toast.warn{border-left-color:var(--yellow)}
+  .toast.out{opacity:0;transform:translateY(6px);transition:all .3s ease}
+  @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ADMIN BAR -->
+  <div class="admin-bar" id="adminBar">
+    <div class="admin-header" id="adminHeader">
+      <span class="admin-badge">🔐 ADMIN</span>
+      <div class="admin-mini">
+        <span>Balanță <b id="adminMiniBal">$1000</b></span>
+        <span class="admin-sep">·</span>
+        <span>Levier <b id="adminMiniLev">40×</b></span>
+        <span class="admin-sep">·</span>
+        <span>Equity <b id="adminMiniEq">$1000</b></span>
+        <span class="admin-sep">·</span>
+        <span>Auto <b id="adminMiniAuto">ON</b></span>
+      </div>
+      <span class="admin-chevron" id="adminChevron">▼</span>
+    </div>
+    <div class="admin-panel" id="adminPanel">
+      <div class="admin-tabs" id="adminTabs">
+        <button class="active" data-tab="ov">📊 Prezentare</button>
+        <button data-tab="pos">🎯 Poziție</button>
+        <button data-tab="sl">🛑 Stop Loss</button>
+        <button data-tab="tp">💰 Take Profit</button>
+        <button data-tab="size">⚡ Levier & mărime</button>
+        <button data-tab="sig">📡 Semnale</button>
+        <button data-tab="risk">🛡 Protecții</button>
+        <button data-tab="acct">🏦 Cont & setări</button>
+        <span class="save-status" id="saveStatus">✓ Salvat</span>
+      </div>
+
+      <!-- PREZENTARE -->
+      <div class="admin-pane active" data-pane="ov">
+        <div class="block-banner" id="adminRiskBanner"><span id="adminRiskBannerText"></span>
+          <button class="unblock-btn">Deblochează</button></div>
+        <div class="admin-section">💰 Fonduri</div>
+        <div class="admin-grid">
+          <div class="admin-stat"><div class="k">Balance total</div><div class="v" id="adminBalance">$1000</div></div>
+          <div class="admin-stat"><div class="k">Equity live</div><div class="v" id="adminEquity">$1000</div></div>
+          <div class="admin-stat"><div class="k">P&L nerealizat (net)</div><div class="v" id="adminUnrealized">$0</div></div>
+          <div class="admin-stat"><div class="k">Capital (start + depuneri)</div><div class="v" style="color:var(--muted)" id="adminStart">$1000</div></div>
+        </div>
+        <div class="admin-section">⚡ Levier & Marjă</div>
+        <div class="admin-grid">
+          <div class="admin-stat"><div class="k">Levier activ</div><div class="v" id="adminLev">40×</div></div>
+          <div class="admin-stat"><div class="k">Marjă folosită</div><div class="v" id="adminUsedMargin">—</div></div>
+          <div class="admin-stat"><div class="k">Marjă liberă</div><div class="v" id="adminFreeMargin">$1000</div></div>
+          <div class="admin-stat"><div class="k">Margin level</div><div class="v" id="adminMarginLevel">∞</div></div>
+        </div>
+        <div class="admin-section">🛑 Stop & Expunere</div>
+        <div class="admin-grid">
+          <div class="admin-stat"><div class="k">Expunere totală</div><div class="v small" id="adminExposure">—</div></div>
+          <div class="admin-stat"><div class="k">SL curent</div><div class="v small" id="adminSlType">—</div></div>
+          <div class="admin-stat"><div class="k">Distanță lichidare</div><div class="v" id="adminLiqDist">—</div></div>
+          <div class="admin-stat"><div class="k">R curent</div><div class="v" id="adminR">—</div></div>
+        </div>
+        <div class="admin-section">📅 Azi & Protecții</div>
+        <div class="admin-grid">
+          <div class="admin-stat"><div class="k">P&L azi (realizat)</div><div class="v" id="adminToday">$0</div></div>
+          <div class="admin-stat"><div class="k">Pierderi consecutive</div><div class="v" id="adminStreak">0</div></div>
+          <div class="admin-stat"><div class="k">Auto-trade</div><div class="v small" id="adminAuto">—</div></div>
+          <div class="admin-stat"><div class="k">Mărime / trade</div><div class="v small" id="adminRisk">—</div></div>
+        </div>
+      </div>
+
+      <!-- POZIȚIE -->
+      <div class="admin-pane" data-pane="pos">
+        <div class="admin-section">Poziția deschisă</div>
+        <div id="posEditorEmpty" class="sim-no-position">○ Nicio poziție deschisă</div>
+        <div id="posEditor" style="display:none">
+          <div class="hint" id="posEditorInfo"></div>
+          <div class="fgrid">
+            <label class="f"><span>Stop Loss (preț)</span><input type="number" step="any" id="posEditSl" placeholder="gol = fără SL"><small>Long: sub prețul curent · Short: deasupra</small></label>
+            <label class="f"><span>Take Profit 1 (preț)</span><input type="number" step="any" id="posEditTp1" placeholder="gol = fără TP1"></label>
+            <label class="f"><span>Take Profit 2 (preț)</span><input type="number" step="any" id="posEditTp2" placeholder="gol = fără TP2"></label>
+            <label class="f"><span>Închide parțial (%)</span><input type="number" step="1" min="1" max="100" id="posClosePct" value="50"><small>La prețul pieței, cu slippage</small></label>
+          </div>
+          <div class="admin-actions">
+            <button id="posApply" class="success">✓ Aplică SL/TP</button>
+            <button id="posReload">↺ Valori curente</button>
+            <button id="posBe">SL → break-even</button>
+            <button id="posClosePart">Închide parțial</button>
+            <button id="adminForceClose" class="danger">Închide tot (market)</button>
+          </div>
+        </div>
+        <div class="admin-section">Deschide manual (simbolul selectat, la market)</div>
+        <div class="hint">Folosește setările curente de SL / TP / mărime. Tranzacțiile manuale ignoră filtrul de direcție și protecțiile de risc. Previzualizarea de mai jos arată exact ce se va deschide.</div>
+        <div class="plan-preview"></div>
+        <div class="admin-actions">
+          <button id="manualLong" class="success">▲ LONG manual</button>
+          <button id="manualShort" class="danger">▼ SHORT manual</button>
+        </div>
+      </div>
+
+      <!-- STOP LOSS -->
+      <div class="admin-pane" data-pane="sl">
+        <div class="hint">SL-ul inițial se aplică <b>pozițiilor noi</b>. Break-even, trailing și execuția se aplică <b>live, inclusiv pe poziția deschisă</b>. 1R = distanța de la intrare la SL-ul inițial.</div>
+        <div class="admin-section">SL inițial</div>
+        <div class="fgrid">
+          <label class="f"><span>Mod Stop Loss</span>
+            <select data-set="slMode">
+              <option value="atr">ATR × multiplicator</option>
+              <option value="pct">Procent fix din preț</option>
+              <option value="swing">Swing low / high + buffer</option>
+              <option value="none">Fără SL (doar lichidare)</option>
+            </select></label>
+          <label class="f" data-show="slMode:atr"><span>Multiplicator ATR</span><input type="number" data-set="slAtrMult" step="0.1"><small>SL = intrare ∓ ATR × valoare (original: 1.5)</small></label>
+          <label class="f" data-show="slMode:pct"><span>SL (%)</span><input type="number" data-set="slPct" step="0.05"><small>Distanța în % față de intrare</small></label>
+          <label class="f" data-show="slMode:swing"><span>Lumânări lookback</span><input type="number" data-set="swingLookback" step="1"><small>Minimul (long) / maximul (short) din ultimele N lumânări</small></label>
+          <label class="f" data-show="slMode:swing"><span>Buffer (× ATR)</span><input type="number" data-set="swingBufferAtr" step="0.05"><small>Spațiu suplimentar sub/peste swing</small></label>
+          <label class="f" data-show="slMode:swing"><span>Distanță minimă (× ATR)</span><input type="number" data-set="swingMinAtr" step="0.1"><small>Evită SL-uri prea strânse</small></label>
+        </div>
+        <div class="admin-section">Execuție & lichidare</div>
+        <div class="fgrid">
+          <label class="f"><span>Dacă SL e dincolo de lichidare</span>
+            <select data-set="slLiqMode">
+              <option value="clamp">Strânge SL-ul înainte de lichidare</option>
+              <option value="reduceLev">Reduce automat levierul</option>
+              <option value="skip">Sari peste trade</option>
+              <option value="ignore">Ignoră (riști lichidarea)</option>
+            </select></label>
+          <label class="f"><span>Buffer față de lichidare (%)</span><input type="number" data-set="liqBufferPct" step="0.05"><small>SL-ul rămâne cu atât înainte de prețul de lichidare</small></label>
+          <label class="f"><span>Preț execuție SL</span>
+            <select data-set="slFill">
+              <option value="market">Realist (prețul pieței + slippage)</option>
+              <option value="trigger">Ideal (exact la SL)</option>
+            </select><small>Realist: dacă prețul sare peste SL, iese la prețul real</small></label>
+          <label class="f"><span>Slippage (%)</span><input type="number" data-set="slippagePct" step="0.01"><small>Aplicat la intrare și la ieșirile market / SL</small></label>
+        </div>
+        <div class="admin-section">Break-even</div>
+        <div class="fgrid">
+          <label class="f chk"><input type="checkbox" data-set="beEnabled"><span>Mută SL la break-even automat</span></label>
+          <label class="f" data-show="beEnabled:true"><span>Declanșare la (R)</span><input type="number" data-set="beTriggerR" step="0.1"><small>Ex: 1 = când profitul atinge distanța SL-ului</small></label>
+          <label class="f" data-show="beEnabled:true"><span>Offset BE (%)</span><input type="number" data-set="beOffsetPct" step="0.01"><small>Peste intrare, ca să acopere comisioanele (~0.1%)</small></label>
+        </div>
+        <div class="admin-section">Trailing stop</div>
+        <div class="fgrid">
+          <label class="f chk"><input type="checkbox" data-set="trailEnabled"><span>Activează trailing stop</span></label>
+          <label class="f" data-show="trailEnabled:true"><span>Mod trailing</span>
+            <select data-set="trailMode"><option value="atr">Distanță în ATR</option><option value="pct">Distanță în %</option></select></label>
+          <label class="f" data-show="trailEnabled:true;trailMode:atr"><span>Distanță (× ATR)</span><input type="number" data-set="trailAtrMult" step="0.1"></label>
+          <label class="f" data-show="trailEnabled:true;trailMode:pct"><span>Distanță (%)</span><input type="number" data-set="trailPct" step="0.05"></label>
+          <label class="f" data-show="trailEnabled:true"><span>Activare la (R)</span><input type="number" data-set="trailActivateR" step="0.1"><small>Trailing-ul pornește după acest profit</small></label>
+        </div>
+        <div class="admin-section">Previzualizare pe prețul curent</div>
+        <div class="plan-preview"></div>
+      </div>
+
+      <!-- TAKE PROFIT -->
+      <div class="admin-pane" data-pane="tp">
+        <div class="hint">TP1 și TP2 se calculează la deschidere. Pune <b>0</b> ca să dezactivezi un nivel. Cu TP2 activ, poți închide doar o parte la TP1 și lăsa restul să meargă.</div>
+        <div class="fgrid">
+          <label class="f"><span>Mod Take Profit</span>
+            <select data-set="tpMode">
+              <option value="R">Multiplu de risc (R)</option>
+              <option value="atr">ATR × multiplicator</option>
+              <option value="pct">Procent din preț</option>
+            </select></label>
+          <label class="f"><span>TP1 (valoare)</span><input type="number" data-set="tp1Value" step="0.1"><small>R / × ATR / % — după mod</small></label>
+          <label class="f"><span>TP2 (valoare)</span><input type="number" data-set="tp2Value" step="0.1"><small>Trebuie să fie mai mare decât TP1. 0 = fără TP2</small></label>
+          <label class="f"><span>Închide la TP1 (%)</span><input type="number" data-set="tp1ClosePct" step="5"><small>100 = închide tot la TP1</small></label>
+          <label class="f chk"><input type="checkbox" data-set="beAfterTp1"><span>Mută SL la BE după TP1</span></label>
+          <label class="f"><span>Comision maker TP (%)</span><input type="number" data-set="makerFeePct" step="0.005"><small>TP-urile se execută ca ordine limit</small></label>
+        </div>
+      </div>
+
+      <!-- LEVIER & MĂRIME -->
+      <div class="admin-pane" data-pane="size">
+        <div class="fgrid">
+          <label class="f"><span>Levier (×)</span><input type="number" data-set="leverage" step="1"><small>1 – 125</small></label>
+          <label class="f"><span>Mod mărime poziție</span>
+            <select data-set="sizingMode">
+              <option value="pct">% din balanță ca marjă</option>
+              <option value="fixed">Marjă fixă ($)</option>
+              <option value="risk">Risc fix % la SL</option>
+            </select></label>
+          <label class="f" data-show="sizingMode:pct"><span>Marjă (% din balanță)</span><input type="number" data-set="marginPct" step="5"></label>
+          <label class="f" data-show="sizingMode:fixed"><span>Marjă fixă ($)</span><input type="number" data-set="fixedMargin" step="10"></label>
+          <label class="f" data-show="sizingMode:risk"><span>Risc pe trade (% din balanță)</span><input type="number" data-set="riskPct" step="0.25"><small>Mărimea se calculează ca pierderea la SL să fie exact atât</small></label>
+          <label class="f"><span>Notional maxim ($)</span><input type="number" data-set="maxNotional" step="100"><small>0 = fără limită</small></label>
+          <label class="f"><span>Comision taker (%)</span><input type="number" data-set="takerFeePct" step="0.005"></label>
+          <label class="f"><span>Maintenance margin (%)</span><input type="number" data-set="mmrPct" step="0.05"><small>Influențează prețul de lichidare</small></label>
+        </div>
+      </div>
+
+      <!-- SEMNALE -->
+      <div class="admin-pane" data-pane="sig">
+        <div class="fgrid">
+          <label class="f chk"><input type="checkbox" data-set="autoTrade"><span>Auto-trade pe semnale</span></label>
+          <label class="f"><span>Direcții permise</span>
+            <select data-set="allowedDir"><option value="both">LONG + SHORT</option><option value="long">Doar LONG</option><option value="short">Doar SHORT</option></select></label>
+          <label class="f chk"><input type="checkbox" data-set="closeOnReverse"><span>Închide poziția la semnal invers</span></label>
+          <label class="f chk"><input type="checkbox" data-set="reentryEnabled"><span>Re-intrare cât timp semnalul e încă valid</span></label>
+          <label class="f" data-show="reentryEnabled:true"><span>Pauză înainte de re-intrare (min)</span><input type="number" data-set="reentryMin" step="1"><small>După închiderea unui trade, așteaptă atât, apoi intră din nou dacă analiza încă zice CUMPĂRĂ/VINDE</small></label>
+          <label class="f"><span>Prag CUMPĂRĂ (scor)</span><input type="number" data-set="buyThreshold" step="0.1"><small>Scorul e între -5 și +5</small></label>
+          <label class="f"><span>Prag VINDE (scor)</span><input type="number" data-set="sellThreshold" step="0.1"><small>Valoare negativă</small></label>
+          <label class="f"><span>Încredere minimă (%)</span><input type="number" data-set="minConfidence" step="1"></label>
+          <label class="f"><span>Cooldown semnale (min)</span><input type="number" data-set="cooldownMin" step="1"><small>Pauză între semnale în aceeași direcție</small></label>
+          <label class="f"><span>Fereastră evaluare semnal (min)</span><input type="number" data-set="signalWindowMin" step="5"><small>Pentru statistica WIN/LOSS a semnalelor</small></label>
+          <label class="f"><span>Durată max. poziție (min)</span><input type="number" data-set="maxHoldMin" step="5"><small>0 = nelimitat; închide la market</small></label>
+        </div>
+      </div>
+
+      <!-- PROTECȚII -->
+      <div class="admin-pane" data-pane="risk">
+        <div class="hint">Când o limită e atinsă, auto-trade-ul se oprește până o deblochezi sau până trece condiția. <b>0 = dezactivat</b>.</div>
+        <div class="fgrid">
+          <label class="f"><span>Pierdere maximă zilnică (%)</span><input type="number" data-set="maxDailyLossPct" step="1"></label>
+          <label class="f"><span>Max. pierderi consecutive</span><input type="number" data-set="maxConsecLosses" step="1"></label>
+          <label class="f"><span>Pauză după pierdere (min)</span><input type="number" data-set="pauseAfterLossMin" step="5"></label>
+          <label class="f"><span>Balanță minimă pentru trade ($)</span><input type="number" data-set="minBalanceToTrade" step="5"></label>
+        </div>
+        <div class="block-banner" id="riskPaneBanner"><span id="riskPaneBannerText"></span>
+          <button class="unblock-btn">Deblochează</button></div>
+        <div class="admin-actions">
+          <button class="unblock-btn">🔓 Resetează contoarele de risc</button>
+        </div>
+      </div>
+
+      <!-- CONT & SETĂRI -->
+      <div class="admin-pane" data-pane="acct">
+        <div class="admin-section">Fonduri</div>
+        <div class="fgrid">
+          <label class="f"><span>Balanță de start ($)</span><input type="number" data-set="startBalance" step="100"><small>Folosită la Reset și la calculul ROI</small></label>
+          <label class="f"><span>Sumă ($)</span><input type="number" step="any" min="0" id="acctAmount" value="1000"></label>
+        </div>
+        <div class="admin-actions">
+          <button id="acctDeposit" class="success">+ Depune suma</button>
+          <button id="acctWithdraw">− Retrage suma</button>
+          <button id="acctSetBalance">= Setează balanța la sumă</button>
+          <button id="adminReset" class="danger">Reset simulare</button>
+        </div>
+        <div class="admin-section">Setări (export / import)</div>
+        <div class="fgrid">
+          <label class="f" style="grid-column:1/-1"><span>JSON setări</span><textarea id="settingsJson" spellcheck="false" placeholder="Apasă Export sau lipește aici un JSON și apasă Import"></textarea></label>
+        </div>
+        <div class="admin-actions">
+          <button id="settingsExport">⬇ Export</button>
+          <button id="settingsImport" class="success">⬆ Import</button>
+          <button id="settingsDefaults" class="danger">Setări implicite</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">📈</div>
+      <div>
+        <h1>Crypto Signal Pro</h1>
+        <div class="sub">Semnale live · simulare cu levier · admin panel</div>
+      </div>
+    </div>
+    <div class="live-badge" id="liveBadge">
+      <span class="live-dot"></span>
+      <span>LIVE</span>
+      <span id="countdown">10.0s</span>
+      <span class="ws-tag" id="wsTag">WS…</span>
+    </div>
+  </header>
+
+  <div class="refresh-bar"><div class="refresh-fill" id="refreshFill"></div></div>
+
+  <div class="controls">
+    <select id="coin">
+      <option value="BTCUSDT">BTC / USDT</option>
+      <option value="ETHUSDT">ETH / USDT</option>
+      <option value="SOLUSDT">SOL / USDT</option>
+      <option value="BNBUSDT">BNB / USDT</option>
+      <option value="XRPUSDT">XRP / USDT</option>
+      <option value="DOGEUSDT">DOGE / USDT</option>
+      <option value="ADAUSDT">ADA / USDT</option>
+      <option value="AVAXUSDT">AVAX / USDT</option>
+      <option value="LINKUSDT">LINK / USDT</option>
+    </select>
+    <select id="tf">
+      <option value="1m">Lumânări 1m</option>
+      <option value="3m">Lumânări 3m</option>
+      <option value="5m" selected>Lumânări 5m</option>
+      <option value="15m">Lumânări 15m</option>
+    </select>
+    <button id="pauseBtn">⏸ Pauză</button>
+    <button id="refreshBtn">🔄 Refresh acum</button>
+  </div>
+
+  <div id="err" class="err"></div>
+
+  <div class="dashboard">
+    <div class="chart-panel card">
+      <div class="ticker-strip">
+        <div class="price-box">
+          <div class="price-label" id="priceLabel">BTC/USDT</div>
+          <div class="price-main" id="priceMain">—</div>
+          <div class="price-change" id="priceChange">—</div>
+        </div>
+        <div class="ticker-stats">
+          <div><span class="k">24h High</span><span class="v" id="statHigh">—</span></div>
+          <div><span class="k">24h Low</span><span class="v" id="statLow">—</span></div>
+          <div><span class="k">24h Vol</span><span class="v" id="statVol">—</span></div>
+        </div>
+      </div>
+      <canvas id="chart"></canvas>
+    </div>
+
+    <div class="signal-panel card" id="signalCard">
+      <div>
+        <div class="signal-label">RECOMANDARE</div>
+        <div class="signal-value hold" id="signalValue">—</div>
+        <div class="signal-sub" id="signalSub">Se încarcă…</div>
+      </div>
+      <div class="score-gauge">
+        <div class="gauge-track">
+          <div class="gauge-fill" id="gaugeFill" style="left:50%;width:0%"></div>
+          <div class="gauge-center"></div>
+        </div>
+        <div class="gauge-labels"><span>VINDE</span><span>AȘTEAPTĂ</span><span>CUMPĂRĂ</span></div>
+      </div>
+      <div class="meta-grid">
+        <div class="meta"><div class="meta-k">Scor</div><div class="meta-v" id="metaScore">—</div></div>
+        <div class="meta"><div class="meta-k">Încredere</div><div class="meta-v" id="metaConf">—</div></div>
+        <div class="meta"><div class="meta-k">ATR</div><div class="meta-v" id="metaAtr">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">💵 Simulare Trading</div>
+    <div class="sim-settings">
+      <label>Levier: <input type="number" data-set="leverage" step="1">×</label>
+      <label><input type="checkbox" data-set="autoTrade" style="width:auto"> Auto-trade</label>
+      <span id="simStatus" style="margin-left:auto;font-size:11px"></span>
+      <span class="sim-summary" id="simSummary"></span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="k">Balance</div><div class="v" id="simBalance">$1000</div></div>
+      <div class="stat-box"><div class="k">Equity</div><div class="v" id="simEquity">$1000</div></div>
+      <div class="stat-box"><div class="k">Total P&L</div><div class="v" id="simTotalPnl">$0</div></div>
+      <div class="stat-box"><div class="k">ROI</div><div class="v" id="simRoi">0%</div></div>
+      <div class="stat-box win"><div class="k">Wins</div><div class="v" id="simWins">0</div></div>
+      <div class="stat-box loss"><div class="k">Losses</div><div class="v" id="simLosses">0</div></div>
+    </div>
+    <div id="simPositionBox"></div>
+    <div class="history-wrap">
+      <table class="history-table sim-table">
+        <thead>
+          <tr><th>Timp</th><th>Simbol</th><th>Dir</th><th>Lev</th>
+            <th>Entry</th><th>Exit</th><th>Motiv</th>
+            <th>P&L $</th><th>P&L %</th><th>Balance</th></tr>
+        </thead>
+        <tbody id="simHistoryBody">
+          <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">
+            Niciun trade încă.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button id="simResetBtn" style="font-size:12px;padding:8px 14px">🔄 Reset simulare</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">📡 Poziții & semnale deschise (toate simbolurile)</div>
+    <div id="allOpenPositions"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Istoric semnale & performanță</div>
+    <div class="stats-grid">
+      <div class="stat-box open"><div class="k">Deschise</div><div class="v" id="statOpen">0</div></div>
+      <div class="stat-box win"><div class="k">Câștigate</div><div class="v" id="statWin">0</div></div>
+      <div class="stat-box loss"><div class="k">Pierdute</div><div class="v" id="statLoss">0</div></div>
+      <div class="stat-box rate"><div class="k">Rată succes</div><div class="v" id="statRate">—</div></div>
+      <div class="stat-box"><div class="k">P&L mediu</div><div class="v" id="statPnl">—</div></div>
+    </div>
+    <div class="history-wrap">
+      <table class="history-table">
+        <thead>
+          <tr><th>Timp</th><th>Simbol</th><th>TF</th><th>Direcție</th>
+            <th>Entry</th><th>Exit</th><th>Motiv</th><th>Status</th><th>P&L</th></tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">
+            Niciun semnal încă.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button id="clearHistoryBtn" style="font-size:12px;padding:8px 14px">🗑 Șterge istoric semnale</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Indicatori tehnici</div>
+    <table>
+      <thead><tr><th>Indicator</th><th>Valoare</th><th>Semnal</th><th>Contribuție</th></tr></thead>
+      <tbody id="indBody">
+        <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:20px">Se încarcă…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="section-title" id="levelsTitle">Niveluri sugerate</div>
+    <div class="levels" id="levels"></div>
+  </div>
+
+  <div class="foot">
+    <strong>⚠️ Disclaimer:</strong> Simulare educațională, nu sfat financiar. La 40× contul e lichidat la ~2% mișcare adversă — SL-ul trebuie să fie mereu înainte de lichidare.
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* ============================================================
+   TRADING-V2 bridge (added): copies this app's own saves to its own server database (crypto_pro.db, /api/pro).
+   Nothing is shared with the main TRADING-V2 app. Every trade and signal is archived permanently, and a fresh
+   browser restores the last saved state. Works offline too (then it simply does nothing).
+   ============================================================ */
+const PRO_BRIDGE = (() => {
+  const MAP = { cryptoSignalSettings_v3: 'settings', cryptoSignalSim_v3: 'sim', cryptoSignalHistory_v2: 'signals' };
+  const online = location.protocol === 'http:' || location.protocol === 'https:';
+  const timers = {}, pending = {};
+  const origSet = Storage.prototype.setItem;
+  const send = (k) => {
+    const v = pending[k]; delete pending[k]; clearTimeout(timers[k]);
+    if (v == null) return;
+    fetch('/api/pro/state/' + MAP[k], { method: 'PUT', headers: { 'content-type': 'application/json' }, body: v, keepalive: true })
+      .then((r) => { window.__proSync = r.ok ? 'ok' : 'error'; }).catch(() => { window.__proSync = 'offline'; });
+  };
+  Storage.prototype.setItem = function (k, v) {
+    origSet.call(this, k, v);
+    if (online && this === window.localStorage && MAP[k]) {
+      pending[k] = v; clearTimeout(timers[k]); timers[k] = setTimeout(() => send(k), 1500);
+    }
+  };
+  window.addEventListener('pagehide', () => Object.keys(pending).forEach(send));
+  async function restore() {
+    if (!online) return;
+    try {
+      const r = await fetch('/api/pro/state');
+      if (!r.ok) return;
+      const st = await r.json();
+      for (const [k, name] of Object.entries(MAP)) {
+        if (localStorage.getItem(k) == null && st[name] != null) origSet.call(localStorage, k, JSON.stringify(st[name]));
+      }
+    } catch (e) { /* server not reachable: keep the browser's own data */ }
+  }
+  return { restore };
+})();
+</script>
+<script>
+/* ============================================================
+   CONFIG, SETĂRI & STARE
+   ============================================================ */
+const CONFIG = {
+  refreshMs: 10000, candleLimit: 200, chartCandles: 60,
+  htfMap: { '1m':'5m', '3m':'15m', '5m':'15m', '15m':'1h' },
+  signalMaxStore: 200, historyDisplay: 20, simHistoryDisplay: 30,
+  stalePriceMs: 30000, maxPriceAgeMs: 60000, positionPriceMaxAgeMs: 4000
+};
+const SETTINGS_KEY = 'cryptoSignalSettings_v3';
+const SIM_KEY = 'cryptoSignalSim_v3';
+const OLD_SIM_KEY = 'cryptoSignalSim_v2';
+const SIGNAL_KEY = 'cryptoSignalHistory_v2';
+
+const DEFAULT_SETTINGS = {
+  // cont
+  startBalance: 1000, minBalanceToTrade: 10,
+  // levier & mărime
+  leverage: 40, sizingMode: 'pct', marginPct: 100, fixedMargin: 100, riskPct: 2, maxNotional: 0,
+  takerFeePct: 0.04, makerFeePct: 0.02, mmrPct: 0.5, slippagePct: 0.02,
+  // stop loss
+  slMode: 'pct', slAtrMult: 1.5, slPct: 0.5, swingLookback: 10, swingBufferAtr: 0.2, swingMinAtr: 0.5,
+  slLiqMode: 'clamp', liqBufferPct: 0.3, slFill: 'market',
+  beEnabled: true, beTriggerR: 1.0, beOffsetPct: 0.1,
+  trailEnabled: false, trailMode: 'atr', trailAtrMult: 1.0, trailPct: 0.5, trailActivateR: 1.5,
+  // take profit
+  tpMode: 'pct', tp1Value: 0.5, tp2Value: 2.0, tp1ClosePct: 50, beAfterTp1: true,
+  // semnale
+  autoTrade: true, allowedDir: 'both', closeOnReverse: true, reentryEnabled: true, reentryMin: 5,
+  buyThreshold: 2.0, sellThreshold: -2.0, minConfidence: 55,
+  cooldownMin: 10, signalWindowMin: 60, maxHoldMin: 120,
+  // protecții
+  maxDailyLossPct: 0, maxConsecLosses: 0, pauseAfterLossMin: 0
+};
+const RANGES = {
+  startBalance:[1,1e9], minBalanceToTrade:[0,1e6],
+  leverage:[1,125], marginPct:[1,100], fixedMargin:[1,1e9], riskPct:[0.05,100], maxNotional:[0,1e10],
+  takerFeePct:[0,1], makerFeePct:[0,1], mmrPct:[0,10], slippagePct:[0,5],
+  slAtrMult:[0.1,20], slPct:[0.05,50], swingLookback:[2,100], swingBufferAtr:[0,5], swingMinAtr:[0,10],
+  liqBufferPct:[0,10], beTriggerR:[0.1,20], beOffsetPct:[-5,5],
+  trailAtrMult:[0.1,20], trailPct:[0.05,50], trailActivateR:[0,20],
+  tp1Value:[0,100], tp2Value:[0,100], tp1ClosePct:[0,100],
+  buyThreshold:[0.1,5], sellThreshold:[-5,-0.1], minConfidence:[0,100],
+  cooldownMin:[0,1440], reentryMin:[0,1440], signalWindowMin:[1,10080], maxHoldMin:[0,10080],
+  maxDailyLossPct:[0,100], maxConsecLosses:[0,100], pauseAfterLossMin:[0,1440]
+};
+const INT_KEYS = new Set(['leverage','swingLookback','maxConsecLosses']);
+const ENUMS = {
+  sizingMode:['pct','fixed','risk'], slMode:['atr','pct','swing','none'],
+  slLiqMode:['clamp','reduceLev','skip','ignore'], slFill:['market','trigger'],
+  trailMode:['atr','pct'], tpMode:['R','atr','pct'], allowedDir:['both','long','short']
+};
+let settings = { ...DEFAULT_SETTINGS };
+
+const state = {
+  running: true, busy: false, rerun: false, evaluating: false, lastUpdate: 0,
+  ws: null, wsKey: '', wsRetry: 0, wsTimer: null, wsLive: false,
+  indicatorRows: new Map(), candles: null, htfCandles: null,
+  pricesBySymbol: {}, fetchInFlight: new Map(), lastAnalysis: null,
+  renderPending: false, lastRender: 0, lastSimSave: 0, editPosId: null,
+  replaying: false, settingsLoaded: false
+};
+let signalHistory = [];
+let simState = { balance: DEFAULT_SETTINGS.startBalance, position: null, history: [], netDeposits: 0, riskResetAt: 0 };
+const $ = (id) => document.getElementById(id);
+
+/* ============================================================
+   FORMATTING & UTILS
+   ============================================================ */
+function formatPrice(p){
+  if (p===null||p===undefined||isNaN(p)) return '—';
+  if (p>=1000) return p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if (p>=100) return p.toFixed(2);
+  if (p>=1) return p.toFixed(3);
+  return p.toFixed(5);
+}
+function formatVol(v){
+  if (!v) return '—';
+  if (v>=1e9) return (v/1e9).toFixed(2)+'B';
+  if (v>=1e6) return (v/1e6).toFixed(2)+'M';
+  if (v>=1e3) return (v/1e3).toFixed(2)+'K';
+  return v.toFixed(2);
+}
+function formatTime(ts){
+  if (!ts) return '—';
+  return new Date(ts).toLocaleString('ro-RO',
+    {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function formatClock(ts){
+  return new Date(ts).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function formatPct(v){
+  if (v===null||v===undefined||isNaN(v)) return '—';
+  return (v>=0?'+':'')+v.toFixed(2)+'%';
+}
+function formatUsd(v){
+  if (v===null||v===undefined||isNaN(v)) return '—';
+  return (v>=0?'':'-')+'$'+Math.abs(v).toLocaleString('en-US',
+    {minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function formatUsdSign(v){
+  if (v===null||v===undefined||isNaN(v)) return '—';
+  return (v>=0?'+':'-')+'$'+Math.abs(v).toLocaleString('en-US',
+    {minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function pctDist(a, b){
+  if (!(a>0) || b===null || b===undefined) return '—';
+  return (Math.abs(b-a)/a*100).toFixed(2)+'%';
+}
+function colorOf(v){ return v>0?'var(--green)':v<0?'var(--red)':'var(--muted)'; }
+function notify(msg, type='info', ms=4500){
+  if (state.replaying) return;
+  const box = $('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  box.appendChild(el);
+  while (box.children.length > 5) box.removeChild(box.firstChild);
+  setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(), 350); }, ms);
+}
+function freshPrice(symbol, maxAge=CONFIG.stalePriceMs){
+  const d = state.pricesBySymbol[symbol];
+  if (!d || !(d.price>0)) return null;
+  if (Date.now()-d.time > maxAge) return null;
+  return d.price;
+}
+
+/* ============================================================
+   SETĂRI — load / save / UI
+   ============================================================ */
+function mergeSettings(obj){
+  if (!obj || typeof obj !== 'object') return 0;
+  let n = 0;
+  for (const k of Object.keys(DEFAULT_SETTINGS)){
+    if (!(k in obj)) continue;
+    const def = DEFAULT_SETTINGS[k], v = obj[k];
+    if (typeof def==='number' && typeof v==='number' && isFinite(v)){ settings[k]=v; n++; }
+    else if (typeof def==='boolean' && typeof v==='boolean'){ settings[k]=v; n++; }
+    else if (typeof def==='string' && typeof v==='string' && (!ENUMS[k] || ENUMS[k].includes(v))){ settings[k]=v; n++; }
+  }
+  clampAllSettings();
+  return n;
+}
+function clampAllSettings(){
+  for (const [k,[lo,hi]] of Object.entries(RANGES)){
+    let v = settings[k];
+    if (typeof v !== 'number' || !isFinite(v)) v = DEFAULT_SETTINGS[k];
+    if (INT_KEYS.has(k)) v = Math.round(v);
+    settings[k] = Math.min(hi, Math.max(lo, v));
+  }
+  for (const [k,list] of Object.entries(ENUMS))
+    if (!list.includes(settings[k])) settings[k] = DEFAULT_SETTINGS[k];
+}
+// v2: SL/TP implicite trecute pe procente (SL 0.5%, TP1 0.5%, TP2 2%)
+const SETTINGS_VERSION = 2;
+const SETTINGS_MIGRATIONS = { 2: ['slMode','slPct','tpMode','tp1Value','tp2Value'] };
+function loadSettings(){
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw){
+      const obj = JSON.parse(raw);
+      mergeSettings(obj);
+      state.settingsLoaded = true;
+      const from = +obj._v || 1;
+      if (from < SETTINGS_VERSION){
+        for (let v = from+1; v <= SETTINGS_VERSION; v++)
+          (SETTINGS_MIGRATIONS[v] || []).forEach(k => settings[k] = DEFAULT_SETTINGS[k]);
+        saveSettings();
+      }
+    }
+  } catch(e){}
+}
+function saveSettings(){
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, _v: SETTINGS_VERSION })); } catch(e){}
+}
+function labelOf(el){
+  return el.closest('label')?.querySelector('span')?.textContent?.trim() || el.dataset.set;
+}
+function initSettingsUI(){
+  document.querySelectorAll('[data-set]').forEach(el => {
+    const k = el.dataset.set, r = RANGES[k];
+    if (el.type==='number' && r){
+      el.min = r[0]; el.max = r[1];
+      if (!el.getAttribute('step')) el.step = INT_KEYS.has(k) ? '1' : 'any';
+    }
+    el.addEventListener('change', () => onSettingInput(el));
+  });
+  populateSettingsUI(true);
+}
+function populateSettingsUI(includeFocused=false){
+  document.querySelectorAll('[data-set]').forEach(el => {
+    if (!includeFocused && document.activeElement === el) return;
+    const v = settings[el.dataset.set];
+    if (el.type==='checkbox') el.checked = !!v; else el.value = v;
+    el.classList.remove('invalid');
+  });
+  updateVisibility();
+}
+function updateVisibility(){
+  document.querySelectorAll('[data-show]').forEach(el => {
+    const ok = el.dataset.show.split(';').every(cond => {
+      const [k, vals] = cond.split(':');
+      return vals.split(',').includes(String(settings[k]));
+    });
+    el.classList.toggle('hidden', !ok);
+  });
+}
+function onSettingInput(el){
+  const k = el.dataset.set;
+  let v;
+  if (el.type==='checkbox') v = el.checked;
+  else if (el.type==='number'){
+    v = parseFloat(String(el.value).replace(',','.'));
+    if (!isFinite(v)){
+      el.classList.add('invalid');
+      notify(`Valoare invalidă pentru „${labelOf(el)}” — păstrez ${settings[k]}`, 'bad');
+      el.value = settings[k];
+      return;
+    }
+    if (INT_KEYS.has(k)) v = Math.round(v);
+    const r = RANGES[k];
+    if (r && (v<r[0] || v>r[1])){
+      const c = Math.min(r[1], Math.max(r[0], v));
+      notify(`${labelOf(el)}: limitat la ${c} (interval ${r[0]} – ${r[1]})`, 'warn');
+      v = c;
+    }
+    el.value = v;
+  } else {
+    v = el.value;
+    if (ENUMS[k] && !ENUMS[k].includes(v)) return;
+  }
+  settings[k] = v;
+  saveSettings();
+  if ((k==='tp1Value'||k==='tp2Value') && settings.tp2Value>0 && settings.tp1Value>0 && settings.tp2Value<=settings.tp1Value)
+    notify('TP2 trebuie să fie mai mare decât TP1 — altfel TP2 e ignorat', 'warn');
+  if (k==='sizingMode' && v==='risk' && settings.slMode==='none')
+    notify('Modul „risc fix” are nevoie de SL — fără SL se folosește % din balanță', 'warn');
+  populateSettingsUI();
+  flashSaved();
+  refreshAnalysisFromCache();
+  renderPreview();
+  scheduleRender();
+}
+function flashSaved(){
+  const el = $('saveStatus');
+  el.classList.add('show');
+  clearTimeout(flashSaved._t);
+  flashSaved._t = setTimeout(()=>el.classList.remove('show'), 1400);
+}
+function describeSettings(){
+  const S = settings;
+  const sl = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback} lum.`, none:'fără SL'}[S.slMode];
+  const unit = {R:'R', atr:'×ATR', pct:'%'}[S.tpMode];
+  const tp = (S.tp1Value>0 ? `${S.tp1Value}${unit}` : '—') + (S.tp2Value>S.tp1Value ? ` / ${S.tp2Value}${unit} (${S.tp1ClosePct}% la TP1)` : '');
+  const size = {pct:`${S.marginPct}% marjă`, fixed:`marjă ${formatUsd(S.fixedMargin)}`, risk:`risc ${S.riskPct}%`}[S.sizingMode];
+  return `SL: ${sl} · TP: ${tp} · BE: ${S.beEnabled?'@'+S.beTriggerR+'R':'off'} · Trailing: ${S.trailEnabled?(S.trailMode==='atr'?S.trailAtrMult+'×ATR':S.trailPct+'%')+' de la '+S.trailActivateR+'R':'off'} · Mărime: ${size}`;
+}
+
+/* ============================================================
+   INDICATORI
+   ============================================================ */
+function ema(values, period){
+  const k = 2/(period+1); const out = [values[0]]; let prev = values[0];
+  for (let i=1;i<values.length;i++){ prev = values[i]*k+prev*(1-k); out.push(prev); }
+  return out;
+}
+function sma(values, period){
+  const out = new Array(values.length).fill(null); let sum = 0;
+  for (let i=0;i<values.length;i++){
+    sum += values[i];
+    if (i>=period) sum -= values[i-period];
+    if (i>=period-1) out[i] = sum/period;
+  }
+  return out;
+}
+function rsiCalc(closes, period=14){
+  const out = new Array(closes.length).fill(null);
+  if (closes.length < period+1) return out;
+  let gain=0, loss=0;
+  for (let i=1;i<=period;i++){ const d=closes[i]-closes[i-1]; if (d>=0) gain+=d; else loss-=d; }
+  let ag=gain/period, al=loss/period;
+  out[period] = al===0?100:100-100/(1+ag/al);
+  for (let i=period+1;i<closes.length;i++){
+    const d = closes[i]-closes[i-1];
+    const g = d>0?d:0, l = d<0?-d:0;
+    ag = (ag*(period-1)+g)/period; al = (al*(period-1)+l)/period;
+    out[i] = al===0?100:100-100/(1+ag/al);
+  }
+  return out;
+}
+function macdCalc(closes, fast=12, slow=26, sig=9){
+  const ef = ema(closes, fast), es = ema(closes, slow);
+  const line = closes.map((_,i)=>ef[i]-es[i]);
+  const signal = ema(line, sig);
+  const hist = line.map((v,i)=>v-signal[i]);
+  return { line, signal, hist };
+}
+function bollinger(closes, period=20, mult=2){
+  const mid = sma(closes, period); const upper=[], lower=[];
+  for (let i=0;i<closes.length;i++){
+    if (mid[i]===null){ upper.push(null); lower.push(null); continue; }
+    let variance=0;
+    for (let j=i-period+1;j<=i;j++) variance += (closes[j]-mid[i])**2;
+    const sd = Math.sqrt(variance/period);
+    upper.push(mid[i]+mult*sd); lower.push(mid[i]-mult*sd);
+  }
+  return { mid, upper, lower };
+}
+function atrCalc(candles, period=14){
+  const tr = [];
+  for (let i=0;i<candles.length;i++){
+    if (i===0){ tr.push(candles[i].h-candles[i].l); continue; }
+    const h=candles[i].h, l=candles[i].l, pc=candles[i-1].c;
+    tr.push(Math.max(h-l, Math.abs(h-pc), Math.abs(l-pc)));
+  }
+  const out = new Array(candles.length).fill(null);
+  if (candles.length < period) return out;
+  let sum=0; for (let i=0;i<period;i++) sum += tr[i];
+  out[period-1] = sum/period;
+  for (let i=period;i<candles.length;i++) out[i] = (out[i-1]*(period-1)+tr[i])/period;
+  return out;
+}
+function rateOfChange(closes, period=10){
+  const out = new Array(closes.length).fill(null);
+  for (let i=period;i<closes.length;i++)
+    out[i] = (closes[i]-closes[i-period])/closes[i-period]*100;
+  return out;
+}
+function detectPattern(candles){
+  if (candles.length < 2) return { dir:0, tag:'N/A', cls:'t-neu' };
+  const last = candles[candles.length-1], prev = candles[candles.length-2];
+  const body = Math.abs(last.c-last.o), range = last.h-last.l || 1;
+  const upperWick = last.h-Math.max(last.c,last.o);
+  const lowerWick = Math.min(last.c,last.o)-last.l;
+  const isBull = last.c >= last.o;
+  if (body===0 || range===0) return { dir:0, tag:'Doji', cls:'t-neu' };
+  if (lowerWick > body*2 && upperWick < body) return { dir:1, tag:'Hammer', cls:'t-pos' };
+  if (upperWick > body*2 && lowerWick < body) return { dir:-1, tag:'Shooting Star', cls:'t-neg' };
+  if (isBull && prev.c<prev.o && last.c>prev.o && last.o<prev.c)
+    return { dir:1, tag:'Bullish Engulfing', cls:'t-pos' };
+  if (!isBull && prev.c>prev.o && last.c<prev.o && last.o>prev.c)
+    return { dir:-1, tag:'Bearish Engulfing', cls:'t-neg' };
+  if (body/range > 0.6)
+    return isBull?{ dir:0.5, tag:'Strong Bull', cls:'t-pos' }:{ dir:-0.5, tag:'Strong Bear', cls:'t-neg' };
+  return { dir:0, tag:'Neutru', cls:'t-neu' };
+}
+
+/* ============================================================
+   NIVELURI SL / TP (folosite și de semnale, și de simulare)
+   ============================================================ */
+function computeLevels(entry, d, atr, candles){
+  const S = settings;
+  const a = atr>0 ? atr : entry*0.005;
+  let sl = null;
+  if (S.slMode==='atr') sl = entry - d*S.slAtrMult*a;
+  else if (S.slMode==='pct') sl = entry*(1 - d*S.slPct/100);
+  else if (S.slMode==='swing'){
+    const look = (candles||[]).slice(-Math.max(2, S.swingLookback));
+    if (look.length){
+      const ext = d===1 ? Math.min(...look.map(c=>c.l)) : Math.max(...look.map(c=>c.h));
+      sl = ext - d*S.swingBufferAtr*a;
+      const minDist = S.swingMinAtr*a;
+      if ((sl - entry)*d > -minDist) sl = entry - d*minDist;   // prea aproape sau pe partea greșită
+    } else sl = entry - d*S.slAtrMult*a;
+  }
+  if (sl!==null && !(sl>0)) sl = null;
+  const riskDist = sl!==null ? Math.abs(entry-sl) : S.slAtrMult*a;
+  const tpAt = (v) => {
+    if (!(v>0)) return null;
+    let t;
+    if (S.tpMode==='R') t = entry + d*v*riskDist;
+    else if (S.tpMode==='atr') t = entry + d*v*a;
+    else t = entry*(1 + d*v/100);
+    return t>0 ? t : null;
+  };
+  const tp1 = tpAt(S.tp1Value);
+  let tp2 = tpAt(S.tp2Value);
+  if (tp1!==null && tp2!==null && (tp2-tp1)*d <= 0) tp2 = null;
+  return { sl, tp1, tp2, riskDist, atr: a };
+}
+
+/* ============================================================
+   ANALIZĂ
+   ============================================================ */
+function analyze(candles, htfCandles){
+  const closes = candles.map(c=>c.c);
+  const i = closes.length-1, price = closes[i];
+  const e9 = ema(closes,9), e21 = ema(closes,21), e50 = ema(closes,50);
+  const rsiArr = rsiCalc(closes,14);
+  const { hist } = macdCalc(closes);
+  const bb = bollinger(closes,20,2);
+  const atrArr = atrCalc(candles,14);
+  const roc = rateOfChange(closes,10);
+  const atr = atrArr[i] || (price*0.005);
+  const r = rsiArr[i] ?? 50;
+  const signals = [];
+  let rawScore = 0, totalWeight = 0;
+  function add(name, weight, direction, val, tag, cls){
+    rawScore += weight*direction; totalWeight += weight;
+    signals.push({ name, val, tag, cls, weight, direction, pts: weight*direction });
+  }
+
+  let htfDir=0, htfTag='N/A', htfCls='t-neu', htfVal='—';
+  if (htfCandles && htfCandles.length >= 20){
+    const htfCloses = htfCandles.map(c=>c.c);
+    const htfEma20 = ema(htfCloses,20);
+    const last = htfCloses[htfCloses.length-1];
+    const emaNow = htfEma20[htfEma20.length-1];
+    const emaPrev = htfEma20[htfEma20.length-3];
+    const above = last>emaNow, rising = emaNow>emaPrev;
+    if (above && rising){ htfDir=1; htfTag='Bullish'; htfCls='t-pos'; }
+    else if (!above && !rising){ htfDir=-1; htfTag='Bearish'; htfCls='t-neg'; }
+    else htfTag='Mixt';
+    htfVal = formatPrice(emaNow);
+  }
+  add('HTF Trend (EMA20)', 1.5, htfDir, htfVal, htfTag, htfCls);
+
+  const stacked = e9[i]>e21[i] && e21[i]>e50[i];
+  const stackedDown = e9[i]<e21[i] && e21[i]<e50[i];
+  let emaDir=0, emaTag='Mixt', emaCls='t-neu';
+  if (stacked){ emaDir=1; emaTag='Stacked Bull'; emaCls='t-pos'; }
+  else if (stackedDown){ emaDir=-1; emaTag='Stacked Bear'; emaCls='t-neg'; }
+  else if (e9[i]>e21[i]){ emaDir=0.5; emaTag='9>21'; emaCls='t-pos'; }
+  else { emaDir=-0.5; emaTag='9<21'; emaCls='t-neg'; }
+  add('EMA Alignment', 1.0, emaDir, `${formatPrice(e9[i])} / ${formatPrice(e21[i])}`, emaTag, emaCls);
+
+  const histNow = hist[i], histPrev = hist[i-1] ?? histNow;
+  const macdRising = histNow > histPrev;
+  let macdDir=0, macdTag='Neutru', macdCls='t-neu';
+  if (histNow>0 && macdRising){ macdDir=1; macdTag='Bullish ↑'; macdCls='t-pos'; }
+  else if (histNow>0 && !macdRising){ macdDir=0.4; macdTag='Bullish ↓'; macdCls='t-pos'; }
+  else if (histNow<0 && !macdRising){ macdDir=-1; macdTag='Bearish ↓'; macdCls='t-neg'; }
+  else if (histNow<0 && macdRising){ macdDir=-0.4; macdTag='Bearish ↑'; macdCls='t-neg'; }
+  add('MACD (12,26,9)', 1.0, macdDir, histNow.toFixed(4), macdTag, macdCls);
+
+  let rsiDir=0, rsiTag='Neutru', rsiCls='t-neu';
+  if (r<30){ rsiDir=1; rsiTag='Supravândut'; rsiCls='t-pos'; }
+  else if (r>70){ rsiDir=-1; rsiTag='Supracumpărat'; rsiCls='t-neg'; }
+  else if (r<45){ rsiDir=0.5; rsiTag='Ușor jos'; rsiCls='t-pos'; }
+  else if (r>55){ rsiDir=-0.5; rsiTag='Ușor sus'; rsiCls='t-neg'; }
+  add('RSI (14)', 1.0, rsiDir, r.toFixed(1), rsiTag, rsiCls);
+
+  let bbDir=0, bbTag='În bandă', bbCls='t-neu', bbVal='—';
+  if (bb.lower[i]!==null){
+    const range = bb.upper[i]-bb.lower[i];
+    const pctB = range>0?(price-bb.lower[i])/range:0.5;
+    bbVal = (pctB*100).toFixed(0)+'%B';
+    if (pctB<0.05){ bbDir=1; bbTag='Sub bandă'; bbCls='t-pos'; }
+    else if (pctB>0.95){ bbDir=-1; bbTag='Peste bandă'; bbCls='t-neg'; }
+    else if (pctB<0.3){ bbDir=0.5; bbTag='Aproape jos'; bbCls='t-pos'; }
+    else if (pctB>0.7){ bbDir=-0.5; bbTag='Aproape sus'; bbCls='t-neg'; }
+  }
+  add('Bollinger %B', 0.75, bbDir, bbVal, bbTag, bbCls);
+
+  let avgVol = 0;
+  const volSlice = candles.slice(Math.max(0,i-20), i).map(c=>c.v);
+  if (volSlice.length) avgVol = volSlice.reduce((a,b)=>a+b,0)/volSlice.length;
+  const volRatio = avgVol>0?candles[i].v/avgVol:1;
+  const candleBull = candles[i].c >= candles[i].o;
+  let volDir=0, volTag='Normal', volCls='t-neu';
+  if (volRatio>1.5){ volDir=candleBull?0.5:-0.5; volTag=candleBull?'Volum ↑ bull':'Volum ↑ bear'; volCls=candleBull?'t-pos':'t-neg'; }
+  else if (volRatio<0.7) volTag='Volum slab';
+  add('Volum', 0.5, volDir, volRatio.toFixed(2)+'×', volTag, volCls);
+
+  const pat = detectPattern(candles);
+  add('Pattern lumânare', 0.5, pat.dir, pat.tag, pat.tag, pat.cls);
+
+  const rocNow = roc[i] ?? 0;
+  let rocDir=0, rocTag='Neutru', rocCls='t-neu';
+  if (rocNow>0.3){ rocDir=1; rocTag='Momentum ↑'; rocCls='t-pos'; }
+  else if (rocNow<-0.3){ rocDir=-1; rocTag='Momentum ↓'; rocCls='t-neg'; }
+  add('Momentum (ROC)', 0.5, rocDir, rocNow.toFixed(2)+'%', rocTag, rocCls);
+
+  const normalized = totalWeight>0?(rawScore/totalWeight)*5:0;
+  let decision, cls;
+  if (normalized>=settings.buyThreshold){ decision='CUMPĂRĂ'; cls='buy'; }
+  else if (normalized<=settings.sellThreshold){ decision='VINDE'; cls='sell'; }
+  else { decision='AȘTEAPTĂ'; cls='hold'; }
+
+  const directional = signals.filter(s=>s.direction!==0);
+  const bulls = directional.filter(s=>s.direction>0).length;
+  const bears = directional.filter(s=>s.direction<0).length;
+  const totalDir = bulls+bears;
+  const agreement = totalDir>0?Math.max(bulls,bears)/totalDir:0;
+  const magnitude = Math.min(1, Math.abs(normalized)/5);
+  const confidence = Math.round((agreement*0.55+magnitude*0.45)*100);
+
+  const levelDir = decision==='VINDE' ? -1 : 1;
+  const lv = computeLevels(price, levelDir, atr, candles);
+
+  return { price, score:normalized, decision, cls, confidence,
+    signals, atr, sl:lv.sl, tp1:lv.tp1, tp2:lv.tp2, levelDir, rsiVal:r };
+}
+
+/* ============================================================
+   DATA FETCH
+   ============================================================ */
+const BYBIT_INTERVAL = { '1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60' };
+
+async function fetchCandles(symbol, interval, limit=200, startTime=null){
+  try {
+    let url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
+    if (startTime) url += `&startTime=${Math.floor(startTime)}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    const data = await r.json();
+    return { source:'Binance',
+      candles: data.map(k=>({ t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] })) };
+  } catch(e){
+    let url = `https://api.bybit.com/v5/market/kline?category=spot&symbol=${symbol}&interval=${BYBIT_INTERVAL[interval]||'5'}&limit=${limit}`;
+    if (startTime) url += `&start=${Math.floor(startTime)}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Binance & Bybit indisponibile');
+    const j = await r.json();
+    const list = (j.result?.list||[]).slice().reverse();
+    if (!list.length) throw new Error('Fără date');
+    return { source:'Bybit',
+      candles: list.map(k=>({ t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] })) };
+  }
+}
+async function fetchPriceRaw(symbol){
+  try {
+    const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    return parseFloat(d.price);
+  } catch(e){
+    try {
+      const r = await fetch(`https://api.bybit.com/v5/market/tickers?category=spot&symbol=${symbol}`);
+      const j = await r.json();
+      const p = j.result?.list?.[0]?.lastPrice;
+      return p?parseFloat(p):null;
+    } catch(e2){ return null; }
+  }
+}
+function setPrice(symbol, price, opts={}){
+  if (!symbol || price===null || price===undefined || isNaN(price) || price<=0) return;
+  const prev = state.pricesBySymbol[symbol];
+  state.pricesBySymbol[symbol] = {
+    price: price,
+    prevPrice: prev ? prev.price : null,
+    changePct: opts.changePct ?? (prev?.changePct ?? 0),
+    high: opts.high ?? prev?.high,
+    low: opts.low ?? prev?.low,
+    vol: opts.vol ?? prev?.vol,
+    time: Date.now(),
+    source: opts.source || prev?.source || 'rest'
+  };
+}
+async function ensurePrices(symbols, maxAge=CONFIG.stalePriceMs){
+  const now = Date.now();
+  const need = symbols.filter(sym => {
+    const p = state.pricesBySymbol[sym];
+    return !p || !p.price || now - p.time > maxAge;
+  });
+  if (!need.length) return;
+  await Promise.all(need.map(sym => {
+    if (state.fetchInFlight.has(sym)) return state.fetchInFlight.get(sym);
+    const promise = fetchPriceRaw(sym).then(price => {
+      if (price) setPrice(sym, price, { source:'rest' });
+    }).catch(()=>{}).finally(()=>{ state.fetchInFlight.delete(sym); });
+    state.fetchInFlight.set(sym, promise);
+    return promise;
+  }));
+}
+async function fetchAll(symbol, interval){
+  const htf = CONFIG.htfMap[interval] || '1h';
+  const [cur, ht] = await Promise.all([
+    fetchCandles(symbol, interval, CONFIG.candleLimit),
+    fetchCandles(symbol, htf, CONFIG.candleLimit).catch(()=>null)
+  ]);
+  return { cur, ht, htf };
+}
+
+/* ============================================================
+   WEBSOCKET — un singur stream combinat pentru simbolul afișat,
+   simbolul poziției și simbolurile cu semnale deschise
+   ============================================================ */
+function desiredWsSymbols(){
+  const s = new Set([$('coin').value]);
+  if (simState.position) s.add(simState.position.symbol);
+  signalHistory.forEach(x => { if (x.status==='OPEN') s.add(x.symbol); });
+  return [...s].sort();
+}
+function syncWebSocket(force=false){
+  const syms = desiredWsSymbols();
+  const key = syms.join(',');
+  if (!force && state.ws && state.wsKey === key) return;
+  disconnectWebSocket();
+  state.wsKey = key;
+  let ws;
+  try {
+    const streams = syms.map(s => s.toLowerCase()+'@ticker').join('/');
+    ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`);
+  } catch(e){ scheduleWsReconnect(); return; }
+  state.ws = ws;
+  ws.onopen = () => { state.wsRetry = 0; state.wsLive = true; updateWsTag(); };
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      const d = msg.data || msg;
+      if (!d || !d.s || !d.c) return;
+      const p = parseFloat(d.c);
+      if (!(p>0)) return;
+      setPrice(d.s, p, {
+        changePct: parseFloat(d.P)||0, high: parseFloat(d.h),
+        low: parseFloat(d.l), vol: parseFloat(d.v), source: 'ws'
+      });
+      onPriceTick(d.s);
+    } catch(e){}
+  };
+  ws.onclose = () => {
+    if (state.ws !== ws) return;
+    state.ws = null; state.wsLive = false; updateWsTag();
+    scheduleWsReconnect();
+  };
+  ws.onerror = () => { try { ws.close(); } catch(e){} };
+}
+function scheduleWsReconnect(){
+  clearTimeout(state.wsTimer);
+  const delay = Math.min(30000, 1000 * 2 ** state.wsRetry);
+  state.wsRetry++;
+  state.wsTimer = setTimeout(() => syncWebSocket(true), delay);
+}
+function disconnectWebSocket(){
+  clearTimeout(state.wsTimer);
+  if (state.ws){
+    const ws = state.ws; state.ws = null; state.wsLive = false;
+    try { ws.close(); } catch(e){}
+  }
+  updateWsTag();
+}
+function updateWsTag(){
+  const el = $('wsTag');
+  if (el) el.textContent = state.wsLive ? '· WS' : '· REST';
+}
+function onPriceTick(sym){
+  if (sym === $('coin').value) updateTickerUI(sym);
+  if (simState.position && simState.position.symbol === sym) managePositionFromLatest();
+  scheduleRender();
+}
+function updateTickerUI(symbol){
+  const data = state.pricesBySymbol[symbol];
+  if (!data) return;
+  const box = $('priceMain');
+  box.textContent = formatPrice(data.price);
+  if (data.prevPrice !== null && data.price !== data.prevPrice){
+    box.classList.remove('flash-up','flash-down');
+    void box.offsetWidth;
+    box.classList.add(data.price > data.prevPrice ? 'flash-up' : 'flash-down');
+  }
+  const change = $('priceChange');
+  change.textContent = (data.changePct>=0?'+':'')+(data.changePct||0).toFixed(2)+'%';
+  change.className = 'price-change ' + (data.changePct>=0?'up':'down');
+  if (data.high) $('statHigh').textContent = formatPrice(data.high);
+  if (data.low) $('statLow').textContent = formatPrice(data.low);
+  if (data.vol) $('statVol').textContent = formatVol(data.vol);
+  const ageMs = Date.now() - data.time;
+  let text = symbol.replace('USDT','') + '/USDT';
+  if (ageMs > CONFIG.stalePriceMs)
+    text += ' <span class="stale-badge">' + Math.round(ageMs/1000) + 's</span>';
+  $('priceLabel').innerHTML = text;
+}
+
+/* ============================================================
+   CHART (cu liniile poziției: entry / SL / TP / lichidare)
+   ============================================================ */
+function setupCanvas(canvas){
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return { ctx, w: rect.width, h: rect.height };
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath();
+}
+function drawChart(candles, currentPrice, symbol){
+  if (!candles || !candles.length) return;
+  const canvas = $('chart');
+  const { ctx, w, h } = setupCanvas(canvas);
+  if (w <= 0) return;
+  const view = candles.slice(-CONFIG.chartCandles);
+  let max = Math.max(...view.map(c=>c.h)), min = Math.min(...view.map(c=>c.l));
+  const pos = simState.position && simState.position.symbol === symbol ? simState.position : null;
+  if (pos){
+    [pos.entryPrice, pos.sl, pos.tp1Hit ? null : pos.tp1].forEach(v => {
+      if (v>0){ max = Math.max(max, v); min = Math.min(min, v); }
+    });
+  }
+  const range = max-min || 1;
+  const pad = { top:16, right:68, bottom:16, left:8 };
+  const chartW = w-pad.left-pad.right;
+  const chartH = h-pad.top-pad.bottom;
+  const candleW = chartW/view.length;
+  const yOf = (p) => pad.top + (max-p)/range*chartH;
+  ctx.font = '10px -apple-system,system-ui,sans-serif';
+  ctx.textBaseline = 'middle';
+  for (let g=0; g<=4; g++){
+    const y = pad.top + (chartH/4)*g;
+    const price = max - (range/4)*g;
+    ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(w-pad.right,y); ctx.stroke();
+    ctx.fillStyle = '#4d5a68'; ctx.textAlign = 'left';
+    ctx.fillText(formatPrice(price), w-pad.right+6, y);
+  }
+  view.forEach((c,i)=>{
+    const x = pad.left + i*candleW + candleW/2;
+    const color = c.c >= c.o ? '#16c784' : '#ea3943';
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x,yOf(c.h)); ctx.lineTo(x,yOf(c.l)); ctx.stroke();
+    const bodyW = Math.max(1.5, candleW*0.65);
+    const yO = yOf(c.o), yC = yOf(c.c);
+    ctx.fillRect(x-bodyW/2, Math.min(yO,yC), bodyW, Math.max(1, Math.abs(yC-yO)));
+  });
+  if (pos){
+    const slLbl = {INIT:'SL', BE:'SL (BE)', TRAIL:'SL (TRAIL)', MANUAL:'SL (MAN)'}[pos.slType] || 'SL';
+    [
+      { v:pos.entryPrice, c:'rgba(230,237,243,.6)', l:'ENTRY' },
+      { v:pos.sl, c:'#ea3943', l:slLbl },
+      { v:pos.tp1Hit ? null : pos.tp1, c:'#16c784', l:'TP1' },
+      { v:pos.tp2, c:'#16c784', l:'TP2' },
+      { v:pos.liquidationPrice, c:'#a3212b', l:'LIQ' }
+    ].forEach(L => {
+      if (!(L.v>0) || L.v<min || L.v>max) return;
+      const y = yOf(L.v);
+      ctx.strokeStyle = L.c; ctx.lineWidth = 1; ctx.setLineDash(L.l==='LIQ'?[2,3]:[6,4]);
+      ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(w-pad.right,y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = L.c; ctx.textAlign = 'left'; ctx.font = 'bold 10px -apple-system,system-ui,sans-serif';
+      ctx.fillText(`${L.l} ${formatPrice(L.v)}`, pad.left+4, y-7);
+    });
+  }
+  if (currentPrice && currentPrice>=min && currentPrice<=max){
+    const y = yOf(currentPrice);
+    ctx.strokeStyle = 'rgba(59,130,246,.6)';
+    ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(w-pad.right,y); ctx.stroke();
+    ctx.setLineDash([]);
+    const label = formatPrice(currentPrice);
+    ctx.font = 'bold 11px -apple-system,system-ui,sans-serif';
+    const tw = ctx.measureText(label).width + 12;
+    ctx.fillStyle = '#3b82f6';
+    roundRect(ctx, w-pad.right+2, y-10, tw, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    ctx.fillText(label, w-pad.right+8, y+1);
+  }
+}
+function redrawChart(){
+  if (!state.candles) return;
+  const symbol = $('coin').value;
+  if (state.lastAnalysis && state.lastAnalysis.symbol !== symbol) return;
+  drawChart(state.candles, state.pricesBySymbol[symbol]?.price, symbol);
+}
+
+/* ============================================================
+   SEMNALE (statistică independentă de simulare)
+   ============================================================ */
+function loadSignals(){
+  try {
+    const raw = localStorage.getItem(SIGNAL_KEY);
+    signalHistory = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(signalHistory)) signalHistory = [];
+  } catch(e){ signalHistory = []; }
+}
+function saveSignals(){
+  try {
+    if (signalHistory.length > CONFIG.signalMaxStore)
+      signalHistory = signalHistory.slice(-CONFIG.signalMaxStore);
+    localStorage.setItem(SIGNAL_KEY, JSON.stringify(signalHistory));
+  } catch(e){}
+}
+function calcPnlPct(s, price){
+  const exitP = s.status==='OPEN' ? price : s.exitPrice;
+  if (!exitP) return null;
+  return ((exitP-s.entryPrice)/s.entryPrice)*100*s.direction;
+}
+function createSignal(res, symbol, interval, candles){
+  if (res.decision !== 'CUMPĂRĂ' && res.decision !== 'VINDE') return null;
+  if (res.confidence < settings.minConfidence) return null;
+  const direction = res.decision === 'CUMPĂRĂ' ? 1 : -1;
+  const now = Date.now();
+  const existingOpen = signalHistory.find(s =>
+    s.symbol===symbol && s.interval===interval && s.status==='OPEN');
+  if (existingOpen && existingOpen.direction === direction) return null;
+  // cooldown verificat ÎNAINTE de a inversa semnalul vechi
+  const lastSameDir = signalHistory
+    .filter(s => s.symbol===symbol && s.interval===interval && s.direction===direction)
+    .sort((a,b)=>b.entryTime-a.entryTime)[0];
+  if (lastSameDir && now-lastSameDir.entryTime < settings.cooldownMin*60000) return null;
+  // intrarea la prețul live (nu la închiderea ultimei lumânări)
+  const entry = freshPrice(symbol) || res.price;
+  if (existingOpen){
+    existingOpen.status='SUPERSEDED';
+    existingOpen.exitPrice=entry;
+    existingOpen.exitTime=now;
+    existingOpen.exitReason='Direcție inversată';
+  }
+  const lv = computeLevels(entry, direction, res.atr, candles);
+  const sig = {
+    id: `${symbol}-${interval}-${now}`, symbol, interval,
+    decision: res.decision, direction,
+    entryPrice: entry, entryTime: now,
+    atr: res.atr, tp1: lv.tp1, tp2: lv.tp2, sl: lv.sl,
+    confidence: res.confidence, score: res.score,
+    status: 'OPEN', exitPrice: null, exitTime: null, exitReason: null
+  };
+  signalHistory.push(sig); saveSignals();
+  return sig;
+}
+function signalHit(s, lowOrPrice, highOrPrice){
+  // returnează {reason, price} sau null; SL verificat primul (conservator)
+  const lo = lowOrPrice, hi = highOrPrice;
+  if (s.direction===1){
+    if (s.sl!=null && lo<=s.sl) return { reason:'SL', price:s.sl };
+    if (s.tp1!=null && hi>=s.tp1) return { reason:'TP1', price:s.tp1 };
+  } else {
+    if (s.sl!=null && hi>=s.sl) return { reason:'SL', price:s.sl };
+    if (s.tp1!=null && lo<=s.tp1) return { reason:'TP1', price:s.tp1 };
+  }
+  return null;
+}
+async function evaluateOpenSignals(){
+  if (state.evaluating) return;
+  state.evaluating = true;
+  let changed = false;
+  try {
+    const now = Date.now(), win = settings.signalWindowMin*60000;
+    const open = signalHistory.filter(s => s.status==='OPEN');
+    if (!open.length) return;
+    await ensurePrices([...new Set(open.map(s=>s.symbol))]);
+    for (const s of open){
+      const p = freshPrice(s.symbol, CONFIG.maxPriceAgeMs);
+      if (!p){
+        if (now - s.entryTime > win*2){ s.status='NEUTRAL'; s.exitTime=now; s.exitReason='Expirat (fără preț)'; changed=true; }
+        continue;
+      }
+      const hit = signalHit(s, p, p);
+      if (hit){
+        s.status = hit.reason==='TP1'?'WIN':'LOSS';
+        s.exitPrice=hit.price; s.exitTime=now; s.exitReason=hit.reason;
+        changed=true; continue;
+      }
+      if (now - s.entryTime >= win){
+        s.exitPrice=p; s.exitTime=now;
+        const pnlPct = calcPnlPct(s, p);
+        s.status = pnlPct>=0.1 ? 'WIN' : pnlPct<=-0.1 ? 'LOSS' : 'NEUTRAL';
+        s.exitReason = `Expirat (${formatPct(pnlPct)})`;
+        changed=true;
+      }
+    }
+  } catch(e){ console.warn('evaluate error:', e); }
+  finally {
+    if (changed) saveSignals();
+    state.evaluating = false;
+  }
+}
+async function retroEvaluateAll(){
+  const open = signalHistory.filter(s=>s.status==='OPEN');
+  if (!open.length) return;
+  const groups = new Map();
+  open.forEach(s => {
+    const key = `${s.symbol}|${s.interval}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  });
+  let changed = false;
+  for (const [key, sigs] of groups){
+    const [symbol, interval] = key.split('|');
+    try {
+      const { candles } = await fetchCandles(symbol, interval, 500);
+      for (const s of sigs){
+        const win = settings.signalWindowMin*60000;
+        for (const c of candles.filter(c => c.t >= s.entryTime)){
+          const hit = signalHit(s, c.l, c.h);
+          if (hit){
+            s.status = hit.reason==='TP1'?'WIN':'LOSS';
+            s.exitPrice=hit.price; s.exitTime=c.t; s.exitReason=hit.reason;
+            changed=true; break;
+          }
+          if (c.t - s.entryTime >= win){
+            const pnlPct = calcPnlPct({...s, status:'OPEN'}, c.c);
+            s.exitPrice=c.c; s.exitTime=c.t;
+            s.status = pnlPct>=0.1 ? 'WIN' : pnlPct<=-0.1 ? 'LOSS' : 'NEUTRAL';
+            s.exitReason = `Expirat (${formatPct(pnlPct)})`;
+            changed=true; break;
+          }
+        }
+      }
+    } catch(e){ console.warn('retro error:', key, e); }
+  }
+  if (changed) saveSignals();
+}
+
+/* ============================================================
+   SIMULARE — stocare
+   ============================================================ */
+function calcLiquidationPrice(entry, d, leverage, mmr){
+  return d===1 ? entry*(1-1/leverage+mmr) : entry*(1+1/leverage-mmr);
+}
+function slip(price, d, side){
+  const s = settings.slippagePct/100;
+  return side==='entry' ? price*(1+d*s) : price*(1-d*s);
+}
+function normalizePosition(p){
+  if (!p || !p.symbol || !(p.entryPrice>0) || !(p.size>0)) return null;
+  const n = { ...p };
+  n.direction = n.direction===-1 ? -1 : 1;
+  n.entryTime = n.entryTime || Date.now();
+  n.id = n.id || ('P'+n.entryTime);
+  n.leverage = n.leverage || settings.leverage;
+  n.notional = n.notional || n.size*n.entryPrice;
+  n.margin = n.margin || n.notional/n.leverage;
+  n.initialMargin = n.initialMargin || n.margin;
+  n.initialSize = n.initialSize || n.size;
+  n.liquidationPrice = n.liquidationPrice || calcLiquidationPrice(n.entryPrice, n.direction, n.leverage, settings.mmrPct/100);
+  n.sl = n.sl ?? null;
+  n.initialSl = n.initialSl ?? n.sl;
+  n.slType = n.slType || 'INIT';
+  n.tp1 = n.tp1 ?? null; n.tp2 = n.tp2 ?? null;
+  n.tp1Hit = !!n.tp1Hit;
+  n.atr = n.atr || (n.initialSl!=null ? Math.abs(n.entryPrice-n.initialSl)/1.5 : n.entryPrice*0.005);
+  n.riskUnit = n.riskUnit || (n.initialSl!=null ? Math.abs(n.entryPrice-n.initialSl) : n.atr*1.5);
+  n.bestPrice = n.bestPrice || n.entryPrice;
+  n.realizedPnl = +n.realizedPnl || 0;
+  if (n.entryFeePaid === undefined){ n.entryFeePaid = false; n.entryFee = 0; }
+  n.entryFee = +n.entryFee || 0;
+  n.feesPaid = +n.feesPaid || 0;
+  n.events = Array.isArray(n.events) ? n.events : [];
+  n.lastTs = n.lastTs || n.entryTime;
+  return n;
+}
+function loadSim(){
+  let raw = null, migrated = false;
+  try {
+    raw = localStorage.getItem(SIM_KEY);
+    if (!raw){ raw = localStorage.getItem(OLD_SIM_KEY); migrated = !!raw; }
+  } catch(e){}
+  if (raw){
+    try {
+      const p = JSON.parse(raw);
+      if (p && typeof p.balance === 'number'){
+        simState.balance = p.balance;
+        simState.history = Array.isArray(p.history) ? p.history : [];
+        simState.position = p.position ? normalizePosition(p.position) : null;
+        simState.netDeposits = +p.netDeposits || 0;
+        simState.riskResetAt = +p.riskResetAt || 0;
+        if (migrated && p.config && !state.settingsLoaded){
+          if (p.config.leverage) settings.leverage = p.config.leverage;
+          if (p.config.marginPct) settings.marginPct = p.config.marginPct;
+          clampAllSettings(); saveSettings();
+        }
+      }
+    } catch(e){}
+  } else {
+    simState.balance = settings.startBalance;
+  }
+}
+function saveSim(){
+  try {
+    localStorage.setItem(SIM_KEY, JSON.stringify({
+      balance: simState.balance, position: simState.position,
+      history: simState.history.slice(-300),
+      netDeposits: simState.netDeposits, riskResetAt: simState.riskResetAt
+    }));
+    state.lastSimSave = Date.now();
+  } catch(e){}
+}
+function persistSim(force=false){
+  if (force || Date.now() - state.lastSimSave > 2000) saveSim();
+}
+const tradePnlOf = (t) => t.tradePnl ?? t.pnl ?? 0;
+const finalTrades = () => simState.history.filter(t => !t.partial);
+
+/* ============================================================
+   SIMULARE — protecții de risc
+   ============================================================ */
+function riskStatus(){
+  const S = settings, now = Date.now();
+  const since = simState.riskResetAt || 0;
+  const finals = finalTrades().filter(t => t.exitTime > since);
+  const dayStart = new Date(); dayStart.setHours(0,0,0,0);
+  const today = finals.filter(t => t.exitTime >= dayStart.getTime());
+  const todayPnl = today.reduce((a,t) => a + tradePnlOf(t), 0);
+  let streak = 0;
+  for (let i=finals.length-1; i>=0; i--){ if (tradePnlOf(finals[i]) < 0) streak++; else break; }
+  const dayBase = simState.balance - todayPnl;
+  const todayPct = dayBase>0 ? todayPnl/dayBase*100 : 0;
+  let blocked = false, reason = '';
+  if (S.maxDailyLossPct>0 && todayPct <= -S.maxDailyLossPct){
+    blocked = true; reason = `Pierdere zilnică ${todayPct.toFixed(1)}% (limită ${S.maxDailyLossPct}%)`;
+  } else if (S.maxConsecLosses>0 && streak >= S.maxConsecLosses){
+    blocked = true; reason = `${streak} pierderi consecutive (limită ${S.maxConsecLosses})`;
+  } else if (S.pauseAfterLossMin>0 && finals.length){
+    const last = finals[finals.length-1];
+    if (tradePnlOf(last) < 0){
+      const left = last.exitTime + S.pauseAfterLossMin*60000 - now;
+      if (left > 0){ blocked = true; reason = `Pauză după pierdere: încă ${Math.ceil(left/60000)} min`; }
+    }
+  }
+  return { blocked, reason, todayPnl, todayPct, todayCount: today.length, streak };
+}
+function tradeGate(direction, manual){
+  const S = settings;
+  if (simState.position) return { ok:false, reason:'Există deja o poziție deschisă' };
+  if (simState.balance < S.minBalanceToTrade) return { ok:false, reason:`Balanță sub minim (${formatUsd(S.minBalanceToTrade)})` };
+  if (!manual){
+    if (S.allowedDir==='long' && direction===-1) return { ok:false, reason:'Setare: doar LONG' };
+    if (S.allowedDir==='short' && direction===1) return { ok:false, reason:'Setare: doar SHORT' };
+    const rs = riskStatus();
+    if (rs.blocked) return { ok:false, reason: rs.reason };
+  }
+  return { ok:true };
+}
+
+/* ============================================================
+   SIMULARE — planificare & deschidere
+   ============================================================ */
+function planTrade({ symbol, direction, refPrice, atr, candles }){
+  const S = settings, d = direction;
+  const mkt = freshPrice(symbol) || refPrice;
+  if (!(mkt>0)) return { ok:false, reason:'Preț indisponibil' };
+  const a = atr>0 ? atr : mkt*0.005;
+  const entry = slip(mkt, d, 'entry');
+  const lv = computeLevels(entry, d, a, candles);
+  const notes = [];
+  const mmr = S.mmrPct/100;
+  let leverage = Math.round(S.leverage);
+  let liq = calcLiquidationPrice(entry, d, leverage, mmr);
+  let sl = lv.sl;
+
+  if (sl!==null && S.slLiqMode!=='ignore'){
+    const limit = liq + d*entry*S.liqBufferPct/100;          // ultimul nivel sigur de SL
+    const beyond = d===1 ? sl <= limit : sl >= limit;
+    if (beyond){
+      if (S.slLiqMode==='clamp'){
+        if ((limit-entry)*d >= 0) return { ok:false, reason:`Levier ${leverage}× prea mare: lichidarea e lipită de intrare` };
+        sl = limit;
+        notes.push(`SL strâns la ${formatPrice(sl)} ca să fie înainte de lichidare`);
+      } else if (S.slLiqMode==='reduceLev'){
+        const frac = Math.abs(entry-sl)/entry + S.liqBufferPct/100;
+        const maxLev = Math.max(1, Math.floor(1/(frac+mmr)));
+        if (maxLev < leverage){
+          notes.push(`Levier redus ${leverage}× → ${maxLev}× ca SL-ul să fie înainte de lichidare`);
+          leverage = maxLev;
+          liq = calcLiquidationPrice(entry, d, leverage, mmr);
+        }
+      } else if (S.slLiqMode==='skip'){
+        return { ok:false, reason:'SL-ul ar fi dincolo de lichidare (setare: sari peste trade)' };
+      }
+    }
+  }
+  const slSafe = sl!==null && (d===1 ? sl > liq : sl < liq);
+
+  const feeT = S.takerFeePct/100, bal = simState.balance;
+  let mode = S.sizingMode, margin;
+  if (mode==='risk' && sl===null){ mode='pct'; notes.push('Fără SL — mărime pe % din balanță'); }
+  if (mode==='risk'){
+    const riskAmt = bal*S.riskPct/100;
+    const lossPerUnit = Math.abs(entry-sl) + entry*feeT + sl*feeT + sl*S.slippagePct/100;
+    margin = (riskAmt/lossPerUnit)*entry/leverage;
+  } else if (mode==='fixed') margin = S.fixedMargin;
+  else margin = bal*S.marginPct/100;
+  const maxMargin = bal/(1+leverage*feeT);                    // lasă loc pentru comisionul de intrare
+  if (margin > maxMargin){
+    if (mode!=='pct' || S.marginPct<100) notes.push('Marjă limitată de balanța disponibilă');
+    margin = maxMargin;
+  }
+  if (S.maxNotional>0 && margin*leverage > S.maxNotional){
+    margin = S.maxNotional/leverage;
+    notes.push(`Notional plafonat la ${formatUsd(S.maxNotional)}`);
+  }
+  if (!(margin >= 1)) return { ok:false, reason:'Marjă prea mică (sub $1)' };
+
+  const notional = margin*leverage, size = notional/entry, entryFee = notional*feeT;
+  const slFillEst = sl!==null ? slip(sl, d, 'exit') : null;
+  const lossAtSl = slSafe
+    ? Math.min(margin, Math.max(0, (entry-slFillEst)*d*size) + slFillEst*size*feeT) + entryFee
+    : margin + entryFee;
+  const gainAt = (tp) => tp===null ? null : (tp-entry)*d*size - tp*size*(S.makerFeePct/100) - entryFee;
+  if (sl!==null && !slSafe) notes.push('⚠ SL-ul e dincolo de lichidare — lichidarea va lovi prima');
+  return {
+    ok:true, symbol, direction:d, mkt, entry, sl, slSafe, tp1:lv.tp1, tp2:lv.tp2,
+    leverage, liq, margin, notional, size, entryFee, atr:a, notes,
+    lossAtSl, riskPctBal: bal>0 ? lossAtSl/bal*100 : 0,
+    gainTp1: gainAt(lv.tp1), gainTp2: gainAt(lv.tp2),
+    rr: (sl!==null && lv.tp1!==null) ? Math.abs(lv.tp1-entry)/Math.abs(entry-sl) : null,
+    riskUnit: sl!==null ? Math.abs(entry-sl) : a*S.slAtrMult
+  };
+}
+function openSimPosition({ symbol, interval, direction, refPrice, atr, candles, signalId, manual }){
+  const gate = tradeGate(direction, manual);
+  if (!gate.ok) return gate;
+  const plan = planTrade({ symbol, direction, refPrice, atr, candles });
+  if (!plan.ok) return plan;
+  const now = Date.now();
+  simState.balance -= plan.entryFee;
+  const pos = {
+    id: 'P'+now, signalId: signalId || null, manual: !!manual,
+    symbol, interval, direction, entryPrice: plan.entry, entryTime: now,
+    leverage: plan.leverage, margin: plan.margin, initialMargin: plan.margin,
+    size: plan.size, initialSize: plan.size, notional: plan.notional,
+    liquidationPrice: plan.liq, sl: plan.sl, initialSl: plan.sl, slType: 'INIT',
+    tp1: plan.tp1, tp2: plan.tp2, tp1Hit: false,
+    atr: plan.atr, riskUnit: plan.riskUnit, bestPrice: plan.entry,
+    realizedPnl: 0, entryFee: plan.entryFee, entryFeePaid: true, feesPaid: plan.entryFee,
+    events: [], lastTs: now
+  };
+  simState.position = pos;
+  logPos(pos, `Deschis ${direction===1?'LONG':'SHORT'} ${plan.leverage}× @ ${formatPrice(plan.entry)} · SL ${formatPrice(plan.sl)} · TP1 ${formatPrice(plan.tp1)}`, now);
+  plan.notes.forEach(n => logPos(pos, n, now));
+  notify(`${manual?'Manual':'Auto'}: ${direction===1?'LONG':'SHORT'} ${symbol.replace('USDT','')} ${plan.leverage}× @ ${formatPrice(plan.entry)} — risc ${formatUsd(plan.lossAtSl)}`, 'good');
+  plan.notes.forEach(n => notify(n, 'warn'));
+  state.editPosId = null;
+  persistSim(true);
+  syncWebSocket();
+  scheduleRender();
+  return { ok:true, plan };
+}
+
+/* ============================================================
+   SIMULARE — managementul poziției (SL, BE, trailing, TP)
+   o = { adverse, favorable, last, open?, ts }
+   live: adverse = favorable = last = prețul curent
+   replay pe lumânări: adverse = low/high, favorable = high/low
+   ============================================================ */
+function logPos(pos, msg, ts=Date.now(), toastType=null){
+  pos.events.push({ t: ts, msg });
+  if (pos.events.length > 25) pos.events = pos.events.slice(-25);
+  if (toastType) notify(`${pos.symbol.replace('USDT','')}: ${msg}`, toastType);
+}
+function beLevel(pos){
+  return pos.entryPrice*(1 + pos.direction*settings.beOffsetPct/100);
+}
+function slReasonOf(pos){
+  return { INIT:'SL', BE:'BE', TRAIL:'TRAILING', MANUAL:'SL_MANUAL' }[pos.slType] || 'SL';
+}
+function moveStop(level, type, msg, ts=Date.now()){
+  const pos = simState.position;
+  if (!pos || !(level>0)) return false;
+  const d = pos.direction;
+  if (pos.sl!==null && (level - pos.sl)*d <= 0) return false;   // mută doar în favoarea poziției
+  const old = pos.sl;
+  pos.sl = level; pos.slType = type;
+  if (msg) logPos(pos, `${msg}: ${formatPrice(old)} → ${formatPrice(level)}`, ts, 'warn');
+  persistSim(!!msg);
+  return true;
+}
+function managePosition(o){
+  const pos = simState.position;
+  if (!pos) return false;
+  const { adverse, favorable, last, ts } = o;
+  if (!(adverse>0) || !(favorable>0)) return false;
+  const S = settings, d = pos.direction;
+  const beyond = (price, level) => (price - level)*d <= 0;   // prețul a ajuns la/dincolo de nivel, în pierdere
+  const reached = (price, level) => (price - level)*d >= 0;  // prețul a ajuns la nivel, în profit
+  pos.lastTs = Math.max(pos.lastTs || 0, ts);
+
+  // 1) STOP LOSS — verificat înaintea lichidării când SL-ul e pe partea sigură
+  const slSafe = pos.sl!==null && (pos.sl - pos.liquidationPrice)*d > 0;
+  if (slSafe && beyond(adverse, pos.sl)){
+    let fill;
+    if (S.slFill==='trigger') fill = pos.sl;
+    else if (o.open!=null) fill = beyond(o.open, pos.sl) ? o.open : pos.sl;  // gap la deschiderea lumânării
+    else fill = adverse;                                                     // prețul real observat
+    if (beyond(fill, pos.liquidationPrice)) fill = pos.liquidationPrice;
+    closeSimTrade(slip(fill, d, 'exit'), slReasonOf(pos), ts);
+    return true;
+  }
+  // 2) LICHIDARE
+  if (beyond(adverse, pos.liquidationPrice)){
+    closeSimTrade(pos.liquidationPrice, 'LIQUIDATED', ts);
+    return true;
+  }
+  // 3) TAKE PROFIT
+  if (!pos.tp1Hit && pos.tp1!==null && reached(favorable, pos.tp1)){
+    const pct = pos.tp2!==null ? S.tp1ClosePct : 100;
+    if (pct >= 100){ closeSimTrade(pos.tp1, 'TP1', ts, { maker:true }); return true; }
+    if (pct > 0) partialClose(pct/100, pos.tp1, 'TP1', ts, true);
+    pos.tp1Hit = true;
+    logPos(pos, `TP1 atins @ ${formatPrice(pos.tp1)}${pct>0?` — închis ${pct}%`:''}`, ts, 'good');
+    if (S.beAfterTp1) moveStop(beLevel(pos), 'BE', 'SL mutat la break-even după TP1', ts);
+  }
+  if (pos.tp1Hit && pos.tp2!==null && reached(favorable, pos.tp2)){
+    closeSimTrade(pos.tp2, 'TP2', ts, { maker:true });
+    return true;
+  }
+  // 4) STOP-URI DINAMICE (se aplică de la următorul preț)
+  if ((favorable - pos.bestPrice)*d > 0) pos.bestPrice = favorable;
+  const R = pos.riskUnit>0 ? (pos.bestPrice - pos.entryPrice)*d / pos.riskUnit : 0;
+  if (S.beEnabled && !pos.beDone && R >= S.beTriggerR){
+    pos.beDone = true;
+    moveStop(beLevel(pos), 'BE', `Break-even la ${R.toFixed(2)}R`, ts);
+  }
+  if (S.trailEnabled && R >= S.trailActivateR){
+    const dist = S.trailMode==='atr' ? S.trailAtrMult*(pos.atr || pos.riskUnit) : pos.bestPrice*S.trailPct/100;
+    const level = pos.bestPrice - d*dist;
+    if (!pos.trailOn){
+      pos.trailOn = true;
+      if (!moveStop(level, 'TRAIL', `Trailing activat la ${R.toFixed(2)}R`, ts))
+        logPos(pos, `Trailing activat la ${R.toFixed(2)}R (SL-ul curent e deja mai bun)`, ts, 'warn');
+    } else moveStop(level, 'TRAIL', null, ts);
+  }
+  // 5) DURATĂ MAXIMĂ
+  if (S.maxHoldMin>0 && ts - pos.entryTime >= S.maxHoldMin*60000 && last>0){
+    closeSimTrade(slip(last, d, 'exit'), 'TIME', ts);
+    return true;
+  }
+  persistSim();
+  return false;
+}
+function managePositionFromLatest(){
+  const pos = simState.position;
+  if (!pos) return;
+  const data = state.pricesBySymbol[pos.symbol];
+  if (!data || !(data.price>0)) return;
+  if (Date.now() - data.time > CONFIG.maxPriceAgeMs) return;
+  if (data.time < (pos.lastTs || 0)) return;             // preț mai vechi decât ultima procesare
+  managePosition({ adverse:data.price, favorable:data.price, last:data.price, ts:data.time });
+}
+async function retroReplayPosition(){
+  const pos = simState.position;
+  if (!pos) return;
+  const from = pos.lastTs || pos.entryTime;
+  if (Date.now() - from < 60000) return;
+  try {
+    const { candles } = await fetchCandles(pos.symbol, '1m', 1000, from);
+    state.replaying = true;
+    let n = 0;
+    for (const c of candles){
+      if (!simState.position || simState.position.id !== pos.id) break;
+      if (c.t < from) continue;
+      const d = pos.direction;
+      managePosition({
+        adverse: d===1 ? c.l : c.h, favorable: d===1 ? c.h : c.l,
+        last: c.c, open: c.o, ts: Math.min(c.t + 60000, Date.now())
+      });
+      n++;
+    }
+    state.replaying = false;
+    if (n){
+      const closed = !simState.position || simState.position.id !== pos.id;
+      notify(`${pos.symbol.replace('USDT','')}: poziția re-verificată pe ${n} lumânări 1m de la ultima vizită${closed?' — s-a închis între timp':''}`, closed?'warn':'info', 7000);
+    }
+  } catch(e){ console.warn('replay error:', e); }
+  finally { state.replaying = false; persistSim(true); }
+}
+function partialClose(frac, price, reason, ts=Date.now(), maker=false){
+  const pos = simState.position;
+  if (!pos || !(frac>0) || frac>=1) return;
+  const S = settings, d = pos.direction;
+  const closeSize = pos.size*frac, marginPart = pos.margin*frac;
+  const fee = closeSize*price*((maker ? S.makerFeePct : S.takerFeePct)/100);
+  const net = (price - pos.entryPrice)*closeSize*d - fee;
+  simState.balance += net;
+  pos.size -= closeSize; pos.margin -= marginPart;
+  pos.realizedPnl += net; pos.feesPaid += fee;
+  simState.history.push({
+    id: pos.id, partial: true, symbol: pos.symbol, interval: pos.interval, direction: d,
+    leverage: pos.leverage, entryPrice: pos.entryPrice, entryTime: pos.entryTime,
+    exitPrice: price, exitTime: ts, reason, size: closeSize, margin: marginPart,
+    pnl: net, pnlPct: marginPart>0 ? net/marginPart*100 : 0, fee, balanceAfter: simState.balance
+  });
+  persistSim(true);
+}
+function closeSimTrade(exitPrice, reason, ts=Date.now(), opts={}){
+  const pos = simState.position;
+  if (!pos) return;
+  const S = settings, d = pos.direction;
+  const rate = (opts.maker ? S.makerFeePct : S.takerFeePct)/100;
+  const gross = (exitPrice - pos.entryPrice)*pos.size*d;
+  const exitFee = reason==='LIQUIDATED' ? 0 : pos.size*exitPrice*rate;
+  const unpaidEntry = pos.entryFeePaid ? 0 : pos.notional*S.takerFeePct/100;
+  let net = gross - exitFee - unpaidEntry;
+  if (reason==='LIQUIDATED' || net < -pos.margin) net = -pos.margin;   // marjă izolată: nu poți pierde mai mult
+  simState.balance += net;
+  const tradePnl = pos.realizedPnl + net - (pos.entryFeePaid ? pos.entryFee : 0);
+  simState.history.push({
+    id: pos.id, partial: false, manual: pos.manual, symbol: pos.symbol, interval: pos.interval,
+    direction: d, leverage: pos.leverage, entryPrice: pos.entryPrice, entryTime: pos.entryTime,
+    exitPrice, exitTime: ts, reason, size: pos.size, margin: pos.margin, initialMargin: pos.initialMargin,
+    grossPnl: gross, fee: pos.feesPaid + exitFee, pnl: net, tradePnl,
+    pnlPct: pos.initialMargin>0 ? tradePnl/pos.initialMargin*100 : 0,
+    balanceAfter: simState.balance
+  });
+  const label = REASONS[reason]?.label || reason;
+  notify(`${pos.symbol.replace('USDT','')} închis — ${label} @ ${formatPrice(exitPrice)} · ${formatUsdSign(tradePnl)}`, tradePnl>=0 ? 'good' : 'bad', 6000);
+  simState.position = null;
+  state.editPosId = null;
+  persistSim(true);
+  syncWebSocket();
+  scheduleRender();
+}
+function unrealizedOf(pos, price){
+  const S = settings;
+  const gross = (price - pos.entryPrice)*pos.size*pos.direction;
+  const exitFee = pos.size*price*S.takerFeePct/100;
+  const unpaid = pos.entryFeePaid ? 0 : pos.notional*S.takerFeePct/100;
+  return { gross, net: Math.max(-pos.margin, gross - exitFee - unpaid) };
+}
+function pnlIfStopped(pos){
+  if (pos.sl===null) return null;
+  const S = settings, fill = slip(pos.sl, pos.direction, 'exit');
+  let net = (fill - pos.entryPrice)*pos.size*pos.direction - pos.size*fill*S.takerFeePct/100;
+  net = Math.max(-pos.margin, net);
+  return pos.realizedPnl + net - (pos.entryFeePaid ? pos.entryFee : 0);
+}
+
+/* ============================================================
+   ADMIN PANEL
+   ============================================================ */
+function renderAdmin(){
+  const S = settings;
+  const pos = simState.position;
+  const currentPrice = pos ? state.pricesBySymbol[pos.symbol]?.price : null;
+  const un = pos && currentPrice ? unrealizedOf(pos, currentPrice) : { net:0 };
+  const balance = simState.balance;
+  const equity = balance + un.net;
+  const base = S.startBalance + simState.netDeposits;
+  const usedMargin = pos ? pos.margin : 0;
+  const freeMargin = equity - usedMargin;
+  const marginLevel = usedMargin > 0 ? (equity/usedMargin)*100 : null;
+  const exposure = pos ? pos.size*(currentPrice || pos.entryPrice) : 0;
+  const exposurePct = equity > 0 ? (exposure/equity)*100 : 0;
+  const activeLev = pos ? pos.leverage : S.leverage;
+  const liqDistance = pos && currentPrice ? ((currentPrice - pos.liquidationPrice)/currentPrice)*100*pos.direction : null;
+  const rs = riskStatus();
+
+  const miniBal = $('adminMiniBal');
+  miniBal.textContent = formatUsd(balance);
+  miniBal.className = balance >= base ? 'bal-pos' : 'bal-neg';
+  $('adminMiniLev').textContent = activeLev + '×';
+  const miniEq = $('adminMiniEq');
+  miniEq.textContent = formatUsd(equity);
+  miniEq.className = equity >= base ? 'bal-pos' : 'bal-neg';
+  const miniAuto = $('adminMiniAuto');
+  miniAuto.textContent = !S.autoTrade ? 'OFF' : rs.blocked ? 'BLOCAT' : 'ON';
+  miniAuto.className = !S.autoTrade || rs.blocked ? 'bal-neg' : 'bal-pos';
+
+  $('adminBalance').textContent = formatUsd(balance);
+  $('adminBalance').style.color = balance >= base ? 'var(--green)' : 'var(--red)';
+  $('adminEquity').textContent = formatUsd(equity);
+  $('adminEquity').style.color = equity >= base ? 'var(--green)' : 'var(--red)';
+  $('adminUnrealized').textContent = formatUsdSign(un.net);
+  $('adminUnrealized').style.color = colorOf(un.net);
+  $('adminStart').textContent = formatUsd(base);
+
+  const levEl = $('adminLev');
+  levEl.textContent = activeLev + '×';
+  levEl.style.color = activeLev >= 40 ? 'var(--red)' : activeLev >= 20 ? 'var(--yellow)' : 'var(--green)';
+  $('adminUsedMargin').textContent = usedMargin > 0 ? formatUsd(usedMargin) : '—';
+  $('adminUsedMargin').style.color = usedMargin > 0 ? 'var(--yellow)' : 'var(--muted)';
+  $('adminFreeMargin').textContent = formatUsd(freeMargin);
+  $('adminFreeMargin').style.color = freeMargin > 0 ? 'var(--green)' : 'var(--red)';
+  const mlEl = $('adminMarginLevel');
+  if (marginLevel === null){ mlEl.textContent = '∞'; mlEl.style.color = 'var(--muted)'; }
+  else {
+    mlEl.textContent = marginLevel.toFixed(0) + '%';
+    mlEl.style.color = marginLevel < 150 ? 'var(--red)' : marginLevel < 300 ? 'var(--yellow)' : 'var(--green)';
+  }
+
+  $('adminExposure').textContent = exposure > 0 ? `${formatUsd(exposure)} (${exposurePct.toFixed(0)}%)` : '—';
+  $('adminExposure').style.color = exposurePct > 1000 ? 'var(--red)' : exposurePct > 500 ? 'var(--yellow)' : 'var(--muted)';
+  const slEl = $('adminSlType');
+  if (!pos){ slEl.textContent = '—'; slEl.style.color = 'var(--muted)'; }
+  else if (pos.sl===null){ slEl.textContent = 'FĂRĂ SL'; slEl.style.color = 'var(--red)'; }
+  else {
+    const lbl = {INIT:'Inițial', BE:'Break-even', TRAIL:'Trailing', MANUAL:'Manual'}[pos.slType];
+    slEl.textContent = `${lbl} ${formatPrice(pos.sl)}${currentPrice ? ' ('+pctDist(currentPrice, pos.sl)+')' : ''}`;
+    slEl.style.color = pos.slType==='INIT' ? 'var(--red)' : pos.slType==='BE' ? 'var(--yellow)' : '#c4b0ff';
+  }
+  const ldEl = $('adminLiqDist');
+  if (liqDistance === null){ ldEl.textContent = '—'; ldEl.style.color = 'var(--muted)'; }
+  else {
+    ldEl.textContent = liqDistance.toFixed(2) + '%';
+    ldEl.style.color = liqDistance < 1 ? 'var(--red)' : liqDistance < 3 ? 'var(--yellow)' : 'var(--green)';
+  }
+  const rEl = $('adminR');
+  if (pos && currentPrice && pos.riskUnit>0){
+    const r = (currentPrice - pos.entryPrice)*pos.direction/pos.riskUnit;
+    rEl.textContent = (r>=0?'+':'') + r.toFixed(2) + 'R';
+    rEl.style.color = colorOf(r);
+  } else { rEl.textContent = '—'; rEl.style.color = 'var(--muted)'; }
+
+  $('adminToday').textContent = formatUsdSign(rs.todayPnl) + ` (${rs.todayCount})`;
+  $('adminToday').style.color = colorOf(rs.todayPnl);
+  $('adminStreak').textContent = rs.streak + (S.maxConsecLosses>0 ? ` / ${S.maxConsecLosses}` : '');
+  $('adminStreak').style.color = rs.streak>0 ? 'var(--red)' : 'var(--muted)';
+  const autoEl = $('adminAuto');
+  autoEl.textContent = !S.autoTrade ? 'OPRIT' : rs.blocked ? 'BLOCAT' : `ON · ${{both:'L+S',long:'doar LONG',short:'doar SHORT'}[S.allowedDir]}`;
+  autoEl.style.color = !S.autoTrade || rs.blocked ? 'var(--red)' : 'var(--green)';
+  const sizeTxt = {pct:`${S.marginPct}% marjă`, fixed:`${formatUsd(S.fixedMargin)} marjă`, risk:`${S.riskPct}% risc`}[S.sizingMode];
+  $('adminRisk').textContent = sizeTxt;
+  $('adminRisk').style.color = (S.sizingMode==='pct' && S.marginPct>=100) ? 'var(--red)' : (S.sizingMode==='risk' && S.riskPct<=2) ? 'var(--green)' : 'var(--yellow)';
+
+  // bannere de blocare
+  [['adminRiskBanner','adminRiskBannerText'],['riskPaneBanner','riskPaneBannerText']].forEach(([b,t]) => {
+    $(b).classList.toggle('show', rs.blocked);
+    $(t).textContent = rs.blocked ? '⛔ Auto-trade blocat — ' + rs.reason : '';
+  });
+
+  // editor poziție
+  $('posEditor').style.display = pos ? '' : 'none';
+  $('posEditorEmpty').style.display = pos ? 'none' : '';
+  $('adminForceClose').disabled = !pos;
+  if (pos){
+    const dir = pos.direction===1 ? '<span class="dir-pos">LONG</span>' : '<span class="dir-neg">SHORT</span>';
+    $('posEditorInfo').innerHTML =
+      `<b>${pos.symbol.replace('USDT','')}</b> ${dir} ${pos.leverage}× · intrare <b>${formatPrice(pos.entryPrice)}</b> · ` +
+      `curent <b>${formatPrice(currentPrice)}</b> · SL <b>${formatPrice(pos.sl)}</b> (${{INIT:'inițial',BE:'BE',TRAIL:'trailing',MANUAL:'manual'}[pos.slType]}) · ` +
+      `TP1 <b>${pos.tp1Hit ? '✓ atins' : formatPrice(pos.tp1)}</b> · TP2 <b>${formatPrice(pos.tp2)}</b> · lichidare <b style="color:#ff9aa2">${formatPrice(pos.liquidationPrice)}</b>`;
+    if (state.editPosId !== pos.id) fillPositionEditor();
+  }
+}
+function fillPositionEditor(){
+  const pos = simState.position;
+  if (!pos) return;
+  const fmt = (v) => v===null || v===undefined ? '' : +v.toPrecision(8);
+  $('posEditSl').value = fmt(pos.sl);
+  $('posEditTp1').value = pos.tp1Hit ? '' : fmt(pos.tp1);
+  $('posEditTp1').disabled = pos.tp1Hit;
+  $('posEditTp2').value = fmt(pos.tp2);
+  state.editPosId = pos.id;
+}
+function renderPreview(){
+  const els = document.querySelectorAll('.plan-preview');
+  const la = state.lastAnalysis;
+  let html;
+  if (!la || la.symbol !== $('coin').value){
+    html = '<div class="hint">Se așteaptă datele de piață pentru previzualizare…</div>';
+  } else {
+    const row = (k, v, st='') => `<div class="row"><span>${k}</span><span style="${st}">${v}</span></div>`;
+    const card = (d) => {
+      const p = planTrade({ symbol:la.symbol, direction:d, refPrice:la.res.price, atr:la.res.atr, candles:la.candles });
+      const title = d===1 ? '<span class="dir-pos">▲ LONG</span>' : '<span class="dir-neg">▼ SHORT</span>';
+      if (!p.ok) return `<div class="preview-card"><div class="pc-title">${title} ${la.symbol.replace('USDT','')}</div><div class="liq-warn">${p.reason}</div></div>`;
+      return `<div class="preview-card"><div class="pc-title">${title} ${la.symbol.replace('USDT','')} · ${p.leverage}×</div>
+        ${row('Intrare (cu slippage)', formatPrice(p.entry))}
+        ${row('Stop Loss', p.sl!==null ? `${formatPrice(p.sl)} (${pctDist(p.entry,p.sl)})` : 'fără SL', 'color:var(--red)')}
+        ${row('TP1', p.tp1!==null ? `${formatPrice(p.tp1)} (${pctDist(p.entry,p.tp1)})` : '—', 'color:var(--green)')}
+        ${row('TP2', p.tp2!==null ? `${formatPrice(p.tp2)} (${pctDist(p.entry,p.tp2)})` : '—', 'color:var(--green)')}
+        ${row('Lichidare', `${formatPrice(p.liq)} (${pctDist(p.entry,p.liq)})`, 'color:#ff9aa2')}
+        ${row('Marjă / Notional', `${formatUsd(p.margin)} / ${formatUsd(p.notional)}`)}
+        ${row('Pierdere la SL', `${formatUsd(-p.lossAtSl)} (${p.riskPctBal.toFixed(1)}% din balanță)`, 'color:var(--red)')}
+        ${row('Profit la TP1 / TP2 (tot)', `${p.gainTp1!==null?formatUsdSign(p.gainTp1):'—'} / ${p.gainTp2!==null?formatUsdSign(p.gainTp2):'—'}`, 'color:var(--green)')}
+        ${row('R:R la TP1', p.rr ? '1 : '+p.rr.toFixed(2) : '—')}
+        ${p.notes.length ? `<div class="pc-notes">${p.notes.map(n=>'• '+n).join('<br>')}</div>` : ''}
+      </div>`;
+    };
+    html = `<div class="preview-grid">${card(1)}${card(-1)}</div>`;
+  }
+  els.forEach(e => e.innerHTML = html);
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const REASONS = {
+  TP1:{ cls:'t-pos', label:'TP1' }, TP2:{ cls:'t-pos', label:'TP2' },
+  SL:{ cls:'t-neg', label:'SL' }, BE:{ cls:'t-warn', label:'BREAK-EVEN' },
+  TRAILING:{ cls:'t-warn', label:'TRAILING' }, SL_MANUAL:{ cls:'t-neg', label:'SL MANUAL' },
+  LIQUIDATED:{ cls:'t-neg', label:'LICHIDAT' }, EXPIRED:{ cls:'t-neu', label:'EXPIRAT' },
+  TIME:{ cls:'t-neu', label:'TIMP MAX' }, REVERSE:{ cls:'t-neu', label:'SEMNAL INVERS' },
+  FORCE_CLOSE:{ cls:'t-neu', label:'ÎNCHIS MANUAL' }, MANUAL:{ cls:'t-neu', label:'PARȚIAL MANUAL' }
+};
+function scheduleRender(){
+  if (state.renderPending) return;
+  state.renderPending = true;
+  const wait = Math.max(0, 300 - (Date.now() - state.lastRender));
+  setTimeout(() => {
+    state.renderPending = false;
+    state.lastRender = Date.now();
+    renderSim(); renderAdmin(); renderAllOpenPositions(); redrawChart();
+  }, wait);
+}
+function renderIndicators(signals){
+  const tbody = $('indBody');
+  if (state.indicatorRows.size === 0){
+    tbody.innerHTML = '';
+    signals.forEach((s, idx) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="name"></td>
+        <td class="val num" style="color:var(--muted);font-size:12px"></td>
+        <td><span class="tag"></span></td>
+        <td class="contrib num"></td>`;
+      tbody.appendChild(tr);
+      state.indicatorRows.set(idx, tr);
+    });
+  }
+  signals.forEach((s, idx) => {
+    const tr = state.indicatorRows.get(idx);
+    if (!tr) return;
+    tr.querySelector('.name').textContent = s.name;
+    tr.querySelector('.val').textContent = s.val;
+    const tag = tr.querySelector('.tag');
+    tag.textContent = s.tag; tag.className = 'tag ' + s.cls;
+    const c = tr.querySelector('.contrib');
+    if (Math.abs(s.pts) < 0.001){ c.textContent='—'; c.className='contrib num neu'; }
+    else {
+      c.textContent = (s.pts>0?'+':'') + s.pts.toFixed(2);
+      c.className = 'contrib num ' + (s.pts>0?'pos':'neg');
+    }
+  });
+}
+function renderLevels(res){
+  const S = settings;
+  const mode = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback}`, none:'fără SL'}[S.slMode];
+  $('levelsTitle').textContent = `Niveluri sugerate (${res.levelDir===1?'LONG':'SHORT'} · SL ${mode} · TP ${S.tpMode})`;
+  $('levels').innerHTML = `
+    <div class="level"><div class="k">Preț curent</div><div class="v">${formatPrice(res.price)}</div></div>
+    <div class="level"><div class="k">ATR (14)</div><div class="v">${formatPrice(res.atr)}</div></div>
+    <div class="level sl"><div class="k">Stop Loss</div><div class="v">${formatPrice(res.sl)}</div></div>
+    <div class="level tp"><div class="k">Take Profit 1</div><div class="v">${formatPrice(res.tp1)}</div></div>
+    <div class="level tp"><div class="k">Take Profit 2</div><div class="v">${formatPrice(res.tp2)}</div></div>`;
+}
+function renderSignal(res, symbol, interval, source){
+  const card = $('signalCard');
+  const sv = $('signalValue');
+  card.classList.remove('buy','sell','hold');
+  card.classList.add(res.cls);
+  sv.textContent = res.decision;
+  sv.className = 'signal-value ' + res.cls;
+  const htfLabel = CONFIG.htfMap[interval] || 'HTF';
+  $('signalSub').textContent = `${symbol.replace('USDT','')}/USDT · ${interval} + ${htfLabel} HTF · ${source}`;
+  const fill = $('gaugeFill');
+  const absPct = Math.min(50, (Math.abs(res.score)/5)*50);
+  if (res.score >= 0){
+    fill.style.left='50%'; fill.style.width=absPct+'%';
+    fill.style.background='linear-gradient(90deg, #16c784, #0fa86e)';
+    fill.style.boxShadow='0 0 12px rgba(22,199,132,.6)';
+  } else {
+    fill.style.left=(50-absPct)+'%'; fill.style.width=absPct+'%';
+    fill.style.background='linear-gradient(90deg, #ea3943, #c22a35)';
+    fill.style.boxShadow='0 0 12px rgba(234,57,67,.6)';
+  }
+  if (Math.abs(res.score) < 0.3){ fill.style.width='0%'; fill.style.boxShadow='none'; }
+  $('metaScore').textContent = res.score.toFixed(2);
+  $('metaScore').style.color = colorOf(res.score);
+  $('metaConf').textContent = res.confidence + '%';
+  $('metaAtr').textContent = formatPrice(res.atr);
+  renderLevels(res);
+  card.classList.remove('pulse');
+  void card.offsetWidth;
+  card.classList.add('pulse');
+  renderIndicators(res.signals);
+}
+function refreshAnalysisFromCache(){
+  const la = state.lastAnalysis;
+  if (!la || !state.candles) return;
+  const res = analyze(state.candles, state.htfCandles);
+  la.res = res;
+  renderSignal(res, la.symbol, la.interval, la.source);
+}
+function renderSim(){
+  const S = settings, pos = simState.position;
+  const rs = riskStatus();
+  const status = $('simStatus');
+  if (simState.balance < S.minBalanceToTrade && !pos)
+    status.innerHTML = '<span style="color:var(--red)">⚠ Cont blown — apasă Reset</span>';
+  else if (pos)
+    status.innerHTML = '<span style="color:var(--yellow)">● Poziție deschisă pe ' + pos.symbol.replace('USDT','') + '</span>';
+  else if (!S.autoTrade)
+    status.innerHTML = '<span style="color:var(--muted)">⏸ Auto-trade oprit</span>';
+  else if (rs.blocked)
+    status.innerHTML = '<span style="color:var(--red)">⛔ ' + rs.reason + '</span>';
+  else
+    status.innerHTML = '<span style="color:var(--muted)">○ Fără poziție · ' +
+      (state.whyNoTrade ? 'de ce: ' + state.whyNoTrade : 'așteaptă semnal') + '</span>';
+  $('simSummary').textContent = describeSettings();
+
+  const data = pos ? state.pricesBySymbol[pos.symbol] : null;
+  const un = pos && data?.price ? unrealizedOf(pos, data.price) : { net:0, gross:0 };
+  const equity = simState.balance + un.net;
+  const base = S.startBalance + simState.netDeposits;
+  const totalPnl = equity - base;
+  const roi = base>0 ? (equity/base - 1)*100 : 0;
+  let wins=0, losses=0, liquidations=0;
+  finalTrades().forEach(t => {
+    const p = tradePnlOf(t);
+    if (t.reason==='LIQUIDATED'){ losses++; liquidations++; }
+    else if (p > 0) wins++;
+    else if (p < 0) losses++;
+  });
+  $('simBalance').textContent = formatUsd(simState.balance);
+  $('simBalance').style.color = simState.balance >= base ? 'var(--green)' : 'var(--red)';
+  $('simEquity').textContent = formatUsd(equity);
+  $('simEquity').style.color = equity >= base ? 'var(--green)' : 'var(--red)';
+  $('simTotalPnl').textContent = formatUsdSign(totalPnl);
+  $('simTotalPnl').style.color = colorOf(totalPnl);
+  $('simRoi').textContent = formatPct(roi);
+  $('simRoi').style.color = colorOf(roi);
+  $('simWins').textContent = wins;
+  $('simLosses').textContent = losses + (liquidations > 0 ? ` (${liquidations} liq)` : '');
+
+  const box = $('simPositionBox');
+  if (simState.balance < S.minBalanceToTrade && !pos){
+    box.innerHTML = `<div class="sim-over">💀 Cont lichidat — Balance sub ${formatUsd(S.minBalanceToTrade)}. Apasă Reset sau depune fonduri din Admin.</div>`;
+  } else if (!pos){
+    box.innerHTML = `<div class="sim-no-position">○ Nicio poziție deschisă — așteaptă următorul semnal</div>`;
+  } else {
+    const currentP = data?.price || pos.entryPrice;
+    const stale = data && Date.now()-data.time > CONFIG.stalePriceMs;
+    const pnlUsd = un.net;
+    const pnlPct = (pnlUsd/pos.margin)*100;
+    const pnlColor = pnlUsd>=0?'var(--green)':'var(--red)';
+    const dirLabel = pos.direction===1?'LONG':'SHORT';
+    const dirColor = pos.direction===1?'var(--green)':'var(--red)';
+    const slSafe = pos.sl!==null && (pos.sl - pos.liquidationPrice)*pos.direction > 0;
+    const curR = pos.riskUnit>0 ? (currentP - pos.entryPrice)*pos.direction/pos.riskUnit : 0;
+    const atSl = pnlIfStopped(pos);
+    const slChip = pos.sl!==null ? `<span class="sl-chip ${pos.slType}">${{INIT:'INIT',BE:'BE',TRAIL:'TRAIL',MANUAL:'MAN'}[pos.slType]}</span>` : '';
+    const events = pos.events.slice(-4).reverse()
+      .map(e => `<div><b>${formatClock(e.t)}</b> · ${e.msg}</div>`).join('');
+    let note = '';
+    if (pos.sl===null) note = `<div class="liq-warn">⚠ Fără Stop Loss — singura ieșire de protecție e lichidarea (${formatUsd(pos.margin)}).</div>`;
+    else if (!slSafe) note = `<div class="liq-warn">⚠ SL e dincolo de lichidare — riști pierderea întregii marje (${formatUsd(pos.margin)}) înainte să atingă SL-ul.</div>`;
+    else if (atSl!==null && atSl >= 0) note = `<div class="ok-note">✓ Risc eliminat: dacă se atinge SL-ul, trade-ul se închide pe ${formatUsdSign(atSl)}.</div>`;
+    box.innerHTML = `
+      <div class="position-card ${pos.direction===1?'long':'short'}">
+        <div class="position-head">
+          <div>
+            <div class="position-title">
+              ${pos.symbol.replace('USDT','')}/USDT
+              <span style="color:${dirColor}">${dirLabel}</span>
+              <span class="lev">${pos.leverage}×${pos.manual?' · manual':''}</span>${stale?' <span class="stale-badge">preț vechi</span>':''}
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">
+              Deschis ${formatTime(pos.entryTime)}${S.maxHoldMin>0?` · închidere automată la ${formatTime(pos.entryTime+S.maxHoldMin*60000)}`:''}
+            </div>
+          </div>
+          <div class="position-pnl" style="color:${pnlColor}">
+            ${formatUsdSign(pnlUsd)}
+            <div style="font-size:12px;font-weight:600;text-align:right">${formatPct(pnlPct)} · ${(curR>=0?'+':'')+curR.toFixed(2)}R</div>
+          </div>
+        </div>
+        <div class="position-grid">
+          <div><div class="k">Entry</div><div class="v">${formatPrice(pos.entryPrice)}</div></div>
+          <div><div class="k">Curent</div><div class="v">${formatPrice(currentP)}</div></div>
+          <div><div class="k">Size</div><div class="v">${pos.size.toFixed(4)}${pos.size<pos.initialSize?` <span style="color:var(--muted);font-weight:500">/ ${pos.initialSize.toFixed(4)}</span>`:''}</div></div>
+          <div><div class="k">Marjă</div><div class="v">${formatUsd(pos.margin)}</div></div>
+          <div><div class="k">Liq.</div><div class="v" style="color:var(--red)">${formatPrice(pos.liquidationPrice)}</div></div>
+          <div><div class="k">SL ${slChip}</div><div class="v" style="color:var(--red)">${formatPrice(pos.sl)}</div></div>
+          <div><div class="k">TP1</div><div class="v" style="color:var(--green)">${pos.tp1Hit?'✓ atins':formatPrice(pos.tp1)}</div></div>
+          <div><div class="k">TP2</div><div class="v" style="color:var(--green)">${formatPrice(pos.tp2)}</div></div>
+          <div><div class="k">Realizat</div><div class="v" style="color:${colorOf(pos.realizedPnl)}">${formatUsdSign(pos.realizedPnl)}</div></div>
+          <div><div class="k">Dacă lovește SL</div><div class="v" style="color:${colorOf(atSl??-1)}">${atSl!==null?formatUsdSign(atSl):'—'}</div></div>
+        </div>
+        ${note}
+        ${events ? `<div class="pos-events">${events}</div>` : ''}
+      </div>`;
+  }
+
+  const tbody = $('simHistoryBody');
+  if (!simState.history.length){
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">Niciun trade încă.</td></tr>`;
+    return;
+  }
+  const sorted = [...simState.history].sort((a,b)=>b.exitTime-a.exitTime).slice(0, CONFIG.simHistoryDisplay);
+  tbody.innerHTML = sorted.map(t => {
+    const pnl = t.partial ? t.pnl : tradePnlOf(t);
+    const pnlClass = pnl>0.01?'pnl-pos':pnl<-0.01?'pnl-neg':'pnl-neu';
+    let r = REASONS[t.reason] || { cls:'t-neu', label:t.reason };
+    if ((t.reason==='BE' || t.reason==='TRAILING') && !t.partial) r = { ...r, cls: pnl>=0 ? 't-pos' : 't-neg' };
+    const label = t.partial ? `${r.label} PARȚIAL` : r.label;
+    return `<tr class="${t.partial?'partial-row':''}" title="${t.partial?'Închidere parțială — inclusă în totalul trade-ului':'Total trade (include închideri parțiale și comisioane)'}">
+      <td class="num">${formatTime(t.partial ? t.exitTime : t.entryTime)}</td>
+      <td>${t.symbol.replace('USDT','')}</td>
+      <td class="${t.direction===1?'dir-pos':'dir-neg'}">${t.direction===1?'LONG':'SHORT'}</td>
+      <td>${t.leverage}×</td>
+      <td class="num">${formatPrice(t.entryPrice)}</td>
+      <td class="num">${formatPrice(t.exitPrice)}</td>
+      <td><span class="tag ${r.cls}">${label}</span></td>
+      <td class="${pnlClass} num">${formatUsdSign(pnl)}</td>
+      <td class="${pnlClass} num">${formatPct(t.pnlPct)}</td>
+      <td class="num">${formatUsd(t.balanceAfter)}</td>
+    </tr>`;
+  }).join('');
+}
+function renderAllOpenPositions(){
+  const box = $('allOpenPositions');
+  const rows = [];
+  if (simState.position){
+    const pos = simState.position;
+    const data = state.pricesBySymbol[pos.symbol];
+    const p = data?.price;
+    const stale = data && Date.now()-data.time > CONFIG.stalePriceMs;
+    const pnlStr = p ? formatUsdSign(unrealizedOf(pos, p).net) : '—';
+    rows.push(`
+      <div class="multi-pos" style="border-color:rgba(59,130,246,.4)">
+        <span class="sym">${pos.symbol.replace('USDT','')}</span>
+        <span style="color:${pos.direction===1?'var(--green)':'var(--red)'};font-weight:700">SIM ${pos.direction===1?'LONG':'SHORT'} ${pos.leverage}×</span>
+        <span class="p">Entry ${formatPrice(pos.entryPrice)}</span>
+        <span class="p">SL ${formatPrice(pos.sl)}</span>
+        <span class="p">${p?formatPrice(p):'—'} ${stale?'<span class="stale-badge">vechi</span>':''}</span>
+        <span style="font-weight:700">${pnlStr}</span>
+        <span class="tag t-open">SIM</span>
+      </div>`);
+  }
+  signalHistory.filter(s=>s.status==='OPEN').forEach(s => {
+    const data = state.pricesBySymbol[s.symbol];
+    const p = data?.price;
+    const stale = data && Date.now()-data.time > CONFIG.stalePriceMs;
+    const pnlPct = p ? calcPnlPct(s, p) : null;
+    rows.push(`
+      <div class="multi-pos">
+        <span class="sym">${s.symbol.replace('USDT','')}</span>
+        <span style="color:${s.direction===1?'var(--green)':'var(--red)'};font-weight:700">${s.direction===1?'LONG':'SHORT'} ${s.interval}</span>
+        <span class="p">Entry ${formatPrice(s.entryPrice)}</span>
+        <span class="p">${p?formatPrice(p):'—'} ${stale?'<span class="stale-badge">vechi</span>':''}</span>
+        <span style="font-weight:700">${pnlPct!==null?formatPct(pnlPct):'—'}</span>
+        <span class="tag t-open">SIGNAL</span>
+      </div>`);
+  });
+  box.innerHTML = rows.length ? rows.join('')
+    : `<div style="text-align:center;color:var(--muted);padding:16px;font-size:12px">Nicio poziție sau semnal deschis.</div>`;
+}
+function renderStats(){
+  let opens=0, wins=0, losses=0, pnlSum=0, pnlCount=0;
+  signalHistory.forEach(s => {
+    if (s.status==='OPEN') opens++;
+    else if (s.status==='WIN') wins++;
+    else if (s.status==='LOSS') losses++;
+    if (s.status!=='OPEN' && s.exitPrice){
+      const pct = calcPnlPct(s, s.exitPrice);
+      if (pct!==null){ pnlSum += pct; pnlCount++; }
+    }
+  });
+  const winRate = (wins+losses)>0?(wins/(wins+losses))*100:null;
+  const avgPnl = pnlCount>0?pnlSum/pnlCount:null;
+  $('statOpen').textContent = opens;
+  $('statWin').textContent = wins;
+  $('statLoss').textContent = losses;
+  $('statRate').textContent = winRate!==null?winRate.toFixed(0)+'%':'—';
+  const pnlEl = $('statPnl');
+  pnlEl.textContent = avgPnl!==null ? formatPct(avgPnl) : '—';
+  pnlEl.style.color = avgPnl!==null ? colorOf(avgPnl) : 'var(--muted)';
+}
+function renderHistory(){
+  const tbody = $('historyBody');
+  if (!signalHistory.length){
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">Niciun semnal încă.</td></tr>`;
+    renderStats();
+    return;
+  }
+  const sorted = [...signalHistory].sort((a,b) => {
+    if (a.status==='OPEN' && b.status!=='OPEN') return -1;
+    if (b.status==='OPEN' && a.status!=='OPEN') return 1;
+    return b.entryTime - a.entryTime;
+  }).slice(0, CONFIG.historyDisplay);
+  const statusMap = {
+    OPEN:{ cls:'t-open', label:'OPEN' }, WIN:{ cls:'t-pos', label:'WIN' },
+    LOSS:{ cls:'t-neg', label:'LOSS' }, NEUTRAL:{ cls:'t-neu', label:'NEUTRAL' },
+    SUPERSEDED:{ cls:'t-neu', label:'INVERSAT' }
+  };
+  tbody.innerHTML = sorted.map(s => {
+    const currentPrice = state.pricesBySymbol[s.symbol]?.price;
+    const pnlPct = s.status==='OPEN' ? (currentPrice?calcPnlPct(s, currentPrice):null) : calcPnlPct(s, s.exitPrice);
+    const pnlClass = pnlPct===null?'pnl-neu':(pnlPct>0.05?'pnl-pos':pnlPct<-0.05?'pnl-neg':'pnl-neu');
+    const st = statusMap[s.status] || statusMap.NEUTRAL;
+    return `<tr>
+      <td class="num">${formatTime(s.entryTime)}</td>
+      <td>${s.symbol.replace('USDT','')}</td>
+      <td>${s.interval}</td>
+      <td class="${s.direction===1?'dir-pos':'dir-neg'}">${s.direction===1?'CUMPĂRĂ':'VINDE'}</td>
+      <td class="num">${formatPrice(s.entryPrice)}</td>
+      <td class="num">${s.exitPrice?formatPrice(s.exitPrice):'—'}</td>
+      <td style="color:var(--muted);font-size:11px">${s.exitReason || '—'}</td>
+      <td><span class="tag ${st.cls}">${st.label}</span></td>
+      <td class="${pnlClass} num">${pnlPct===null?'—':formatPct(pnlPct)}</td>
+    </tr>`;
+  }).join('');
+  renderStats();
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+function handleNewSignal(sig){
+  const pos = simState.position;
+  if (pos && settings.closeOnReverse && pos.symbol===sig.symbol && pos.direction!==sig.direction){
+    const p = freshPrice(pos.symbol) || sig.entryPrice;
+    closeSimTrade(slip(p, pos.direction, 'exit'), 'REVERSE', Date.now());
+  }
+  if (!settings.autoTrade){
+    notify(`Semnal ${sig.decision} ${sig.symbol.replace('USDT','')} — auto-trade e oprit`, 'info');
+    return;
+  }
+  const la = state.lastAnalysis;
+  const r = openSimPosition({
+    symbol: sig.symbol, interval: sig.interval, direction: sig.direction,
+    refPrice: sig.entryPrice, atr: sig.atr, candles: la?.symbol===sig.symbol ? la.candles : null,
+    signalId: sig.id, manual: false
+  });
+  if (!r.ok && r.reason && !simState.position) notify(`Trade neexecutat: ${r.reason}`, 'warn');
+  setWhy(r.ok ? null : r.reason);
+}
+function setWhy(reason){ state.whyNoTrade = reason || null; }
+// Semnalul rămâne OPEN (pentru statistică) până la SL/TP-ul lui sau expirare, dar poziția
+// se poate închide mai devreme (BE, trailing, TP parțial, manual). Fără asta, după primul
+// trade nu se mai deschidea nimic până nu se închidea semnalul.
+function tryReentry(res, symbol, interval, candles){
+  const S = settings;
+  if (simState.position){ setWhy(null); return; }
+  if (!S.autoTrade){ setWhy('Auto-trade e oprit'); return; }
+  if (res.decision!=='CUMPĂRĂ' && res.decision!=='VINDE'){
+    setWhy(`Analiza zice AȘTEAPTĂ (scor ${res.score.toFixed(2)}, praguri ${S.buyThreshold} / ${S.sellThreshold})`); return;
+  }
+  if (res.confidence < S.minConfidence){ setWhy(`Încredere ${res.confidence}% sub minimul de ${S.minConfidence}%`); return; }
+  const dir = res.decision==='CUMPĂRĂ' ? 1 : -1;
+  const openSig = signalHistory.find(s => s.symbol===symbol && s.interval===interval && s.status==='OPEN' && s.direction===dir);
+  if (!S.reentryEnabled){
+    setWhy(openSig ? `Semnalul ${res.decision} e încă deschis, iar re-intrarea e oprită` : `Cooldown semnale (${S.cooldownMin} min)`); return;
+  }
+  const lastClose = finalTrades().filter(t => t.symbol===symbol).reduce((m,t) => Math.max(m, t.exitTime||0), 0);
+  const left = lastClose + S.reentryMin*60000 - Date.now();
+  if (left > 0){ setWhy(`Pauză re-intrare: încă ${Math.ceil(left/60000)} min`); return; }
+  const r = openSimPosition({ symbol, interval, direction: dir, refPrice: freshPrice(symbol) || res.price,
+    atr: res.atr, candles, signalId: openSig?.id || null, manual: false });
+  if (r.ok){
+    logPos(simState.position, `Re-intrare: ${res.decision} încă valid (scor ${res.score.toFixed(2)}, încredere ${res.confidence}%)`, Date.now());
+    setWhy(null);
+  } else setWhy(r.reason);
+}
+async function run(){
+  if (state.busy || !state.running) return;
+  state.busy = true;
+  state.lastUpdate = Date.now();
+  $('err').style.display = 'none';
+  const symbol = $('coin').value;
+  const interval = $('tf').value;
+  try {
+    const { cur, ht } = await fetchAll(symbol, interval);
+    if (symbol !== $('coin').value || interval !== $('tf').value){ state.rerun = true; return; }
+    if (cur.candles.length < 60) throw new Error('Prea puține date.');
+    state.candles = cur.candles;
+    state.htfCandles = ht?.candles || null;
+    const lastClose = cur.candles[cur.candles.length-1].c;
+    if (!state.pricesBySymbol[symbol] || !state.pricesBySymbol[symbol].price)
+      setPrice(symbol, lastClose, { source:'rest' });
+    const res = analyze(cur.candles, ht?.candles);
+    state.lastAnalysis = { symbol, interval, res, candles: cur.candles, source: cur.source, time: Date.now() };
+    renderSignal(res, symbol, interval, cur.source);
+    const neededSymbols = new Set([symbol]);
+    signalHistory.filter(s=>s.status==='OPEN').forEach(s=>neededSymbols.add(s.symbol));
+    if (simState.position) neededSymbols.add(simState.position.symbol);
+    await ensurePrices([...neededSymbols]);
+    updateTickerUI(symbol);
+    managePositionFromLatest();
+    await evaluateOpenSignals();
+    const newSig = createSignal(res, symbol, interval, cur.candles);
+    if (newSig) handleNewSignal(newSig);
+    else tryReentry(res, symbol, interval, cur.candles);
+    redrawChart();
+    renderHistory();
+    renderSim();
+    renderAdmin();
+    renderAllOpenPositions();
+    renderPreview();
+  } catch(e){
+    $('err').textContent = '⚠️ ' + e.message + ' — reîncerc automat.';
+    $('err').style.display = 'block';
+  } finally {
+    state.busy = false;
+    syncWebSocket();
+    if (state.rerun){ state.rerun = false; setTimeout(run, 0); }
+  }
+}
+
+/* ============================================================
+   TIMERS
+   ============================================================ */
+function updateCountdown(){
+  const elapsed = (Date.now()-state.lastUpdate)/1000;
+  const total = CONFIG.refreshMs/1000;
+  $('countdown').textContent = Math.max(0, total-elapsed).toFixed(1) + 's';
+  $('refreshFill').style.width = Math.min(100, (elapsed/total)*100) + '%';
+}
+function startLoop(){
+  run();
+  setInterval(() => { if (state.running && !state.busy) run(); }, CONFIG.refreshMs);
+  setInterval(updateCountdown, 100);
+  // Gardianul poziției rulează și pe PAUZĂ: pauza oprește doar analiza, nu SL-ul.
+  setInterval(async () => {
+    const pos = simState.position;
+    if (pos){
+      // fără WS live → preț REST la fiecare ~4s pentru simbolul poziției
+      await ensurePrices([pos.symbol], state.wsLive ? CONFIG.stalePriceMs : CONFIG.positionPriceMaxAgeMs);
+      managePositionFromLatest();
+    }
+    scheduleRender();
+  }, 2000);
+  setInterval(async () => {
+    if (!state.running) return;
+    const needed = new Set();
+    signalHistory.filter(s=>s.status==='OPEN').forEach(s=>needed.add(s.symbol));
+    if (needed.size) await ensurePrices([...needed]);
+    renderAllOpenPositions();
+  }, 5000);
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+$('adminHeader').addEventListener('click', () => $('adminBar').classList.toggle('open'));
+$('adminTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-tab]');
+  if (!btn) return;
+  document.querySelectorAll('#adminTabs button').forEach(b => b.classList.toggle('active', b===btn));
+  document.querySelectorAll('.admin-pane').forEach(p => p.classList.toggle('active', p.dataset.pane===btn.dataset.tab));
+  if (btn.dataset.tab==='sl' || btn.dataset.tab==='pos') renderPreview();
+});
+
+// --- poziție ---
+function parsePriceInput(id){
+  const raw = String($(id).value).trim().replace(',','.');
+  if (raw==='') return { ok:true, v:null };
+  const v = parseFloat(raw);
+  if (!(v>0)) return { ok:false };
+  return { ok:true, v };
+}
+$('posApply').addEventListener('click', () => {
+  const pos = simState.position;
+  if (!pos) return;
+  const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
+  if (!p){ notify('Preț curent indisponibil — reîncearcă', 'bad'); return; }
+  const d = pos.direction;
+  const sl = parsePriceInput('posEditSl'), tp1 = parsePriceInput('posEditTp1'), tp2 = parsePriceInput('posEditTp2');
+  if (!sl.ok || !tp1.ok || !tp2.ok){ notify('Prețuri invalide — folosește numere pozitive', 'bad'); return; }
+  if (sl.v!==null && (sl.v - p)*d >= 0){ notify(`SL-ul trebuie să fie ${d===1?'SUB':'DEASUPRA'} prețului curent (${formatPrice(p)})`, 'bad'); return; }
+  if (!pos.tp1Hit && tp1.v!==null && (tp1.v - p)*d <= 0){ notify(`TP1 trebuie să fie ${d===1?'DEASUPRA':'SUB'} prețului curent`, 'bad'); return; }
+  if (tp2.v!==null && (tp2.v - p)*d <= 0){ notify(`TP2 trebuie să fie ${d===1?'DEASUPRA':'SUB'} prețului curent`, 'bad'); return; }
+  const newTp1 = pos.tp1Hit ? pos.tp1 : tp1.v;
+  if (!pos.tp1Hit && newTp1!==null && tp2.v!==null && (tp2.v - newTp1)*d <= 0){ notify('TP2 trebuie să fie dincolo de TP1', 'bad'); return; }
+  if (sl.v===null && pos.sl!==null && !confirm('Ștergi Stop Loss-ul? Singura protecție rămâne lichidarea.')) return;
+  const changes = [];
+  if (sl.v !== pos.sl){
+    changes.push(`SL ${formatPrice(pos.sl)} → ${formatPrice(sl.v)}`);
+    pos.sl = sl.v; pos.slType = 'MANUAL';
+    if (sl.v!==null && (sl.v - pos.liquidationPrice)*d <= 0) notify('⚠ SL-ul nou e dincolo de lichidare — lichidarea va lovi prima', 'warn', 7000);
+  }
+  if (!pos.tp1Hit && tp1.v !== pos.tp1){ changes.push(`TP1 ${formatPrice(pos.tp1)} → ${formatPrice(tp1.v)}`); pos.tp1 = tp1.v; }
+  if (tp2.v !== pos.tp2){ changes.push(`TP2 ${formatPrice(pos.tp2)} → ${formatPrice(tp2.v)}`); pos.tp2 = tp2.v; }
+  if (!changes.length){ notify('Nimic de modificat', 'info'); return; }
+  logPos(pos, 'Modificat manual: ' + changes.join(' · '), Date.now(), 'good');
+  persistSim(true);
+  state.editPosId = null;
+  scheduleRender();
+});
+$('posReload').addEventListener('click', () => { fillPositionEditor(); });
+$('posBe').addEventListener('click', () => {
+  const pos = simState.position;
+  if (!pos) return;
+  const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
+  const be = beLevel(pos);
+  if (!p || (be - p)*pos.direction >= 0){ notify('Prețul nu e încă peste break-even — SL-ul s-ar declanșa imediat', 'bad'); return; }
+  if (!moveStop(be, 'BE', 'SL mutat manual la break-even')) notify('SL-ul curent e deja mai bun decât break-even', 'info');
+  pos.beDone = true;
+  state.editPosId = null;
+  scheduleRender();
+});
+$('posClosePart').addEventListener('click', () => {
+  const pos = simState.position;
+  if (!pos) return;
+  const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
+  if (!p){ notify('Preț curent indisponibil — reîncearcă', 'bad'); return; }
+  let pct = parseFloat($('posClosePct').value);
+  if (!(pct>0)){ notify('Procent invalid', 'bad'); return; }
+  pct = Math.min(100, pct);
+  const fill = slip(p, pos.direction, 'exit');
+  if (pct >= 100){ closeSimTrade(fill, 'FORCE_CLOSE'); return; }
+  partialClose(pct/100, fill, 'MANUAL', Date.now(), false);
+  logPos(pos, `Închis manual ${pct}% @ ${formatPrice(fill)}`, Date.now(), 'good');
+  scheduleRender();
+});
+$('adminForceClose').addEventListener('click', () => {
+  const pos = simState.position;
+  if (!pos) return;
+  const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
+  if (!p){ notify('Preț indisponibil pentru ' + pos.symbol + ' — reîncearcă', 'bad'); return; }
+  if (!confirm(`Închizi forțat poziția ${pos.symbol.replace('USDT','')} ${pos.direction===1?'LONG':'SHORT'} la prețul curent ${formatPrice(p)}?`)) return;
+  closeSimTrade(slip(p, pos.direction, 'exit'), 'FORCE_CLOSE');
+});
+function manualOpen(d){
+  const la = state.lastAnalysis, sym = $('coin').value;
+  if (!la || la.symbol !== sym){ notify('Așteaptă încărcarea datelor pentru ' + sym, 'warn'); return; }
+  const r = openSimPosition({ symbol:sym, interval:la.interval, direction:d, refPrice:la.res.price,
+    atr:la.res.atr, candles:la.candles, signalId:null, manual:true });
+  if (!r.ok) notify('Nu s-a deschis: ' + r.reason, 'bad');
+  else renderPreview();
+}
+$('manualLong').addEventListener('click', () => manualOpen(1));
+$('manualShort').addEventListener('click', () => manualOpen(-1));
+
+// --- protecții ---
+document.querySelectorAll('.unblock-btn').forEach(b => b.addEventListener('click', () => {
+  simState.riskResetAt = Date.now();
+  persistSim(true);
+  notify('Contoarele de risc au fost resetate — auto-trade deblocat', 'good');
+  scheduleRender();
+}));
+
+// --- cont ---
+function readAmount(){
+  const v = parseFloat(String($('acctAmount').value).replace(',','.'));
+  if (!(v>0) && v!==0){ notify('Sumă invalidă', 'bad'); return null; }
+  return v;
+}
+$('acctDeposit').addEventListener('click', () => {
+  const v = readAmount(); if (v===null || v<=0) return;
+  simState.balance += v; simState.netDeposits += v;
+  persistSim(true); notify(`Depus ${formatUsd(v)}`, 'good'); scheduleRender();
+});
+$('acctWithdraw').addEventListener('click', () => {
+  const v = readAmount(); if (v===null || v<=0) return;
+  const free = simState.balance - (simState.position ? simState.position.margin : 0);
+  if (v > free){ notify(`Poți retrage maxim ${formatUsd(free)} (restul e marjă blocată)`, 'bad'); return; }
+  simState.balance -= v; simState.netDeposits -= v;
+  persistSim(true); notify(`Retras ${formatUsd(v)}`, 'good'); scheduleRender();
+});
+$('acctSetBalance').addEventListener('click', () => {
+  const v = readAmount(); if (v===null) return;
+  if (simState.position && v < simState.position.margin){ notify(`Balanța nu poate fi sub marja blocată (${formatUsd(simState.position.margin)})`, 'bad'); return; }
+  simState.netDeposits += v - simState.balance;
+  simState.balance = v;
+  persistSim(true); notify(`Balanța setată la ${formatUsd(v)}`, 'good'); scheduleRender();
+});
+function resetSimulation(msg){
+  if (!confirm(msg)) return;
+  simState.balance = settings.startBalance;
+  simState.position = null;
+  simState.history = [];
+  simState.netDeposits = 0;
+  simState.riskResetAt = Date.now();
+  state.editPosId = null;
+  persistSim(true);
+  syncWebSocket();
+  scheduleRender();
+}
+$('adminReset').addEventListener('click', () => resetSimulation(`Resetezi simularea? Balanța revine la ${formatUsd(settings.startBalance)}, poziția se închide fără P&L și istoricul se șterge.`));
+$('simResetBtn').addEventListener('click', () => resetSimulation('Resetezi simularea?'));
+
+// --- setări export/import ---
+$('settingsExport').addEventListener('click', async () => {
+  const json = JSON.stringify(settings, null, 2);
+  $('settingsJson').value = json;
+  try { await navigator.clipboard.writeText(json); notify('Setări exportate și copiate în clipboard', 'good'); }
+  catch(e){ notify('Setări exportate în câmpul de mai jos', 'good'); }
+});
+$('settingsImport').addEventListener('click', () => {
+  let obj;
+  try { obj = JSON.parse($('settingsJson').value); }
+  catch(e){ notify('JSON invalid: ' + e.message, 'bad'); return; }
+  const n = mergeSettings(obj);
+  if (!n){ notify('Nicio setare recunoscută în JSON', 'warn'); return; }
+  saveSettings(); populateSettingsUI(true); refreshAnalysisFromCache(); renderPreview(); scheduleRender();
+  notify(`${n} setări importate`, 'good');
+});
+$('settingsDefaults').addEventListener('click', () => {
+  if (!confirm('Revii la setările implicite? (balanța și istoricul rămân neschimbate)')) return;
+  settings = { ...DEFAULT_SETTINGS };
+  saveSettings(); populateSettingsUI(true); refreshAnalysisFromCache(); renderPreview(); scheduleRender();
+  notify('Setări implicite restaurate', 'good');
+});
+
+// --- controale principale ---
+function onSymbolOrTFChange(){
+  const symbol = $('coin').value;
+  state.indicatorRows.clear();
+  $('indBody').innerHTML = '';
+  syncWebSocket();
+  if (state.pricesBySymbol[symbol]) updateTickerUI(symbol);
+  renderPreview();
+  if (state.busy) state.rerun = true;
+  else if (state.running) run();
+}
+$('coin').addEventListener('change', onSymbolOrTFChange);
+$('tf').addEventListener('change', onSymbolOrTFChange);
+$('pauseBtn').addEventListener('click', () => {
+  state.running = !state.running;
+  if (state.running){
+    $('pauseBtn').textContent = '⏸ Pauză';
+    $('liveBadge').classList.remove('paused');
+    state.lastUpdate = Date.now();
+    run();
+  } else {
+    $('pauseBtn').textContent = '▶ Reia';
+    $('liveBadge').classList.add('paused');
+    if (simState.position) notify('Analiza e pe pauză — SL/TP-ul poziției deschise rămâne activ', 'info');
+  }
+});
+$('refreshBtn').addEventListener('click', () => {
+  if (!state.running){
+    state.running = true;
+    $('pauseBtn').textContent = '⏸ Pauză';
+    $('liveBadge').classList.remove('paused');
+  }
+  state.lastUpdate = Date.now();
+  run();
+});
+$('clearHistoryBtn').addEventListener('click', () => {
+  if (!confirm('Ștergi tot istoricul de semnale? Acțiunea nu poate fi anulată.')) return;
+  signalHistory = [];
+  saveSignals();
+  renderHistory();
+  renderAllOpenPositions();
+  syncWebSocket();
+});
+window.addEventListener('resize', redrawChart);
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async function init(){
+  await PRO_BRIDGE.restore();  // TRADING-V2: restore from the server database when this browser has no data
+  loadSettings();
+  loadSignals();
+  loadSim();
+  initSettingsUI();
+  updateWsTag();
+  syncWebSocket();
+  renderHistory();
+  renderSim();
+  renderAdmin();
+  renderAllOpenPositions();
+  renderPreview();
+  try { await retroReplayPosition(); } catch(e){ console.warn('replay:', e); }
+  try { await retroEvaluateAll(); } catch(e){ console.warn('retro:', e); }
+  renderHistory();
+  scheduleRender();
+  startLoop();
+})();
+</script>
+</body>
+</html>

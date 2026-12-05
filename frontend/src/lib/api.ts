@@ -1,4 +1,4 @@
-import type { AdminField, Bar, CatalystEvent, CoreTrend, PortfolioRisk, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, Bar, CatalystEvent, CoreTrend, PortfolioRisk, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -35,6 +35,7 @@ const qs = (p: Record<string, string | undefined>) => {
 
 export const getHealth = () => req<Health>('/health')
 export const getPortfolioRisk = () => req<PortfolioRisk>('/portfolio/risk')
+export const getProTrades = () => req<{ trades: ProTrade[]; stats: ProStats }>('/pro/trades')
 export const getCoreTrend = () => req<CoreTrend>('/core-trend')
 export const getRegime = () => req<Record<'stocks' | 'crypto', Regime | null>>('/regime')
 export const getSignals = (p: { market?: string; status?: string; date?: string } = {}) =>

@@ -255,3 +255,9 @@ export interface PortfolioRisk {
   positions: { symbol: string; weight: number; risk_share: number }[]
   candidates: { signal_id: number | null; symbol: string; with: string; corr: number; warn: boolean }[]
 }
+
+export interface ProTrade {
+  id: string; symbol: string; interval: string; direction: number; leverage: number; entry_price: number; exit_price: number
+  entry_time: number; exit_time: number; reason: string; trade_pnl: number; pnl_pct: number; manual: number
+}
+export interface ProStats { n: number; wins: number; win_rate: number | null; total_pnl: number; avg_pnl: number | null; max_drawdown: number; profit_factor: number | null }

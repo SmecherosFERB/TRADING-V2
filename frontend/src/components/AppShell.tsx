@@ -2,7 +2,8 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { motion } from 'motion/react'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Activity, BarChart3, Briefcase, LayoutDashboard, Newspaper, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { useState } from 'react'
+import { Activity, BarChart3, Briefcase, LayoutDashboard, Newspaper, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react'
 import { getHealth, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
 import { MarketTape } from './MarketTape'
@@ -13,6 +14,7 @@ const links = [
   { to: '/positions', label: 'Positions', icon: Briefcase },
   { to: '/news', label: 'News', icon: Newspaper },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
+  { to: '/pro', label: 'Crypto Pro', icon: Zap },
   { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
   { to: '/admin', label: 'Admin', icon: ShieldCheck },
 ]
@@ -26,6 +28,10 @@ export function AppShell() {
   const failing = runs.data?.sources.filter((s) => !s.ok) ?? []
   const location = useLocation()
   const page = '/' + (location.pathname.split('/')[1] ?? '')
+  const onPro = page === '/pro'
+  const [proStarted, setProStarted] = useState(onPro)
+  if (onPro && !proStarted) setProStarted(true)  // started once → keeps running on other pages
+  const showProApp = onPro && new URLSearchParams(location.search).get('tab') !== 'trades'
   return (
     <div className="min-h-screen">
       {health.data?.demo && (
@@ -68,9 +74,13 @@ export function AppShell() {
           transition={{ duration: 0.25, ease: 'easeOut' }}>
           <Outlet />
         </motion.div>
+        {proStarted && (
+          <iframe title="Crypto Pro app" src="/crypto-pro/index.html"
+            className={clsx('mt-4 h-[calc(100vh-14rem)] min-h-[600px] w-full rounded-2xl border border-zinc-800 bg-black', !showProApp && 'hidden')} />
+        )}
       </main>
       <nav aria-label="Primary mobile"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-7 border-t border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
         {links.map((l) => (
           <NavLink key={l.to} to={l.to} end
             className={({ isActive }) => clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', focusRing,

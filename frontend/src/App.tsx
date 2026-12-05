@@ -10,6 +10,7 @@ const Positions = lazy(() => import('./pages/Positions'))
 const News = lazy(() => import('./pages/News'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Admin = lazy(() => import('./pages/Admin'))
+const CryptoPro = lazy(() => import('./pages/CryptoPro'))
 
 const wrap = (el: React.ReactNode) => <Suspense fallback={<Skeleton className="h-96" />}>{el}</Suspense>
 
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/stats" element={wrap(<Stats />)} />
           <Route path="/settings" element={wrap(<Settings />)} />
           <Route path="/admin" element={wrap(<Admin />)} />
+          <Route path="/pro" element={wrap(<CryptoPro />)} />
         </Route>
       </Routes>
     </BrowserRouter>
