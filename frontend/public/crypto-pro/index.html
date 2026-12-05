@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ro">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -297,9 +297,9 @@
     <div class="admin-header" id="adminHeader">
       <span class="admin-badge">🔐 ADMIN</span>
       <div class="admin-mini">
-        <span>Balanță <b id="adminMiniBal">$1000</b></span>
+        <span>Balance <b id="adminMiniBal">$1000</b></span>
         <span class="admin-sep">·</span>
-        <span>Levier <b id="adminMiniLev">40×</b></span>
+        <span>Leverage <b id="adminMiniLev">40×</b></span>
         <span class="admin-sep">·</span>
         <span>Equity <b id="adminMiniEq">$1000</b></span>
         <span class="admin-sep">·</span>
@@ -309,73 +309,73 @@
     </div>
     <div class="admin-panel" id="adminPanel">
       <div class="admin-tabs" id="adminTabs">
-        <button class="active" data-tab="ov">📊 Prezentare</button>
-        <button data-tab="pos">🎯 Poziție</button>
+        <button class="active" data-tab="ov">📊 Overview</button>
+        <button data-tab="pos">🎯 Position</button>
         <button data-tab="sl">🛑 Stop Loss</button>
         <button data-tab="tp">💰 Take Profit</button>
-        <button data-tab="size">⚡ Levier & mărime</button>
-        <button data-tab="sig">📡 Semnale</button>
-        <button data-tab="risk">🛡 Protecții</button>
-        <button data-tab="acct">🏦 Cont & setări</button>
-        <span class="save-status" id="saveStatus">✓ Salvat</span>
+        <button data-tab="size">⚡ Leverage & size</button>
+        <button data-tab="sig">📡 Signals</button>
+        <button data-tab="risk">🛡 Protections</button>
+        <button data-tab="acct">🏦 Account & settings</button>
+        <span class="save-status" id="saveStatus">✓ Saved</span>
       </div>
 
       <!-- PREZENTARE -->
       <div class="admin-pane active" data-pane="ov">
         <div class="block-banner" id="adminRiskBanner"><span id="adminRiskBannerText"></span>
-          <button class="unblock-btn">Deblochează</button></div>
-        <div class="admin-section">💰 Fonduri</div>
+          <button class="unblock-btn">Unblock</button></div>
+        <div class="admin-section">💰 Funds</div>
         <div class="admin-grid">
           <div class="admin-stat"><div class="k">Balance total</div><div class="v" id="adminBalance">$1000</div></div>
           <div class="admin-stat"><div class="k">Equity live</div><div class="v" id="adminEquity">$1000</div></div>
-          <div class="admin-stat"><div class="k">P&L nerealizat (net)</div><div class="v" id="adminUnrealized">$0</div></div>
-          <div class="admin-stat"><div class="k">Capital (start + depuneri)</div><div class="v" style="color:var(--muted)" id="adminStart">$1000</div></div>
+          <div class="admin-stat"><div class="k">Unrealised P&L (net)</div><div class="v" id="adminUnrealized">$0</div></div>
+          <div class="admin-stat"><div class="k">Capital (start + deposits)</div><div class="v" style="color:var(--muted)" id="adminStart">$1000</div></div>
         </div>
-        <div class="admin-section">⚡ Levier & Marjă</div>
+        <div class="admin-section">⚡ Leverage & margin</div>
         <div class="admin-grid">
-          <div class="admin-stat"><div class="k">Levier activ</div><div class="v" id="adminLev">40×</div></div>
-          <div class="admin-stat"><div class="k">Marjă folosită</div><div class="v" id="adminUsedMargin">—</div></div>
-          <div class="admin-stat"><div class="k">Marjă liberă</div><div class="v" id="adminFreeMargin">$1000</div></div>
+          <div class="admin-stat"><div class="k">Active leverage</div><div class="v" id="adminLev">40×</div></div>
+          <div class="admin-stat"><div class="k">Margin used</div><div class="v" id="adminUsedMargin">—</div></div>
+          <div class="admin-stat"><div class="k">Free margin</div><div class="v" id="adminFreeMargin">$1000</div></div>
           <div class="admin-stat"><div class="k">Margin level</div><div class="v" id="adminMarginLevel">∞</div></div>
         </div>
-        <div class="admin-section">🛑 Stop & Expunere</div>
+        <div class="admin-section">🛑 Stop & exposure</div>
         <div class="admin-grid">
-          <div class="admin-stat"><div class="k">Expunere totală</div><div class="v small" id="adminExposure">—</div></div>
-          <div class="admin-stat"><div class="k">SL curent</div><div class="v small" id="adminSlType">—</div></div>
-          <div class="admin-stat"><div class="k">Distanță lichidare</div><div class="v" id="adminLiqDist">—</div></div>
-          <div class="admin-stat"><div class="k">R curent</div><div class="v" id="adminR">—</div></div>
+          <div class="admin-stat"><div class="k">Total exposure</div><div class="v small" id="adminExposure">—</div></div>
+          <div class="admin-stat"><div class="k">Current SL</div><div class="v small" id="adminSlType">—</div></div>
+          <div class="admin-stat"><div class="k">Distance to liquidation</div><div class="v" id="adminLiqDist">—</div></div>
+          <div class="admin-stat"><div class="k">Current R</div><div class="v" id="adminR">—</div></div>
         </div>
-        <div class="admin-section">📅 Azi & Protecții</div>
+        <div class="admin-section">📅 Today & protections</div>
         <div class="admin-grid">
-          <div class="admin-stat"><div class="k">P&L azi (realizat)</div><div class="v" id="adminToday">$0</div></div>
-          <div class="admin-stat"><div class="k">Pierderi consecutive</div><div class="v" id="adminStreak">0</div></div>
+          <div class="admin-stat"><div class="k">Today's P&L (realised)</div><div class="v" id="adminToday">$0</div></div>
+          <div class="admin-stat"><div class="k">Consecutive losses</div><div class="v" id="adminStreak">0</div></div>
           <div class="admin-stat"><div class="k">Auto-trade</div><div class="v small" id="adminAuto">—</div></div>
-          <div class="admin-stat"><div class="k">Mărime / trade</div><div class="v small" id="adminRisk">—</div></div>
+          <div class="admin-stat"><div class="k">Size / trade</div><div class="v small" id="adminRisk">—</div></div>
         </div>
       </div>
 
-      <!-- POZIȚIE -->
+      <!-- POSITION -->
       <div class="admin-pane" data-pane="pos">
-        <div class="admin-section">Poziția deschisă</div>
-        <div id="posEditorEmpty" class="sim-no-position">○ Nicio poziție deschisă</div>
+        <div class="admin-section">Open position</div>
+        <div id="posEditorEmpty" class="sim-no-position">○ No open position</div>
         <div id="posEditor" style="display:none">
           <div class="hint" id="posEditorInfo"></div>
           <div class="fgrid">
-            <label class="f"><span>Stop Loss (preț)</span><input type="number" step="any" id="posEditSl" placeholder="gol = fără SL"><small>Long: sub prețul curent · Short: deasupra</small></label>
-            <label class="f"><span>Take Profit 1 (preț)</span><input type="number" step="any" id="posEditTp1" placeholder="gol = fără TP1"></label>
-            <label class="f"><span>Take Profit 2 (preț)</span><input type="number" step="any" id="posEditTp2" placeholder="gol = fără TP2"></label>
-            <label class="f"><span>Închide parțial (%)</span><input type="number" step="1" min="1" max="100" id="posClosePct" value="50"><small>La prețul pieței, cu slippage</small></label>
+            <label class="f"><span>Stop Loss (price)</span><input type="number" step="any" id="posEditSl" placeholder="empty = no SL"><small>Long: below the current price · Short: above</small></label>
+            <label class="f"><span>Take Profit 1 (price)</span><input type="number" step="any" id="posEditTp1" placeholder="empty = no TP1"></label>
+            <label class="f"><span>Take Profit 2 (price)</span><input type="number" step="any" id="posEditTp2" placeholder="empty = no TP2"></label>
+            <label class="f"><span>Close part (%)</span><input type="number" step="1" min="1" max="100" id="posClosePct" value="50"><small>At market price, with slippage</small></label>
           </div>
           <div class="admin-actions">
-            <button id="posApply" class="success">✓ Aplică SL/TP</button>
-            <button id="posReload">↺ Valori curente</button>
+            <button id="posApply" class="success">✓ Apply SL/TP</button>
+            <button id="posReload">↺ Current values</button>
             <button id="posBe">SL → break-even</button>
-            <button id="posClosePart">Închide parțial</button>
-            <button id="adminForceClose" class="danger">Închide tot (market)</button>
+            <button id="posClosePart">Close part</button>
+            <button id="adminForceClose" class="danger">Close all (market)</button>
           </div>
         </div>
-        <div class="admin-section">Deschide manual (simbolul selectat, la market)</div>
-        <div class="hint">Folosește setările curente de SL / TP / mărime. Tranzacțiile manuale ignoră filtrul de direcție și protecțiile de risc. Previzualizarea de mai jos arată exact ce se va deschide.</div>
+        <div class="admin-section">Open manually (selected symbol, at market)</div>
+        <div class="hint">Uses the current SL / TP / size settings. Manual trades ignore the direction filter and the risk protections. The preview below shows exactly what will be opened.</div>
         <div class="plan-preview"></div>
         <div class="admin-actions">
           <button id="manualLong" class="success">▲ LONG manual</button>
@@ -385,150 +385,150 @@
 
       <!-- STOP LOSS -->
       <div class="admin-pane" data-pane="sl">
-        <div class="hint">SL-ul inițial se aplică <b>pozițiilor noi</b>. Break-even, trailing și execuția se aplică <b>live, inclusiv pe poziția deschisă</b>. 1R = distanța de la intrare la SL-ul inițial.</div>
-        <div class="admin-section">SL inițial</div>
+        <div class="hint">The initial SL applies <b>new positions</b>. Break-even, trailing and execution apply <b>live, including on the open position</b>. 1R = the distance from entry to the initial SL.</div>
+        <div class="admin-section">Initial SL</div>
         <div class="fgrid">
-          <label class="f"><span>Mod Stop Loss</span>
+          <label class="f"><span>Stop Loss mode</span>
             <select data-set="slMode">
-              <option value="atr">ATR × multiplicator</option>
-              <option value="pct">Procent fix din preț</option>
+              <option value="atr">ATR × multiplier</option>
+              <option value="pct">Fixed % of the price</option>
               <option value="swing">Swing low / high + buffer</option>
-              <option value="none">Fără SL (doar lichidare)</option>
+              <option value="none">No SL (liquidation only)</option>
             </select></label>
-          <label class="f" data-show="slMode:atr"><span>Multiplicator ATR</span><input type="number" data-set="slAtrMult" step="0.1"><small>SL = intrare ∓ ATR × valoare (original: 1.5)</small></label>
-          <label class="f" data-show="slMode:pct"><span>SL (%)</span><input type="number" data-set="slPct" step="0.05"><small>Distanța în % față de intrare</small></label>
-          <label class="f" data-show="slMode:swing"><span>Lumânări lookback</span><input type="number" data-set="swingLookback" step="1"><small>Minimul (long) / maximul (short) din ultimele N lumânări</small></label>
-          <label class="f" data-show="slMode:swing"><span>Buffer (× ATR)</span><input type="number" data-set="swingBufferAtr" step="0.05"><small>Spațiu suplimentar sub/peste swing</small></label>
-          <label class="f" data-show="slMode:swing"><span>Distanță minimă (× ATR)</span><input type="number" data-set="swingMinAtr" step="0.1"><small>Evită SL-uri prea strânse</small></label>
+          <label class="f" data-show="slMode:atr"><span>ATR multiplier</span><input type="number" data-set="slAtrMult" step="0.1"><small>SL = entry ∓ ATR × value (original: 1.5)</small></label>
+          <label class="f" data-show="slMode:pct"><span>SL (%)</span><input type="number" data-set="slPct" step="0.05"><small>Distance in % from the entry</small></label>
+          <label class="f" data-show="slMode:swing"><span>Lookback candles</span><input type="number" data-set="swingLookback" step="1"><small>The low (long) / high (short) of the last N candles</small></label>
+          <label class="f" data-show="slMode:swing"><span>Buffer (× ATR)</span><input type="number" data-set="swingBufferAtr" step="0.05"><small>Extra room below/above the swing</small></label>
+          <label class="f" data-show="slMode:swing"><span>Minimum distance (× ATR)</span><input type="number" data-set="swingMinAtr" step="0.1"><small>Avoids stops that are too tight</small></label>
         </div>
-        <div class="admin-section">Execuție & lichidare</div>
+        <div class="admin-section">Execution & liquidation</div>
         <div class="fgrid">
-          <label class="f"><span>Dacă SL e dincolo de lichidare</span>
+          <label class="f"><span>If the SL is beyond liquidation</span>
             <select data-set="slLiqMode">
-              <option value="clamp">Strânge SL-ul înainte de lichidare</option>
-              <option value="reduceLev">Reduce automat levierul</option>
-              <option value="skip">Sari peste trade</option>
-              <option value="ignore">Ignoră (riști lichidarea)</option>
+              <option value="clamp">Tighten the SL before liquidation</option>
+              <option value="reduceLev">Reduce the leverage automatically</option>
+              <option value="skip">Skip the trade</option>
+              <option value="ignore">Ignore (you risk liquidation)</option>
             </select></label>
-          <label class="f"><span>Buffer față de lichidare (%)</span><input type="number" data-set="liqBufferPct" step="0.05"><small>SL-ul rămâne cu atât înainte de prețul de lichidare</small></label>
-          <label class="f"><span>Preț execuție SL</span>
+          <label class="f"><span>Buffer from liquidation (%)</span><input type="number" data-set="liqBufferPct" step="0.05"><small>The SL stays this far before the liquidation price</small></label>
+          <label class="f"><span>SL fill price</span>
             <select data-set="slFill">
-              <option value="market">Realist (prețul pieței + slippage)</option>
-              <option value="trigger">Ideal (exact la SL)</option>
-            </select><small>Realist: dacă prețul sare peste SL, iese la prețul real</small></label>
-          <label class="f"><span>Slippage (%)</span><input type="number" data-set="slippagePct" step="0.01"><small>Aplicat la intrare și la ieșirile market / SL</small></label>
+              <option value="market">Realistic (market price + slippage)</option>
+              <option value="trigger">Ideal (exactly at the SL)</option>
+            </select><small>Realistic: if the price jumps past the SL, it exits at the real price</small></label>
+          <label class="f"><span>Slippage (%)</span><input type="number" data-set="slippagePct" step="0.01"><small>Applied to the entry and to market / SL exits</small></label>
         </div>
         <div class="admin-section">Break-even</div>
         <div class="fgrid">
-          <label class="f chk"><input type="checkbox" data-set="beEnabled"><span>Mută SL la break-even automat</span></label>
-          <label class="f" data-show="beEnabled:true"><span>Declanșare la (R)</span><input type="number" data-set="beTriggerR" step="0.1"><small>Ex: 1 = când profitul atinge distanța SL-ului</small></label>
-          <label class="f" data-show="beEnabled:true"><span>Offset BE (%)</span><input type="number" data-set="beOffsetPct" step="0.01"><small>Peste intrare, ca să acopere comisioanele (~0.1%)</small></label>
+          <label class="f chk"><input type="checkbox" data-set="beEnabled"><span>Move the SL to break-even automatically</span></label>
+          <label class="f" data-show="beEnabled:true"><span>Trigger at (R)</span><input type="number" data-set="beTriggerR" step="0.1"><small>E.g. 1 = when the profit reaches the SL distance</small></label>
+          <label class="f" data-show="beEnabled:true"><span>Offset BE (%)</span><input type="number" data-set="beOffsetPct" step="0.01"><small>Above the entry, to cover fees (~0.1%)</small></label>
         </div>
         <div class="admin-section">Trailing stop</div>
         <div class="fgrid">
-          <label class="f chk"><input type="checkbox" data-set="trailEnabled"><span>Activează trailing stop</span></label>
-          <label class="f" data-show="trailEnabled:true"><span>Mod trailing</span>
-            <select data-set="trailMode"><option value="atr">Distanță în ATR</option><option value="pct">Distanță în %</option></select></label>
-          <label class="f" data-show="trailEnabled:true;trailMode:atr"><span>Distanță (× ATR)</span><input type="number" data-set="trailAtrMult" step="0.1"></label>
-          <label class="f" data-show="trailEnabled:true;trailMode:pct"><span>Distanță (%)</span><input type="number" data-set="trailPct" step="0.05"></label>
-          <label class="f" data-show="trailEnabled:true"><span>Activare la (R)</span><input type="number" data-set="trailActivateR" step="0.1"><small>Trailing-ul pornește după acest profit</small></label>
+          <label class="f chk"><input type="checkbox" data-set="trailEnabled"><span>Enable trailing stop</span></label>
+          <label class="f" data-show="trailEnabled:true"><span>Trailing mode</span>
+            <select data-set="trailMode"><option value="atr">Distance in ATR</option><option value="pct">Distance in %</option></select></label>
+          <label class="f" data-show="trailEnabled:true;trailMode:atr"><span>Distance (× ATR)</span><input type="number" data-set="trailAtrMult" step="0.1"></label>
+          <label class="f" data-show="trailEnabled:true;trailMode:pct"><span>Distance (%)</span><input type="number" data-set="trailPct" step="0.05"></label>
+          <label class="f" data-show="trailEnabled:true"><span>Activate at (R)</span><input type="number" data-set="trailActivateR" step="0.1"><small>Trailing starts after this profit</small></label>
         </div>
-        <div class="admin-section">Previzualizare pe prețul curent</div>
+        <div class="admin-section">Preview at the current price</div>
         <div class="plan-preview"></div>
       </div>
 
       <!-- TAKE PROFIT -->
       <div class="admin-pane" data-pane="tp">
-        <div class="hint">TP1 și TP2 se calculează la deschidere. Pune <b>0</b> ca să dezactivezi un nivel. Cu TP2 activ, poți închide doar o parte la TP1 și lăsa restul să meargă.</div>
+        <div class="hint">TP1 and TP2 are calculated when the position opens. Set <b>0</b> to disable a level. With TP2 on, you can close only part at TP1 and let the rest run.</div>
         <div class="fgrid">
-          <label class="f"><span>Mod Take Profit</span>
+          <label class="f"><span>Take Profit mode</span>
             <select data-set="tpMode">
-              <option value="R">Multiplu de risc (R)</option>
-              <option value="atr">ATR × multiplicator</option>
-              <option value="pct">Procent din preț</option>
+              <option value="R">Multiple of risk (R)</option>
+              <option value="atr">ATR × multiplier</option>
+              <option value="pct">% of price</option>
             </select></label>
-          <label class="f"><span>TP1 (valoare)</span><input type="number" data-set="tp1Value" step="0.1"><small>R / × ATR / % — după mod</small></label>
-          <label class="f"><span>TP2 (valoare)</span><input type="number" data-set="tp2Value" step="0.1"><small>Trebuie să fie mai mare decât TP1. 0 = fără TP2</small></label>
-          <label class="f"><span>Închide la TP1 (%)</span><input type="number" data-set="tp1ClosePct" step="5"><small>100 = închide tot la TP1</small></label>
-          <label class="f chk"><input type="checkbox" data-set="beAfterTp1"><span>Mută SL la BE după TP1</span></label>
-          <label class="f"><span>Comision maker TP (%)</span><input type="number" data-set="makerFeePct" step="0.005"><small>TP-urile se execută ca ordine limit</small></label>
+          <label class="f"><span>TP1 (value)</span><input type="number" data-set="tp1Value" step="0.1"><small>R / × ATR / % — depending on the mode</small></label>
+          <label class="f"><span>TP2 (value)</span><input type="number" data-set="tp2Value" step="0.1"><small>Must be larger than TP1. 0 = no TP2</small></label>
+          <label class="f"><span>Close at TP1 (%)</span><input type="number" data-set="tp1ClosePct" step="5"><small>100 = close everything at TP1</small></label>
+          <label class="f chk"><input type="checkbox" data-set="beAfterTp1"><span>Move SL to BE after TP1</span></label>
+          <label class="f"><span>TP maker fee (%)</span><input type="number" data-set="makerFeePct" step="0.005"><small>TPs fill as limit orders</small></label>
         </div>
       </div>
 
-      <!-- LEVIER & MĂRIME -->
+      <!-- LEVERAGE & SIZE -->
       <div class="admin-pane" data-pane="size">
         <div class="fgrid">
-          <label class="f"><span>Levier (×)</span><input type="number" data-set="leverage" step="1"><small>1 – 125</small></label>
-          <label class="f"><span>Mod mărime poziție</span>
+          <label class="f"><span>Leverage (×)</span><input type="number" data-set="leverage" step="1"><small>1 – 125</small></label>
+          <label class="f"><span>Position sizing mode</span>
             <select data-set="sizingMode">
-              <option value="pct">% din balanță ca marjă</option>
-              <option value="fixed">Marjă fixă ($)</option>
-              <option value="risk">Risc fix % la SL</option>
+              <option value="pct">% of balance as margin</option>
+              <option value="fixed">Fixed margin ($)</option>
+              <option value="risk">Fixed risk % at the SL</option>
             </select></label>
-          <label class="f" data-show="sizingMode:pct"><span>Marjă (% din balanță)</span><input type="number" data-set="marginPct" step="5"></label>
-          <label class="f" data-show="sizingMode:fixed"><span>Marjă fixă ($)</span><input type="number" data-set="fixedMargin" step="10"></label>
-          <label class="f" data-show="sizingMode:risk"><span>Risc pe trade (% din balanță)</span><input type="number" data-set="riskPct" step="0.25"><small>Mărimea se calculează ca pierderea la SL să fie exact atât</small></label>
-          <label class="f"><span>Notional maxim ($)</span><input type="number" data-set="maxNotional" step="100"><small>0 = fără limită</small></label>
-          <label class="f"><span>Comision taker (%)</span><input type="number" data-set="takerFeePct" step="0.005"></label>
-          <label class="f"><span>Maintenance margin (%)</span><input type="number" data-set="mmrPct" step="0.05"><small>Influențează prețul de lichidare</small></label>
+          <label class="f" data-show="sizingMode:pct"><span>Margin (% of balance)</span><input type="number" data-set="marginPct" step="5"></label>
+          <label class="f" data-show="sizingMode:fixed"><span>Fixed margin ($)</span><input type="number" data-set="fixedMargin" step="10"></label>
+          <label class="f" data-show="sizingMode:risk"><span>Risk per trade (% of balance)</span><input type="number" data-set="riskPct" step="0.25"><small>Size is set so the loss at the SL is exactly this</small></label>
+          <label class="f"><span>Max notional ($)</span><input type="number" data-set="maxNotional" step="100"><small>0 = no limit</small></label>
+          <label class="f"><span>Taker fee (%)</span><input type="number" data-set="takerFeePct" step="0.005"></label>
+          <label class="f"><span>Maintenance margin (%)</span><input type="number" data-set="mmrPct" step="0.05"><small>Affects the liquidation price</small></label>
         </div>
       </div>
 
       <!-- SEMNALE -->
       <div class="admin-pane" data-pane="sig">
         <div class="fgrid">
-          <label class="f chk"><input type="checkbox" data-set="autoTrade"><span>Auto-trade pe semnale</span></label>
-          <label class="f"><span>Direcții permise</span>
-            <select data-set="allowedDir"><option value="both">LONG + SHORT</option><option value="long">Doar LONG</option><option value="short">Doar SHORT</option></select></label>
-          <label class="f chk"><input type="checkbox" data-set="closeOnReverse"><span>Închide poziția la semnal invers</span></label>
-          <label class="f chk"><input type="checkbox" data-set="reentryEnabled"><span>Re-intrare cât timp semnalul e încă valid</span></label>
-          <label class="f" data-show="reentryEnabled:true"><span>Pauză înainte de re-intrare (min)</span><input type="number" data-set="reentryMin" step="1"><small>După închiderea unui trade, așteaptă atât, apoi intră din nou dacă analiza încă zice CUMPĂRĂ/VINDE</small></label>
-          <label class="f"><span>Prag CUMPĂRĂ (scor)</span><input type="number" data-set="buyThreshold" step="0.1"><small>Scorul e între -5 și +5</small></label>
-          <label class="f"><span>Prag VINDE (scor)</span><input type="number" data-set="sellThreshold" step="0.1"><small>Valoare negativă</small></label>
-          <label class="f"><span>Încredere minimă (%)</span><input type="number" data-set="minConfidence" step="1"></label>
-          <label class="f"><span>Cooldown semnale (min)</span><input type="number" data-set="cooldownMin" step="1"><small>Pauză între semnale în aceeași direcție</small></label>
-          <label class="f"><span>Fereastră evaluare semnal (min)</span><input type="number" data-set="signalWindowMin" step="5"><small>Pentru statistica WIN/LOSS a semnalelor</small></label>
-          <label class="f"><span>Durată max. poziție (min)</span><input type="number" data-set="maxHoldMin" step="5"><small>0 = nelimitat; închide la market</small></label>
+          <label class="f chk"><input type="checkbox" data-set="autoTrade"><span>Auto-trade on signals</span></label>
+          <label class="f"><span>Allowed directions</span>
+            <select data-set="allowedDir"><option value="both">LONG + SHORT</option><option value="long">LONG only</option><option value="short">SHORT only</option></select></label>
+          <label class="f chk"><input type="checkbox" data-set="closeOnReverse"><span>Close the position on an opposite signal</span></label>
+          <label class="f chk"><input type="checkbox" data-set="reentryEnabled"><span>Re-enter while the signal is still valid</span></label>
+          <label class="f" data-show="reentryEnabled:true"><span>Pause before re-entry (min)</span><input type="number" data-set="reentryMin" step="1"><small>After a trade closes, wait this long, then enter again if the analysis still says BUY/SELL</small></label>
+          <label class="f"><span>BUY threshold (score)</span><input type="number" data-set="buyThreshold" step="0.1"><small>The score is between -5 and +5</small></label>
+          <label class="f"><span>SELL threshold (score)</span><input type="number" data-set="sellThreshold" step="0.1"><small>Negative value</small></label>
+          <label class="f"><span>Minimum confidence (%)</span><input type="number" data-set="minConfidence" step="1"></label>
+          <label class="f"><span>Signal cooldown (min)</span><input type="number" data-set="cooldownMin" step="1"><small>Pause between signals in the same direction</small></label>
+          <label class="f"><span>Signal evaluation window (min)</span><input type="number" data-set="signalWindowMin" step="5"><small>For the signals' WIN/LOSS statistics</small></label>
+          <label class="f"><span>Max position duration (min)</span><input type="number" data-set="maxHoldMin" step="5"><small>0 = unlimited; closes at market</small></label>
         </div>
       </div>
 
-      <!-- PROTECȚII -->
+      <!-- PROTECTIONS -->
       <div class="admin-pane" data-pane="risk">
-        <div class="hint">Când o limită e atinsă, auto-trade-ul se oprește până o deblochezi sau până trece condiția. <b>0 = dezactivat</b>.</div>
+        <div class="hint">When a limit is hit, auto-trade stops until you unblock it or the condition passes. <b>0 = off</b>.</div>
         <div class="fgrid">
-          <label class="f"><span>Pierdere maximă zilnică (%)</span><input type="number" data-set="maxDailyLossPct" step="1"></label>
-          <label class="f"><span>Max. pierderi consecutive</span><input type="number" data-set="maxConsecLosses" step="1"></label>
-          <label class="f"><span>Pauză după pierdere (min)</span><input type="number" data-set="pauseAfterLossMin" step="5"></label>
-          <label class="f"><span>Balanță minimă pentru trade ($)</span><input type="number" data-set="minBalanceToTrade" step="5"></label>
+          <label class="f"><span>Max daily loss (%)</span><input type="number" data-set="maxDailyLossPct" step="1"></label>
+          <label class="f"><span>Max consecutive losses</span><input type="number" data-set="maxConsecLosses" step="1"></label>
+          <label class="f"><span>Pause after a loss (min)</span><input type="number" data-set="pauseAfterLossMin" step="5"></label>
+          <label class="f"><span>Minimum balance to trade ($)</span><input type="number" data-set="minBalanceToTrade" step="5"></label>
         </div>
         <div class="block-banner" id="riskPaneBanner"><span id="riskPaneBannerText"></span>
-          <button class="unblock-btn">Deblochează</button></div>
+          <button class="unblock-btn">Unblock</button></div>
         <div class="admin-actions">
-          <button class="unblock-btn">🔓 Resetează contoarele de risc</button>
+          <button class="unblock-btn">🔓 Reset the risk counters</button>
         </div>
       </div>
 
-      <!-- CONT & SETĂRI -->
+      <!-- ACCOUNT & SETTINGS -->
       <div class="admin-pane" data-pane="acct">
-        <div class="admin-section">Fonduri</div>
+        <div class="admin-section">Funds</div>
         <div class="fgrid">
-          <label class="f"><span>Balanță de start ($)</span><input type="number" data-set="startBalance" step="100"><small>Folosită la Reset și la calculul ROI</small></label>
-          <label class="f"><span>Sumă ($)</span><input type="number" step="any" min="0" id="acctAmount" value="1000"></label>
+          <label class="f"><span>Starting balance ($)</span><input type="number" data-set="startBalance" step="100"><small>Used by Reset and for the ROI</small></label>
+          <label class="f"><span>Amount ($)</span><input type="number" step="any" min="0" id="acctAmount" value="1000"></label>
         </div>
         <div class="admin-actions">
-          <button id="acctDeposit" class="success">+ Depune suma</button>
-          <button id="acctWithdraw">− Retrage suma</button>
-          <button id="acctSetBalance">= Setează balanța la sumă</button>
-          <button id="adminReset" class="danger">Reset simulare</button>
+          <button id="acctDeposit" class="success">+ Deposit amount</button>
+          <button id="acctWithdraw">− Withdraw amount</button>
+          <button id="acctSetBalance">= Set balance to amount</button>
+          <button id="adminReset" class="danger">Reset simulation</button>
         </div>
-        <div class="admin-section">Setări (export / import)</div>
+        <div class="admin-section">Settings (export / import)</div>
         <div class="fgrid">
-          <label class="f" style="grid-column:1/-1"><span>JSON setări</span><textarea id="settingsJson" spellcheck="false" placeholder="Apasă Export sau lipește aici un JSON și apasă Import"></textarea></label>
+          <label class="f" style="grid-column:1/-1"><span>Settings JSON</span><textarea id="settingsJson" spellcheck="false" placeholder="Press Export, or paste a JSON here and press Import"></textarea></label>
         </div>
         <div class="admin-actions">
           <button id="settingsExport">⬇ Export</button>
           <button id="settingsImport" class="success">⬆ Import</button>
-          <button id="settingsDefaults" class="danger">Setări implicite</button>
+          <button id="settingsDefaults" class="danger">Default settings</button>
         </div>
       </div>
     </div>
@@ -539,7 +539,7 @@
       <div class="brand-icon">📈</div>
       <div>
         <h1>Crypto Signal Pro</h1>
-        <div class="sub">Semnale live · simulare cu levier · admin panel</div>
+        <div class="sub">Live signals · leveraged simulation · admin panel</div>
       </div>
     </div>
     <div class="live-badge" id="liveBadge">
@@ -565,13 +565,13 @@
       <option value="LINKUSDT">LINK / USDT</option>
     </select>
     <select id="tf">
-      <option value="1m">Lumânări 1m</option>
-      <option value="3m">Lumânări 3m</option>
-      <option value="5m" selected>Lumânări 5m</option>
-      <option value="15m">Lumânări 15m</option>
+      <option value="1m">1m candles</option>
+      <option value="3m">3m candles</option>
+      <option value="5m" selected>5m candles</option>
+      <option value="15m">15m candles</option>
     </select>
-    <button id="pauseBtn">⏸ Pauză</button>
-    <button id="refreshBtn">🔄 Refresh acum</button>
+    <button id="pauseBtn">⏸ Pause</button>
+    <button id="refreshBtn">🔄 Refresh now</button>
   </div>
 
   <div id="err" class="err"></div>
@@ -595,29 +595,29 @@
 
     <div class="signal-panel card" id="signalCard">
       <div>
-        <div class="signal-label">RECOMANDARE</div>
+        <div class="signal-label">RECOMMENDATION</div>
         <div class="signal-value hold" id="signalValue">—</div>
-        <div class="signal-sub" id="signalSub">Se încarcă…</div>
+        <div class="signal-sub" id="signalSub">Loading…</div>
       </div>
       <div class="score-gauge">
         <div class="gauge-track">
           <div class="gauge-fill" id="gaugeFill" style="left:50%;width:0%"></div>
           <div class="gauge-center"></div>
         </div>
-        <div class="gauge-labels"><span>VINDE</span><span>AȘTEAPTĂ</span><span>CUMPĂRĂ</span></div>
+        <div class="gauge-labels"><span>SELL</span><span>WAIT</span><span>BUY</span></div>
       </div>
       <div class="meta-grid">
-        <div class="meta"><div class="meta-k">Scor</div><div class="meta-v" id="metaScore">—</div></div>
-        <div class="meta"><div class="meta-k">Încredere</div><div class="meta-v" id="metaConf">—</div></div>
+        <div class="meta"><div class="meta-k">Score</div><div class="meta-v" id="metaScore">—</div></div>
+        <div class="meta"><div class="meta-k">Confidence</div><div class="meta-v" id="metaConf">—</div></div>
         <div class="meta"><div class="meta-k">ATR</div><div class="meta-v" id="metaAtr">—</div></div>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <div class="section-title">💵 Simulare Trading</div>
+    <div class="section-title">💵 Trading simulation</div>
     <div class="sim-settings">
-      <label>Levier: <input type="number" data-set="leverage" step="1">×</label>
+      <label>Leverage: <input type="number" data-set="leverage" step="1">×</label>
       <label><input type="checkbox" data-set="autoTrade" style="width:auto"> Auto-trade</label>
       <span id="simStatus" style="margin-left:auto;font-size:11px"></span>
       <span class="sim-summary" id="simSummary"></span>
@@ -634,69 +634,69 @@
     <div class="history-wrap">
       <table class="history-table sim-table">
         <thead>
-          <tr><th>Timp</th><th>Simbol</th><th>Dir</th><th>Lev</th>
-            <th>Entry</th><th>Exit</th><th>Motiv</th>
+          <tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Lev</th>
+            <th>Entry</th><th>Exit</th><th>Reason</th>
             <th>P&L $</th><th>P&L %</th><th>Balance</th></tr>
         </thead>
         <tbody id="simHistoryBody">
           <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">
-            Niciun trade încă.</td></tr>
+            No trades yet.</td></tr>
         </tbody>
       </table>
     </div>
     <div style="display:flex;justify-content:flex-end;margin-top:12px">
-      <button id="simResetBtn" style="font-size:12px;padding:8px 14px">🔄 Reset simulare</button>
+      <button id="simResetBtn" style="font-size:12px;padding:8px 14px">🔄 Reset simulation</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="section-title">📡 Poziții & semnale deschise (toate simbolurile)</div>
+    <div class="section-title">📡 Open positions & signals (all symbols)</div>
     <div id="allOpenPositions"></div>
   </div>
 
   <div class="card">
-    <div class="section-title">Istoric semnale & performanță</div>
+    <div class="section-title">Signal history & performance</div>
     <div class="stats-grid">
-      <div class="stat-box open"><div class="k">Deschise</div><div class="v" id="statOpen">0</div></div>
-      <div class="stat-box win"><div class="k">Câștigate</div><div class="v" id="statWin">0</div></div>
-      <div class="stat-box loss"><div class="k">Pierdute</div><div class="v" id="statLoss">0</div></div>
-      <div class="stat-box rate"><div class="k">Rată succes</div><div class="v" id="statRate">—</div></div>
-      <div class="stat-box"><div class="k">P&L mediu</div><div class="v" id="statPnl">—</div></div>
+      <div class="stat-box open"><div class="k">Open</div><div class="v" id="statOpen">0</div></div>
+      <div class="stat-box win"><div class="k">Won</div><div class="v" id="statWin">0</div></div>
+      <div class="stat-box loss"><div class="k">Lost</div><div class="v" id="statLoss">0</div></div>
+      <div class="stat-box rate"><div class="k">Success rate</div><div class="v" id="statRate">—</div></div>
+      <div class="stat-box"><div class="k">Average P&L</div><div class="v" id="statPnl">—</div></div>
     </div>
     <div class="history-wrap">
       <table class="history-table">
         <thead>
-          <tr><th>Timp</th><th>Simbol</th><th>TF</th><th>Direcție</th>
-            <th>Entry</th><th>Exit</th><th>Motiv</th><th>Status</th><th>P&L</th></tr>
+          <tr><th>Time</th><th>Symbol</th><th>TF</th><th>Direction</th>
+            <th>Entry</th><th>Exit</th><th>Reason</th><th>Status</th><th>P&L</th></tr>
         </thead>
         <tbody id="historyBody">
           <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">
-            Niciun semnal încă.</td></tr>
+            No signals yet.</td></tr>
         </tbody>
       </table>
     </div>
     <div style="display:flex;justify-content:flex-end;margin-top:12px">
-      <button id="clearHistoryBtn" style="font-size:12px;padding:8px 14px">🗑 Șterge istoric semnale</button>
+      <button id="clearHistoryBtn" style="font-size:12px;padding:8px 14px">🗑 Delete signal history</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="section-title">Indicatori tehnici</div>
+    <div class="section-title">Technical indicators</div>
     <table>
-      <thead><tr><th>Indicator</th><th>Valoare</th><th>Semnal</th><th>Contribuție</th></tr></thead>
+      <thead><tr><th>Indicator</th><th>Value</th><th>Signal</th><th>Contribution</th></tr></thead>
       <tbody id="indBody">
-        <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:20px">Se încarcă…</td></tr>
+        <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:20px">Loading…</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="card">
-    <div class="section-title" id="levelsTitle">Niveluri sugerate</div>
+    <div class="section-title" id="levelsTitle">Suggested levels</div>
     <div class="levels" id="levels"></div>
   </div>
 
   <div class="foot">
-    <strong>⚠️ Disclaimer:</strong> Simulare educațională, nu sfat financiar. La 40× contul e lichidat la ~2% mișcare adversă — SL-ul trebuie să fie mereu înainte de lichidare.
+    <strong>⚠️ Disclaimer:</strong> Educational simulation, not financial advice. At 40× the account is liquidated by a ~2% adverse move — the SL must always come before liquidation.
   </div>
 </div>
 <div class="toasts" id="toasts"></div>
@@ -741,7 +741,7 @@ const PRO_BRIDGE = (() => {
 </script>
 <script>
 /* ============================================================
-   CONFIG, SETĂRI & STARE
+   CONFIG, SETTINGS & STATE
    ============================================================ */
 const CONFIG = {
   refreshMs: 10000, candleLimit: 200, chartCandles: 60,
@@ -757,7 +757,7 @@ const SIGNAL_KEY = 'cryptoSignalHistory_v2';
 const DEFAULT_SETTINGS = {
   // cont
   startBalance: 1000, minBalanceToTrade: 10,
-  // levier & mărime
+  // leverage & size
   leverage: 40, sizingMode: 'pct', marginPct: 100, fixedMargin: 100, riskPct: 2, maxNotional: 0,
   takerFeePct: 0.04, makerFeePct: 0.02, mmrPct: 0.5, slippagePct: 0.02,
   // stop loss
@@ -767,11 +767,11 @@ const DEFAULT_SETTINGS = {
   trailEnabled: false, trailMode: 'atr', trailAtrMult: 1.0, trailPct: 0.5, trailActivateR: 1.5,
   // take profit
   tpMode: 'pct', tp1Value: 0.5, tp2Value: 2.0, tp1ClosePct: 50, beAfterTp1: true,
-  // semnale
+  // signals
   autoTrade: true, allowedDir: 'both', closeOnReverse: true, reentryEnabled: true, reentryMin: 5,
   buyThreshold: 2.0, sellThreshold: -2.0, minConfidence: 55,
   cooldownMin: 10, signalWindowMin: 60, maxHoldMin: 120,
-  // protecții
+  // protections
   maxDailyLossPct: 0, maxConsecLosses: 0, pauseAfterLossMin: 0
 };
 const RANGES = {
@@ -868,7 +868,7 @@ function freshPrice(symbol, maxAge=CONFIG.stalePriceMs){
 }
 
 /* ============================================================
-   SETĂRI — load / save / UI
+   SETTINGS — load / save / UI
    ============================================================ */
 function mergeSettings(obj){
   if (!obj || typeof obj !== 'object') return 0;
@@ -893,7 +893,7 @@ function clampAllSettings(){
   for (const [k,list] of Object.entries(ENUMS))
     if (!list.includes(settings[k])) settings[k] = DEFAULT_SETTINGS[k];
 }
-// v2: SL/TP implicite trecute pe procente (SL 0.5%, TP1 0.5%, TP2 2%)
+// v2: default SL/TP switched to percentages (SL 0.5%, TP1 0.5%, TP2 2%)
 const SETTINGS_VERSION = 2;
 const SETTINGS_MIGRATIONS = { 2: ['slMode','slPct','tpMode','tp1Value','tp2Value'] };
 function loadSettings(){
@@ -955,7 +955,7 @@ function onSettingInput(el){
     v = parseFloat(String(el.value).replace(',','.'));
     if (!isFinite(v)){
       el.classList.add('invalid');
-      notify(`Valoare invalidă pentru „${labelOf(el)}” — păstrez ${settings[k]}`, 'bad');
+      notify(`Invalid value for “${labelOf(el)}” — keeping ${settings[k]}`, 'bad');
       el.value = settings[k];
       return;
     }
@@ -963,7 +963,7 @@ function onSettingInput(el){
     const r = RANGES[k];
     if (r && (v<r[0] || v>r[1])){
       const c = Math.min(r[1], Math.max(r[0], v));
-      notify(`${labelOf(el)}: limitat la ${c} (interval ${r[0]} – ${r[1]})`, 'warn');
+      notify(`${labelOf(el)}: limited to ${c} (range ${r[0]} – ${r[1]})`, 'warn');
       v = c;
     }
     el.value = v;
@@ -974,9 +974,9 @@ function onSettingInput(el){
   settings[k] = v;
   saveSettings();
   if ((k==='tp1Value'||k==='tp2Value') && settings.tp2Value>0 && settings.tp1Value>0 && settings.tp2Value<=settings.tp1Value)
-    notify('TP2 trebuie să fie mai mare decât TP1 — altfel TP2 e ignorat', 'warn');
+    notify('TP2 must be larger than TP1 — otherwise TP2 is ignored', 'warn');
   if (k==='sizingMode' && v==='risk' && settings.slMode==='none')
-    notify('Modul „risc fix” are nevoie de SL — fără SL se folosește % din balanță', 'warn');
+    notify('“Fixed risk” sizing needs an SL — without an SL, % of balance is used', 'warn');
   populateSettingsUI();
   flashSaved();
   refreshAnalysisFromCache();
@@ -991,11 +991,11 @@ function flashSaved(){
 }
 function describeSettings(){
   const S = settings;
-  const sl = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback} lum.`, none:'fără SL'}[S.slMode];
+  const sl = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback} lum.`, none:'no SL'}[S.slMode];
   const unit = {R:'R', atr:'×ATR', pct:'%'}[S.tpMode];
-  const tp = (S.tp1Value>0 ? `${S.tp1Value}${unit}` : '—') + (S.tp2Value>S.tp1Value ? ` / ${S.tp2Value}${unit} (${S.tp1ClosePct}% la TP1)` : '');
-  const size = {pct:`${S.marginPct}% marjă`, fixed:`marjă ${formatUsd(S.fixedMargin)}`, risk:`risc ${S.riskPct}%`}[S.sizingMode];
-  return `SL: ${sl} · TP: ${tp} · BE: ${S.beEnabled?'@'+S.beTriggerR+'R':'off'} · Trailing: ${S.trailEnabled?(S.trailMode==='atr'?S.trailAtrMult+'×ATR':S.trailPct+'%')+' de la '+S.trailActivateR+'R':'off'} · Mărime: ${size}`;
+  const tp = (S.tp1Value>0 ? `${S.tp1Value}${unit}` : '—') + (S.tp2Value>S.tp1Value ? ` / ${S.tp2Value}${unit} (${S.tp1ClosePct}% at TP1)` : '');
+  const size = {pct:`${S.marginPct}% margin`, fixed:`margin ${formatUsd(S.fixedMargin)}`, risk:`risk ${S.riskPct}%`}[S.sizingMode];
+  return `SL: ${sl} · TP: ${tp} · BE: ${S.beEnabled?'@'+S.beTriggerR+'R':'off'} · Trailing: ${S.trailEnabled?(S.trailMode==='atr'?S.trailAtrMult+'×ATR':S.trailPct+'%')+' from '+S.trailActivateR+'R':'off'} · Size: ${size}`;
 }
 
 /* ============================================================
@@ -1084,11 +1084,11 @@ function detectPattern(candles){
     return { dir:-1, tag:'Bearish Engulfing', cls:'t-neg' };
   if (body/range > 0.6)
     return isBull?{ dir:0.5, tag:'Strong Bull', cls:'t-pos' }:{ dir:-0.5, tag:'Strong Bear', cls:'t-neg' };
-  return { dir:0, tag:'Neutru', cls:'t-neu' };
+  return { dir:0, tag:'Neutral', cls:'t-neu' };
 }
 
 /* ============================================================
-   NIVELURI SL / TP (folosite și de semnale, și de simulare)
+   SL / TP LEVELS (used by both signals and the simulation)
    ============================================================ */
 function computeLevels(entry, d, atr, candles){
   const S = settings;
@@ -1102,7 +1102,7 @@ function computeLevels(entry, d, atr, candles){
       const ext = d===1 ? Math.min(...look.map(c=>c.l)) : Math.max(...look.map(c=>c.h));
       sl = ext - d*S.swingBufferAtr*a;
       const minDist = S.swingMinAtr*a;
-      if ((sl - entry)*d > -minDist) sl = entry - d*minDist;   // prea aproape sau pe partea greșită
+      if ((sl - entry)*d > -minDist) sl = entry - d*minDist;   // too close or on the wrong side
     } else sl = entry - d*S.slAtrMult*a;
   }
   if (sl!==null && !(sl>0)) sl = null;
@@ -1122,7 +1122,7 @@ function computeLevels(entry, d, atr, candles){
 }
 
 /* ============================================================
-   ANALIZĂ
+   ANALYSIS
    ============================================================ */
 function analyze(candles, htfCandles){
   const closes = candles.map(c=>c.c);
@@ -1152,14 +1152,14 @@ function analyze(candles, htfCandles){
     const above = last>emaNow, rising = emaNow>emaPrev;
     if (above && rising){ htfDir=1; htfTag='Bullish'; htfCls='t-pos'; }
     else if (!above && !rising){ htfDir=-1; htfTag='Bearish'; htfCls='t-neg'; }
-    else htfTag='Mixt';
+    else htfTag='Mixed';
     htfVal = formatPrice(emaNow);
   }
   add('HTF Trend (EMA20)', 1.5, htfDir, htfVal, htfTag, htfCls);
 
   const stacked = e9[i]>e21[i] && e21[i]>e50[i];
   const stackedDown = e9[i]<e21[i] && e21[i]<e50[i];
-  let emaDir=0, emaTag='Mixt', emaCls='t-neu';
+  let emaDir=0, emaTag='Mixed', emaCls='t-neu';
   if (stacked){ emaDir=1; emaTag='Stacked Bull'; emaCls='t-pos'; }
   else if (stackedDown){ emaDir=-1; emaTag='Stacked Bear'; emaCls='t-neg'; }
   else if (e9[i]>e21[i]){ emaDir=0.5; emaTag='9>21'; emaCls='t-pos'; }
@@ -1168,29 +1168,29 @@ function analyze(candles, htfCandles){
 
   const histNow = hist[i], histPrev = hist[i-1] ?? histNow;
   const macdRising = histNow > histPrev;
-  let macdDir=0, macdTag='Neutru', macdCls='t-neu';
+  let macdDir=0, macdTag='Neutral', macdCls='t-neu';
   if (histNow>0 && macdRising){ macdDir=1; macdTag='Bullish ↑'; macdCls='t-pos'; }
   else if (histNow>0 && !macdRising){ macdDir=0.4; macdTag='Bullish ↓'; macdCls='t-pos'; }
   else if (histNow<0 && !macdRising){ macdDir=-1; macdTag='Bearish ↓'; macdCls='t-neg'; }
   else if (histNow<0 && macdRising){ macdDir=-0.4; macdTag='Bearish ↑'; macdCls='t-neg'; }
   add('MACD (12,26,9)', 1.0, macdDir, histNow.toFixed(4), macdTag, macdCls);
 
-  let rsiDir=0, rsiTag='Neutru', rsiCls='t-neu';
-  if (r<30){ rsiDir=1; rsiTag='Supravândut'; rsiCls='t-pos'; }
-  else if (r>70){ rsiDir=-1; rsiTag='Supracumpărat'; rsiCls='t-neg'; }
-  else if (r<45){ rsiDir=0.5; rsiTag='Ușor jos'; rsiCls='t-pos'; }
-  else if (r>55){ rsiDir=-0.5; rsiTag='Ușor sus'; rsiCls='t-neg'; }
+  let rsiDir=0, rsiTag='Neutral', rsiCls='t-neu';
+  if (r<30){ rsiDir=1; rsiTag='Oversold'; rsiCls='t-pos'; }
+  else if (r>70){ rsiDir=-1; rsiTag='Overbought'; rsiCls='t-neg'; }
+  else if (r<45){ rsiDir=0.5; rsiTag='Slightly low'; rsiCls='t-pos'; }
+  else if (r>55){ rsiDir=-0.5; rsiTag='Slightly high'; rsiCls='t-neg'; }
   add('RSI (14)', 1.0, rsiDir, r.toFixed(1), rsiTag, rsiCls);
 
-  let bbDir=0, bbTag='În bandă', bbCls='t-neu', bbVal='—';
+  let bbDir=0, bbTag='In band', bbCls='t-neu', bbVal='—';
   if (bb.lower[i]!==null){
     const range = bb.upper[i]-bb.lower[i];
     const pctB = range>0?(price-bb.lower[i])/range:0.5;
     bbVal = (pctB*100).toFixed(0)+'%B';
-    if (pctB<0.05){ bbDir=1; bbTag='Sub bandă'; bbCls='t-pos'; }
-    else if (pctB>0.95){ bbDir=-1; bbTag='Peste bandă'; bbCls='t-neg'; }
-    else if (pctB<0.3){ bbDir=0.5; bbTag='Aproape jos'; bbCls='t-pos'; }
-    else if (pctB>0.7){ bbDir=-0.5; bbTag='Aproape sus'; bbCls='t-neg'; }
+    if (pctB<0.05){ bbDir=1; bbTag='Below band'; bbCls='t-pos'; }
+    else if (pctB>0.95){ bbDir=-1; bbTag='Above band'; bbCls='t-neg'; }
+    else if (pctB<0.3){ bbDir=0.5; bbTag='Near low'; bbCls='t-pos'; }
+    else if (pctB>0.7){ bbDir=-0.5; bbTag='Near high'; bbCls='t-neg'; }
   }
   add('Bollinger %B', 0.75, bbDir, bbVal, bbTag, bbCls);
 
@@ -1200,24 +1200,24 @@ function analyze(candles, htfCandles){
   const volRatio = avgVol>0?candles[i].v/avgVol:1;
   const candleBull = candles[i].c >= candles[i].o;
   let volDir=0, volTag='Normal', volCls='t-neu';
-  if (volRatio>1.5){ volDir=candleBull?0.5:-0.5; volTag=candleBull?'Volum ↑ bull':'Volum ↑ bear'; volCls=candleBull?'t-pos':'t-neg'; }
-  else if (volRatio<0.7) volTag='Volum slab';
-  add('Volum', 0.5, volDir, volRatio.toFixed(2)+'×', volTag, volCls);
+  if (volRatio>1.5){ volDir=candleBull?0.5:-0.5; volTag=candleBull?'Volume ↑ bull':'Volume ↑ bear'; volCls=candleBull?'t-pos':'t-neg'; }
+  else if (volRatio<0.7) volTag='Weak volume';
+  add('Volume', 0.5, volDir, volRatio.toFixed(2)+'×', volTag, volCls);
 
   const pat = detectPattern(candles);
-  add('Pattern lumânare', 0.5, pat.dir, pat.tag, pat.tag, pat.cls);
+  add('Candle pattern', 0.5, pat.dir, pat.tag, pat.tag, pat.cls);
 
   const rocNow = roc[i] ?? 0;
-  let rocDir=0, rocTag='Neutru', rocCls='t-neu';
+  let rocDir=0, rocTag='Neutral', rocCls='t-neu';
   if (rocNow>0.3){ rocDir=1; rocTag='Momentum ↑'; rocCls='t-pos'; }
   else if (rocNow<-0.3){ rocDir=-1; rocTag='Momentum ↓'; rocCls='t-neg'; }
   add('Momentum (ROC)', 0.5, rocDir, rocNow.toFixed(2)+'%', rocTag, rocCls);
 
   const normalized = totalWeight>0?(rawScore/totalWeight)*5:0;
   let decision, cls;
-  if (normalized>=settings.buyThreshold){ decision='CUMPĂRĂ'; cls='buy'; }
-  else if (normalized<=settings.sellThreshold){ decision='VINDE'; cls='sell'; }
-  else { decision='AȘTEAPTĂ'; cls='hold'; }
+  if (normalized>=settings.buyThreshold){ decision='BUY'; cls='buy'; }
+  else if (normalized<=settings.sellThreshold){ decision='SELL'; cls='sell'; }
+  else { decision='WAIT'; cls='hold'; }
 
   const directional = signals.filter(s=>s.direction!==0);
   const bulls = directional.filter(s=>s.direction>0).length;
@@ -1227,7 +1227,7 @@ function analyze(candles, htfCandles){
   const magnitude = Math.min(1, Math.abs(normalized)/5);
   const confidence = Math.round((agreement*0.55+magnitude*0.45)*100);
 
-  const levelDir = decision==='VINDE' ? -1 : 1;
+  const levelDir = decision==='SELL' ? -1 : 1;
   const lv = computeLevels(price, levelDir, atr, candles);
 
   return { price, score:normalized, decision, cls, confidence,
@@ -1252,10 +1252,10 @@ async function fetchCandles(symbol, interval, limit=200, startTime=null){
     let url = `https://api.bybit.com/v5/market/kline?category=spot&symbol=${symbol}&interval=${BYBIT_INTERVAL[interval]||'5'}&limit=${limit}`;
     if (startTime) url += `&start=${Math.floor(startTime)}`;
     const r = await fetch(url);
-    if (!r.ok) throw new Error('Binance & Bybit indisponibile');
+    if (!r.ok) throw new Error('Binance & Bybit unavailable');
     const j = await r.json();
     const list = (j.result?.list||[]).slice().reverse();
-    if (!list.length) throw new Error('Fără date');
+    if (!list.length) throw new Error('No data');
     return { source:'Bybit',
       candles: list.map(k=>({ t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] })) };
   }
@@ -1315,8 +1315,8 @@ async function fetchAll(symbol, interval){
 }
 
 /* ============================================================
-   WEBSOCKET — un singur stream combinat pentru simbolul afișat,
-   simbolul poziției și simbolurile cu semnale deschise
+   WEBSOCKET — one combined stream for the displayed symbol,
+   the position’s symbol and the symbols with open signals
    ============================================================ */
 function desiredWsSymbols(){
   const s = new Set([$('coin').value]);
@@ -1405,7 +1405,7 @@ function updateTickerUI(symbol){
 }
 
 /* ============================================================
-   CHART (cu liniile poziției: entry / SL / TP / lichidare)
+   CHART (with the position’s lines: entry / SL / TP / liquidation)
    ============================================================ */
 function setupCanvas(canvas){
   const dpr = window.devicePixelRatio || 1;
@@ -1504,7 +1504,7 @@ function redrawChart(){
 }
 
 /* ============================================================
-   SEMNALE (statistică independentă de simulare)
+   SIGNALS (statistics independent of the simulation)
    ============================================================ */
 function loadSignals(){
   try {
@@ -1526,25 +1526,25 @@ function calcPnlPct(s, price){
   return ((exitP-s.entryPrice)/s.entryPrice)*100*s.direction;
 }
 function createSignal(res, symbol, interval, candles){
-  if (res.decision !== 'CUMPĂRĂ' && res.decision !== 'VINDE') return null;
+  if (res.decision !== 'BUY' && res.decision !== 'SELL') return null;
   if (res.confidence < settings.minConfidence) return null;
-  const direction = res.decision === 'CUMPĂRĂ' ? 1 : -1;
+  const direction = res.decision === 'BUY' ? 1 : -1;
   const now = Date.now();
   const existingOpen = signalHistory.find(s =>
     s.symbol===symbol && s.interval===interval && s.status==='OPEN');
   if (existingOpen && existingOpen.direction === direction) return null;
-  // cooldown verificat ÎNAINTE de a inversa semnalul vechi
+  // cooldown checked BEFORE reversing the old signal
   const lastSameDir = signalHistory
     .filter(s => s.symbol===symbol && s.interval===interval && s.direction===direction)
     .sort((a,b)=>b.entryTime-a.entryTime)[0];
   if (lastSameDir && now-lastSameDir.entryTime < settings.cooldownMin*60000) return null;
-  // intrarea la prețul live (nu la închiderea ultimei lumânări)
+  // enter at the live price (not at the last candle’s close)
   const entry = freshPrice(symbol) || res.price;
   if (existingOpen){
     existingOpen.status='SUPERSEDED';
     existingOpen.exitPrice=entry;
     existingOpen.exitTime=now;
-    existingOpen.exitReason='Direcție inversată';
+    existingOpen.exitReason='Direction reversed';
   }
   const lv = computeLevels(entry, direction, res.atr, candles);
   const sig = {
@@ -1559,7 +1559,7 @@ function createSignal(res, symbol, interval, candles){
   return sig;
 }
 function signalHit(s, lowOrPrice, highOrPrice){
-  // returnează {reason, price} sau null; SL verificat primul (conservator)
+  // returns {reason, price} or null; SL checked first (conservative)
   const lo = lowOrPrice, hi = highOrPrice;
   if (s.direction===1){
     if (s.sl!=null && lo<=s.sl) return { reason:'SL', price:s.sl };
@@ -1582,7 +1582,7 @@ async function evaluateOpenSignals(){
     for (const s of open){
       const p = freshPrice(s.symbol, CONFIG.maxPriceAgeMs);
       if (!p){
-        if (now - s.entryTime > win*2){ s.status='NEUTRAL'; s.exitTime=now; s.exitReason='Expirat (fără preț)'; changed=true; }
+        if (now - s.entryTime > win*2){ s.status='NEUTRAL'; s.exitTime=now; s.exitReason='Expired (no price)'; changed=true; }
         continue;
       }
       const hit = signalHit(s, p, p);
@@ -1595,7 +1595,7 @@ async function evaluateOpenSignals(){
         s.exitPrice=p; s.exitTime=now;
         const pnlPct = calcPnlPct(s, p);
         s.status = pnlPct>=0.1 ? 'WIN' : pnlPct<=-0.1 ? 'LOSS' : 'NEUTRAL';
-        s.exitReason = `Expirat (${formatPct(pnlPct)})`;
+        s.exitReason = `Expired (${formatPct(pnlPct)})`;
         changed=true;
       }
     }
@@ -1632,7 +1632,7 @@ async function retroEvaluateAll(){
             const pnlPct = calcPnlPct({...s, status:'OPEN'}, c.c);
             s.exitPrice=c.c; s.exitTime=c.t;
             s.status = pnlPct>=0.1 ? 'WIN' : pnlPct<=-0.1 ? 'LOSS' : 'NEUTRAL';
-            s.exitReason = `Expirat (${formatPct(pnlPct)})`;
+            s.exitReason = `Expired (${formatPct(pnlPct)})`;
             changed=true; break;
           }
         }
@@ -1723,7 +1723,7 @@ const tradePnlOf = (t) => t.tradePnl ?? t.pnl ?? 0;
 const finalTrades = () => simState.history.filter(t => !t.partial);
 
 /* ============================================================
-   SIMULARE — protecții de risc
+   SIMULATION — risk protections
    ============================================================ */
 function riskStatus(){
   const S = settings, now = Date.now();
@@ -1738,25 +1738,25 @@ function riskStatus(){
   const todayPct = dayBase>0 ? todayPnl/dayBase*100 : 0;
   let blocked = false, reason = '';
   if (S.maxDailyLossPct>0 && todayPct <= -S.maxDailyLossPct){
-    blocked = true; reason = `Pierdere zilnică ${todayPct.toFixed(1)}% (limită ${S.maxDailyLossPct}%)`;
+    blocked = true; reason = `Daily loss ${todayPct.toFixed(1)}% (limit ${S.maxDailyLossPct}%)`;
   } else if (S.maxConsecLosses>0 && streak >= S.maxConsecLosses){
-    blocked = true; reason = `${streak} pierderi consecutive (limită ${S.maxConsecLosses})`;
+    blocked = true; reason = `${streak} consecutive losses (limit ${S.maxConsecLosses})`;
   } else if (S.pauseAfterLossMin>0 && finals.length){
     const last = finals[finals.length-1];
     if (tradePnlOf(last) < 0){
       const left = last.exitTime + S.pauseAfterLossMin*60000 - now;
-      if (left > 0){ blocked = true; reason = `Pauză după pierdere: încă ${Math.ceil(left/60000)} min`; }
+      if (left > 0){ blocked = true; reason = `Pause after a loss: ${Math.ceil(left/60000)} min`; }
     }
   }
   return { blocked, reason, todayPnl, todayPct, todayCount: today.length, streak };
 }
 function tradeGate(direction, manual){
   const S = settings;
-  if (simState.position) return { ok:false, reason:'Există deja o poziție deschisă' };
-  if (simState.balance < S.minBalanceToTrade) return { ok:false, reason:`Balanță sub minim (${formatUsd(S.minBalanceToTrade)})` };
+  if (simState.position) return { ok:false, reason:'A position is already open' };
+  if (simState.balance < S.minBalanceToTrade) return { ok:false, reason:`Balance below the minimum (${formatUsd(S.minBalanceToTrade)})` };
   if (!manual){
-    if (S.allowedDir==='long' && direction===-1) return { ok:false, reason:'Setare: doar LONG' };
-    if (S.allowedDir==='short' && direction===1) return { ok:false, reason:'Setare: doar SHORT' };
+    if (S.allowedDir==='long' && direction===-1) return { ok:false, reason:'Setting: LONG only' };
+    if (S.allowedDir==='short' && direction===1) return { ok:false, reason:'Setting: SHORT only' };
     const rs = riskStatus();
     if (rs.blocked) return { ok:false, reason: rs.reason };
   }
@@ -1769,7 +1769,7 @@ function tradeGate(direction, manual){
 function planTrade({ symbol, direction, refPrice, atr, candles }){
   const S = settings, d = direction;
   const mkt = freshPrice(symbol) || refPrice;
-  if (!(mkt>0)) return { ok:false, reason:'Preț indisponibil' };
+  if (!(mkt>0)) return { ok:false, reason:'Price unavailable' };
   const a = atr>0 ? atr : mkt*0.005;
   const entry = slip(mkt, d, 'entry');
   const lv = computeLevels(entry, d, a, candles);
@@ -1780,23 +1780,23 @@ function planTrade({ symbol, direction, refPrice, atr, candles }){
   let sl = lv.sl;
 
   if (sl!==null && S.slLiqMode!=='ignore'){
-    const limit = liq + d*entry*S.liqBufferPct/100;          // ultimul nivel sigur de SL
+    const limit = liq + d*entry*S.liqBufferPct/100;          // the last safe SL level
     const beyond = d===1 ? sl <= limit : sl >= limit;
     if (beyond){
       if (S.slLiqMode==='clamp'){
-        if ((limit-entry)*d >= 0) return { ok:false, reason:`Levier ${leverage}× prea mare: lichidarea e lipită de intrare` };
+        if ((limit-entry)*d >= 0) return { ok:false, reason:`Leverage ${leverage}× too high: liquidation is right next to the entry` };
         sl = limit;
-        notes.push(`SL strâns la ${formatPrice(sl)} ca să fie înainte de lichidare`);
+        notes.push(`SL tightened to ${formatPrice(sl)} so it comes before liquidation`);
       } else if (S.slLiqMode==='reduceLev'){
         const frac = Math.abs(entry-sl)/entry + S.liqBufferPct/100;
         const maxLev = Math.max(1, Math.floor(1/(frac+mmr)));
         if (maxLev < leverage){
-          notes.push(`Levier redus ${leverage}× → ${maxLev}× ca SL-ul să fie înainte de lichidare`);
+          notes.push(`Leverage reduced ${leverage}× → ${maxLev}× so the SL comes before liquidation`);
           leverage = maxLev;
           liq = calcLiquidationPrice(entry, d, leverage, mmr);
         }
       } else if (S.slLiqMode==='skip'){
-        return { ok:false, reason:'SL-ul ar fi dincolo de lichidare (setare: sari peste trade)' };
+        return { ok:false, reason:'The SL would be beyond liquidation (setting: skip the trade)' };
       }
     }
   }
@@ -1804,23 +1804,23 @@ function planTrade({ symbol, direction, refPrice, atr, candles }){
 
   const feeT = S.takerFeePct/100, bal = simState.balance;
   let mode = S.sizingMode, margin;
-  if (mode==='risk' && sl===null){ mode='pct'; notes.push('Fără SL — mărime pe % din balanță'); }
+  if (mode==='risk' && sl===null){ mode='pct'; notes.push('No SL — size by % of balance'); }
   if (mode==='risk'){
     const riskAmt = bal*S.riskPct/100;
     const lossPerUnit = Math.abs(entry-sl) + entry*feeT + sl*feeT + sl*S.slippagePct/100;
     margin = (riskAmt/lossPerUnit)*entry/leverage;
   } else if (mode==='fixed') margin = S.fixedMargin;
   else margin = bal*S.marginPct/100;
-  const maxMargin = bal/(1+leverage*feeT);                    // lasă loc pentru comisionul de intrare
+  const maxMargin = bal/(1+leverage*feeT);                    // leave room for the entry fee
   if (margin > maxMargin){
-    if (mode!=='pct' || S.marginPct<100) notes.push('Marjă limitată de balanța disponibilă');
+    if (mode!=='pct' || S.marginPct<100) notes.push('Margin limited by the available balance');
     margin = maxMargin;
   }
   if (S.maxNotional>0 && margin*leverage > S.maxNotional){
     margin = S.maxNotional/leverage;
-    notes.push(`Notional plafonat la ${formatUsd(S.maxNotional)}`);
+    notes.push(`Notional capped at ${formatUsd(S.maxNotional)}`);
   }
-  if (!(margin >= 1)) return { ok:false, reason:'Marjă prea mică (sub $1)' };
+  if (!(margin >= 1)) return { ok:false, reason:'Margin too small (below $1)' };
 
   const notional = margin*leverage, size = notional/entry, entryFee = notional*feeT;
   const slFillEst = sl!==null ? slip(sl, d, 'exit') : null;
@@ -1828,7 +1828,7 @@ function planTrade({ symbol, direction, refPrice, atr, candles }){
     ? Math.min(margin, Math.max(0, (entry-slFillEst)*d*size) + slFillEst*size*feeT) + entryFee
     : margin + entryFee;
   const gainAt = (tp) => tp===null ? null : (tp-entry)*d*size - tp*size*(S.makerFeePct/100) - entryFee;
-  if (sl!==null && !slSafe) notes.push('⚠ SL-ul e dincolo de lichidare — lichidarea va lovi prima');
+  if (sl!==null && !slSafe) notes.push('⚠ The SL is beyond liquidation — liquidation would hit first');
   return {
     ok:true, symbol, direction:d, mkt, entry, sl, slSafe, tp1:lv.tp1, tp2:lv.tp2,
     leverage, liq, margin, notional, size, entryFee, atr:a, notes,
@@ -1857,9 +1857,9 @@ function openSimPosition({ symbol, interval, direction, refPrice, atr, candles, 
     events: [], lastTs: now
   };
   simState.position = pos;
-  logPos(pos, `Deschis ${direction===1?'LONG':'SHORT'} ${plan.leverage}× @ ${formatPrice(plan.entry)} · SL ${formatPrice(plan.sl)} · TP1 ${formatPrice(plan.tp1)}`, now);
+  logPos(pos, `Opened ${direction===1?'LONG':'SHORT'} ${plan.leverage}× @ ${formatPrice(plan.entry)} · SL ${formatPrice(plan.sl)} · TP1 ${formatPrice(plan.tp1)}`, now);
   plan.notes.forEach(n => logPos(pos, n, now));
-  notify(`${manual?'Manual':'Auto'}: ${direction===1?'LONG':'SHORT'} ${symbol.replace('USDT','')} ${plan.leverage}× @ ${formatPrice(plan.entry)} — risc ${formatUsd(plan.lossAtSl)}`, 'good');
+  notify(`${manual?'Manual':'Auto'}: ${direction===1?'LONG':'SHORT'} ${symbol.replace('USDT','')} ${plan.leverage}× @ ${formatPrice(plan.entry)} — risk ${formatUsd(plan.lossAtSl)}`, 'good');
   plan.notes.forEach(n => notify(n, 'warn'));
   state.editPosId = null;
   persistSim(true);
@@ -1869,10 +1869,10 @@ function openSimPosition({ symbol, interval, direction, refPrice, atr, candles, 
 }
 
 /* ============================================================
-   SIMULARE — managementul poziției (SL, BE, trailing, TP)
+   SIMULATION — position management (SL, BE, trailing, TP)
    o = { adverse, favorable, last, open?, ts }
-   live: adverse = favorable = last = prețul curent
-   replay pe lumânări: adverse = low/high, favorable = high/low
+   live: adverse = favorable = last = the current price
+   replay on candles: adverse = low/high, favorable = high/low
    ============================================================ */
 function logPos(pos, msg, ts=Date.now(), toastType=null){
   pos.events.push({ t: ts, msg });
@@ -1889,7 +1889,7 @@ function moveStop(level, type, msg, ts=Date.now()){
   const pos = simState.position;
   if (!pos || !(level>0)) return false;
   const d = pos.direction;
-  if (pos.sl!==null && (level - pos.sl)*d <= 0) return false;   // mută doar în favoarea poziției
+  if (pos.sl!==null && (level - pos.sl)*d <= 0) return false;   // only moves in the position’s favour
   const old = pos.sl;
   pos.sl = level; pos.slType = type;
   if (msg) logPos(pos, `${msg}: ${formatPrice(old)} → ${formatPrice(level)}`, ts, 'warn');
@@ -1902,22 +1902,22 @@ function managePosition(o){
   const { adverse, favorable, last, ts } = o;
   if (!(adverse>0) || !(favorable>0)) return false;
   const S = settings, d = pos.direction;
-  const beyond = (price, level) => (price - level)*d <= 0;   // prețul a ajuns la/dincolo de nivel, în pierdere
-  const reached = (price, level) => (price - level)*d >= 0;  // prețul a ajuns la nivel, în profit
+  const beyond = (price, level) => (price - level)*d <= 0;   // price reached/passed the level, at a loss
+  const reached = (price, level) => (price - level)*d >= 0;  // price reached the level, in profit
   pos.lastTs = Math.max(pos.lastTs || 0, ts);
 
-  // 1) STOP LOSS — verificat înaintea lichidării când SL-ul e pe partea sigură
+  // 1) STOP LOSS — checked before liquidation when the SL is on the safe side
   const slSafe = pos.sl!==null && (pos.sl - pos.liquidationPrice)*d > 0;
   if (slSafe && beyond(adverse, pos.sl)){
     let fill;
     if (S.slFill==='trigger') fill = pos.sl;
-    else if (o.open!=null) fill = beyond(o.open, pos.sl) ? o.open : pos.sl;  // gap la deschiderea lumânării
-    else fill = adverse;                                                     // prețul real observat
+    else if (o.open!=null) fill = beyond(o.open, pos.sl) ? o.open : pos.sl;  // gap at the candle’s open
+    else fill = adverse;                                                     // the real observed price
     if (beyond(fill, pos.liquidationPrice)) fill = pos.liquidationPrice;
     closeSimTrade(slip(fill, d, 'exit'), slReasonOf(pos), ts);
     return true;
   }
-  // 2) LICHIDARE
+  // 2) LIQUIDATION
   if (beyond(adverse, pos.liquidationPrice)){
     closeSimTrade(pos.liquidationPrice, 'LIQUIDATED', ts);
     return true;
@@ -1928,30 +1928,30 @@ function managePosition(o){
     if (pct >= 100){ closeSimTrade(pos.tp1, 'TP1', ts, { maker:true }); return true; }
     if (pct > 0) partialClose(pct/100, pos.tp1, 'TP1', ts, true);
     pos.tp1Hit = true;
-    logPos(pos, `TP1 atins @ ${formatPrice(pos.tp1)}${pct>0?` — închis ${pct}%`:''}`, ts, 'good');
-    if (S.beAfterTp1) moveStop(beLevel(pos), 'BE', 'SL mutat la break-even după TP1', ts);
+    logPos(pos, `TP1 hit @ ${formatPrice(pos.tp1)}${pct>0?` — closed ${pct}%`:''}`, ts, 'good');
+    if (S.beAfterTp1) moveStop(beLevel(pos), 'BE', 'SL moved to break-even after TP1', ts);
   }
   if (pos.tp1Hit && pos.tp2!==null && reached(favorable, pos.tp2)){
     closeSimTrade(pos.tp2, 'TP2', ts, { maker:true });
     return true;
   }
-  // 4) STOP-URI DINAMICE (se aplică de la următorul preț)
+  // 4) DYNAMIC STOPS (apply from the next price)
   if ((favorable - pos.bestPrice)*d > 0) pos.bestPrice = favorable;
   const R = pos.riskUnit>0 ? (pos.bestPrice - pos.entryPrice)*d / pos.riskUnit : 0;
   if (S.beEnabled && !pos.beDone && R >= S.beTriggerR){
     pos.beDone = true;
-    moveStop(beLevel(pos), 'BE', `Break-even la ${R.toFixed(2)}R`, ts);
+    moveStop(beLevel(pos), 'BE', `Break-even at ${R.toFixed(2)}R`, ts);
   }
   if (S.trailEnabled && R >= S.trailActivateR){
     const dist = S.trailMode==='atr' ? S.trailAtrMult*(pos.atr || pos.riskUnit) : pos.bestPrice*S.trailPct/100;
     const level = pos.bestPrice - d*dist;
     if (!pos.trailOn){
       pos.trailOn = true;
-      if (!moveStop(level, 'TRAIL', `Trailing activat la ${R.toFixed(2)}R`, ts))
-        logPos(pos, `Trailing activat la ${R.toFixed(2)}R (SL-ul curent e deja mai bun)`, ts, 'warn');
+      if (!moveStop(level, 'TRAIL', `Trailing activated at ${R.toFixed(2)}R`, ts))
+        logPos(pos, `Trailing activated at ${R.toFixed(2)}R (the current SL is already better)`, ts, 'warn');
     } else moveStop(level, 'TRAIL', null, ts);
   }
-  // 5) DURATĂ MAXIMĂ
+  // 5) MAXIMUM DURATION
   if (S.maxHoldMin>0 && ts - pos.entryTime >= S.maxHoldMin*60000 && last>0){
     closeSimTrade(slip(last, d, 'exit'), 'TIME', ts);
     return true;
@@ -1965,7 +1965,7 @@ function managePositionFromLatest(){
   const data = state.pricesBySymbol[pos.symbol];
   if (!data || !(data.price>0)) return;
   if (Date.now() - data.time > CONFIG.maxPriceAgeMs) return;
-  if (data.time < (pos.lastTs || 0)) return;             // preț mai vechi decât ultima procesare
+  if (data.time < (pos.lastTs || 0)) return;             // price older than the last processed one
   managePosition({ adverse:data.price, favorable:data.price, last:data.price, ts:data.time });
 }
 async function retroReplayPosition(){
@@ -1990,7 +1990,7 @@ async function retroReplayPosition(){
     state.replaying = false;
     if (n){
       const closed = !simState.position || simState.position.id !== pos.id;
-      notify(`${pos.symbol.replace('USDT','')}: poziția re-verificată pe ${n} lumânări 1m de la ultima vizită${closed?' — s-a închis între timp':''}`, closed?'warn':'info', 7000);
+      notify(`${pos.symbol.replace('USDT','')}: position re-checked on ${n} 1m candles since the last visit${closed?' — it closed in the meantime':''}`, closed?'warn':'info', 7000);
     }
   } catch(e){ console.warn('replay error:', e); }
   finally { state.replaying = false; persistSim(true); }
@@ -2022,7 +2022,7 @@ function closeSimTrade(exitPrice, reason, ts=Date.now(), opts={}){
   const exitFee = reason==='LIQUIDATED' ? 0 : pos.size*exitPrice*rate;
   const unpaidEntry = pos.entryFeePaid ? 0 : pos.notional*S.takerFeePct/100;
   let net = gross - exitFee - unpaidEntry;
-  if (reason==='LIQUIDATED' || net < -pos.margin) net = -pos.margin;   // marjă izolată: nu poți pierde mai mult
+  if (reason==='LIQUIDATED' || net < -pos.margin) net = -pos.margin;   // isolated margin: you can’t lose more
   simState.balance += net;
   const tradePnl = pos.realizedPnl + net - (pos.entryFeePaid ? pos.entryFee : 0);
   simState.history.push({
@@ -2034,7 +2034,7 @@ function closeSimTrade(exitPrice, reason, ts=Date.now(), opts={}){
     balanceAfter: simState.balance
   });
   const label = REASONS[reason]?.label || reason;
-  notify(`${pos.symbol.replace('USDT','')} închis — ${label} @ ${formatPrice(exitPrice)} · ${formatUsdSign(tradePnl)}`, tradePnl>=0 ? 'good' : 'bad', 6000);
+  notify(`${pos.symbol.replace('USDT','')} closed — ${label} @ ${formatPrice(exitPrice)} · ${formatUsdSign(tradePnl)}`, tradePnl>=0 ? 'good' : 'bad', 6000);
   simState.position = null;
   state.editPosId = null;
   persistSim(true);
@@ -2084,7 +2084,7 @@ function renderAdmin(){
   miniEq.textContent = formatUsd(equity);
   miniEq.className = equity >= base ? 'bal-pos' : 'bal-neg';
   const miniAuto = $('adminMiniAuto');
-  miniAuto.textContent = !S.autoTrade ? 'OFF' : rs.blocked ? 'BLOCAT' : 'ON';
+  miniAuto.textContent = !S.autoTrade ? 'OFF' : rs.blocked ? 'BLOCKED' : 'ON';
   miniAuto.className = !S.autoTrade || rs.blocked ? 'bal-neg' : 'bal-pos';
 
   $('adminBalance').textContent = formatUsd(balance);
@@ -2113,9 +2113,9 @@ function renderAdmin(){
   $('adminExposure').style.color = exposurePct > 1000 ? 'var(--red)' : exposurePct > 500 ? 'var(--yellow)' : 'var(--muted)';
   const slEl = $('adminSlType');
   if (!pos){ slEl.textContent = '—'; slEl.style.color = 'var(--muted)'; }
-  else if (pos.sl===null){ slEl.textContent = 'FĂRĂ SL'; slEl.style.color = 'var(--red)'; }
+  else if (pos.sl===null){ slEl.textContent = 'NO SL'; slEl.style.color = 'var(--red)'; }
   else {
-    const lbl = {INIT:'Inițial', BE:'Break-even', TRAIL:'Trailing', MANUAL:'Manual'}[pos.slType];
+    const lbl = {INIT:'Initial', BE:'Break-even', TRAIL:'Trailing', MANUAL:'Manual'}[pos.slType];
     slEl.textContent = `${lbl} ${formatPrice(pos.sl)}${currentPrice ? ' ('+pctDist(currentPrice, pos.sl)+')' : ''}`;
     slEl.style.color = pos.slType==='INIT' ? 'var(--red)' : pos.slType==='BE' ? 'var(--yellow)' : '#c4b0ff';
   }
@@ -2137,28 +2137,28 @@ function renderAdmin(){
   $('adminStreak').textContent = rs.streak + (S.maxConsecLosses>0 ? ` / ${S.maxConsecLosses}` : '');
   $('adminStreak').style.color = rs.streak>0 ? 'var(--red)' : 'var(--muted)';
   const autoEl = $('adminAuto');
-  autoEl.textContent = !S.autoTrade ? 'OPRIT' : rs.blocked ? 'BLOCAT' : `ON · ${{both:'L+S',long:'doar LONG',short:'doar SHORT'}[S.allowedDir]}`;
+  autoEl.textContent = !S.autoTrade ? 'OFF' : rs.blocked ? 'BLOCKED' : `ON · ${{both:'L+S',long:'LONG only',short:'SHORT only'}[S.allowedDir]}`;
   autoEl.style.color = !S.autoTrade || rs.blocked ? 'var(--red)' : 'var(--green)';
-  const sizeTxt = {pct:`${S.marginPct}% marjă`, fixed:`${formatUsd(S.fixedMargin)} marjă`, risk:`${S.riskPct}% risc`}[S.sizingMode];
+  const sizeTxt = {pct:`${S.marginPct}% margin`, fixed:`${formatUsd(S.fixedMargin)} margin`, risk:`${S.riskPct}% risk`}[S.sizingMode];
   $('adminRisk').textContent = sizeTxt;
   $('adminRisk').style.color = (S.sizingMode==='pct' && S.marginPct>=100) ? 'var(--red)' : (S.sizingMode==='risk' && S.riskPct<=2) ? 'var(--green)' : 'var(--yellow)';
 
-  // bannere de blocare
+  // blocking banners
   [['adminRiskBanner','adminRiskBannerText'],['riskPaneBanner','riskPaneBannerText']].forEach(([b,t]) => {
     $(b).classList.toggle('show', rs.blocked);
-    $(t).textContent = rs.blocked ? '⛔ Auto-trade blocat — ' + rs.reason : '';
+    $(t).textContent = rs.blocked ? '⛔ Auto-trade blocked — ' + rs.reason : '';
   });
 
-  // editor poziție
+  // position editor
   $('posEditor').style.display = pos ? '' : 'none';
   $('posEditorEmpty').style.display = pos ? 'none' : '';
   $('adminForceClose').disabled = !pos;
   if (pos){
     const dir = pos.direction===1 ? '<span class="dir-pos">LONG</span>' : '<span class="dir-neg">SHORT</span>';
     $('posEditorInfo').innerHTML =
-      `<b>${pos.symbol.replace('USDT','')}</b> ${dir} ${pos.leverage}× · intrare <b>${formatPrice(pos.entryPrice)}</b> · ` +
-      `curent <b>${formatPrice(currentPrice)}</b> · SL <b>${formatPrice(pos.sl)}</b> (${{INIT:'inițial',BE:'BE',TRAIL:'trailing',MANUAL:'manual'}[pos.slType]}) · ` +
-      `TP1 <b>${pos.tp1Hit ? '✓ atins' : formatPrice(pos.tp1)}</b> · TP2 <b>${formatPrice(pos.tp2)}</b> · lichidare <b style="color:#ff9aa2">${formatPrice(pos.liquidationPrice)}</b>`;
+      `<b>${pos.symbol.replace('USDT','')}</b> ${dir} ${pos.leverage}× · entry <b>${formatPrice(pos.entryPrice)}</b> · ` +
+      `current <b>${formatPrice(currentPrice)}</b> · SL <b>${formatPrice(pos.sl)}</b> (${{INIT:'initial',BE:'BE',TRAIL:'trailing',MANUAL:'manual'}[pos.slType]}) · ` +
+      `TP1 <b>${pos.tp1Hit ? '✓ hit' : formatPrice(pos.tp1)}</b> · TP2 <b>${formatPrice(pos.tp2)}</b> · liquidation <b style="color:#ff9aa2">${formatPrice(pos.liquidationPrice)}</b>`;
     if (state.editPosId !== pos.id) fillPositionEditor();
   }
 }
@@ -2177,7 +2177,7 @@ function renderPreview(){
   const la = state.lastAnalysis;
   let html;
   if (!la || la.symbol !== $('coin').value){
-    html = '<div class="hint">Se așteaptă datele de piață pentru previzualizare…</div>';
+    html = '<div class="hint">Waiting for market data for the preview…</div>';
   } else {
     const row = (k, v, st='') => `<div class="row"><span>${k}</span><span style="${st}">${v}</span></div>`;
     const card = (d) => {
@@ -2185,15 +2185,15 @@ function renderPreview(){
       const title = d===1 ? '<span class="dir-pos">▲ LONG</span>' : '<span class="dir-neg">▼ SHORT</span>';
       if (!p.ok) return `<div class="preview-card"><div class="pc-title">${title} ${la.symbol.replace('USDT','')}</div><div class="liq-warn">${p.reason}</div></div>`;
       return `<div class="preview-card"><div class="pc-title">${title} ${la.symbol.replace('USDT','')} · ${p.leverage}×</div>
-        ${row('Intrare (cu slippage)', formatPrice(p.entry))}
-        ${row('Stop Loss', p.sl!==null ? `${formatPrice(p.sl)} (${pctDist(p.entry,p.sl)})` : 'fără SL', 'color:var(--red)')}
+        ${row('Entry (with slippage)', formatPrice(p.entry))}
+        ${row('Stop Loss', p.sl!==null ? `${formatPrice(p.sl)} (${pctDist(p.entry,p.sl)})` : 'no SL', 'color:var(--red)')}
         ${row('TP1', p.tp1!==null ? `${formatPrice(p.tp1)} (${pctDist(p.entry,p.tp1)})` : '—', 'color:var(--green)')}
         ${row('TP2', p.tp2!==null ? `${formatPrice(p.tp2)} (${pctDist(p.entry,p.tp2)})` : '—', 'color:var(--green)')}
-        ${row('Lichidare', `${formatPrice(p.liq)} (${pctDist(p.entry,p.liq)})`, 'color:#ff9aa2')}
-        ${row('Marjă / Notional', `${formatUsd(p.margin)} / ${formatUsd(p.notional)}`)}
-        ${row('Pierdere la SL', `${formatUsd(-p.lossAtSl)} (${p.riskPctBal.toFixed(1)}% din balanță)`, 'color:var(--red)')}
-        ${row('Profit la TP1 / TP2 (tot)', `${p.gainTp1!==null?formatUsdSign(p.gainTp1):'—'} / ${p.gainTp2!==null?formatUsdSign(p.gainTp2):'—'}`, 'color:var(--green)')}
-        ${row('R:R la TP1', p.rr ? '1 : '+p.rr.toFixed(2) : '—')}
+        ${row('Liquidation', `${formatPrice(p.liq)} (${pctDist(p.entry,p.liq)})`, 'color:#ff9aa2')}
+        ${row('Margin / notional', `${formatUsd(p.margin)} / ${formatUsd(p.notional)}`)}
+        ${row('Loss at SL', `${formatUsd(-p.lossAtSl)} (${p.riskPctBal.toFixed(1)}% of balance)`, 'color:var(--red)')}
+        ${row('Profit at TP1 / TP2 (all)', `${p.gainTp1!==null?formatUsdSign(p.gainTp1):'—'} / ${p.gainTp2!==null?formatUsdSign(p.gainTp2):'—'}`, 'color:var(--green)')}
+        ${row('R:R at TP1', p.rr ? '1 : '+p.rr.toFixed(2) : '—')}
         ${p.notes.length ? `<div class="pc-notes">${p.notes.map(n=>'• '+n).join('<br>')}</div>` : ''}
       </div>`;
     };
@@ -2209,9 +2209,9 @@ const REASONS = {
   TP1:{ cls:'t-pos', label:'TP1' }, TP2:{ cls:'t-pos', label:'TP2' },
   SL:{ cls:'t-neg', label:'SL' }, BE:{ cls:'t-warn', label:'BREAK-EVEN' },
   TRAILING:{ cls:'t-warn', label:'TRAILING' }, SL_MANUAL:{ cls:'t-neg', label:'SL MANUAL' },
-  LIQUIDATED:{ cls:'t-neg', label:'LICHIDAT' }, EXPIRED:{ cls:'t-neu', label:'EXPIRAT' },
-  TIME:{ cls:'t-neu', label:'TIMP MAX' }, REVERSE:{ cls:'t-neu', label:'SEMNAL INVERS' },
-  FORCE_CLOSE:{ cls:'t-neu', label:'ÎNCHIS MANUAL' }, MANUAL:{ cls:'t-neu', label:'PARȚIAL MANUAL' }
+  LIQUIDATED:{ cls:'t-neg', label:'LIQUIDATED' }, EXPIRED:{ cls:'t-neu', label:'EXPIRED' },
+  TIME:{ cls:'t-neu', label:'MAX TIME' }, REVERSE:{ cls:'t-neu', label:'OPPOSITE SIGNAL' },
+  FORCE_CLOSE:{ cls:'t-neu', label:'CLOSED MANUALLY' }, MANUAL:{ cls:'t-neu', label:'PARTIAL MANUAL' }
 };
 function scheduleRender(){
   if (state.renderPending) return;
@@ -2254,10 +2254,10 @@ function renderIndicators(signals){
 }
 function renderLevels(res){
   const S = settings;
-  const mode = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback}`, none:'fără SL'}[S.slMode];
-  $('levelsTitle').textContent = `Niveluri sugerate (${res.levelDir===1?'LONG':'SHORT'} · SL ${mode} · TP ${S.tpMode})`;
+  const mode = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback}`, none:'no SL'}[S.slMode];
+  $('levelsTitle').textContent = `Suggested levels (${res.levelDir===1?'LONG':'SHORT'} · SL ${mode} · TP ${S.tpMode})`;
   $('levels').innerHTML = `
-    <div class="level"><div class="k">Preț curent</div><div class="v">${formatPrice(res.price)}</div></div>
+    <div class="level"><div class="k">Current price</div><div class="v">${formatPrice(res.price)}</div></div>
     <div class="level"><div class="k">ATR (14)</div><div class="v">${formatPrice(res.atr)}</div></div>
     <div class="level sl"><div class="k">Stop Loss</div><div class="v">${formatPrice(res.sl)}</div></div>
     <div class="level tp"><div class="k">Take Profit 1</div><div class="v">${formatPrice(res.tp1)}</div></div>
@@ -2306,16 +2306,16 @@ function renderSim(){
   const rs = riskStatus();
   const status = $('simStatus');
   if (simState.balance < S.minBalanceToTrade && !pos)
-    status.innerHTML = '<span style="color:var(--red)">⚠ Cont blown — apasă Reset</span>';
+    status.innerHTML = '<span style="color:var(--red)">⚠ Account blown — press Reset</span>';
   else if (pos)
-    status.innerHTML = '<span style="color:var(--yellow)">● Poziție deschisă pe ' + pos.symbol.replace('USDT','') + '</span>';
+    status.innerHTML = '<span style="color:var(--yellow)">● Position open on ' + pos.symbol.replace('USDT','') + '</span>';
   else if (!S.autoTrade)
-    status.innerHTML = '<span style="color:var(--muted)">⏸ Auto-trade oprit</span>';
+    status.innerHTML = '<span style="color:var(--muted)">⏸ Auto-trade off</span>';
   else if (rs.blocked)
     status.innerHTML = '<span style="color:var(--red)">⛔ ' + rs.reason + '</span>';
   else
-    status.innerHTML = '<span style="color:var(--muted)">○ Fără poziție · ' +
-      (state.whyNoTrade ? 'de ce: ' + state.whyNoTrade : 'așteaptă semnal') + '</span>';
+    status.innerHTML = '<span style="color:var(--muted)">○ No position · ' +
+      (state.whyNoTrade ? 'why: ' + state.whyNoTrade : 'waiting for a signal') + '</span>';
   $('simSummary').textContent = describeSettings();
 
   const data = pos ? state.pricesBySymbol[pos.symbol] : null;
@@ -2344,9 +2344,9 @@ function renderSim(){
 
   const box = $('simPositionBox');
   if (simState.balance < S.minBalanceToTrade && !pos){
-    box.innerHTML = `<div class="sim-over">💀 Cont lichidat — Balance sub ${formatUsd(S.minBalanceToTrade)}. Apasă Reset sau depune fonduri din Admin.</div>`;
+    box.innerHTML = `<div class="sim-over">💀 Account liquidated — balance below ${formatUsd(S.minBalanceToTrade)}. Press Reset or deposit funds in Admin.</div>`;
   } else if (!pos){
-    box.innerHTML = `<div class="sim-no-position">○ Nicio poziție deschisă — așteaptă următorul semnal</div>`;
+    box.innerHTML = `<div class="sim-no-position">○ No open position — waiting for the next signal</div>`;
   } else {
     const currentP = data?.price || pos.entryPrice;
     const stale = data && Date.now()-data.time > CONFIG.stalePriceMs;
@@ -2362,9 +2362,9 @@ function renderSim(){
     const events = pos.events.slice(-4).reverse()
       .map(e => `<div><b>${formatClock(e.t)}</b> · ${e.msg}</div>`).join('');
     let note = '';
-    if (pos.sl===null) note = `<div class="liq-warn">⚠ Fără Stop Loss — singura ieșire de protecție e lichidarea (${formatUsd(pos.margin)}).</div>`;
-    else if (!slSafe) note = `<div class="liq-warn">⚠ SL e dincolo de lichidare — riști pierderea întregii marje (${formatUsd(pos.margin)}) înainte să atingă SL-ul.</div>`;
-    else if (atSl!==null && atSl >= 0) note = `<div class="ok-note">✓ Risc eliminat: dacă se atinge SL-ul, trade-ul se închide pe ${formatUsdSign(atSl)}.</div>`;
+    if (pos.sl===null) note = `<div class="liq-warn">⚠ No Stop Loss — the only protective exit is liquidation (${formatUsd(pos.margin)}).</div>`;
+    else if (!slSafe) note = `<div class="liq-warn">⚠ The SL is beyond liquidation — you risk losing the whole margin (${formatUsd(pos.margin)}) before the SL is reached.</div>`;
+    else if (atSl!==null && atSl >= 0) note = `<div class="ok-note">✓ Risk removed: if the SL is hit, the trade closes at ${formatUsdSign(atSl)}.</div>`;
     box.innerHTML = `
       <div class="position-card ${pos.direction===1?'long':'short'}">
         <div class="position-head">
@@ -2372,10 +2372,10 @@ function renderSim(){
             <div class="position-title">
               ${pos.symbol.replace('USDT','')}/USDT
               <span style="color:${dirColor}">${dirLabel}</span>
-              <span class="lev">${pos.leverage}×${pos.manual?' · manual':''}</span>${stale?' <span class="stale-badge">preț vechi</span>':''}
+              <span class="lev">${pos.leverage}×${pos.manual?' · manual':''}</span>${stale?' <span class="stale-badge">stale price</span>':''}
             </div>
             <div style="font-size:11px;color:var(--muted);margin-top:2px">
-              Deschis ${formatTime(pos.entryTime)}${S.maxHoldMin>0?` · închidere automată la ${formatTime(pos.entryTime+S.maxHoldMin*60000)}`:''}
+              Opened ${formatTime(pos.entryTime)}${S.maxHoldMin>0?` · automatic close at ${formatTime(pos.entryTime+S.maxHoldMin*60000)}`:''}
             </div>
           </div>
           <div class="position-pnl" style="color:${pnlColor}">
@@ -2385,15 +2385,15 @@ function renderSim(){
         </div>
         <div class="position-grid">
           <div><div class="k">Entry</div><div class="v">${formatPrice(pos.entryPrice)}</div></div>
-          <div><div class="k">Curent</div><div class="v">${formatPrice(currentP)}</div></div>
+          <div><div class="k">Current</div><div class="v">${formatPrice(currentP)}</div></div>
           <div><div class="k">Size</div><div class="v">${pos.size.toFixed(4)}${pos.size<pos.initialSize?` <span style="color:var(--muted);font-weight:500">/ ${pos.initialSize.toFixed(4)}</span>`:''}</div></div>
-          <div><div class="k">Marjă</div><div class="v">${formatUsd(pos.margin)}</div></div>
+          <div><div class="k">Margin</div><div class="v">${formatUsd(pos.margin)}</div></div>
           <div><div class="k">Liq.</div><div class="v" style="color:var(--red)">${formatPrice(pos.liquidationPrice)}</div></div>
           <div><div class="k">SL ${slChip}</div><div class="v" style="color:var(--red)">${formatPrice(pos.sl)}</div></div>
-          <div><div class="k">TP1</div><div class="v" style="color:var(--green)">${pos.tp1Hit?'✓ atins':formatPrice(pos.tp1)}</div></div>
+          <div><div class="k">TP1</div><div class="v" style="color:var(--green)">${pos.tp1Hit?'✓ hit':formatPrice(pos.tp1)}</div></div>
           <div><div class="k">TP2</div><div class="v" style="color:var(--green)">${formatPrice(pos.tp2)}</div></div>
-          <div><div class="k">Realizat</div><div class="v" style="color:${colorOf(pos.realizedPnl)}">${formatUsdSign(pos.realizedPnl)}</div></div>
-          <div><div class="k">Dacă lovește SL</div><div class="v" style="color:${colorOf(atSl??-1)}">${atSl!==null?formatUsdSign(atSl):'—'}</div></div>
+          <div><div class="k">Realised</div><div class="v" style="color:${colorOf(pos.realizedPnl)}">${formatUsdSign(pos.realizedPnl)}</div></div>
+          <div><div class="k">If the SL is hit</div><div class="v" style="color:${colorOf(atSl??-1)}">${atSl!==null?formatUsdSign(atSl):'—'}</div></div>
         </div>
         ${note}
         ${events ? `<div class="pos-events">${events}</div>` : ''}
@@ -2402,7 +2402,7 @@ function renderSim(){
 
   const tbody = $('simHistoryBody');
   if (!simState.history.length){
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">Niciun trade încă.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">No trades yet.</td></tr>`;
     return;
   }
   const sorted = [...simState.history].sort((a,b)=>b.exitTime-a.exitTime).slice(0, CONFIG.simHistoryDisplay);
@@ -2411,8 +2411,8 @@ function renderSim(){
     const pnlClass = pnl>0.01?'pnl-pos':pnl<-0.01?'pnl-neg':'pnl-neu';
     let r = REASONS[t.reason] || { cls:'t-neu', label:t.reason };
     if ((t.reason==='BE' || t.reason==='TRAILING') && !t.partial) r = { ...r, cls: pnl>=0 ? 't-pos' : 't-neg' };
-    const label = t.partial ? `${r.label} PARȚIAL` : r.label;
-    return `<tr class="${t.partial?'partial-row':''}" title="${t.partial?'Închidere parțială — inclusă în totalul trade-ului':'Total trade (include închideri parțiale și comisioane)'}">
+    const label = t.partial ? `${r.label} PARTIAL` : r.label;
+    return `<tr class="${t.partial?'partial-row':''}" title="${t.partial?'Partial close — included in the trade’s total':'Trade total (includes partial closes and fees)'}">
       <td class="num">${formatTime(t.partial ? t.exitTime : t.entryTime)}</td>
       <td>${t.symbol.replace('USDT','')}</td>
       <td class="${t.direction===1?'dir-pos':'dir-neg'}">${t.direction===1?'LONG':'SHORT'}</td>
@@ -2441,7 +2441,7 @@ function renderAllOpenPositions(){
         <span style="color:${pos.direction===1?'var(--green)':'var(--red)'};font-weight:700">SIM ${pos.direction===1?'LONG':'SHORT'} ${pos.leverage}×</span>
         <span class="p">Entry ${formatPrice(pos.entryPrice)}</span>
         <span class="p">SL ${formatPrice(pos.sl)}</span>
-        <span class="p">${p?formatPrice(p):'—'} ${stale?'<span class="stale-badge">vechi</span>':''}</span>
+        <span class="p">${p?formatPrice(p):'—'} ${stale?'<span class="stale-badge">stale</span>':''}</span>
         <span style="font-weight:700">${pnlStr}</span>
         <span class="tag t-open">SIM</span>
       </div>`);
@@ -2456,13 +2456,13 @@ function renderAllOpenPositions(){
         <span class="sym">${s.symbol.replace('USDT','')}</span>
         <span style="color:${s.direction===1?'var(--green)':'var(--red)'};font-weight:700">${s.direction===1?'LONG':'SHORT'} ${s.interval}</span>
         <span class="p">Entry ${formatPrice(s.entryPrice)}</span>
-        <span class="p">${p?formatPrice(p):'—'} ${stale?'<span class="stale-badge">vechi</span>':''}</span>
+        <span class="p">${p?formatPrice(p):'—'} ${stale?'<span class="stale-badge">stale</span>':''}</span>
         <span style="font-weight:700">${pnlPct!==null?formatPct(pnlPct):'—'}</span>
         <span class="tag t-open">SIGNAL</span>
       </div>`);
   });
   box.innerHTML = rows.length ? rows.join('')
-    : `<div style="text-align:center;color:var(--muted);padding:16px;font-size:12px">Nicio poziție sau semnal deschis.</div>`;
+    : `<div style="text-align:center;color:var(--muted);padding:16px;font-size:12px">No open position or signal.</div>`;
 }
 function renderStats(){
   let opens=0, wins=0, losses=0, pnlSum=0, pnlCount=0;
@@ -2488,7 +2488,7 @@ function renderStats(){
 function renderHistory(){
   const tbody = $('historyBody');
   if (!signalHistory.length){
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">Niciun semnal încă.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">No signals yet.</td></tr>`;
     renderStats();
     return;
   }
@@ -2500,7 +2500,7 @@ function renderHistory(){
   const statusMap = {
     OPEN:{ cls:'t-open', label:'OPEN' }, WIN:{ cls:'t-pos', label:'WIN' },
     LOSS:{ cls:'t-neg', label:'LOSS' }, NEUTRAL:{ cls:'t-neu', label:'NEUTRAL' },
-    SUPERSEDED:{ cls:'t-neu', label:'INVERSAT' }
+    SUPERSEDED:{ cls:'t-neu', label:'REVERSED' }
   };
   tbody.innerHTML = sorted.map(s => {
     const currentPrice = state.pricesBySymbol[s.symbol]?.price;
@@ -2511,7 +2511,7 @@ function renderHistory(){
       <td class="num">${formatTime(s.entryTime)}</td>
       <td>${s.symbol.replace('USDT','')}</td>
       <td>${s.interval}</td>
-      <td class="${s.direction===1?'dir-pos':'dir-neg'}">${s.direction===1?'CUMPĂRĂ':'VINDE'}</td>
+      <td class="${s.direction===1?'dir-pos':'dir-neg'}">${s.direction===1?'BUY':'SELL'}</td>
       <td class="num">${formatPrice(s.entryPrice)}</td>
       <td class="num">${s.exitPrice?formatPrice(s.exitPrice):'—'}</td>
       <td style="color:var(--muted);font-size:11px">${s.exitReason || '—'}</td>
@@ -2532,7 +2532,7 @@ function handleNewSignal(sig){
     closeSimTrade(slip(p, pos.direction, 'exit'), 'REVERSE', Date.now());
   }
   if (!settings.autoTrade){
-    notify(`Semnal ${sig.decision} ${sig.symbol.replace('USDT','')} — auto-trade e oprit`, 'info');
+    notify(`Signal ${sig.decision} ${sig.symbol.replace('USDT','')} — auto-trade is off`, 'info');
     return;
   }
   const la = state.lastAnalysis;
@@ -2541,33 +2541,33 @@ function handleNewSignal(sig){
     refPrice: sig.entryPrice, atr: sig.atr, candles: la?.symbol===sig.symbol ? la.candles : null,
     signalId: sig.id, manual: false
   });
-  if (!r.ok && r.reason && !simState.position) notify(`Trade neexecutat: ${r.reason}`, 'warn');
+  if (!r.ok && r.reason && !simState.position) notify(`Trade not executed: ${r.reason}`, 'warn');
   setWhy(r.ok ? null : r.reason);
 }
 function setWhy(reason){ state.whyNoTrade = reason || null; }
-// Semnalul rămâne OPEN (pentru statistică) până la SL/TP-ul lui sau expirare, dar poziția
-// se poate închide mai devreme (BE, trailing, TP parțial, manual). Fără asta, după primul
-// trade nu se mai deschidea nimic până nu se închidea semnalul.
+// The signal stays OPEN (for the statistics) until its SL/TP or expiry, but the position
+// can close earlier (BE, trailing, partial TP, manual). Without this, after the first
+// trade nothing else opened until the signal closed.
 function tryReentry(res, symbol, interval, candles){
   const S = settings;
   if (simState.position){ setWhy(null); return; }
-  if (!S.autoTrade){ setWhy('Auto-trade e oprit'); return; }
-  if (res.decision!=='CUMPĂRĂ' && res.decision!=='VINDE'){
-    setWhy(`Analiza zice AȘTEAPTĂ (scor ${res.score.toFixed(2)}, praguri ${S.buyThreshold} / ${S.sellThreshold})`); return;
+  if (!S.autoTrade){ setWhy('Auto-trade is off'); return; }
+  if (res.decision!=='BUY' && res.decision!=='SELL'){
+    setWhy(`The analysis says WAIT (score ${res.score.toFixed(2)}, thresholds ${S.buyThreshold} / ${S.sellThreshold})`); return;
   }
-  if (res.confidence < S.minConfidence){ setWhy(`Încredere ${res.confidence}% sub minimul de ${S.minConfidence}%`); return; }
-  const dir = res.decision==='CUMPĂRĂ' ? 1 : -1;
+  if (res.confidence < S.minConfidence){ setWhy(`Confidence ${res.confidence}% below the minimum of ${S.minConfidence}%`); return; }
+  const dir = res.decision==='BUY' ? 1 : -1;
   const openSig = signalHistory.find(s => s.symbol===symbol && s.interval===interval && s.status==='OPEN' && s.direction===dir);
   if (!S.reentryEnabled){
-    setWhy(openSig ? `Semnalul ${res.decision} e încă deschis, iar re-intrarea e oprită` : `Cooldown semnale (${S.cooldownMin} min)`); return;
+    setWhy(openSig ? `The ${res.decision} signal is still open and re-entry is off` : `Signal cooldown (${S.cooldownMin} min)`); return;
   }
   const lastClose = finalTrades().filter(t => t.symbol===symbol).reduce((m,t) => Math.max(m, t.exitTime||0), 0);
   const left = lastClose + S.reentryMin*60000 - Date.now();
-  if (left > 0){ setWhy(`Pauză re-intrare: încă ${Math.ceil(left/60000)} min`); return; }
+  if (left > 0){ setWhy(`Re-entry pause: ${Math.ceil(left/60000)} min`); return; }
   const r = openSimPosition({ symbol, interval, direction: dir, refPrice: freshPrice(symbol) || res.price,
     atr: res.atr, candles, signalId: openSig?.id || null, manual: false });
   if (r.ok){
-    logPos(simState.position, `Re-intrare: ${res.decision} încă valid (scor ${res.score.toFixed(2)}, încredere ${res.confidence}%)`, Date.now());
+    logPos(simState.position, `Re-entry: ${res.decision} still valid (score ${res.score.toFixed(2)}, confidence ${res.confidence}%)`, Date.now());
     setWhy(null);
   } else setWhy(r.reason);
 }
@@ -2581,7 +2581,7 @@ async function run(){
   try {
     const { cur, ht } = await fetchAll(symbol, interval);
     if (symbol !== $('coin').value || interval !== $('tf').value){ state.rerun = true; return; }
-    if (cur.candles.length < 60) throw new Error('Prea puține date.');
+    if (cur.candles.length < 60) throw new Error('Too little data.');
     state.candles = cur.candles;
     state.htfCandles = ht?.candles || null;
     const lastClose = cur.candles[cur.candles.length-1].c;
@@ -2607,7 +2607,7 @@ async function run(){
     renderAllOpenPositions();
     renderPreview();
   } catch(e){
-    $('err').textContent = '⚠️ ' + e.message + ' — reîncerc automat.';
+    $('err').textContent = '⚠️ ' + e.message + ' — retrying automatically.';
     $('err').style.display = 'block';
   } finally {
     state.busy = false;
@@ -2629,11 +2629,11 @@ function startLoop(){
   run();
   setInterval(() => { if (state.running && !state.busy) run(); }, CONFIG.refreshMs);
   setInterval(updateCountdown, 100);
-  // Gardianul poziției rulează și pe PAUZĂ: pauza oprește doar analiza, nu SL-ul.
+  // The position guard also runs while PAUSED: pause stops only the analysis, not the SL.
   setInterval(async () => {
     const pos = simState.position;
     if (pos){
-      // fără WS live → preț REST la fiecare ~4s pentru simbolul poziției
+      // without live WS → REST price every ~4s for the position’s symbol
       await ensurePrices([pos.symbol], state.wsLive ? CONFIG.stalePriceMs : CONFIG.positionPriceMaxAgeMs);
       managePositionFromLatest();
     }
@@ -2660,7 +2660,7 @@ $('adminTabs').addEventListener('click', (e) => {
   if (btn.dataset.tab==='sl' || btn.dataset.tab==='pos') renderPreview();
 });
 
-// --- poziție ---
+// --- position ---
 function parsePriceInput(id){
   const raw = String($(id).value).trim().replace(',','.');
   if (raw==='') return { ok:true, v:null };
@@ -2672,26 +2672,26 @@ $('posApply').addEventListener('click', () => {
   const pos = simState.position;
   if (!pos) return;
   const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
-  if (!p){ notify('Preț curent indisponibil — reîncearcă', 'bad'); return; }
+  if (!p){ notify('Current price unavailable — try again', 'bad'); return; }
   const d = pos.direction;
   const sl = parsePriceInput('posEditSl'), tp1 = parsePriceInput('posEditTp1'), tp2 = parsePriceInput('posEditTp2');
-  if (!sl.ok || !tp1.ok || !tp2.ok){ notify('Prețuri invalide — folosește numere pozitive', 'bad'); return; }
-  if (sl.v!==null && (sl.v - p)*d >= 0){ notify(`SL-ul trebuie să fie ${d===1?'SUB':'DEASUPRA'} prețului curent (${formatPrice(p)})`, 'bad'); return; }
-  if (!pos.tp1Hit && tp1.v!==null && (tp1.v - p)*d <= 0){ notify(`TP1 trebuie să fie ${d===1?'DEASUPRA':'SUB'} prețului curent`, 'bad'); return; }
-  if (tp2.v!==null && (tp2.v - p)*d <= 0){ notify(`TP2 trebuie să fie ${d===1?'DEASUPRA':'SUB'} prețului curent`, 'bad'); return; }
+  if (!sl.ok || !tp1.ok || !tp2.ok){ notify('Invalid prices — use positive numbers', 'bad'); return; }
+  if (sl.v!==null && (sl.v - p)*d >= 0){ notify(`The SL must be ${d===1?'BELOW':'ABOVE'} the current price (${formatPrice(p)})`, 'bad'); return; }
+  if (!pos.tp1Hit && tp1.v!==null && (tp1.v - p)*d <= 0){ notify(`TP1 must be ${d===1?'ABOVE':'BELOW'} the current price`, 'bad'); return; }
+  if (tp2.v!==null && (tp2.v - p)*d <= 0){ notify(`TP2 must be ${d===1?'ABOVE':'BELOW'} the current price`, 'bad'); return; }
   const newTp1 = pos.tp1Hit ? pos.tp1 : tp1.v;
-  if (!pos.tp1Hit && newTp1!==null && tp2.v!==null && (tp2.v - newTp1)*d <= 0){ notify('TP2 trebuie să fie dincolo de TP1', 'bad'); return; }
-  if (sl.v===null && pos.sl!==null && !confirm('Ștergi Stop Loss-ul? Singura protecție rămâne lichidarea.')) return;
+  if (!pos.tp1Hit && newTp1!==null && tp2.v!==null && (tp2.v - newTp1)*d <= 0){ notify('TP2 must be beyond TP1', 'bad'); return; }
+  if (sl.v===null && pos.sl!==null && !confirm('Delete the Stop Loss? Liquidation becomes the only protection.')) return;
   const changes = [];
   if (sl.v !== pos.sl){
     changes.push(`SL ${formatPrice(pos.sl)} → ${formatPrice(sl.v)}`);
     pos.sl = sl.v; pos.slType = 'MANUAL';
-    if (sl.v!==null && (sl.v - pos.liquidationPrice)*d <= 0) notify('⚠ SL-ul nou e dincolo de lichidare — lichidarea va lovi prima', 'warn', 7000);
+    if (sl.v!==null && (sl.v - pos.liquidationPrice)*d <= 0) notify('⚠ The new SL is beyond liquidation — liquidation would hit first', 'warn', 7000);
   }
   if (!pos.tp1Hit && tp1.v !== pos.tp1){ changes.push(`TP1 ${formatPrice(pos.tp1)} → ${formatPrice(tp1.v)}`); pos.tp1 = tp1.v; }
   if (tp2.v !== pos.tp2){ changes.push(`TP2 ${formatPrice(pos.tp2)} → ${formatPrice(tp2.v)}`); pos.tp2 = tp2.v; }
-  if (!changes.length){ notify('Nimic de modificat', 'info'); return; }
-  logPos(pos, 'Modificat manual: ' + changes.join(' · '), Date.now(), 'good');
+  if (!changes.length){ notify('Nothing to change', 'info'); return; }
+  logPos(pos, 'Edited manually: ' + changes.join(' · '), Date.now(), 'good');
   persistSim(true);
   state.editPosId = null;
   scheduleRender();
@@ -2702,8 +2702,8 @@ $('posBe').addEventListener('click', () => {
   if (!pos) return;
   const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
   const be = beLevel(pos);
-  if (!p || (be - p)*pos.direction >= 0){ notify('Prețul nu e încă peste break-even — SL-ul s-ar declanșa imediat', 'bad'); return; }
-  if (!moveStop(be, 'BE', 'SL mutat manual la break-even')) notify('SL-ul curent e deja mai bun decât break-even', 'info');
+  if (!p || (be - p)*pos.direction >= 0){ notify('The price isn’t past break-even yet — the SL would trigger immediately', 'bad'); return; }
+  if (!moveStop(be, 'BE', 'SL moved to break-even manually')) notify('The current SL is already better than break-even', 'info');
   pos.beDone = true;
   state.editPosId = null;
   scheduleRender();
@@ -2712,47 +2712,47 @@ $('posClosePart').addEventListener('click', () => {
   const pos = simState.position;
   if (!pos) return;
   const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
-  if (!p){ notify('Preț curent indisponibil — reîncearcă', 'bad'); return; }
+  if (!p){ notify('Current price unavailable — try again', 'bad'); return; }
   let pct = parseFloat($('posClosePct').value);
-  if (!(pct>0)){ notify('Procent invalid', 'bad'); return; }
+  if (!(pct>0)){ notify('Invalid percentage', 'bad'); return; }
   pct = Math.min(100, pct);
   const fill = slip(p, pos.direction, 'exit');
   if (pct >= 100){ closeSimTrade(fill, 'FORCE_CLOSE'); return; }
   partialClose(pct/100, fill, 'MANUAL', Date.now(), false);
-  logPos(pos, `Închis manual ${pct}% @ ${formatPrice(fill)}`, Date.now(), 'good');
+  logPos(pos, `Closed manually ${pct}% @ ${formatPrice(fill)}`, Date.now(), 'good');
   scheduleRender();
 });
 $('adminForceClose').addEventListener('click', () => {
   const pos = simState.position;
   if (!pos) return;
   const p = freshPrice(pos.symbol, CONFIG.maxPriceAgeMs);
-  if (!p){ notify('Preț indisponibil pentru ' + pos.symbol + ' — reîncearcă', 'bad'); return; }
-  if (!confirm(`Închizi forțat poziția ${pos.symbol.replace('USDT','')} ${pos.direction===1?'LONG':'SHORT'} la prețul curent ${formatPrice(p)}?`)) return;
+  if (!p){ notify('Price unavailable for ' + pos.symbol + ' — try again', 'bad'); return; }
+  if (!confirm(`Force-close the position ${pos.symbol.replace('USDT','')} ${pos.direction===1?'LONG':'SHORT'} at the current price ${formatPrice(p)}?`)) return;
   closeSimTrade(slip(p, pos.direction, 'exit'), 'FORCE_CLOSE');
 });
 function manualOpen(d){
   const la = state.lastAnalysis, sym = $('coin').value;
-  if (!la || la.symbol !== sym){ notify('Așteaptă încărcarea datelor pentru ' + sym, 'warn'); return; }
+  if (!la || la.symbol !== sym){ notify('Waiting for data to load for ' + sym, 'warn'); return; }
   const r = openSimPosition({ symbol:sym, interval:la.interval, direction:d, refPrice:la.res.price,
     atr:la.res.atr, candles:la.candles, signalId:null, manual:true });
-  if (!r.ok) notify('Nu s-a deschis: ' + r.reason, 'bad');
+  if (!r.ok) notify('Not opened: ' + r.reason, 'bad');
   else renderPreview();
 }
 $('manualLong').addEventListener('click', () => manualOpen(1));
 $('manualShort').addEventListener('click', () => manualOpen(-1));
 
-// --- protecții ---
+// --- protections ---
 document.querySelectorAll('.unblock-btn').forEach(b => b.addEventListener('click', () => {
   simState.riskResetAt = Date.now();
   persistSim(true);
-  notify('Contoarele de risc au fost resetate — auto-trade deblocat', 'good');
+  notify('Risk counters reset — auto-trade unblocked', 'good');
   scheduleRender();
 }));
 
 // --- cont ---
 function readAmount(){
   const v = parseFloat(String($('acctAmount').value).replace(',','.'));
-  if (!(v>0) && v!==0){ notify('Sumă invalidă', 'bad'); return null; }
+  if (!(v>0) && v!==0){ notify('Invalid amount', 'bad'); return null; }
   return v;
 }
 $('acctDeposit').addEventListener('click', () => {
@@ -2763,16 +2763,16 @@ $('acctDeposit').addEventListener('click', () => {
 $('acctWithdraw').addEventListener('click', () => {
   const v = readAmount(); if (v===null || v<=0) return;
   const free = simState.balance - (simState.position ? simState.position.margin : 0);
-  if (v > free){ notify(`Poți retrage maxim ${formatUsd(free)} (restul e marjă blocată)`, 'bad'); return; }
+  if (v > free){ notify(`You can withdraw at most ${formatUsd(free)} (the rest is locked margin)`, 'bad'); return; }
   simState.balance -= v; simState.netDeposits -= v;
   persistSim(true); notify(`Retras ${formatUsd(v)}`, 'good'); scheduleRender();
 });
 $('acctSetBalance').addEventListener('click', () => {
   const v = readAmount(); if (v===null) return;
-  if (simState.position && v < simState.position.margin){ notify(`Balanța nu poate fi sub marja blocată (${formatUsd(simState.position.margin)})`, 'bad'); return; }
+  if (simState.position && v < simState.position.margin){ notify(`The balance can’t be below the locked margin (${formatUsd(simState.position.margin)})`, 'bad'); return; }
   simState.netDeposits += v - simState.balance;
   simState.balance = v;
-  persistSim(true); notify(`Balanța setată la ${formatUsd(v)}`, 'good'); scheduleRender();
+  persistSim(true); notify(`Balance set to ${formatUsd(v)}`, 'good'); scheduleRender();
 });
 function resetSimulation(msg){
   if (!confirm(msg)) return;
@@ -2786,30 +2786,30 @@ function resetSimulation(msg){
   syncWebSocket();
   scheduleRender();
 }
-$('adminReset').addEventListener('click', () => resetSimulation(`Resetezi simularea? Balanța revine la ${formatUsd(settings.startBalance)}, poziția se închide fără P&L și istoricul se șterge.`));
+$('adminReset').addEventListener('click', () => resetSimulation(`Reset the simulation? The balance goes back to ${formatUsd(settings.startBalance)}, the position is closed without P&L and the history is deleted.`));
 $('simResetBtn').addEventListener('click', () => resetSimulation('Resetezi simularea?'));
 
-// --- setări export/import ---
+// --- settings export/import ---
 $('settingsExport').addEventListener('click', async () => {
   const json = JSON.stringify(settings, null, 2);
   $('settingsJson').value = json;
-  try { await navigator.clipboard.writeText(json); notify('Setări exportate și copiate în clipboard', 'good'); }
-  catch(e){ notify('Setări exportate în câmpul de mai jos', 'good'); }
+  try { await navigator.clipboard.writeText(json); notify('Settings exported and copied to the clipboard', 'good'); }
+  catch(e){ notify('Settings exported to the field below', 'good'); }
 });
 $('settingsImport').addEventListener('click', () => {
   let obj;
   try { obj = JSON.parse($('settingsJson').value); }
   catch(e){ notify('JSON invalid: ' + e.message, 'bad'); return; }
   const n = mergeSettings(obj);
-  if (!n){ notify('Nicio setare recunoscută în JSON', 'warn'); return; }
+  if (!n){ notify('No recognised setting in the JSON', 'warn'); return; }
   saveSettings(); populateSettingsUI(true); refreshAnalysisFromCache(); renderPreview(); scheduleRender();
-  notify(`${n} setări importate`, 'good');
+  notify(`${n} settings imported`, 'good');
 });
 $('settingsDefaults').addEventListener('click', () => {
-  if (!confirm('Revii la setările implicite? (balanța și istoricul rămân neschimbate)')) return;
+  if (!confirm('Restore the default settings? (balance and history stay unchanged)')) return;
   settings = { ...DEFAULT_SETTINGS };
   saveSettings(); populateSettingsUI(true); refreshAnalysisFromCache(); renderPreview(); scheduleRender();
-  notify('Setări implicite restaurate', 'good');
+  notify('Default settings restored', 'good');
 });
 
 // --- controale principale ---
@@ -2828,27 +2828,27 @@ $('tf').addEventListener('change', onSymbolOrTFChange);
 $('pauseBtn').addEventListener('click', () => {
   state.running = !state.running;
   if (state.running){
-    $('pauseBtn').textContent = '⏸ Pauză';
+    $('pauseBtn').textContent = '⏸ Pause';
     $('liveBadge').classList.remove('paused');
     state.lastUpdate = Date.now();
     run();
   } else {
-    $('pauseBtn').textContent = '▶ Reia';
+    $('pauseBtn').textContent = '▶ Resume';
     $('liveBadge').classList.add('paused');
-    if (simState.position) notify('Analiza e pe pauză — SL/TP-ul poziției deschise rămâne activ', 'info');
+    if (simState.position) notify('Analysis is paused — the open position’s SL/TP stays active', 'info');
   }
 });
 $('refreshBtn').addEventListener('click', () => {
   if (!state.running){
     state.running = true;
-    $('pauseBtn').textContent = '⏸ Pauză';
+    $('pauseBtn').textContent = '⏸ Pause';
     $('liveBadge').classList.remove('paused');
   }
   state.lastUpdate = Date.now();
   run();
 });
 $('clearHistoryBtn').addEventListener('click', () => {
-  if (!confirm('Ștergi tot istoricul de semnale? Acțiunea nu poate fi anulată.')) return;
+  if (!confirm('Delete the whole signal history? This can’t be undone.')) return;
   signalHistory = [];
   saveSignals();
   renderHistory();
