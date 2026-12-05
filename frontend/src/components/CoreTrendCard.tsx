@@ -57,6 +57,13 @@ export function CoreTrendCard() {
       <p className="border-t border-zinc-800/80 px-4 py-2 text-xs text-zinc-500">
         Tested 2017–2026 with costs: {signed(r.cagr_trend)}/yr, {Math.round(r.max_dd_trend * 100).toString().replace('-', '−')}% worst drop · buy & hold {signed(r.cagr_hold)}/yr, {Math.round(r.max_dd_hold * 100).toString().replace('-', '−')}%.
         Last 3 years: {signed(r.recent_cagr_trend)}/yr vs {signed(r.recent_cagr_hold)}/yr. Past results, not a promise.
+        {r.robust != null && (
+          <span className={clsx('mt-1 block', r.robust ? 'text-emerald-300/80' : 'text-amber-300/90')}>
+            Robustness check: {r.robust ? 'robust' : 'fragile'} — held up in {pct(r.pass_share ?? 0)} of nearby settings
+            {r.robust ? ' and' : ', but'} beat holding in {r.robust ? '' : 'only '}{pct(r.boot_share ?? 0)} of reshuffled histories.
+            {!r.robust && ' Its sure benefit is smaller drops, not higher returns.'}
+          </span>
+        )}
       </p>
     </Card>
   )

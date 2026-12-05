@@ -246,7 +246,7 @@ export interface CoreTrendCoin {
 }
 export interface CoreTrend {
   available: boolean; budget_pct: number; budget: number; band: number; coins: CoreTrendCoin[]
-  research: { cagr_trend: number; cagr_hold: number; max_dd_trend: number; max_dd_hold: number; sharpe_trend: number
+  research: { robust?: boolean; pass_share?: number; boot_share?: number; cagr_trend: number; cagr_hold: number; max_dd_trend: number; max_dd_hold: number; sharpe_trend: number
     sharpe_hold: number; recent_cagr_trend: number; recent_cagr_hold: number }
 }
 

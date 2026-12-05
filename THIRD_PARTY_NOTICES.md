@@ -11,6 +11,14 @@ are reproduced as required by the MIT License.
 
 All code in this repository was written fresh; no files were copied verbatim.
 
+Libraries used as dependencies (installed from PyPI, not copied):
+
+| Library | License | Used for |
+|---|---|---|
+| [ccxt](https://github.com/ccxt/ccxt) | MIT | Extra crypto price and funding sources (OKX, Kraken, Coinbase, Gate) |
+| [PyPortfolioOpt](https://github.com/robertmartin8/PyPortfolioOpt) | MIT | Ledoit-Wolf covariance for the portfolio-risk view |
+| [vectorbt](https://github.com/polakowo/vectorbt) | Apache 2.0 with Commons Clause | Research-only robustness checks; not installed in the app image |
+
 ---
 
 MIT License — Copyright (c) the respective authors of the projects listed above.

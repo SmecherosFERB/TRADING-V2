@@ -119,7 +119,8 @@ risk:
 core_trend:            # BTC/ETH held while their own trend is up, cash otherwise (research 2026-12-04)
   budget_pct: 30       # % of capital for the core trend, separate from the setups' risk budget
   # backtest 2017-12 → 2026-12 (costs included), shown in the app next to the targets
-  research: {cagr_trend: 0.291, cagr_hold: 0.174, max_dd_trend: -0.434, max_dd_hold: -0.873, sharpe_trend: 0.98,
+  research: {robust: false, pass_share: 0.78, boot_share: 0.699,   # robustness check 2026-12-05 (vectorbt): fragile
+             cagr_trend: 0.291, cagr_hold: 0.174, max_dd_trend: -0.434, max_dd_hold: -0.873, sharpe_trend: 0.98,
              sharpe_hold: 0.59, recent_cagr_trend: 0.110, recent_cagr_hold: 0.002}
 
 validation:

@@ -46,3 +46,62 @@ Adopted: **True** · trades: trend 719, buy-and-hold 108
 - **Survivorship is not a problem here** (BTC and ETH have existed throughout), but nine years is still a small
   sample.
 - **Today (2026-12-03):** all six trend votes are down, so the core is 100% cash.
+
+## Robustness check (2026-12-05, vectorbt) — verdict: fragile
+
+Rule fixed before the run (design doc): robust only if ≥ 75% of 36 neighbouring settings beat buy-and-hold on Sharpe
+and drawdown in both periods, **and** the trend's Sharpe beats buy-and-hold's in ≥ 90% of 1,000 block-bootstrap
+samples.
+- **Neighbouring settings:** 28 of 36 pass (78%). The result doesn't hinge on one lucky setting. The only failures
+  are mostly the widest trade band (0.20), which trades too late.
+- **Luck check:** 69.9% of the bootstrap samples beat buy-and-hold on Sharpe. That's not enough to call the
+  Sharpe edge statistically certain.
+- **What is solid:** every setting cut the worst drop, to between −27% and −55%, against −87% for holding. From
+  Aug 2017, holding had the higher yearly return: +31% against about +25% for the adopted setting (this window
+  starts before the 2017 peak, unlike the main test).
+- **What changes:** the rule stays as adopted; the card now says "fragile" and that the sure benefit is smaller
+  drops. (The vectorbt run also cross-checks our own backtester: same direction, similar numbers.)
+
+Combinations passing (both periods, Sharpe and drawdown vs buy-and-hold): **28 / 36** (78%, needs ≥ 75%)
+Bootstrap share (trend Sharpe > buy-and-hold, 1,000 samples): **69.9%** (needs ≥ 90%)
+Verdict: **fragile**
+
+| Horizons | Vol target | Band | Passes | CAGR | Sharpe | Max drawdown |
+|---|---:|---:|---|---:|---:|---:|
+| (10, 40, 90) | 35% | 0.05 | yes | +21.4% | 0.96 | -35.4% |
+| (10, 40, 90) | 35% | 0.10 | yes | +20.5% | 0.90 | -36.6% |
+| (10, 40, 90) | 35% | 0.20 | no | +19.3% | 0.75 | -48.2% |
+| (10, 40, 90) | 50% | 0.05 | yes | +29.4% | 0.99 | -46.7% |
+| (10, 40, 90) | 50% | 0.10 | yes | +27.9% | 0.95 | -43.4% |
+| (10, 40, 90) | 50% | 0.20 | yes | +32.8% | 1.01 | -46.0% |
+| (10, 40, 90) | 65% | 0.05 | yes | +33.2% | 0.97 | -54.5% |
+| (10, 40, 90) | 65% | 0.10 | yes | +31.1% | 0.93 | -53.7% |
+| (10, 40, 90) | 65% | 0.20 | yes | +32.6% | 0.94 | -45.7% |
+| (20, 60, 125) | 35% | 0.05 | yes | +20.9% | 0.94 | -33.9% |
+| (20, 60, 125) | 35% | 0.10 | yes | +21.9% | 0.94 | -33.4% |
+| (20, 60, 125) | 35% | 0.20 | no | +20.3% | 0.77 | -49.1% |
+| (20, 60, 125) | 50% | 0.05 | yes | +27.3% | 0.94 | -45.4% |
+| (20, 60, 125) (adopted) | 50% | 0.10 | yes | +25.5% | 0.88 | -45.1% |
+| (20, 60, 125) | 50% | 0.20 | no | +25.4% | 0.82 | -47.3% |
+| (20, 60, 125) | 65% | 0.05 | yes | +30.2% | 0.91 | -52.6% |
+| (20, 60, 125) | 65% | 0.10 | yes | +29.6% | 0.89 | -52.6% |
+| (20, 60, 125) | 65% | 0.20 | yes | +29.4% | 0.87 | -46.6% |
+| (30, 90, 180) | 35% | 0.05 | yes | +19.8% | 0.91 | -26.9% |
+| (30, 90, 180) | 35% | 0.10 | yes | +20.2% | 0.88 | -35.1% |
+| (30, 90, 180) | 35% | 0.20 | no | +18.0% | 0.76 | -36.4% |
+| (30, 90, 180) | 50% | 0.05 | yes | +25.7% | 0.90 | -36.2% |
+| (30, 90, 180) | 50% | 0.10 | yes | +27.2% | 0.92 | -36.7% |
+| (30, 90, 180) | 50% | 0.20 | no | +22.0% | 0.77 | -52.4% |
+| (30, 90, 180) | 65% | 0.05 | yes | +29.4% | 0.90 | -43.6% |
+| (30, 90, 180) | 65% | 0.10 | yes | +27.9% | 0.86 | -44.4% |
+| (30, 90, 180) | 65% | 0.20 | no | +24.4% | 0.78 | -51.9% |
+| (20, 60, 250) | 35% | 0.05 | yes | +19.6% | 0.91 | -29.7% |
+| (20, 60, 250) | 35% | 0.10 | yes | +20.9% | 0.92 | -31.8% |
+| (20, 60, 250) | 35% | 0.20 | no | +20.9% | 0.78 | -43.8% |
+| (20, 60, 250) | 50% | 0.05 | yes | +25.5% | 0.91 | -39.6% |
+| (20, 60, 250) | 50% | 0.10 | yes | +25.7% | 0.90 | -39.3% |
+| (20, 60, 250) | 50% | 0.20 | no | +23.9% | 0.81 | -51.7% |
+| (20, 60, 250) | 65% | 0.05 | yes | +27.5% | 0.87 | -47.0% |
+| (20, 60, 250) | 65% | 0.10 | yes | +27.7% | 0.87 | -47.0% |
+| (20, 60, 250) | 65% | 0.20 | yes | +25.3% | 0.80 | -51.6% |
+| buy & hold 50/50 | | | | +31.0% | 0.74 | -87.3% |

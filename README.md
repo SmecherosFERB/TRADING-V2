@@ -159,7 +159,21 @@ BTC and ETH.
 
 Tested 2017–2026 with costs: +29%/yr with a −43% worst drop, against +17%/yr and −87% for holding 50/50
 ([results](docs/research/2026-12-04-crypto-core-trend.md)). In the last 3 years: +11%/yr against +0.2%/yr. It earns
-mostly by sitting in cash during crashes, so in strong bull years it can lag.
+mostly by sitting in cash during crashes, so in strong bull years it can lag. A robustness check (vectorbt, 36 nearby
+settings plus a bootstrap) rated it **fragile**: it holds across most settings, but its edge over holding isn't
+statistically certain. The reliable benefit is much smaller drops.
+
+## Portfolio risk
+
+Positions shows how much your open positions swing together (yearly, as a share of capital), each position's share of
+that risk, and a warning when one of today's BUYs moves almost in step with something you hold (correlation ≥ 0.8).
+It uses PyPortfolioOpt's Ledoit-Wolf covariance over the last ~6 months. It only informs; position sizes are
+unchanged.
+
+## Extra crypto sources (ccxt)
+
+Crypto prices fall back from Binance and its mirror to OKX, Kraken and Coinbase (through ccxt), then Yahoo. Funding
+falls back from Binance and OKX to Gate. The same rate-limit breaker and run summary cover them.
 
 ## Crypto in a Risk-off market
 
@@ -241,6 +255,12 @@ cd backend && uv run python scripts/score_lab.py --bars ../data/bars --market st
 
 ```bash
 cd backend && uv run python scripts/strategy_lab.py --bars ../data/bars --market crypto
+```
+
+Robustness checks use vectorbt, which is installed only for research (not in the app image):
+
+```bash
+cd backend && uv run --group research python scripts/robustness_lab.py --bars ../data/bars
 ```
 
 ## Optional pullback filters
