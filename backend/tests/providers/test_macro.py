@@ -46,7 +46,14 @@ def test_fetch_btc_dominance():
 
 
 @responses.activate
-def test_funding_falls_back_to_okx():
+def test_funding_falls_back_to_okx(monkeypatch):
+    import ccxt
+
+    class Gate:
+        def fetch_funding_rate(self, symbol):
+            raise ccxt.BadSymbol("no market")
+
+    monkeypatch.setattr("app.providers.crypto._exchange", lambda name: Gate())
     responses.add(responses.GET, re.compile(r"https://fapi\.binance\.com/.*"), status=451)
     responses.add(
         responses.GET,
@@ -67,3 +74,18 @@ def test_fetch_vix_falls_back_to_yahoo():
     s = macro.fetch_vix()
     assert len(s) > 10 and 5 < s.iloc[-1] < 90
     assert base.STATUS["fred"].ok is False
+
+
+@responses.activate
+def test_funding_falls_back_to_ccxt_gate(monkeypatch):
+    responses.add(responses.GET, re.compile(r"https://fapi\.binance\.com/.*"), status=451)
+    responses.add(responses.GET, re.compile(r"https://www\.okx\.com/.*"), status=503)
+
+    class Gate:
+        def fetch_funding_rate(self, symbol):
+            assert symbol == "ETH/USDT:USDT"
+            return {"fundingRate": 0.00012}
+
+    monkeypatch.setattr("app.providers.crypto._exchange", lambda name: Gate())
+    monkeypatch.setattr("app.providers.http.time.sleep", lambda s: None)
+    assert macro.fetch_funding(["ETH"]) == {"ETH": 0.00012}

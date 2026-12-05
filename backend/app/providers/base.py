@@ -81,6 +81,8 @@ def _transient(e: Exception) -> bool:
     if isinstance(e, requests.HTTPError):
         code = getattr(e.response, "status_code", None)
         return code in (403, 429, 451) or (code is not None and code >= 500)
+    if any(c.__name__ == "NetworkError" and c.__module__.startswith("ccxt") for c in type(e).__mro__):
+        return True  # ccxt: rate limits, DDoS protection, exchange down, timeouts (not BadSymbol)
     return isinstance(e, (requests.ConnectionError, requests.Timeout))
 
 

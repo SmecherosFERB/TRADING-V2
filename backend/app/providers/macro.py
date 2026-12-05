@@ -73,10 +73,17 @@ def _okx_funding(base: str) -> float:
     return float(data[0]["fundingRate"])
 
 
+def _ccxt_gate_funding(base: str) -> float:
+    from app.providers.crypto import _exchange
+
+    return float(_exchange("gate").fetch_funding_rate(f"{base}/USDT:USDT")["fundingRate"])
+
+
 def fetch_funding(bases: list[str]) -> dict[str, float]:
     out: dict[str, float] = {}
     for base in bases:
-        for name, fn in (("binance_funding", _binance_funding), ("okx_funding", _okx_funding)):
+        for name, fn in (("binance_funding", _binance_funding), ("okx_funding", _okx_funding),
+                         ("ccxt_gate_funding", _ccxt_gate_funding)):
             try:
                 out[base] = fn(base)
                 record_success(name)
