@@ -8,6 +8,7 @@ import type { Position } from '../lib/types'
 import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR, todayLocal } from '../lib/format'
 import { useToast } from '../components/Toast'
 import { TradePath } from '../components/TradePath'
+import { PortfolioRiskCard } from '../components/PortfolioRiskCard'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
 
@@ -140,6 +141,7 @@ export default function Positions() {
         </div>
         <Stat label="Open positions" value={`${d.risk.positions} / ${d.risk.max_positions}`} />
       </Card>
+      <PortfolioRiskCard />
       <Card>
         <CardHeader title={`Open (${d.open.length})`} />
         {d.open.length ? <ul className="divide-y divide-zinc-800/70">{d.open.map((p) => <OpenRow key={p.id} p={p} />)}</ul> : (

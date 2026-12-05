@@ -125,3 +125,25 @@ def test_closed_position_stop_is_frozen_and_its_bars_are_not_read(setup, monkeyp
     monkeypatch.setattr(store_mod.BarStore, "load", lambda self, m, s: loads.append(s) or real(self, m, s))
     data = client.get("/api/positions").json()
     assert data["closed"][0]["r_now"] > 0 and loads == []
+
+
+def test_portfolio_risk_endpoint(setup, tmp_path):
+    import numpy as np
+    import pandas as pd
+
+    from app.store import BarStore
+
+    client, conn, (a, b) = setup
+    store = BarStore(tmp_path / "bars")
+    rng = np.random.default_rng(1)
+    idx = pd.bdate_range(end="2026-12-01", periods=150, name="date")
+    common = rng.normal(0, 0.02, 150)
+    for sym, noise in (("AAA", 0.002), ("BBB", 0.002)):
+        close = 100 * np.exp(np.cumsum(common + rng.normal(0, noise, 150)))
+        store.save("stocks", sym, pd.DataFrame({"open": close, "high": close, "low": close, "close": close,
+                                                "volume": 1e6}, index=idx))
+    client.post("/api/positions", json={"signal_id": a, "entry": 100.5, "qty": 19, "opened_at": "2026-12-02"})
+    d = client.get("/api/portfolio/risk").json()
+    assert d["vol_pct"] > 0 and d["positions"][0]["symbol"] == "AAA" and abs(d["positions"][0]["risk_share"] - 1) < 1e-9
+    bbb = next(c for c in d["candidates"] if c["symbol"] == "BBB")         # today's BBB BUY moves with AAA
+    assert bbb["with"] == "AAA" and bbb["warn"] is True and bbb["signal_id"] == b

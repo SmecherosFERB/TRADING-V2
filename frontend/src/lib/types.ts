@@ -249,3 +249,9 @@ export interface CoreTrend {
   research: { cagr_trend: number; cagr_hold: number; max_dd_trend: number; max_dd_hold: number; sharpe_trend: number
     sharpe_hold: number; recent_cagr_trend: number; recent_cagr_hold: number }
 }
+
+export interface PortfolioRisk {
+  vol_pct: number; vol_with_buys_pct: number; days: number; missing: string[]
+  positions: { symbol: string; weight: number; risk_share: number }[]
+  candidates: { signal_id: number | null; symbol: string; with: string; corr: number; warn: boolean }[]
+}

@@ -319,6 +319,31 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s["score_max"] = {**(stored or get_param("scoring.weights", s["market"])), "sentiment": 10}
         return s
 
+    @app.get("/api/portfolio/risk")
+    def portfolio_risk_view(conn=Depends(get_conn)):
+        from app.engine.portfolio_risk import portfolio_risk
+        from app.engine.setups.base import clean
+
+        settings = db.get_settings(conn)
+        held, buys, prices = [], [], {}
+        for p in db.list_positions(conn, "open"):
+            last, _ = _last_close(p["market"], p["symbol"])
+            sign = -1.0 if p.get("direction") == "short" else 1.0
+            held.append({"symbol": p["symbol"], "market": p["market"],
+                         "value": sign * float(p["qty"]) * float(last if last is not None else p["entry"])})
+        for s in _with_actions(conn, _latest_all(conn)):
+            a = s["action_now"]
+            if a["action"] in ("buy", "buy_half", "short", "short_half") and a["qty"]:
+                sign = -1.0 if a["action"].startswith("short") else 1.0
+                buys.append({"signal_id": s["id"], "symbol": s["symbol"], "market": s["market"],
+                             "value": sign * float(a["qty"]) * float(s["entry"])})
+        for item in held + buys:
+            if item["symbol"] not in prices:
+                bars = store.load(item["market"], item["symbol"])
+                if bars is not None and len(bars):
+                    prices[item["symbol"]] = clean(bars)["close"]
+        return portfolio_risk(held, buys, prices, float(settings["capital"]))
+
     @app.get("/api/core-trend")
     def core_trend(conn=Depends(get_conn)):
         from app.engine.core_trend import BAND, current_targets
