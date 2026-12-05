@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown } from 'lucide-react'
 import clsx from 'clsx'
 import type { Market, Regime } from '../lib/types'
@@ -9,7 +10,10 @@ import { ScoreRing, scoreColor } from './ScoreRing'
 
 const entriesTone = { yes: 'green', reduced: 'amber', no: 'red' } as const
 
-export function RegimeCard({ market, regime, loading }: { market: Market; regime: Regime | null | undefined; loading?: boolean }) {
+/** `extra`: more for this market (e.g. the crypto core trend, a pause notice), shown only under Details;
+ *  `attention` puts a dot on the Details button so it isn't missed. */
+export function RegimeCard({ market, regime, loading, extra, attention }:
+  { market: Market; regime: Regime | null | undefined; loading?: boolean; extra?: ReactNode; attention?: boolean }) {
   const [open, setOpen] = useState(false)
   if (loading) return <Card className="p-4"><Skeleton className="h-20" /></Card>
   if (!regime)
@@ -38,6 +42,7 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
           </span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 ring-1 ring-zinc-800">
+          {attention && !open && <span aria-hidden className="size-1.5 rounded-full bg-amber-400 animate-pulse-dot text-amber-400" />}
           {open ? 'Hide' : 'Details'}<ChevronDown className={clsx('size-3.5 transition', open && 'rotate-180')} />
         </span>
       </button>
@@ -57,6 +62,14 @@ export function RegimeCard({ market, regime, loading }: { market: Market; regime
           ))}
         </ul>
       )}
+      <AnimatePresence initial={false}>
+        {open && extra && (
+          <motion.div key="extra" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }} className="overflow-hidden">
+            <div className="space-y-4 border-t border-zinc-800 p-4">{extra}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </Card>
   )
 }

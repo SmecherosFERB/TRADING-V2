@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { Skeleton } from './components/ui'
 import Today from './pages/Today'
@@ -8,7 +8,6 @@ const SignalDetail = lazy(() => import('./pages/SignalDetail'))
 const Stats = lazy(() => import('./pages/Stats'))
 const Positions = lazy(() => import('./pages/Positions'))
 const News = lazy(() => import('./pages/News'))
-const Settings = lazy(() => import('./pages/Settings'))
 const Admin = lazy(() => import('./pages/Admin'))
 const CryptoPro = lazy(() => import('./pages/CryptoPro'))
 
@@ -24,7 +23,7 @@ export default function App() {
           <Route path="/positions" element={wrap(<Positions />)} />
           <Route path="/news" element={wrap(<News />)} />
           <Route path="/stats" element={wrap(<Stats />)} />
-          <Route path="/settings" element={wrap(<Settings />)} />
+          <Route path="/settings" element={<Navigate to="/admin?tab=account" replace />} />
           <Route path="/admin" element={wrap(<Admin />)} />
           <Route path="/pro" element={wrap(<CryptoPro />)} />
         </Route>

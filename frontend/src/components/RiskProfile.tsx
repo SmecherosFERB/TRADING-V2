@@ -39,7 +39,7 @@ export function RiskProfile() {
     <Card>
       <CardHeader title="Risk profile"
         sub={current ? 'Sets risk per trade, the total open-risk limit and the number of positions together.'
-          : `Custom: ${risk}% per trade, ${open}% open risk, up to ${positions} positions (set in Admin → Settings).`} />
+          : `Custom: ${risk}% per trade, ${open}% open risk, up to ${positions} positions (set in Admin → Advanced settings).`} />
       <div role="radiogroup" aria-label="Risk profile" className="grid gap-2 p-4 sm:grid-cols-3">
         {PROFILES.map((p) => {
           const on = current?.id === p.id

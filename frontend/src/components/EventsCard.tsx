@@ -15,7 +15,7 @@ const label = 'mb-1 block text-xs text-zinc-400'
 const todayNY = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
 
 /** Catalyst calendar. With `symbol`/`market` it shows and adds events for that symbol only (Signal page);
- * without them it lists every upcoming event and the form asks for the symbol (Settings page). */
+ * without them it lists every upcoming event and the form asks for the symbol (Admin → Account). */
 export function EventsCard({ symbol, market }: { symbol?: string; market?: Market }) {
   const scoped = Boolean(symbol && market)
   const qc = useQueryClient()
@@ -54,7 +54,7 @@ export function EventsCard({ symbol, market }: { symbol?: string; market?: Marke
   return (
     <Card>
       <CardHeader title="Catalyst calendar"
-        sub={scoped ? 'Your events for this symbol' : 'Clinical readouts, conferences, regulatory dates. A blocking event vetoes new signals within the veto window (Admin → Settings).'} />
+        sub={scoped ? 'Your events for this symbol' : 'Clinical readouts, conferences, regulatory dates. A blocking event vetoes new signals within the veto window (Admin → Advanced settings).'} />
       <div className="space-y-3 p-4 text-sm">
         {q.isPending && <Skeleton className="h-10" />}
         {q.isError && <p className="text-zinc-500">Could not load events</p>}

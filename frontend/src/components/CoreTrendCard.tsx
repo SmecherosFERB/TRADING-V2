@@ -21,13 +21,14 @@ function change(c: CoreTrendCoin, band: number) {
 }
 
 /** BTC/ETH held while their own trend is up (20/60/125-day votes), cash otherwise, sized by volatility. */
-export function CoreTrendCard() {
+export function CoreTrendCard({ bare = false }: { bare?: boolean }) {
   const q = useQuery({ queryKey: ['core-trend'], queryFn: getCoreTrend })
   const d = q.data
   if (!d || !d.available || d.budget_pct <= 0) return null
   const r = d.research
+  const Frame = bare ? 'section' : Card
   return (
-    <Card>
+    <Frame aria-label={bare ? 'Crypto core trend' : undefined} className={bare ? 'rounded-xl border border-zinc-800 bg-zinc-950/40' : undefined}>
       <CardHeader title="Crypto core trend"
         sub={`${d.budget_pct}% of capital (${fmtMoney(d.budget)}): in BTC/ETH while their trend is up, cash when it turns down. Adjust when your holding is more than ${pct(d.band)} of the budget off target.`} />
       <ul className="space-y-3 px-4 pb-3 text-sm">
@@ -65,6 +66,6 @@ export function CoreTrendCard() {
           </span>
         )}
       </p>
-    </Card>
+    </Frame>
   )
 }

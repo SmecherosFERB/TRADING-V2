@@ -71,7 +71,7 @@ Automatic runs (while the app is running):
 - **Crypto:** daily at 00:15 UTC;
 - on startup and every hour, any session missed since the last successful run is caught up.
 
-All times can be changed in **Admin → Settings**.
+All times can be changed in **Admin → Advanced settings**.
 
 ## What to do: BUY, WAIT, SKIP — and SELL
 
@@ -92,7 +92,7 @@ watches the position after every run and raises alerts (shown on **Positions** a
 (e.g. trail it into profit), dismiss an alert to keep the position, and record the sale with **I sold it** — the page
 keeps your own results (win rate, average R, P&L).
 
-**Portfolio limits** (Admin → Settings → Portfolio risk): total open risk ≤ 6% of capital, at most 8 positions and 2 per
+**Portfolio limits** (Admin → Advanced settings → Portfolio risk): total open risk ≤ 6% of capital, at most 8 positions and 2 per
 sector (crypto counts as one sector). New BUYs are resized to fit, or wait, highest score first.
 
 ## Reading a signal
@@ -108,7 +108,7 @@ sector (crypto counts as one sector). New BUYs are resized to fit, or wait, high
 - The simulation includes costs (0.1% stocks, 0.2% crypto), exits at the stop, the 2R target or after 20 days; if stop and target are both hit on the same day it counts as a stop.
 - Universe history is slightly optimistic (today's list has no delisted names). **The Stats page is the source of truth.**
 
-**Position size.** Each signal stores the capital, risk and regime it was sized with. When the regime allows only reduced (or no) entries, risk per trade is halved (Admin → Settings → *Risk in a reduced regime*). If you change your capital or risk later, the signal page shows the plan re-sized with your current settings next to the original.
+**Position size.** Each signal stores the capital, risk and regime it was sized with. When the regime allows only reduced (or no) entries, risk per trade is halved (Admin → Advanced settings → *Risk in a reduced regime*). If you change your capital or risk later, the signal page shows the plan re-sized with your current settings next to the original.
 
 **Uncertainty & warnings.** Win rates come with a 95% range (9 cases at 78% really means ~45–94%). The signal page warns when history and Monte Carlo disagree, when the 2R target is above the 52-week high, and when the stop is wider than 10% of entry (setting). Universe history uses the same market state as the signal day when it has enough cases, otherwise all market states — the page says which.
 
@@ -119,7 +119,7 @@ sector (crypto counts as one sector). New BUYs are resized to fit, or wait, high
 Before a signal is stored, the app checks (for that signal only):
 
 - **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings today or within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
-- **Catalyst calendar** — events you enter yourself (clinical readout, conference, regulatory date, other) on the Signal page or **Settings → Catalyst calendar**. An event marked *Block signals* within 5 trading days of the signal (signal day included) → **No buy**. Events added later show on the Signal page right away but never change a signal that is already stored.
+- **Catalyst calendar** — events you enter yourself (clinical readout, conference, regulatory date, other) on the Signal page or **Admin → Account → Catalyst calendar**. An event marked *Block signals* within 5 trading days of the signal (signal day included) → **No buy**. Events added later show on the Signal page right away but never change a signal that is already stored.
 - **SEC filings** (stocks) — the company's filing list via Nasdaq (official SEC filings; **no name or email is sent anywhere**). A share-offering prospectus (424B4/424B5) filed in the last 30 days → **No buy**, quoting the filing and date. A shelf registration (S-3, S-3ASR, S-1, F-3, 424B3) in the last 90 days → a warning only ("the company can sell new shares"). 424B2 is ignored (structured notes and bond deals), and companies that file many 424Bs (banks running notes programmes) are never vetoed on them.
 - **Dilution headlines** — used only when the filing list can't be loaded: a Google News search for offerings over the last 30 days, keeping only headlines that name the ticker.
 - **Headlines from the last 7 days** — Yahoo Finance RSS (fallback: Google News), tagged by keywords: earnings, guidance, M&A, FDA, upgrade/downgrade, legal (lawsuits — informational only), and the **veto tags**: *share offering/dilution* and *investigation/fraud* for stocks, *hacked/exploited* and *delisting* for crypto (a crypto veto needs the coin's ticker in the headline, since crypto feeds carry industry-wide news). A veto quotes the headline so you can judge it.
@@ -128,18 +128,18 @@ Before a signal is stored, the app checks (for that signal only):
 The Signal page shows a **News & sentiment** card, a **Catalyst calendar** card and (stocks) **Insider transactions**; the Today table marks upcoming earnings and vetoed signals.
 Vetoed signals are still tracked, and **Stats → Vetoed vs not vetoed** shows whether the vetoes actually help.
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
-All windows, thresholds and each veto can be changed in **Admin → Settings → News & sentiment**.
+All windows, thresholds and each veto can be changed in **Admin → Advanced settings → News & sentiment**.
 
 ## News check
 
-**News** (top menu) or **Check news** on any signal page: pick a window — **24h · 48h · 72h · 1 week** — and the app
+**News** (the button next to the Signals filters on Today) or **Check news** on any signal page: pick a window — **24h · 48h · 72h · 1 week** — and the app
 gathers, in about 10 seconds, what these say about the stock or coin, newest first, with the text and a link:
 Yahoo Finance, Google News, Nasdaq, Finviz, Benzinga (stocks) or Cointelegraph / CoinDesk (crypto), **StockTwits**,
 **Reddit** and **Hacker News**. Duplicates are merged ("also in …"), search results that don't name the company are
 dropped, and each source's count (or "unavailable") is shown. Results are cached for 10 minutes.
 
 **Reddit:** read through its public search, which Reddit may refuse from some connections. For reliable access, create
-a free app at reddit.com/prefs/apps (type "script") and paste its ID and secret in **Admin → Settings → News**. They
+a free app at reddit.com/prefs/apps (type "script") and paste its ID and secret in **Admin → Advanced settings → News**. They
 stay on your server (the secret is never shown again in the page) and are used only for requests to reddit.com.
 
 ## Can I trust the numbers? (Stats page)
@@ -150,7 +150,7 @@ stay on your server (the secret is never shown again in the page) and are used o
 
 ## Crypto core trend (BTC/ETH)
 
-A card on Today shows how much of a **core budget** (default 30% of capital, Admin → Settings → Core trend) to hold in
+Under **Details** on Today's Crypto card, the core trend shows how much of a **core budget** (default 30% of capital, Admin → Advanced settings → Core trend) to hold in
 BTC and ETH.
 - **When to hold:** a coin is held only while its own trend is up (votes over 20, 60 and 125 days).
 - **How much:** each coin is sized by its volatility; the rest sits in cash.
@@ -167,7 +167,7 @@ statistically certain. The reliable benefit is much smaller drops.
 
 - **Today → "Your plan for today":** a few lines on top — what to sell, what to buy (or short), which market is paused,
   and what the core trend holds — each linked to its details.
-- **Settings → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
+- **Admin → Account → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
   positions in one click:
 
   | Profile | Risk per trade | Open-risk limit | Positions |
@@ -177,7 +177,7 @@ statistically certain. The reliable benefit is much smaller drops.
   | Bold | 1.5% | 9% | 10 |
 
   Any other mix shows as "Custom".
-- **Admin → Settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"
+- **Admin → Advanced settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"
   filter.
 
 ## Portfolio risk
@@ -203,8 +203,8 @@ The same trend rule on SPY/QQQ against T-bills (2008–2026) cut the worst drop 
 
 ## Crypto in a Risk-off market
 
-When the crypto (or stock) regime is Risk-off, the app doesn't buy, and Today says so ("Crypto longs paused" + how
-many setups were held back, with a button to see them). This was measured on crypto
+When the crypto (or stock) regime is Risk-off, the app doesn't buy, and Today says so: the market card's Details button gets a dot, and opening it shows "Crypto longs paused" + how
+many setups were held back, with a button to see them. This was measured on crypto
 ([results](docs/research/2026-12-04-crypto-short-term.md)):
 - **The block helps.** Longs bought in Risk-off earned −0.01R per trade over the last 3 years, against +0.26R
   otherwise.
@@ -259,13 +259,13 @@ years, with an adoption rule fixed before looking at results. On 317 stocks / 10
 - **Exit rule now: sell half at 2R, move the stop to entry, sell the rest on a close below EMA20** (max 40 days).
   Expectancy rose in both periods (+0.085R → +0.128R older, +0.128R → +0.175R recent). The plan, history, tracking and
   SELL alerts all follow it ("SELL HALF … move the stop to entry", then "SELL the rest — close below EMA20"). Other
-  rules (fixed 2R, EMA20 trail, chandelier) are in **Admin → Settings → Plan → Exit rule**.
+  rules (fixed 2R, EMA20 trail, chandelier) are in **Admin → Advanced settings → Plan → Exit rule**.
 - **Odds shrinkage on (k = 40):** a stock's own short history is blended with the setup's universe history — 9 cases
   count about 18%. Calibration error dropped.
 - **Market-state gate:** tested, not adopted (it skipped good trades). Opt-in setting.
 - **Short signals (SHORT / SHORT ½)** and a **news-gap** long setup are built in but **disabled**: the shorts lost
   money in every test (no better than shorting at random on this data), and the news gap looked good but had too few
-  recent cases. Both can be switched on in Admin → Settings → Setups; shorts are labelled "start on paper", risk half
+  recent cases. Both can be switched on in Admin → Advanced settings → Setups; shorts are labelled "start on paper", risk half
   size and count against the same portfolio limits.
 
 Universe statistics recompute automatically whenever a rule that affects them changes (only those rules: risk
@@ -307,7 +307,7 @@ cd backend && uv run --group research python scripts/robustness_lab.py --bars ..
 
 ## Optional pullback filters
 
-**Admin → Settings → Setups** has three optional pullback rules, off by default: maximum depth below the 20-day
+**Admin → Advanced settings → Setups** has three optional pullback rules, off by default: maximum depth below the 20-day
 high (%), maximum depth in ATR, and close above SMA20. Measured over 317 large/mid caps and 10 years they did not
 clearly improve results. Close > SMA20 was slightly worse, and depth ≤ 2.5 ATR was marginally better but halved the
 number of trades. See [docs/research/2026-12-03-pullback-rules.md](docs/research/2026-12-03-pullback-rules.md). Re-run
@@ -316,11 +316,12 @@ the comparison on your own cache with `cd backend && uv run python scripts/compa
 ## Admin page
 
 **Admin** (top menu) gives you:
+- **Account** (opens first) — capital, risk per trade, watchlists, the one-click risk profile and the catalyst calendar.
 - **Logs** — everything the app logged, filterable by level, market, run and text, with full error tracebacks, live refresh during a run and export to `.txt`. Kept 30 days.
 - **Runs** — full summary of every run, failed symbols and errors.
 - **Sources** — status and last error of every data source.
 - **Data quality** — broken or suspicious price bars found by the last run (skipped symbols and warnings).
-- **Settings** — advanced, validated settings: schedule, universe filters, which setups are enabled and their thresholds, stop/target/holding rules, score thresholds, costs. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
+- **Advanced settings** — advanced, validated settings: schedule, universe filters, which setups are enabled and their thresholds, stop/target/holding rules, score thresholds, costs. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
 - **System** — version, disk usage, cached symbols, next scheduled runs and a "Recompute universe stats" button.
 
 There is no login: run it on your home network only.
@@ -347,8 +348,8 @@ If a regime component is missing, the score is computed from the rest and confid
 
 ## Configuration
 
-- Capital, risk per trade and watchlists: **Settings** page.
-- Advanced thresholds: **Admin → Settings** (defaults live in `backend/app/defaults.yaml`).
+- Capital, risk per trade and watchlists: **Admin → Account**.
+- Advanced thresholds: **Admin → Advanced settings** (defaults live in `backend/app/defaults.yaml`).
 - Environment variables: `TV2_DATA_DIR` (data folder), `TV2_STATIC_DIR` (built frontend),
   `TV2_UNIVERSE_LIMIT` (cap the universe, overrides the setting), `TV2_DEMO=1` (demo banner),
   `TV2_VERSION` (shown in Admin → System; also a Docker build arg).

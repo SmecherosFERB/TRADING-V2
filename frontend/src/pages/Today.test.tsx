@@ -60,9 +60,23 @@ test('explains when the market regime pauses longs and can show the blocked sign
   vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
   vi.spyOn(api, 'getSignals').mockResolvedValue([blocked(1, 'SOL'), blocked(2, 'NEAR')])
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
+  await screen.findByText('Your plan for today')
+  expect(screen.queryByRole('status', { name: 'Crypto longs paused' })).not.toBeInTheDocument()   // only under Details
+  await userEvent.click(await screen.findByRole('button', { name: /Crypto regime: Risk-off/ }))
   const note = await screen.findByRole('status', { name: 'Crypto longs paused' })
   expect(within(note).getByText(/Risk-off \(score 11\)/)).toBeInTheDocument()
   expect(within(note).getByText(/2 setups fired today/)).toBeInTheDocument()
   await userEvent.click(within(note).getByRole('button', { name: 'Show the 2 blocked signals' }))
   expect(within(screen.getByRole('list', { name: 'Signals list' })).getAllByRole('link')).toHaveLength(2)
+})
+
+
+test('the crypto core trend sits under the crypto card details, and a News button sits next to the signal filters', async () => {
+  setup()
+  vi.spyOn(api, 'getCoreTrend').mockResolvedValue({ available: true, budget_pct: 30, budget: 3000, band: 0.1, coins: [
+    { symbol: 'BTC', as_of: '2026-12-04', close: 50000, votes: [false, false, false], horizons: [20, 60, 125], vol: 0.5, weight: 0, prev_weight: 0, amount: 0, qty: 0 }],
+    research: { cagr_trend: 0.29, cagr_hold: 0.17, max_dd_trend: -0.43, max_dd_hold: -0.87, sharpe_trend: 1, sharpe_hold: 0.6, recent_cagr_trend: 0.1, recent_cagr_hold: 0 } } as never)
+  expect(await screen.findByRole('link', { name: /News/ })).toHaveAttribute('href', '/news')
+  await screen.findByText('Your plan for today')
+  expect(screen.queryByText('Crypto core trend')).not.toBeInTheDocument()
 })

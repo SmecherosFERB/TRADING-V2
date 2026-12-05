@@ -10,7 +10,9 @@ import { fmtDateTime } from '../lib/format'
 import { RegimeCard } from '../components/RegimeCard'
 import { CoreTrendCard } from '../components/CoreTrendCard'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
-import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip } from '../components/ui'
+import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
+import { Link } from 'react-router'
+import { Newspaper } from 'lucide-react'
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
 type Chip = 'buy' | 'short' | 'wait' | 'skip' | 'expired'
@@ -26,7 +28,7 @@ const REGIME_BLOCK = 'Market regime does not allow new entries'
 function PausedNotice({ market, regime, blocked, onShow }: { market: Market; regime: Regime; blocked: Signal[]; onShow: () => void }) {
   const label = `${MARKET_LABEL[market]} longs paused`
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5 p-4">
+    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
       <div role="status" aria-label={label} className="space-y-1.5 text-sm">
         <div className="font-medium text-amber-200">{label} — market {regime.zone} (score {Math.round(regime.score)})</div>
         <p className="text-zinc-300">
@@ -41,7 +43,7 @@ function PausedNotice({ market, regime, blocked, onShow }: { market: Market; reg
           </button>
         )}
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -79,19 +81,20 @@ export default function Today() {
       )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
       <div className="grid items-start gap-4 md:grid-cols-2">
-        <RegimeCard market="stocks" regime={regime.data?.stocks} loading={regime.isLoading} />
-        <RegimeCard market="crypto" regime={regime.data?.crypto} loading={regime.isLoading} />
+        {(['stocks', 'crypto'] as const).map((m) => {
+          const p = paused.find((x) => x.market === m)
+          const notice = p && <PausedNotice {...p} onShow={() => { setMarket(m); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
+          const extra = m === 'crypto' ? <>{notice}<CoreTrendCard bare /></> : notice
+          return <RegimeCard key={m} market={m} regime={regime.data?.[m]} loading={regime.isLoading} extra={extra} attention={Boolean(p)} />
+        })}
       </div>
-      <CoreTrendCard />
-      {paused.map((p) => (
-        <PausedNotice key={p.market} {...p} onShow={() => { setMarket(p.market); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
-      ))}
       <Card>
         <CardHeader
           title={`Signals (${rows.length})`}
           sub={lastRun ? `Last successful run: ${fmtDateTime(lastRun.finished_at)}` : 'No runs yet'}
           right={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+              <Link to="/news" className={buttonClass('secondary', 'sm')}><Newspaper className="size-3.5" />News</Link>
               <Segmented value={market} onChange={setMarket}
                 options={[{ value: 'all', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
               <div className="flex flex-wrap gap-1.5">
