@@ -25,3 +25,16 @@ test('runs the separate app in its own frame and lists every saved trade from it
   expect(within(table).getByText('Short')).toBeInTheDocument()
   expect(screen.getByText(/2 trades · 50% wins · P&L \+3\.50/)).toBeInTheDocument()
 })
+
+
+test('shows whether the always-on brain is running', async () => {
+  vi.spyOn(api, 'getProBrain').mockResolvedValue({ alive: true, seconds_ago: 6, last_seen: '', info: { coin: 'ETHUSDT', tf: '5m', leverage: 12, autoTrade: true, balance: 1000, position: null, running: true } } as never)
+  wrap()
+  expect(await screen.findByText(/Always-on brain: running · ETHUSDT 5m · 12× · auto-trade on · last heartbeat 6s ago/)).toBeInTheDocument()
+})
+
+test('says when the brain is not running', async () => {
+  vi.spyOn(api, 'getProBrain').mockResolvedValue({ alive: false, seconds_ago: null, last_seen: null, info: null } as never)
+  wrap()
+  expect(await screen.findByText(/Always-on brain: not running/)).toBeInTheDocument()
+})

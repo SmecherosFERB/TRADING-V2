@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-KEYS = ("settings", "sim", "signals")
+KEYS = ("settings", "sim", "signals", "view")  # view = selected coin, timeframe, paused/running
+BRAIN_ALIVE_SECONDS = 60
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -25,6 +27,7 @@ CREATE TABLE IF NOT EXISTS signals (
   exit_time INTEGER, exit_reason TEXT, raw TEXT NOT NULL, saved_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS trades_exit ON trades(exit_time);
+CREATE TABLE IF NOT EXISTS brain (id INTEGER PRIMARY KEY CHECK (id = 1), last_seen REAL NOT NULL, info TEXT NOT NULL);
 """
 
 
@@ -39,6 +42,10 @@ class ProStore:
         self._lock = threading.Lock()
         with self._conn() as c:
             c.executescript(SCHEMA)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(state)")}
+            if "version" not in cols:  # databases created before the always-on brain
+                c.execute("ALTER TABLE state ADD COLUMN version INTEGER NOT NULL DEFAULT 0")
+                c.execute("ALTER TABLE state ADD COLUMN source TEXT NOT NULL DEFAULT ''")
 
     def _conn(self) -> sqlite3.Connection:
         c = sqlite3.connect(self.path, timeout=10)
@@ -47,19 +54,41 @@ class ProStore:
         return c
 
     # ---- state ------------------------------------------------------------------------------------------
-    def save_state(self, key: str, value) -> None:
-        """Store one of the app's own saves; the simulation and signal lists are also archived row by row."""
+    def save_state(self, key: str, value, source: str = "browser") -> int:
+        """Store one of the app's own saves with a new version number and who made it ("brain", "viewer" or
+        "browser"); the simulation and signal lists are also archived row by row. Returns the version."""
         if key not in KEYS:
             raise KeyError(key)
         with self._lock, self._conn() as c:
-            c.execute("INSERT OR REPLACE INTO state(key, json, updated_at) VALUES (?,?,?)",
-                      (key, json.dumps(value), _now()))
+            version = c.execute("SELECT COALESCE(MAX(version), 0) + 1 FROM state").fetchone()[0]
+            c.execute("INSERT OR REPLACE INTO state(key, json, updated_at, version, source) VALUES (?,?,?,?,?)",
+                      (key, json.dumps(value), _now(), version, source[:20]))
             if key == "sim" and isinstance(value, dict):
                 for t in value.get("history") or []:
                     self._upsert_trade(c, t)
             if key == "signals" and isinstance(value, list):
                 for s in value:
                     self._upsert_signal(c, s)
+        return version
+
+    def versions(self) -> dict:
+        with self._conn() as c:
+            return {r["key"]: {"version": r["version"], "source": r["source"]}
+                    for r in c.execute("SELECT key, version, source FROM state")}
+
+    # ---- the always-on brain ------------------------------------------------------------------------------
+    def heartbeat(self, info: dict) -> None:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT OR REPLACE INTO brain(id, last_seen, info) VALUES (1, ?, ?)", (time.time(), json.dumps(info)))
+
+    def brain_status(self) -> dict:
+        with self._conn() as c:
+            r = c.execute("SELECT last_seen, info FROM brain WHERE id = 1").fetchone()
+        if r is None:
+            return {"alive": False, "last_seen": None, "info": None}
+        age = time.time() - r["last_seen"]
+        return {"alive": age <= BRAIN_ALIVE_SECONDS, "seconds_ago": round(age, 1),
+                "last_seen": datetime.fromtimestamp(r["last_seen"], UTC).isoformat(), "info": json.loads(r["info"])}
 
     def get_state(self) -> dict:
         with self._conn() as c:

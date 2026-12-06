@@ -1,0 +1,9 @@
+{
+  "name": "crypto-pro-brain",
+  "private": true,
+  "type": "module",
+  "description": "Keeps the Crypto Pro page running 24/7 in a headless browser (always-on brain).",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

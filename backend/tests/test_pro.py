@@ -67,3 +67,35 @@ def test_api_uses_its_own_database_file(tmp_path):
     import sqlite3
     main = sqlite3.connect(tmp_path / "trading.db")
     assert not any("pro" in r[0] for r in main.execute("SELECT name FROM sqlite_master"))   # nothing in the main db
+
+
+def test_every_save_gets_a_new_version_and_its_source(tmp_path):
+    s = ProStore(tmp_path / "p.db")
+    v1 = s.save_state("settings", {"leverage": 10}, source="brain")
+    v2 = s.save_state("view", {"coin": "ETHUSDT", "tf": "15m", "running": True}, source="viewer")
+    assert v2 > v1
+    vs = s.versions()
+    assert vs["settings"] == {"version": v1, "source": "brain"} and vs["view"] == {"version": v2, "source": "viewer"}
+
+
+def test_brain_heartbeat(tmp_path, monkeypatch):
+    s = ProStore(tmp_path / "p.db")
+    assert s.brain_status()["alive"] is False
+    s.heartbeat({"balance": 1000})
+    st = s.brain_status()
+    assert st["alive"] is True and st["info"]["balance"] == 1000
+    import time as _time
+
+    later = _time.time() + 120
+    monkeypatch.setattr("app.pro.store.time.time", lambda: later)
+    assert s.brain_status()["alive"] is False                       # no heartbeat for 2 minutes
+
+
+def test_api_versions_heartbeat_and_source_header(tmp_path):
+    client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
+    r = client.put("/api/pro/state/view", json={"coin": "SOLUSDT", "tf": "5m", "running": True}, headers={"x-pro-source": "viewer"})
+    assert r.json()["version"] >= 1
+    assert client.get("/api/pro/versions").json()["view"]["source"] == "viewer"
+    assert client.get("/api/pro/brain").json()["alive"] is False
+    client.post("/api/pro/heartbeat", json={"balance": 999})
+    assert client.get("/api/pro/brain").json()["alive"] is True

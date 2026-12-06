@@ -227,8 +227,18 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   archived permanently, even after the app trims its history to 300 or the browser is cleared. A new browser or
   device starts from the last saved state.
 - **Saved trades tab:** all archived trades with win rate, total P&L and worst run.
-- **Runs in your browser:** once opened, it keeps running while TRADING-V2 is open in that browser (also on other
-  pages). It stops when the tab is closed.
+- **Always on (24/7):** a second Docker service, `crypto-pro-brain`, runs the Crypto Pro page in a headless browser
+  (folder `brain/`), so it trades even when nobody has it open.
+  - **Heartbeat:** the brain reports every 15 seconds; a watchdog reloads it if it goes quiet and restarts its
+    browser if it dies.
+  - **Viewer mode:** opening Crypto Pro while the brain runs shows its live state (green banner). That page never
+    trades on its own. Your changes reach the brain within a few seconds: settings, manual trades, stops,
+    coin/timeframe, pause.
+  - **Fallback:** if the brain stops, the page in your browser takes over trading again by itself.
+  - **Status:** the Crypto Pro page shows whether the brain is running and what it trades.
+  - **To turn it off:** remove the `crypto-pro-brain` service from `docker-compose.yml`; Crypto Pro then runs only
+    while it is open in a browser.
+  - **Resources:** the brain container is ~400 MB (Node + Chromium) and uses ~200–300 MB of RAM.
 - **Not tested by our labs.** Its default 40× leverage on 1–15 minute signals is very risky; treat it as paper
   trading.
 

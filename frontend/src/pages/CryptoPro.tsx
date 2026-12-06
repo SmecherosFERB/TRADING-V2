@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { getProTrades } from '../lib/api'
+import { getProBrain, getProTrades } from '../lib/api'
 import { fmtPrice } from '../lib/format'
 import { Badge, Card, CardHeader, EmptyState, Skeleton } from '../components/ui'
 
@@ -50,6 +50,21 @@ function SavedTrades() {
 /** A separate app with its own engine and database: nothing here reads or changes the main signals, positions or
  *  settings. The app itself runs unchanged in a frame held by the app shell (so it keeps running on other pages);
  *  its saves are archived on the server. */
+function BrainStatus() {
+  const q = useQuery({ queryKey: ['pro-brain'], queryFn: getProBrain, refetchInterval: 15_000 })
+  if (!q.data) return null
+  const b = q.data
+  const i = (b.info ?? {}) as { coin?: string; tf?: string; leverage?: number; autoTrade?: boolean }
+  return b.alive ? (
+    <p className="inline-flex items-center gap-2 text-xs text-emerald-300">
+      <span className="size-2 rounded-full bg-emerald-400 animate-pulse-dot text-emerald-400" />
+      {`Always-on brain: running · ${i.coin ?? '?'} ${i.tf ?? ''} · ${i.leverage ?? '?'}× · auto-trade ${i.autoTrade ? 'on' : 'off'} · last heartbeat ${Math.round(b.seconds_ago ?? 0)}s ago`}
+    </p>
+  ) : (
+    <p className="text-xs text-amber-300">Always-on brain: not running — Crypto Pro trades only while this page is open. Start the crypto-pro-brain service in Dockge to keep it on 24/7.</p>
+  )
+}
+
 export default function CryptoPro() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'trades' ? 'trades' : 'app'
@@ -59,7 +74,8 @@ export default function CryptoPro() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-zinc-50">Crypto Pro</h1>
-          <p className="text-sm text-zinc-400">A separate short-term crypto simulator with its own database. Paper trades only; once opened it keeps running while the app is open in this browser.</p>
+          <p className="text-sm text-zinc-400">A separate short-term crypto simulator with its own database. Paper trades only.</p>
+          <BrainStatus />
         </div>
         <div role="tablist" aria-label="Crypto Pro" className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
           {([['app', 'App'], ['trades', 'Saved trades']] as const).map(([v, label]) => (

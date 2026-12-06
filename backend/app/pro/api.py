@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Header, HTTPException, Query
 
 from app.pro.store import KEYS, ProStore
 
@@ -18,11 +18,23 @@ def make_pro_router(db_path: Path) -> APIRouter:
         return store.get_state()
 
     @r.put("/state/{key}")
-    def put_state(key: str, value: Any = Body(...)):
+    def put_state(key: str, value: Any = Body(...), x_pro_source: str = Header("browser")):
         if key not in KEYS:
             raise HTTPException(404, "Unknown key")
-        store.save_state(key, value)
-        return {"saved": key}
+        return {"saved": key, "version": store.save_state(key, value, x_pro_source)}
+
+    @r.get("/versions")
+    def versions():
+        return store.versions()
+
+    @r.post("/heartbeat")
+    def heartbeat(info: dict = Body(default_factory=dict)):
+        store.heartbeat(info)
+        return {"ok": True}
+
+    @r.get("/brain")
+    def brain():
+        return store.brain_status()
 
     @r.get("/trades")
     def trades(limit: int = Query(500, ge=1, le=5000), offset: int = Query(0, ge=0), partial: bool = False):

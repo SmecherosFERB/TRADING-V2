@@ -8,3 +8,14 @@ services:
     environment:
       TZ: Europe/Bucharest
     restart: unless-stopped
+
+  # Crypto Pro always-on brain: runs the Crypto Pro page 24/7 in a headless browser so its paper trading never stops.
+  # Remove this service to run Crypto Pro only while it is open in a browser.
+  crypto-pro-brain:
+    build: ./brain
+    environment:
+      TV2_URL: http://trading:8000
+      TZ: Europe/Bucharest
+    depends_on:
+      - trading
+    restart: unless-stopped

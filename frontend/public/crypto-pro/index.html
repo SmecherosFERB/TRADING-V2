@@ -703,40 +703,163 @@
 
 <script>
 /* ============================================================
-   TRADING-V2 bridge (added): copies this app's own saves to its own server database (crypto_pro.db, /api/pro).
-   Nothing is shared with the main TRADING-V2 app. Every trade and signal is archived permanently, and a fresh
-   browser restores the last saved state. Works offline too (then it simply does nothing).
+   TRADING-V2 bridge (added). Three modes:
+   - brain   (?mode=brain, the always-on copy run by the server's brain container): trades, saves every change
+             to the Crypto Pro database, sends a heartbeat, and picks up changes made in a browser;
+   - viewer  (a browser while the brain is alive): never trades on its own — it shows the brain's state and sends
+             your changes (settings, manual trades, stops, coin/timeframe, pause) to the brain;
+   - browser (no brain running): works as before, and its saves are archived too.
+   Nothing is shared with the main TRADING-V2 app.
    ============================================================ */
 const PRO_BRIDGE = (() => {
-  const MAP = { cryptoSignalSettings_v3: 'settings', cryptoSignalSim_v3: 'sim', cryptoSignalHistory_v2: 'signals' };
+  const MAP = { cryptoSignalSettings_v3: 'settings', cryptoSignalSim_v3: 'sim', cryptoSignalHistory_v2: 'signals',
+                cryptoProView_v1: 'view' };
+  const KEY_OF = Object.fromEntries(Object.entries(MAP).map(([k, v]) => [v, k]));
   const online = location.protocol === 'http:' || location.protocol === 'https:';
-  const timers = {}, pending = {};
+  const isBrain = new URLSearchParams(location.search).get('mode') === 'brain';
+  let viewer = false, standby = false, applying = false, started = false;
+  const BRAIN_ID = Math.random().toString(36).slice(2);  // tells this brain apart from any other
+  const seen = {}, timers = {}, pending = {};
   const origSet = Storage.prototype.setItem;
-  const send = (k) => {
+  const source = () => (standby ? 'standby' : isBrain ? 'brain' : viewer ? 'viewer' : 'browser');
+  const getJSON = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+
+  async function send(k) {
     const v = pending[k]; delete pending[k]; clearTimeout(timers[k]);
     if (v == null) return;
-    fetch('/api/pro/state/' + MAP[k], { method: 'PUT', headers: { 'content-type': 'application/json' }, body: v, keepalive: true })
-      .then((r) => { window.__proSync = r.ok ? 'ok' : 'error'; }).catch(() => { window.__proSync = 'offline'; });
-  };
+    const name = MAP[k];
+    if (isBrain) {  // a browser changed this since we last looked: take theirs instead of overwriting it
+      try {
+        const vers = await getJSON('/api/pro/versions');
+        if (vers[name] && vers[name].source !== 'brain' && vers[name].version > (seen[name] || 0)) { sync(); return; }
+      } catch (e) { /* keep going */ }
+    }
+    fetch('/api/pro/state/' + name, { method: 'PUT', keepalive: true, body: v,
+      headers: { 'content-type': 'application/json', 'x-pro-source': source() } })
+      .then((r) => r.json()).then((j) => { if (j.version) seen[name] = Math.max(seen[name] || 0, j.version); window.__proSync = 'ok'; })
+      .catch(() => { window.__proSync = 'offline'; });
+  }
   Storage.prototype.setItem = function (k, v) {
     origSet.call(this, k, v);
-    if (online && this === window.localStorage && MAP[k]) {
-      pending[k] = v; clearTimeout(timers[k]); timers[k] = setTimeout(() => send(k), 1500);
+    if (online && !applying && this === window.localStorage && MAP[k]) {
+      pending[k] = v; clearTimeout(timers[k]); timers[k] = setTimeout(() => send(k), viewer ? 150 : 1500);
     }
   };
   window.addEventListener('pagehide', () => Object.keys(pending).forEach(send));
+
+  function writeLocal(st, names) {
+    applying = true;
+    try { for (const n of names) if (KEY_OF[n] && st[n] != null) origSet.call(localStorage, KEY_OF[n], JSON.stringify(st[n])); }
+    finally { applying = false; }
+  }
+  const readView = () => { try { return JSON.parse(localStorage.getItem('cryptoProView_v1') || 'null'); } catch (e) { return null; } };
+  function setRunning(on) {
+    state.running = on;
+    document.getElementById('pauseBtn').textContent = on ? '⏸ Pause' : '▶ Resume';
+    document.getElementById('liveBadge').classList.toggle('paused', !on);
+  }
+  function applyView(live) {  // selected coin / timeframe and paused/running
+    const v = readView(); if (!v) return;
+    const coin = document.getElementById('coin'), tf = document.getElementById('tf');
+    let changed = false;
+    if (v.coin && coin.value !== v.coin && [...coin.options].some((o) => o.value === v.coin)) { coin.value = v.coin; changed = true; }
+    if (v.tf && tf.value !== v.tf && [...tf.options].some((o) => o.value === v.tf)) { tf.value = v.tf; changed = true; }
+    if (typeof v.running === 'boolean' && state.running !== v.running) setRunning(v.running);
+    if (live && changed) onSymbolOrTFChange();
+  }
+  function saveView() {
+    localStorage.setItem('cryptoProView_v1', JSON.stringify({ coin: document.getElementById('coin').value,
+      tf: document.getElementById('tf').value, running: state.running }));
+  }
+
+  function becomeViewer(banner = true) {  // the brain on the server does the trading; this page only shows it
+    viewer = true;
+    window.createSignal = () => null;
+    window.handleNewSignal = () => {};
+    window.tryReentry = () => {};
+    window.evaluateOpenSignals = async () => {};
+    window.managePositionFromLatest = () => {};
+    window.managePosition = () => {};
+    window.retroReplayPosition = async () => {};
+    window.retroEvaluateAll = async () => {};
+    if (!banner) return;
+    const bar = document.createElement('div');
+    bar.id = 'proBrainBar';
+    bar.style.cssText = 'position:sticky;top:0;z-index:50;margin:0 0 12px;padding:8px 12px;border-radius:10px;font-size:12px;'
+      + 'background:rgba(61,220,151,.1);border:1px solid rgba(61,220,151,.35);color:#7ef0bd';
+    bar.textContent = '● Always-on brain is running on the server — it trades even when this page is closed. Your changes go to it.';
+    document.body.prepend(bar);
+  }
+
   async function restore() {
     if (!online) return;
     try {
-      const r = await fetch('/api/pro/state');
-      if (!r.ok) return;
-      const st = await r.json();
-      for (const [k, name] of Object.entries(MAP)) {
-        if (localStorage.getItem(k) == null && st[name] != null) origSet.call(localStorage, k, JSON.stringify(st[name]));
-      }
+      const [st, brain, vers] = await Promise.all([getJSON('/api/pro/state'),
+        getJSON('/api/pro/brain').catch(() => null), getJSON('/api/pro/versions').catch(() => ({}))]);
+      if (!isBrain && brain && brain.alive) becomeViewer();
+      // another brain is already trading: wait without trading, take over only when it stops (never two at once)
+      if (isBrain && brain && brain.alive && brain.info && brain.info.id && brain.info.id !== BRAIN_ID) { standby = true; becomeViewer(false); }
+      if (isBrain || viewer) writeLocal(st, Object.keys(KEY_OF));  // with a brain, the server is the truth
+      else for (const [k, n] of Object.entries(MAP)) if (localStorage.getItem(k) == null && st[n] != null) writeLocal(st, [n]);
+      for (const [n, v] of Object.entries(vers)) seen[n] = v.version;
+      applyView(false);
     } catch (e) { /* server not reachable: keep the browser's own data */ }
   }
-  return { restore };
+
+  let syncing = false;
+  async function sync() {  // take changes the other side made
+    if (syncing || !(isBrain || viewer)) return;
+    syncing = true;
+    try {
+      const vers = await getJSON('/api/pro/versions');
+      const changed = Object.entries(vers).filter(([n, v]) => v.version > (seen[n] || 0) && v.source !== source()
+        && !pending[KEY_OF[n]]).map(([n]) => n);
+      for (const [n, v] of Object.entries(vers)) if (v.source === source()) seen[n] = Math.max(seen[n] || 0, v.version);
+      if (!changed.length) return;
+      const st = await getJSON('/api/pro/state');
+      writeLocal(st, changed);
+      for (const n of changed) seen[n] = vers[n].version;
+      applying = true;
+      try {
+        if (changed.includes('settings')) { loadSettings(); populateSettingsUI(false); }
+        if (changed.includes('sim')) loadSim();
+        if (changed.includes('signals')) loadSignals();
+        if (changed.includes('view')) applyView(true);
+      } finally { applying = false; }
+      renderHistory(); syncWebSocket(); scheduleRender();
+    } catch (e) { /* try again next time */ } finally { syncing = false; }
+  }
+
+  function start() {
+    if (!online || started) return;
+    started = true;
+    document.getElementById('coin').addEventListener('change', saveView);
+    document.getElementById('tf').addEventListener('change', saveView);
+    document.getElementById('pauseBtn').addEventListener('click', () => setTimeout(saveView, 0));
+    document.getElementById('refreshBtn').addEventListener('click', () => setTimeout(saveView, 0));
+    if (isBrain || viewer) setInterval(sync, 2000);
+    if (standby) {
+      const check = async () => {
+        window.__proBrainTick = Date.now();  // keep the watchdog quiet while waiting
+        try { const b = await getJSON('/api/pro/brain'); if (!b.alive) location.reload(); } catch (e) { /* retry */ }
+      };
+      setInterval(check, 15000);
+    } else if (isBrain) {
+      const beat = () => fetch('/api/pro/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: BRAIN_ID, balance: simState.balance, position: simState.position ? simState.position.symbol : null,
+          coin: document.getElementById('coin').value, tf: document.getElementById('tf').value, running: state.running,
+          ws: !!state.wsLive, leverage: settings.leverage, autoTrade: settings.autoTrade, at: Date.now() }) }).then(() => { window.__proBrainTick = Date.now(); }).catch(() => {});
+      beat(); setInterval(beat, 15000);
+    }
+    if (viewer) {  // if the brain stops, become a normal page again so trading continues here
+      let misses = 0;
+      setInterval(async () => {
+        try { const b = await getJSON('/api/pro/brain'); misses = b.alive ? 0 : misses + 1; } catch (e) { misses += 1; }
+        if (misses >= 2) location.reload();
+      }, 15000);
+    }
+  }
+  return { restore, start, get mode() { return source(); } };
 })();
 </script>
 <script>
@@ -2878,6 +3001,7 @@ window.addEventListener('resize', redrawChart);
   renderHistory();
   scheduleRender();
   startLoop();
+  PRO_BRIDGE.start();  // TRADING-V2: sync with the always-on brain / send the heartbeat
 })();
 </script>
 </body>
