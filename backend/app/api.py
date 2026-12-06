@@ -39,7 +39,7 @@ from app.providers.enrich import (
     fetch_session,
     market_levels,
 )
-from app.providers.newsfeed import check_news
+from app.providers.newsfeed import check_news, lookup_name
 from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
@@ -202,6 +202,21 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         alloc = {r["id"]: r["action_now"] for r in apply_limits(latest, positions, settings, after=missing)}
         return [{**r, "action_now": alloc[r["id"]]} for r in rows]
 
+    def _with_names(conn, rows: list[dict]) -> list[dict]:
+        """Full names from the database (never waits on the network)."""
+        known: dict[tuple[str, str], str] = {}
+        for m in {r["market"] for r in rows}:
+            for sym, name in db.get_names(conn, m, sorted({r["symbol"] for r in rows if r["market"] == m})).items():
+                known[(m, sym)] = name
+        return [{**r, "name": known.get((r["market"], r["symbol"]))} for r in rows]
+
+    def _name_or_lookup(conn, market: str, symbol: str) -> str | None:
+        """The stored name, or one lookup (TradingView / CoinGecko) that is then stored."""
+        name = db.get_names(conn, market, [symbol]).get(symbol)
+        if name is None and (name := lookup_name(symbol, market)):
+            db.put_names(conn, market, {symbol: name})
+        return name
+
     def _last_close(market: str, symbol: str) -> tuple[float | None, str | None]:
         bars = store.load(market, symbol)
         if bars is None or bars.empty:
@@ -222,7 +237,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         closed = [_position_out(p) for p in db.list_positions(conn, "closed")]
         risk = open_risk(open_)
         lim = get_param("risk")
-        return {"open": open_, "closed": closed, "summary": positions_summary(closed),
+        summary = positions_summary(closed)
+        open_, closed = _with_names(conn, open_), _with_names(conn, closed)
+        return {"open": open_, "closed": closed, "summary": summary,
                 "risk": {"open_risk": risk, "open_risk_pct": round(risk / float(settings["capital"]) * 100, 2),
                          "max_pct": lim["max_open_risk_pct"], "positions": len(open_),
                          "max_positions": lim["max_positions"]}}
@@ -304,7 +321,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             if d is None:
                 continue
             out += db.list_signals(conn, market=m, status=status, signal_date=d)
-        return sorted(_with_actions(conn, out), key=lambda s: -(s["score"] or 0))
+        return sorted(_with_names(conn, _with_actions(conn, out)), key=lambda s: -(s["score"] or 0))
 
     @app.get("/api/signals/{signal_id}")
     def signal(signal_id: int, conn=Depends(get_conn)):
@@ -317,6 +334,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
         stored = (s.get("context") or {}).get("score_weights")  # weights at scoring time; older signals: today's
         s["score_max"] = {**(stored or get_param("scoring.weights", s["market"])), "sentiment": 10}
+        s["name"] = _name_or_lookup(conn, s["market"], s["symbol"])
         return s
 
     @app.get("/api/portfolio/risk")
@@ -457,7 +475,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/stats/trades")
     def stats_trades(market: str | None = None, setup: str | None = None, conn=Depends(get_conn)):
-        return db.tracked_trades(conn, market, setup)
+        return _with_names(conn, db.tracked_trades(conn, market, setup))
 
     @app.get("/api/stats/validation")
     def stats_validation(market: Literal["stocks", "crypto"] = "stocks", conn=Depends(get_conn)):

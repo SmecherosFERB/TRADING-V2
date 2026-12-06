@@ -62,6 +62,7 @@ export interface SignalContext {
 export interface Filing { form: string; filed: string; period: string | null }
 
 export interface Signal {
+  name?: string | null   // full company / coin name
   id: number
   run_id: number
   market: Market
@@ -209,6 +210,7 @@ export type Direction = 'long' | 'short'
 export interface ActionNow { action: ActionKind; qty: number; risk_amount: number; reasons: string[] }
 export interface PositionAlert { id: number; kind: string; key: string; level: 'sell' | 'review'; text: string; created_at: string; dismissed: boolean }
 export interface Position {
+  name?: string | null   // full company / coin name
   id: number; signal_id: number; market: Market; symbol: string; setup: string; sector: string | null
   opened_at: string; entry: number; qty: number; initial_stop: number; stop: number; target: number | null
   status: 'open' | 'closed'; closed_at: string | null; exit_price: number | null; note: string | null
@@ -222,6 +224,7 @@ export interface PositionsResp {
 }
 
 export interface TrackedTrade {
+  name?: string | null   // full company / coin name
   id: number; market: Market; symbol: string; setup: string; signal_date: string; status: string; action: ActionKind
   score: number; entry_type: string; entry: number; stop: number; target_2r: number
   state: 'pending' | 'open' | 'target' | 'stop' | 'expired' | 'not_triggered' | 'trail'

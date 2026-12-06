@@ -56,7 +56,7 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
                     )}
                     {s.vetoed && <span title="Vetoed"><ShieldAlert className="size-3.5 text-rose-400" /></span>}
                   </div>
-                  <div className="text-xs text-zinc-500">{s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>
+                  <div className="max-w-60 truncate text-xs text-zinc-500" title={s.name ?? undefined}>{s.name ? `${s.name} · ` : ''}{s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>
                 </td>
                 <td className="px-2 py-2.5 text-zinc-300">{SETUP_LABEL[s.setup] ?? s.setup}</td>
                 <td className="num px-2 py-2.5 text-right font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</td>
@@ -90,6 +90,7 @@ export function SignalCards({ signals }: { signals: Signal[] }) {
             <Link to={`/signal/${s.id}`} className="block px-4 py-3 transition active:bg-zinc-800/50">
               <div className="flex items-center gap-2">
                 <span className="text-base font-semibold text-zinc-100">{s.symbol}</span>
+                {s.name && <span className="min-w-0 truncate text-xs text-zinc-500">({s.name})</span>}
                 {s.vetoed && <ShieldAlert className="size-3.5 text-rose-400" aria-label="Vetoed" />}
                 <ActionBadge action={actionOf(s)} />
                 <span className="num ml-auto text-lg font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</span>

@@ -38,7 +38,7 @@ export default function SignalDetail() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/" className={buttonClass('ghost', 'sm', 'w-9 px-0 text-zinc-400')} aria-label="Back" title="Back"><ArrowLeft className="size-5" /></Link>
-        <h1 className="text-2xl font-semibold text-zinc-50">{s.symbol}</h1>
+        <h1 className="text-2xl font-semibold text-zinc-50">{s.symbol}{s.name && <span className="ml-2 align-middle text-sm font-normal text-zinc-400">({s.name})</span>}</h1>
         <ActionBadge action={actionOf(s)} className="text-sm" />
         <span className="text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {MARKET_LABEL[s.market]} · {fmtDate(s.signal_date)}</span>
         <Link to={`/news?symbol=${encodeURIComponent(s.symbol)}&market=${s.market}&hours=72`} className={buttonClass('secondary', 'sm', 'ml-auto')}>

@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS positions(
   initial_stop REAL NOT NULL, stop REAL NOT NULL, target REAL, status TEXT NOT NULL DEFAULT 'open',
   closed_at TEXT, exit_price REAL, note TEXT, created_at TEXT NOT NULL, stop_changed_at TEXT,
   direction TEXT NOT NULL DEFAULT 'long', exit_mode TEXT NOT NULL DEFAULT 'fixed');
+CREATE TABLE IF NOT EXISTS names(
+    market TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL, updated_at TEXT NOT NULL,
+    PRIMARY KEY (market, symbol)
+);
 CREATE TABLE IF NOT EXISTS position_alerts(
   id INTEGER PRIMARY KEY AUTOINCREMENT, position_id INTEGER NOT NULL REFERENCES positions(id), kind TEXT NOT NULL,
   key TEXT NOT NULL, level TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -674,3 +678,20 @@ def get_meta(conn, key: str):
 def set_meta(conn, key: str, value) -> None:
     conn.execute("INSERT OR REPLACE INTO settings(key, json) VALUES(?, ?)", (f"meta.{key}", dumps(value)))
     conn.commit()
+
+
+def put_names(conn, market: str, names: dict[str, str]) -> None:
+    """Full company / coin names, shown next to tickers."""
+    now = _now()
+    conn.executemany("INSERT OR REPLACE INTO names(market, symbol, name, updated_at) VALUES (?,?,?,?)",
+                     [(market, s, n, now) for s, n in names.items() if n])
+    conn.commit()
+
+
+def get_names(conn, market: str, symbols: list[str]) -> dict[str, str]:
+    if not symbols:
+        return {}
+    marks = ",".join("?" * len(symbols))
+    rows = conn.execute(f"SELECT symbol, name FROM names WHERE market=? AND symbol IN ({marks})",  # noqa: S608
+                        [market, *symbols]).fetchall()
+    return {r["symbol"]: r["name"] for r in rows}

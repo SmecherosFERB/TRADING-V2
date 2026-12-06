@@ -40,6 +40,7 @@ from app.providers.context import (
 from app.providers.crypto import fetch_crypto_daily
 from app.providers.enrich import SymbolNotFound, fetch_profile
 from app.providers.filings import fetch_filings
+from app.providers.newsfeed import lookup_name
 from app.providers.stocks import fetch_stock_daily
 from app.providers.universe import get_universe
 from app.quality import check_bars
@@ -414,6 +415,20 @@ def _check_quality(market: Market, bars: dict[str, pd.DataFrame], benchmarks: se
     summary.update(data_errors=errors, data_warnings=warnings)
 
 
+MAX_NAME_LOOKUPS = 40  # per run; names are kept, so only new symbols are looked up
+
+
+def _save_names(market: Market, ctx: Context, symbols: list[str]) -> None:
+    """Store full names for today's signal symbols that don't have one yet (best effort, never fails the run)."""
+    try:
+        missing = [s for s in symbols if s not in db.get_names(ctx.conn, market, symbols)][:MAX_NAME_LOOKUPS]
+        found = {s: n for s in missing if (n := lookup_name(s, market))}
+        if found:
+            db.put_names(ctx.conn, market, found)
+    except Exception:  # noqa: BLE001 - names are cosmetic
+        log.warning("name lookup failed", exc_info=True)
+
+
 def _check_positions(market: Market, ctx: Context, session) -> int:
     """SELL / review alerts for open positions of this market (prices, filings, news, earnings; best effort)."""
     positions = [p for p in db.list_positions(ctx.conn, "open") if p["market"] == market]
@@ -551,6 +566,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                      " (vetoed)" if counted else "")
             counts[status] += 1
         summary["signals"] = counts
+        _save_names(market, ctx, sorted({item["cand"].symbol for item in shortlist}))
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
         summary["position_alerts"] = _check_positions(market, ctx, session)

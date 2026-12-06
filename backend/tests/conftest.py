@@ -30,3 +30,10 @@ def _offline_export_enrichment(monkeypatch):
                 "big_moves": big_moves(bars, signal["signal_date"])}
 
     monkeypatch.setattr("app.api.build_enrichment", stub)
+
+
+@pytest.fixture(autouse=True)
+def _no_name_lookups(monkeypatch):
+    """Full-name lookups call TradingView / CoinGecko; keep tests offline (tests that need names patch these)."""
+    monkeypatch.setattr("app.api.lookup_name", lambda symbol, market: None)
+    monkeypatch.setattr("app.engine.pipeline.lookup_name", lambda symbol, market: None)

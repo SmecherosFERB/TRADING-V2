@@ -75,7 +75,7 @@ function AutoTable({ market, setup }: { market: string; setup: string }) {
               {(all ? shown : shown.slice(0, PAGE)).map(({ t, label }) => (
                 <tr key={t.id} onClick={() => nav(`/signal/${t.id}`)} className="cursor-pointer transition hover:bg-zinc-800/40">
                   <td className={clsx(td, 'text-zinc-400')}>{fmtDate(t.signal_date)}</td>
-                  <td className={clsx(td, 'font-semibold text-zinc-100')}>{t.symbol}<span className="ml-1 text-xs font-normal text-zinc-500">{t.market === 'stocks' ? 'Stock' : 'Crypto'}</span>{t.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
+                  <td className={clsx(td, 'font-semibold text-zinc-100')}>{t.symbol}<span className="ml-1 text-xs font-normal text-zinc-500">{t.name ? `(${t.name}) · ` : ''}{t.market === 'stocks' ? 'Stock' : 'Crypto'}</span>{t.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
                   <td className={clsx(td, 'text-zinc-300')}>{SETUP_LABEL[t.setup] ?? t.setup}</td>
                   <td className={clsx(td, 'num text-zinc-300')}>
                     {t.entry_price != null ? fmtPrice(t.entry_price) : <span className="text-zinc-500">{fmtPrice(t.entry)} (planned)</span>}
@@ -129,7 +129,7 @@ function MyTable({ market, setup }: { market: string; setup: string }) {
               {shown.map(({ p, label }) => (
                 <tr key={p.id} onClick={() => nav(`/signal/${p.signal_id}`)} className="cursor-pointer transition hover:bg-zinc-800/40">
                   <td className={clsx(td, 'text-zinc-400')}>{fmtDate(p.opened_at)}{p.closed_at ? ` → ${fmtDate(p.closed_at)}` : ''}</td>
-                  <td className={clsx(td, 'font-semibold text-zinc-100')}>{p.symbol}{p.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
+                  <td className={clsx(td, 'font-semibold text-zinc-100')}>{p.symbol}{p.name && <span className="ml-1 text-xs font-normal text-zinc-500">({p.name})</span>}{p.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
                   <td className={clsx(td, 'text-zinc-300')}>{SETUP_LABEL[p.setup] ?? p.setup}</td>
                   <td className={clsx(td, 'num text-zinc-300')}>{fmtPrice(p.entry)} → {p.exit_price != null ? fmtPrice(p.exit_price) : <span className="text-zinc-500">{fmtPrice(p.last)} now</span>}</td>
                   <td className={clsx(td, 'num text-zinc-300')}>{fmtQty(p.qty, p.market)}</td>

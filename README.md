@@ -165,6 +165,10 @@ statistically certain. The reliable benefit is much smaller drops.
 
 ## Easier daily use
 
+- **Full names next to tickers:** for example "ATRC (AtriCure, Inc.)" on the signal page, and under the ticker on Today,
+  Positions and Stats. Names come from TradingView (stocks) and CoinGecko (coins), are saved after each run for that
+  day's signals, and are looked up once the first time an older signal page opens.
+
 - **Today → "Your plan for today":** a few lines on top — what to sell, what to buy (or short), which market is paused,
   and what the core trend holds — each linked to its details.
 - **Admin → Account → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
