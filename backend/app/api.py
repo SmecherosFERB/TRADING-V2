@@ -580,8 +580,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             if path.startswith("api/"):
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
             f = (static / path).resolve()
-            if path and f.is_file() and static.resolve() in f.parents:
-                return FileResponse(f)
-            return FileResponse(static / "index.html")
+            if not (path and f.is_file() and static.resolve() in f.parents):
+                f = static / "index.html"
+            # pages are re-checked on every load (cheap: ETag), so an update shows at once; hashed assets may be cached
+            headers = {"Cache-Control": "no-cache"} if f.suffix == ".html" else None
+            return FileResponse(f, headers=headers)
 
     return app
