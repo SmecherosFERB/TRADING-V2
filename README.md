@@ -220,8 +220,35 @@ many setups were held back, with a button to see them. This was measured on cryp
 
 **Crypto Pro** (top menu) is a separate short-term crypto simulator: 1–15 minute charts, simulated leveraged
 futures, paper trades only. It shares nothing with the main signal engine — no tables, settings or code paths.
-- **The app:** runs unchanged in its own frame from `frontend/public/crypto-pro/index.html`. Prices come from
-  Binance/Bybit straight from your browser.
+- **Bots:** Crypto Pro runs any number of separate bots. Each has its own balance, settings, admin panel,
+  trades and stats, and bots never touch each other. There are none on a fresh install.
+  - **Create:** Crypto Pro → **+ New bot** → name → preset (**Default**, or **Gold MA 20/60**), or copy another
+    bot's settings. Every new bot starts with a fresh paper account.
+  - **Manage:** rename, pause/resume or delete a bot from its page. **All bots** compares them: balance, position,
+    trades, win rate vs break-even, P&L and drawdown.
+  - **Upgrading:** the single Crypto Pro from before bots became a bot named "Crypto Pro", with all its trades.
+- **The app:** runs in its own frame from `frontend/public/crypto-pro/index.html?bot=<id>`, with its own API paths
+  (`/api/pro/bots/<id>/...`) and its own browser storage per bot. Crypto prices come from Binance/Bybit straight
+  from your browser.
+- **Gold (XAU/USD spot):** "Gold / USD (spot)" in the coin list, 15-minute candles only.
+  - **Live price:** Swissquote's free public spot quotes (no account), read by the app's server while a gold bot
+    asks for data. The price shows as unavailable while the gold market is closed, so nothing trades on a stale
+    weekend price.
+  - **Candles:** the server builds 15-minute candles from those quotes. The warm-up (MA 60 needs 15 hours) and any
+    gaps are filled from COMEX gold futures (Yahoo `GC=F`), shifted by the current spot−futures gap. Spot candles
+    are never replaced.
+- **Strategies (Admin → Signals → Strategy):**
+  - **Indicator score** (default).
+  - **MA crossover:** fast SMA above slow SMA → long, below → short, decided on closed candles only. It's always in
+    the market and reverses when the averages cross. After you close a position by hand, it re-enters at the next
+    candle close.
+  - **Sizing and costs:** "Fixed size in units" (e.g. 10 oz = 0.1 lot) and swap per unit per night, charged at
+    17:00 New York, Mon–Fri, triple on Wednesday.
+- **Gold MA 20/60 preset:** XAU/USD 15m, SMA 20/60 crossover, no stop loss, no take profit, 10 oz, 10× leverage,
+  $10,000 start, spread + commission as fees, swap −$0.50 / −$0.10 per oz per night.
+  - The rules come from a social-media clip. Our pre-registered check
+    (`docs/superpowers/specs/2026-12-07-gold-ma-crossover-check-design.md`) does **not** support it: on 70 days of
+    gold futures it made +$5,032 with 0.1 lot, but the first half lost $1,956. Paper trading only.
 - **Its own database:** `data/crypto_pro.db`, through its own API (`/api/pro/...`). A small bridge added to the HTML
   copies the app's own saves (settings, simulation, signals) there. Every closed trade, partial close and signal is
   archived permanently, even after the app trims its history to 300 or the browser is cleared. A new browser or
@@ -242,8 +269,9 @@ futures, paper trades only. It shares nothing with the main signal engine — no
     confidence. Still one position at a time.
   - A scan table shows each coin's signal and why it wasn't traded; click a coin to show it.
   - More signals only help if the stats show an edge.
-- **Always on (24/7):** a second Docker service, `crypto-pro-brain`, runs the Crypto Pro page in a headless browser
-  (folder `brain/`), so it trades even when nobody has it open.
+- **Always on (24/7):** a second Docker service, `crypto-pro-brain`, runs **every enabled bot** in one headless
+  browser, one tab per bot (folder `brain/`), so they trade even when nobody has them open. New, paused and deleted
+  bots are picked up within 30 seconds.
   - **Heartbeat:** the brain reports every 15 seconds; a watchdog reloads it if it goes quiet and restarts its
     browser if it dies.
   - **Viewer mode:** opening Crypto Pro while the brain runs shows its live state (green banner). That page never
@@ -253,7 +281,8 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   - **Status:** the Crypto Pro page shows whether the brain is running and what it trades.
   - **To turn it off:** remove the `crypto-pro-brain` service from `docker-compose.yml`; Crypto Pro then runs only
     while it is open in a browser.
-  - **Resources:** the brain container is ~400 MB (Node + Chromium) and uses ~200–300 MB of RAM.
+  - **Resources:** the brain container is ~400 MB (Node + Chromium). It uses ~200–300 MB of RAM plus ~100–150 MB
+    per extra bot.
 - **On/off switch:** Admin → Advanced settings → *Crypto Pro* → **Crypto Pro enabled**. Off hides Crypto Pro from
   the menu and stops it trading everywhere: the brain closes its browser and idles, and open pages show "switched
   off". Its database, trades and settings are kept. An open position stays as it is and its SL/TP aren't watched

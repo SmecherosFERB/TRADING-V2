@@ -470,28 +470,37 @@
               <option value="pct">% of balance as margin</option>
               <option value="fixed">Fixed margin ($)</option>
               <option value="risk">Fixed risk % at the SL</option>
+              <option value="units">Fixed size in units (e.g. oz of gold)</option>
             </select></label>
+          <label class="f" data-show="sizingMode:units"><span>Size (units)</span><input type="number" data-set="unitSize" step="any"><small>Gold: 10 oz = 0.1 lot. Margin = size × price ÷ leverage</small></label>
           <label class="f" data-show="sizingMode:pct"><span>Margin (% of balance)</span><input type="number" data-set="marginPct" step="5"></label>
           <label class="f" data-show="sizingMode:fixed"><span>Fixed margin ($)</span><input type="number" data-set="fixedMargin" step="10"></label>
           <label class="f" data-show="sizingMode:risk"><span>Risk per trade (% of balance)</span><input type="number" data-set="riskPct" step="0.25"><small>Size is set so the loss at the SL is exactly this</small></label>
           <label class="f"><span>Max notional ($)</span><input type="number" data-set="maxNotional" step="100"><small>0 = no limit</small></label>
           <label class="f"><span>Taker fee (%)</span><input type="number" data-set="takerFeePct" step="0.005"></label>
           <label class="f"><span>Maintenance margin (%)</span><input type="number" data-set="mmrPct" step="0.05"><small>Affects the liquidation price</small></label>
+          <label class="f"><span>Swap per unit per night — long ($)</span><input type="number" data-set="swapLongPerUnit" step="0.01"><small>Charged at 17:00 New York, Mon–Fri, triple on Wednesday. Negative = you pay. 0 = off</small></label>
+          <label class="f"><span>Swap per unit per night — short ($)</span><input type="number" data-set="swapShortPerUnit" step="0.01"></label>
         </div>
       </div>
 
       <!-- SEMNALE -->
       <div class="admin-pane" data-pane="sig">
         <div class="fgrid">
+          <label class="f"><span>Strategy</span>
+            <select data-set="strategy"><option value="score">Indicator score (default)</option><option value="maCross">MA crossover — always in the market</option></select>
+            <small>MA crossover: fast SMA above slow SMA → long, below → short, decided at each candle close; the position is reversed when they cross.</small></label>
+          <label class="f" data-show="strategy:maCross"><span>Fast SMA (candles)</span><input type="number" data-set="maFast" step="1"></label>
+          <label class="f" data-show="strategy:maCross"><span>Slow SMA (candles)</span><input type="number" data-set="maSlow" step="1"></label>
           <label class="f chk"><input type="checkbox" data-set="autoTrade"><span>Auto-trade on signals</span></label>
           <label class="f"><span>Allowed directions</span>
             <select data-set="allowedDir"><option value="both">LONG + SHORT</option><option value="long">LONG only</option><option value="short">SHORT only</option></select></label>
           <label class="f chk"><input type="checkbox" data-set="closeOnReverse"><span>Close the position on an opposite signal</span></label>
           <label class="f chk"><input type="checkbox" data-set="reentryEnabled"><span>Re-enter while the signal is still valid</span></label>
           <label class="f" data-show="reentryEnabled:true"><span>Pause before re-entry (min)</span><input type="number" data-set="reentryMin" step="1"><small>After a trade closes, wait this long, then enter again if the analysis still says BUY/SELL</small></label>
-          <label class="f"><span>BUY threshold (score)</span><input type="number" data-set="buyThreshold" step="0.1"><small>The score is between -5 and +5</small></label>
-          <label class="f"><span>SELL threshold (score)</span><input type="number" data-set="sellThreshold" step="0.1"><small>Negative value</small></label>
-          <label class="f"><span>Minimum confidence (%)</span><input type="number" data-set="minConfidence" step="1"></label>
+          <label class="f" data-show="strategy:score"><span>BUY threshold (score)</span><input type="number" data-set="buyThreshold" step="0.1"><small>The score is between -5 and +5</small></label>
+          <label class="f" data-show="strategy:score"><span>SELL threshold (score)</span><input type="number" data-set="sellThreshold" step="0.1"><small>Negative value</small></label>
+          <label class="f" data-show="strategy:score"><span>Minimum confidence (%)</span><input type="number" data-set="minConfidence" step="1"></label>
           <label class="f"><span>Signal cooldown (min)</span><input type="number" data-set="cooldownMin" step="1"><small>Pause between signals in the same direction</small></label>
           <label class="f"><span>Signal evaluation window (min)</span><input type="number" data-set="signalWindowMin" step="5"><small>For the signals' WIN/LOSS statistics</small></label>
           <label class="f"><span>Max position duration (min)</span><input type="number" data-set="maxHoldMin" step="5"><small>0 = unlimited; closes at market</small></label>
@@ -818,6 +827,7 @@ const PRO_BRIDGE = (() => {
     window.managePosition = () => {};
     window.retroReplayPosition = async () => {};
     window.retroEvaluateAll = async () => {};
+    window.runMaCross = (res) => { if (res && res.barTime) state.maLastBar = res.barTime; };
     if (!banner) return;
     const bar = document.createElement('div');
     bar.id = 'proBrainBar';
@@ -910,7 +920,7 @@ const PRO_BRIDGE = (() => {
         body: JSON.stringify({ id: BRAIN_ID, balance: simState.balance, position: simState.position ? simState.position.symbol : null,
           coin: document.getElementById('coin').value, tf: document.getElementById('tf').value, running: state.running,
           ws: !!state.wsLive, leverage: settings.leverage, autoTrade: settings.autoTrade,
-          multiCoin: !!settings.multiCoin, scanCoins: settings.multiCoin ? scanList().length : 0,
+          multiCoin: !!settings.multiCoin, strategy: settings.strategy, scanCoins: settings.multiCoin ? scanList().length : 0,
           regimeFilter: settings.regimeFilter, regime: regimeZone(), at: Date.now() }) }).then(() => { window.__proBrainTick = Date.now(); }).catch(() => {});
       beat(); setInterval(beat, 15000);
     }
@@ -960,7 +970,11 @@ const DEFAULT_SETTINGS = {
   // protections
   maxDailyLossPct: 0, maxConsecLosses: 0, pauseAfterLossMin: 0,
   // market regime from the main app (read-only) and the multi-coin scan
-  regimeFilter: 'off', multiCoin: false, scanCoins: 'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,DOGEUSDT'
+  regimeFilter: 'off', multiCoin: false, scanCoins: 'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,DOGEUSDT',
+  // strategy: 'score' (indicator score, the default) or 'maCross' (fast SMA vs slow SMA, always in the market)
+  strategy: 'score', maFast: 20, maSlow: 60,
+  // fixed size in units (e.g. ounces of gold) and swap per unit per night (negative = you pay)
+  unitSize: 1, swapLongPerUnit: 0, swapShortPerUnit: 0
 };
 const RANGES = {
   startBalance:[1,1e9], minBalanceToTrade:[0,1e6],
@@ -972,14 +986,15 @@ const RANGES = {
   tp1Value:[0,100], tp2Value:[0,100], tp1ClosePct:[0,100],
   buyThreshold:[0.1,5], sellThreshold:[-5,-0.1], minConfidence:[0,100],
   cooldownMin:[0,1440], reentryMin:[0,1440], signalWindowMin:[1,10080], maxHoldMin:[0,10080],
-  maxDailyLossPct:[0,100], maxConsecLosses:[0,100], pauseAfterLossMin:[0,1440]
+  maxDailyLossPct:[0,100], maxConsecLosses:[0,100], pauseAfterLossMin:[0,1440],
+  maFast:[2,500], maSlow:[3,1000], unitSize:[0.0001,1e6], swapLongPerUnit:[-1000,1000], swapShortPerUnit:[-1000,1000]
 };
-const INT_KEYS = new Set(['leverage','swingLookback','maxConsecLosses']);
+const INT_KEYS = new Set(['leverage','swingLookback','maxConsecLosses','maFast','maSlow']);
 const ENUMS = {
-  sizingMode:['pct','fixed','risk'], slMode:['atr','pct','swing','none'],
+  sizingMode:['pct','fixed','risk','units'], slMode:['atr','pct','swing','none'],
   slLiqMode:['clamp','reduceLev','skip','ignore'], slFill:['market','trigger'],
   trailMode:['atr','pct'], tpMode:['R','atr','pct'], allowedDir:['both','long','short'],
-  regimeFilter:['off','noLongs','trend']
+  regimeFilter:['off','noLongs','trend'], strategy:['score','maCross']
 };
 let settings = { ...DEFAULT_SETTINGS };
 
@@ -1184,7 +1199,7 @@ function describeSettings(){
   const sl = {atr:`ATR×${S.slAtrMult}`, pct:`${S.slPct}%`, swing:`swing ${S.swingLookback} lum.`, none:'no SL'}[S.slMode];
   const unit = {R:'R', atr:'×ATR', pct:'%'}[S.tpMode];
   const tp = (S.tp1Value>0 ? `${S.tp1Value}${unit}` : '—') + (S.tp2Value>S.tp1Value ? ` / ${S.tp2Value}${unit} (${S.tp1ClosePct}% at TP1)` : '');
-  const size = {pct:`${S.marginPct}% margin`, fixed:`margin ${formatUsd(S.fixedMargin)}`, risk:`risk ${S.riskPct}%`}[S.sizingMode];
+  const size = {pct:`${S.marginPct}% margin`, fixed:`margin ${formatUsd(S.fixedMargin)}`, risk:`risk ${S.riskPct}%`, units:`${S.unitSize} units`}[S.sizingMode];
   return `SL: ${sl} · TP: ${tp} · BE: ${S.beEnabled?'@'+S.beTriggerR+'R':'off'} · Trailing: ${S.trailEnabled?(S.trailMode==='atr'?S.trailAtrMult+'×ATR':S.trailPct+'%')+' from '+S.trailActivateR+'R':'off'} · Size: ${size}`;
 }
 
@@ -2058,6 +2073,7 @@ function planTrade({ symbol, direction, refPrice, atr, candles }){
     const lossPerUnit = Math.abs(entry-sl) + entry*feeT + sl*feeT + sl*S.slippagePct/100;
     margin = (riskAmt/lossPerUnit)*entry/leverage;
   } else if (mode==='fixed') margin = S.fixedMargin;
+  else if (mode==='units') margin = S.unitSize*entry/leverage;
   else margin = bal*S.marginPct/100;
   const maxMargin = bal/(1+leverage*feeT);                    // leave room for the entry fee
   if (margin > maxMargin){
@@ -2147,10 +2163,40 @@ function moveStop(level, type, msg, ts=Date.now()){
   persistSim(!!msg);
   return true;
 }
+// Swap: charged at each 17:00 New York rollover the position is held over, Mon–Fri, triple on Wednesday (the weekend)
+function nyRollover(y, m, d){  // 17:00 New York on that calendar day, as a UTC timestamp (EST or EDT)
+  const guess = Date.UTC(y, m, d, 22, 0);
+  const h = +new Intl.DateTimeFormat('en-US', { timeZone:'America/New_York', hour:'numeric', hourCycle:'h23' }).format(guess);
+  return guess - (h - 17)*3600000;
+}
+function swapNights(from, to){
+  let n = 0;
+  for (let day = new Date(from - 86400000); day.getTime() <= to + 86400000; day = new Date(day.getTime() + 86400000)){
+    const r = nyRollover(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+    if (r <= from || r > to) continue;
+    const wd = new Date(r - 5*3600000).getUTCDay();   // weekday in New York
+    if (wd >= 1 && wd <= 5) n += wd === 3 ? 3 : 1;
+  }
+  return n;
+}
+function applySwap(pos, ts){
+  const S = settings, per = pos.direction===1 ? S.swapLongPerUnit : S.swapShortPerUnit;
+  const from = pos.lastSwapTs || pos.entryTime;
+  if (!(ts > from)) return;
+  pos.lastSwapTs = ts;
+  if (!per) return;
+  const nights = swapNights(from, ts);
+  if (!nights) return;
+  const amt = nights*per*pos.size;
+  simState.balance += amt; pos.realizedPnl += amt; pos.swapPaid = (pos.swapPaid || 0) + amt;
+  logPos(pos, `Swap ${nights} night${nights>1?'s':''}: ${formatUsdSign(amt)}`, ts);
+  persistSim(true);
+}
 function managePosition(o){
   const pos = simState.position;
   if (!pos) return false;
   const { adverse, favorable, last, ts } = o;
+  applySwap(pos, ts);
   if (!(adverse>0) || !(favorable>0)) return false;
   const S = settings, d = pos.direction;
   const beyond = (price, level) => (price - level)*d <= 0;   // price reached/passed the level, at a loss
@@ -2491,8 +2537,9 @@ function renderScanChips(){
 }
 function renderScan(){
   const card = $('scanCard'), sc = state.scan;
-  card.style.display = settings.multiCoin ? '' : 'none';
-  if (!settings.multiCoin) return;
+  const on = settings.multiCoin && settings.strategy !== 'maCross';  // the scan works with the indicator score only
+  card.style.display = on ? '' : 'none';
+  if (!on) return;
   if (!sc){ $('scanBody').innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">Scanning ${scanList().length} coins…</td></tr>`; return; }
   $('scanMeta').textContent = `${sc.rows.length} coins · ${sc.interval} · updated ${formatClock(sc.time)} · click a coin to show it`;
   const pos = simState.position, shown = $('coin').value;
@@ -2589,7 +2636,7 @@ function renderSignal(res, symbol, interval, source){
 function refreshAnalysisFromCache(){
   const la = state.lastAnalysis;
   if (!la || !state.candles) return;
-  const res = analyze(state.candles, state.htfCandles);
+  const res = settings.strategy === 'maCross' ? analyzeMA(state.candles) : analyze(state.candles, state.htfCandles);
   la.res = res;
   renderSignal(res, la.symbol, la.interval, la.source);
 }
@@ -2865,6 +2912,55 @@ function tryReentry(res, symbol, interval, candles){
   } else setWhy(r.reason);
 }
 /* ============================================================
+   MA CROSSOVER (setting "Strategy") — fast SMA above slow SMA → long, below → short, on CLOSED candles only, so it
+   decides at each candle close. Always in the market: when the averages cross, the position is reversed. Stops and
+   targets follow the SL/TP settings (the gold preset has none).
+   ============================================================ */
+function analyzeMA(candles){
+  const S = settings, closed = candles.slice(0, -1);            // the last candle is still forming
+  const closes = closed.map(c => c.c), i = closes.length - 1;
+  const price = candles[candles.length-1].c;
+  const atr = atrCalc(candles, 14)[candles.length-1] || price*0.005;
+  if (closes.length < S.maSlow + 1)
+    return { price, score:0, decision:'WAIT', cls:'hold', confidence:0, signals:[], atr, sl:null, tp1:null, tp2:null, levelDir:1,
+      rsiVal:50, why:`Not enough candles for SMA ${S.maSlow} (${closes.length})` };
+  const fast = sma(closes, S.maFast)[i], slow = sma(closes, S.maSlow)[i];
+  const dir = fast > slow ? 1 : -1;
+  const tag = dir>0 ? 'Above' : 'Below', cls = dir>0 ? 't-pos' : 't-neg';
+  const signals = [
+    { name:`SMA ${S.maFast} (fast)`, val:formatPrice(fast), tag, cls, weight:1, direction:dir, pts:dir },
+    { name:`SMA ${S.maSlow} (slow)`, val:formatPrice(slow), tag:'—', cls:'t-neu', weight:0, direction:0, pts:0 },
+    { name:'Gap fast − slow', val:formatPrice(fast - slow), tag: dir>0 ? 'Long' : 'Short', cls, weight:0, direction:0, pts:0 },
+  ];
+  const lv = computeLevels(price, dir, atr, candles);
+  return { price, score: Math.max(-5, Math.min(5, (fast - slow)/atr)), decision: dir>0 ? 'BUY' : 'SELL', cls: dir>0 ? 'buy' : 'sell',
+    confidence:100, signals, atr, sl:lv.sl, tp1:lv.tp1, tp2:lv.tp2, levelDir:dir, rsiVal:50, barTime: closed[i].t, fast, slow };
+}
+function runMaCross(res, symbol, interval, candles){
+  const S = settings;
+  if (res.decision==='WAIT'){ setWhy(res.why); return; }
+  const dir = res.decision==='BUY' ? 1 : -1, name = dir>0 ? 'LONG' : 'SHORT';
+  const first = state.maLastBar == null, newBar = state.maLastBar !== res.barTime;
+  state.maLastBar = res.barTime;
+  const sig = createSignal(res, symbol, interval, candles);   // recorded for the statistics
+  let reversed = false;
+  const pos = simState.position;
+  if (pos && pos.symbol===symbol && pos.direction!==dir){
+    closeSimTrade(slip(freshPrice(symbol) || res.price, pos.direction, 'exit'), 'REVERSE', Date.now());
+    reversed = true;
+  }
+  if (simState.position){ setWhy(simState.position.symbol===symbol ? null : 'A position on another coin is open'); return; }
+  if (!S.autoTrade){ setWhy('Auto-trade is off'); return; }
+  // re-enter at a candle close or right after start, not straight after you closed it by hand
+  if (!(first || newBar || reversed)){ setWhy(`Waiting for the next candle close to go ${name}`); return; }
+  const openSig = sig || signalHistory.find(s => s.symbol===symbol && s.interval===interval && s.status==='OPEN' && s.direction===dir);
+  const o = openSimPosition({ symbol, interval, direction: dir, refPrice: freshPrice(symbol) || res.price, atr: res.atr, candles,
+    signalId: openSig?.id || null, manual: false, ctx: { confidence: 100, score: res.score } });
+  if (o.ok) logPos(simState.position, `MA ${S.maFast}/${S.maSlow}: SMA ${S.maFast} ${dir>0?'above':'below'} SMA ${S.maSlow} → ${name}`, Date.now());
+  setWhy(o.ok ? null : o.reason);
+}
+
+/* ============================================================
    MULTI-COIN SCAN (setting) — analyses every coin in the list on the same timeframe, records every signal (for the
    statistics) and trades only the strongest one that passes the filters; one position at a time, as before.
    ============================================================ */
@@ -2946,7 +3042,8 @@ async function run(){
     const lastClose = cur.candles[cur.candles.length-1].c;
     if (!state.pricesBySymbol[symbol] || !state.pricesBySymbol[symbol].price)
       setPrice(symbol, lastClose, { source:'rest' });
-    const res = analyze(cur.candles, ht?.candles);
+    const maCross = settings.strategy === 'maCross';
+    const res = maCross ? analyzeMA(cur.candles) : analyze(cur.candles, ht?.candles);
     state.lastAnalysis = { symbol, interval, res, candles: cur.candles, source: cur.source, time: Date.now() };
     renderSignal(res, symbol, interval, cur.source);
     const neededSymbols = new Set([symbol]);
@@ -2956,7 +3053,8 @@ async function run(){
     updateTickerUI(symbol);
     managePositionFromLatest();
     await evaluateOpenSignals();
-    if (settings.multiCoin) await runScan(interval, { symbol, res, candles: cur.candles, source: cur.source });
+    if (maCross){ state.scan = null; runMaCross(res, symbol, interval, cur.candles); }
+    else if (settings.multiCoin) await runScan(interval, { symbol, res, candles: cur.candles, source: cur.source });
     else {
       state.scan = null;
       const newSig = createSignal(res, symbol, interval, cur.candles);
