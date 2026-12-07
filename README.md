@@ -254,6 +254,10 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   - **To turn it off:** remove the `crypto-pro-brain` service from `docker-compose.yml`; Crypto Pro then runs only
     while it is open in a browser.
   - **Resources:** the brain container is ~400 MB (Node + Chromium) and uses ~200–300 MB of RAM.
+- **On/off switch:** Admin → Advanced settings → *Crypto Pro* → **Crypto Pro enabled**. Off hides Crypto Pro from
+  the menu and stops it trading everywhere: the brain closes its browser and idles, and open pages show "switched
+  off". Its database, trades and settings are kept. An open position stays as it is and its SL/TP aren't watched
+  while off. Switching back on resumes within about 30 seconds.
 - **Not tested by our labs.** Its default 40× leverage on 1–15 minute signals is very risky; treat it as paper
   trading.
 

@@ -31,3 +31,15 @@ test('Crypto Pro runs in its own frame, started on its page and kept running els
   await userEvent.click(screen.getAllByRole('link', { name: /Today/ })[0])
   expect(screen.getByTitle('Crypto Pro app')).toHaveClass('hidden')           // still mounted, just hidden
 })
+
+
+test('Crypto Pro switched off in Admin: no menu link and its app is not loaded', async () => {
+  vi.spyOn(api, 'getHealth').mockResolvedValue({ ok: true, demo: false })
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  vi.spyOn(api, 'getProEnabled').mockResolvedValue({ enabled: false })
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={['/pro']}><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  const mobile = screen.getByRole('navigation', { name: 'Primary mobile' })
+  await vi.waitFor(() => expect(within(mobile).getAllByRole('link')).toHaveLength(4))
+  expect(screen.queryByRole('link', { name: /Crypto Pro/ })).not.toBeInTheDocument()
+  expect(screen.queryByTitle('Crypto Pro app')).not.toBeInTheDocument()
+})

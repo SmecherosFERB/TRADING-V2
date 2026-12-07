@@ -156,3 +156,14 @@ def test_api_breakdown(tmp_path):
     client.put("/api/pro/state/sim", json=sim([ctx_trade(1, 2), ctx_trade(2, -1)]))
     r = client.get("/api/pro/breakdown").json()
     assert r["summary"]["n"] == 2 and {"coin", "side", "hour", "reason", "confidence", "regime", "mode"} <= r["groups"].keys()
+
+
+def test_crypto_pro_can_be_switched_off_in_admin_advanced_settings(tmp_path):
+    client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
+    field = next(f for f in client.get("/api/admin/settings").json() if f["key"] == "crypto_pro.enabled")
+    assert field["type"] == "bool" and field["value"] is True
+    assert client.get("/api/pro/enabled").json() == {"enabled": True}
+    assert client.put("/api/admin/settings", json={"crypto_pro.enabled": False}).status_code == 200
+    assert client.get("/api/pro/enabled").json() == {"enabled": False}
+    client.delete("/api/admin/settings/crypto_pro.enabled")
+    assert client.get("/api/pro/enabled").json() == {"enabled": True}

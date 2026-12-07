@@ -6,12 +6,17 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Header, HTTPException, Query
 
+from app.config import get_param
 from app.pro.store import KEYS, ProStore
 
 
 def make_pro_router(db_path: Path) -> APIRouter:
     store = ProStore(db_path)
     r = APIRouter(prefix="/api/pro", tags=["crypto-pro"])
+
+    @r.get("/enabled")
+    def enabled():  # the main app's Admin switch (read-only here); the page and the brain stop trading when off
+        return {"enabled": bool(get_param("crypto_pro.enabled"))}
 
     @r.get("/state")
     def get_state():

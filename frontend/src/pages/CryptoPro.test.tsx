@@ -75,3 +75,11 @@ test('stats tab says when the strategy is above break-even', async () => {
   await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
   expect(await screen.findByText(/Above break-even: 66% wins vs 62% needed/)).toBeInTheDocument()
 })
+
+test('says where to switch Crypto Pro back on when it is off', async () => {
+  vi.spyOn(api, 'getProEnabled').mockResolvedValue({ enabled: false })
+  wrap()
+  expect(await screen.findByText('Crypto Pro is switched off')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Admin → Advanced settings/ })).toHaveAttribute('href', '/admin?tab=settings')
+  expect(screen.queryByRole('tab', { name: 'Stats' })).not.toBeInTheDocument()
+})

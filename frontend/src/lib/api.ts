@@ -36,6 +36,7 @@ const qs = (p: Record<string, string | undefined>) => {
 export const getHealth = () => req<Health>('/health')
 export const getPortfolioRisk = () => req<PortfolioRisk>('/portfolio/risk')
 export const getProBrain = () => req<{ alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }>('/pro/brain')
+export const getProEnabled = () => req<{ enabled: boolean }>('/pro/enabled')
 export const getProBreakdown = () => req<ProBreakdown>('/pro/breakdown')
 export const getProTrades = () => req<{ trades: ProTrade[]; stats: ProStats }>('/pro/trades')
 export const getCoreTrend = () => req<CoreTrend>('/core-trend')

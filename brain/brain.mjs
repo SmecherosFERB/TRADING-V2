@@ -20,6 +20,18 @@ async function waitForApp() {
   }
 }
 
+// TRADING-V2 Admin → Advanced settings → "Crypto Pro enabled"; unreachable counts as on (the page checks too)
+async function enabled() {
+  try { const r = await fetch(`${APP}/api/pro/enabled`); return !r.ok || (await r.json()).enabled !== false; }
+  catch { return true; }
+}
+async function waitUntilEnabled() {
+  if (await enabled()) return;
+  log('Crypto Pro is switched off in Admin — the brain is idle until it is switched back on');
+  while (!(await enabled())) await sleep(30_000);
+  log('Crypto Pro switched back on');
+}
+
 async function runOnce() {
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
@@ -33,6 +45,7 @@ async function runOnce() {
     for (;;) {
       await sleep(30_000);
       if (!browser.isConnected()) throw new Error('browser disconnected');
+      if (!(await enabled())) return;  // switched off: close the browser, wait outside
       // 'brain' = trading; 'standby' = another brain is already trading, this one waits to take over
       const mode = await page.evaluate(() => (typeof PRO_BRIDGE === 'object' ? PRO_BRIDGE.mode : '?')).catch(() => '?');
       if (mode !== lastMode) { log('mode:', mode === 'standby' ? 'standby (another brain is trading)' : mode); lastMode = mode; }
@@ -51,6 +64,7 @@ async function runOnce() {
 
 for (;;) {
   await waitForApp();
+  await waitUntilEnabled();
   try { await runOnce(); } catch (e) { log('restarting the browser after:', e.message); }
   await sleep(5000);
 }

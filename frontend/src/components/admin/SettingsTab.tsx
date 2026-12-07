@@ -34,6 +34,7 @@ export function SettingsTab() {
 
   const onSaved = (data: AdminField[], msg: string) => {
     qc.setQueryData(['admin-settings'], data)
+    qc.invalidateQueries({ queryKey: ['pro-enabled'] })  // the Crypto Pro switch shows or hides its menu at once
     setErrors({})
     toast(msg)
   }

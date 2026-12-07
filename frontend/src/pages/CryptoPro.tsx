@@ -1,7 +1,7 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { getProBrain, getProBreakdown, getProTrades } from '../lib/api'
+import { getProBrain, getProBreakdown, getProEnabled, getProTrades } from '../lib/api'
 import type { ProBreakdown, ProGroupRow } from '../lib/types'
 import { fmtPrice } from '../lib/format'
 import { Badge, Card, CardHeader, EmptyState, Skeleton, Stat } from '../components/ui'
@@ -155,9 +155,18 @@ function BrainStatus() {
 
 export default function CryptoPro() {
   const [params, setParams] = useSearchParams()
+  const enabled = useQuery({ queryKey: ['pro-enabled'], queryFn: getProEnabled, refetchInterval: 60_000 })
   const p = params.get('tab')
   const tab = p === 'trades' || p === 'stats' ? p : 'app'
   const setTab = (v: 'app' | 'trades' | 'stats') => setParams(v === 'app' ? {} : { tab: v })
+  if (enabled.data?.enabled === false) return (
+    <Card>
+      <EmptyState title="Crypto Pro is switched off">
+        It is not trading anywhere: the always-on brain is idle and open pages are stopped. Its trades and settings are
+        kept. Switch it back on in <Link to="/admin?tab=settings" className="text-emerald-300 underline">Admin → Advanced settings</Link> (Crypto Pro enabled).
+      </EmptyState>
+    </Card>
+  )
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">

@@ -116,6 +116,9 @@ risk:
   max_positions: 8
   max_per_sector: 2      # crypto counts as one sector
 
+crypto_pro:
+  enabled: true        # off: Crypto Pro hidden and not trading (Admin → Advanced settings)
+
 core_trend:            # BTC/ETH held while their own trend is up, cash otherwise (research 2026-12-04)
   budget_pct: 30       # % of capital for the core trend, separate from the setups' risk budget
   # backtest 2017-12 → 2026-12 (costs included), shown in the app next to the targets
