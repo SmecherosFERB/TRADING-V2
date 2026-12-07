@@ -582,6 +582,7 @@
       <option value="ADAUSDT">ADA / USDT</option>
       <option value="AVAXUSDT">AVAX / USDT</option>
       <option value="LINKUSDT">LINK / USDT</option>
+      <option value="XAUUSD">Gold / USD (spot)</option>
     </select>
     <select id="tf">
       <option value="1m">1m candles</option>
@@ -1428,7 +1429,21 @@ function analyze(candles, htfCandles){
    ============================================================ */
 const BYBIT_INTERVAL = { '1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60' };
 
+// TRADING-V2: gold (XAU/USD spot) comes from the app's own feed — the exchanges have no spot gold
+const GOLD = 'XAUUSD';
+const pairLabel = (sym) => (sym === GOLD ? 'XAU/USD' : sym.replace('USDT','') + '/USDT');
+async function fetchGoldCandles(interval, limit, startTime){
+  let url = `/api/pro/gold/candles?interval=${interval}&limit=${limit}`;
+  if (startTime) url += `&start=${Math.floor(startTime)}`;
+  const r = await fetch(url, { cache:'no-store' });
+  if (r.status === 400) throw new Error('Gold uses 15-minute candles only');
+  if (!r.ok) throw new Error('Gold feed unavailable (HTTP ' + r.status + ')');
+  const data = await r.json();
+  if (!data.length) throw new Error('No gold candles yet');
+  return { source:'Swissquote spot', candles: data.map(k=>({ t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] })) };
+}
 async function fetchCandles(symbol, interval, limit=200, startTime=null){
+  if (symbol === GOLD) return fetchGoldCandles(interval, limit, startTime);
   try {
     let url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
     if (startTime) url += `&startTime=${Math.floor(startTime)}`;
@@ -1450,6 +1465,10 @@ async function fetchCandles(symbol, interval, limit=200, startTime=null){
   }
 }
 async function fetchPriceRaw(symbol){
+  if (symbol === GOLD){  // null while the gold market is closed (weekend, daily break): nothing trades on a stale price
+    try { const r = await fetch('/api/pro/gold/price', { cache:'no-store' }); return r.ok ? (await r.json()).price : null; }
+    catch(e){ return null; }
+  }
   try {
     const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
     if (!r.ok) throw 0;
@@ -1511,6 +1530,7 @@ function desiredWsSymbols(){
   const s = new Set([$('coin').value]);
   if (simState.position) s.add(simState.position.symbol);
   signalHistory.forEach(x => { if (x.status==='OPEN') s.add(x.symbol); });
+  s.delete(GOLD);  // not on Binance: its price comes from the app every few seconds
   return [...s].sort();
 }
 function syncWebSocket(force=false){
@@ -1519,6 +1539,7 @@ function syncWebSocket(force=false){
   if (!force && state.ws && state.wsKey === key) return;
   disconnectWebSocket();
   state.wsKey = key;
+  if (!syms.length){ state.wsLive = false; updateWsTag(); return; }  // gold only: prices by REST
   let ws;
   try {
     const streams = syms.map(s => s.toLowerCase()+'@ticker').join('/');
@@ -1587,7 +1608,7 @@ function updateTickerUI(symbol){
   if (data.low) $('statLow').textContent = formatPrice(data.low);
   if (data.vol) $('statVol').textContent = formatVol(data.vol);
   const ageMs = Date.now() - data.time;
-  let text = symbol.replace('USDT','') + '/USDT';
+  let text = pairLabel(symbol);
   if (ageMs > CONFIG.stalePriceMs)
     text += ' <span class="stale-badge">' + Math.round(ageMs/1000) + 's</span>';
   $('priceLabel').innerHTML = text;
@@ -2204,7 +2225,8 @@ async function retroReplayPosition(){
   const from = pos.lastTs || pos.entryTime;
   if (Date.now() - from < 60000) return;
   try {
-    const { candles } = await fetchCandles(pos.symbol, '1m', 1000, from);
+    const gold = pos.symbol === GOLD, step = gold ? 900000 : 60000;  // gold: replay on its 15-minute candles
+    const { candles } = await fetchCandles(pos.symbol, gold ? '15m' : '1m', 1000, from);
     state.replaying = true;
     let n = 0;
     for (const c of candles){
@@ -2213,14 +2235,14 @@ async function retroReplayPosition(){
       const d = pos.direction;
       managePosition({
         adverse: d===1 ? c.l : c.h, favorable: d===1 ? c.h : c.l,
-        last: c.c, open: c.o, ts: Math.min(c.t + 60000, Date.now())
+        last: c.c, open: c.o, ts: Math.min(c.t + step, Date.now())
       });
       n++;
     }
     state.replaying = false;
     if (n){
       const closed = !simState.position || simState.position.id !== pos.id;
-      notify(`${pos.symbol.replace('USDT','')}: position re-checked on ${n} 1m candles since the last visit${closed?' — it closed in the meantime':''}`, closed?'warn':'info', 7000);
+      notify(`${pos.symbol.replace('USDT','')}: position re-checked on ${n} ${gold ? '15m' : '1m'} candles since the last visit${closed?' — it closed in the meantime':''}`, closed?'warn':'info', 7000);
     }
   } catch(e){ console.warn('replay error:', e); }
   finally { state.replaying = false; persistSim(true); }
@@ -2464,7 +2486,7 @@ function renderRegime(){
 }
 function renderScanChips(){
   const box = $('scanCoinChips'), chosen = new Set(scanList());
-  box.innerHTML = [...$('coin').options].map(o =>
+  box.innerHTML = [...$('coin').options].filter(o => o.value !== GOLD).map(o =>
     `<label><input type="checkbox" value="${o.value}"${chosen.has(o.value)?' checked':''}>${o.value.replace('USDT','')}</label>`).join('');
 }
 function renderScan(){
@@ -2541,7 +2563,7 @@ function renderSignal(res, symbol, interval, source){
   sv.textContent = res.decision;
   sv.className = 'signal-value ' + res.cls;
   const htfLabel = CONFIG.htfMap[interval] || 'HTF';
-  $('signalSub').textContent = `${symbol.replace('USDT','')}/USDT · ${interval} + ${htfLabel} HTF · ${source}`;
+  $('signalSub').textContent = `${pairLabel(symbol)} · ${interval} + ${htfLabel} HTF · ${source}`;
   const fill = $('gaugeFill');
   const absPct = Math.min(50, (Math.abs(res.score)/5)*50);
   if (res.score >= 0){
@@ -2640,7 +2662,7 @@ function renderSim(){
         <div class="position-head">
           <div>
             <div class="position-title">
-              ${pos.symbol.replace('USDT','')}/USDT
+              ${pairLabel(pos.symbol)}
               <span style="color:${dirColor}">${dirLabel}</span>
               <span class="lev">${pos.leverage}×${pos.manual?' · manual':''}</span>${stale?' <span class="stale-badge">stale price</span>':''}
             </div>
@@ -2847,7 +2869,7 @@ function tryReentry(res, symbol, interval, candles){
    statistics) and trades only the strongest one that passes the filters; one position at a time, as before.
    ============================================================ */
 function scanList(){
-  const known = new Set([...$('coin').options].map(o => o.value));
+  const known = new Set([...$('coin').options].map(o => o.value).filter(v => v !== GOLD));
   const list = String(settings.scanCoins || '').split(',').map(x => x.trim().toUpperCase()).filter(x => known.has(x));
   return [...new Set(list)];
 }
@@ -3158,6 +3180,11 @@ $('settingsDefaults').addEventListener('click', () => {
 // --- controale principale ---
 function onSymbolOrTFChange(){
   const symbol = $('coin').value;
+  if (symbol === GOLD && $('tf').value !== '15m'){  // the gold feed builds 15-minute candles
+    $('tf').value = '15m';
+    notify('Gold uses 15-minute candles', 'info');
+    if (typeof PRO_BRIDGE === 'object') setTimeout(() => $('tf').dispatchEvent(new Event('change')), 0);
+  }
   state.indicatorRows.clear();
   $('indBody').innerHTML = '';
   syncWebSocket();

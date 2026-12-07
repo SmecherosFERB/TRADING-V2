@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.config import get_param
+from app.pro.gold import GoldFeed, make_gold_router
 from app.pro.presets import PRESETS, public_presets
 from app.pro.store import KEYS, ProStore, UnknownBot
 
@@ -119,6 +120,7 @@ def make_pro_router(db_path: Path, extra: list[APIRouter] | None = None) -> APIR
         bot_or_404(bot)
         return store.breakdown(bot)
 
+    r.include_router(make_gold_router(GoldFeed(db_path)))  # XAU/USD spot for gold bots
     for sub in extra or []:
         r.include_router(sub)
     return r
