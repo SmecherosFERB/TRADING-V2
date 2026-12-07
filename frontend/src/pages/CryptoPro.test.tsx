@@ -5,9 +5,17 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import * as api from '../lib/api'
 import CryptoPro from './CryptoPro'
+import { ToastProvider } from '../components/Toast'
 
-const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-  <MemoryRouter><CryptoPro /></MemoryRouter></QueryClientProvider>)
+const BOT = { id: 'b1', name: 'Scalper', preset: 'default', enabled: true, created_at: '', coin: 'BTCUSDT', tf: '5m', running: true,
+  balance: 1200, position: null, brain: { alive: false, seconds_ago: null, last_seen: null, info: null },
+  stats: { n: 25, win_rate: 0.4, breakeven_win_rate: 0.6, total_pnl: -50, expectancy: -2, profit_factor: 0.7, max_drawdown: -80, total_fees: 9 } }
+const wrap = (url = '/pro?bot=b1', bots: unknown[] = [BOT], enabled = true) => {
+  vi.spyOn(api, 'getProBots').mockResolvedValue(bots as never)
+  vi.spyOn(api, 'getProEnabled').mockResolvedValue({ enabled })
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ToastProvider><MemoryRouter initialEntries={[url]}><CryptoPro /></MemoryRouter></ToastProvider></QueryClientProvider>)
+}
 
 test('runs the separate app in its own frame and lists every saved trade from its own database', async () => {
   vi.spyOn(api, 'getProTrades').mockResolvedValue({
@@ -18,7 +26,7 @@ test('runs the separate app in its own frame and lists every saved trade from it
     ],
   } as never)
   wrap()
-  await userEvent.click(screen.getByRole('tab', { name: 'Saved trades' }))
+  await userEvent.click(await screen.findByRole('tab', { name: 'Saved trades' }))
   const table = await screen.findByRole('table', { name: 'Crypto Pro trades' })
   expect(within(table).getAllByRole('row')).toHaveLength(3)
   expect(within(table).getByText('ETHUSDT')).toBeInTheDocument()
@@ -52,7 +60,7 @@ const breakdown = (summary = {}) => ({
 test('stats tab says honestly whether the win rate beats the break-even win rate', async () => {
   vi.spyOn(api, 'getProBreakdown').mockResolvedValue(breakdown() as never)
   wrap()
-  await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
+  await userEvent.click(await screen.findByRole('tab', { name: 'Stats' }))
   expect(await screen.findByText(/Losing money: 48% wins, but this payoff needs 62% to break even/)).toBeInTheDocument()
   expect(screen.getByText('$9.40')).toBeInTheDocument()            // fees paid
   const coins = screen.getByRole('table', { name: 'By coin' })
@@ -65,21 +73,57 @@ test('stats tab says honestly whether the win rate beats the break-even win rate
 test('stats tab waits for enough trades before judging', async () => {
   vi.spyOn(api, 'getProBreakdown').mockResolvedValue(breakdown({ n: 7, win_rate: 0.7 }) as never)
   wrap()
-  await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
+  await userEvent.click(await screen.findByRole('tab', { name: 'Stats' }))
   expect(await screen.findByText(/Too few trades to judge yet: 7 of 20/)).toBeInTheDocument()
 })
 
 test('stats tab says when the strategy is above break-even', async () => {
   vi.spyOn(api, 'getProBreakdown').mockResolvedValue(breakdown({ win_rate: 0.66, total_pnl: 30 }) as never)
   wrap()
-  await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
+  await userEvent.click(await screen.findByRole('tab', { name: 'Stats' }))
   expect(await screen.findByText(/Above break-even: 66% wins vs 62% needed/)).toBeInTheDocument()
 })
 
 test('says where to switch Crypto Pro back on when it is off', async () => {
-  vi.spyOn(api, 'getProEnabled').mockResolvedValue({ enabled: false })
-  wrap()
+  wrap('/pro?bot=b1', [BOT], false)
   expect(await screen.findByText('Crypto Pro is switched off')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Admin → Advanced settings/ })).toHaveAttribute('href', '/admin?tab=settings')
   expect(screen.queryByRole('tab', { name: 'Stats' })).not.toBeInTheDocument()
+})
+
+
+test('no bots yet: the page offers to create one from a preset', async () => {
+  vi.spyOn(api, 'getProPresets').mockResolvedValue([
+    { id: 'default', label: 'Default', description: 'Crypto Pro as it ships', coin: 'BTCUSDT', tf: '5m', start_balance: 1000 },
+    { id: 'gold_ma', label: 'Gold MA 20/60', description: 'NOT supported by our check', coin: 'XAUUSD', tf: '15m', start_balance: 10000 },
+  ])
+  const create = vi.spyOn(api, 'createProBot').mockResolvedValue({ ...BOT, id: 'gold-1', name: 'Gold' } as never)
+  wrap('/pro', [])
+  expect(await screen.findByText('New bot')).toBeInTheDocument()
+  expect(await screen.findByText(/NOT supported by our check/)).toBeInTheDocument()
+  await userEvent.type(screen.getByPlaceholderText('e.g. Gold 15m'), 'Gold')
+  await userEvent.click(screen.getByText('Gold MA 20/60'))
+  await userEvent.click(screen.getByRole('button', { name: 'Create bot' }))
+  expect(create).toHaveBeenCalledWith({ name: 'Gold', preset: 'gold_ma' })
+})
+
+test('all bots side by side, and each bot can be opened', async () => {
+  wrap('/pro')
+  const table = await screen.findByRole('table', { name: 'All bots' })
+  expect(within(table).getByText('Scalper')).toBeInTheDocument()
+  expect(within(table).getByText('40% / 60%')).toBeInTheDocument()      // below the break-even win rate
+  expect(within(table).getByText('Only while open')).toBeInTheDocument()
+  await userEvent.click(within(table).getByText('Scalper'))
+  expect(await screen.findByRole('tab', { name: 'Stats' })).toBeInTheDocument()
+})
+
+test('a bot can be paused and deleted', async () => {
+  const patch = vi.spyOn(api, 'patchProBot').mockResolvedValue({ ...BOT, enabled: false } as never)
+  const del = vi.spyOn(api, 'deleteProBot').mockResolvedValue({ deleted: 'b1' })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  wrap()
+  await userEvent.click(await screen.findByRole('button', { name: 'Pause bot' }))
+  expect(patch).toHaveBeenCalledWith('b1', { enabled: false })
+  await userEvent.click(screen.getByRole('button', { name: 'Delete bot' }))
+  expect(del).toHaveBeenCalledWith('b1')
 })

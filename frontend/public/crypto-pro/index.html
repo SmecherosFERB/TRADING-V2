@@ -739,11 +739,16 @@
    - viewer  (a browser while the brain is alive): never trades on its own — it shows the brain's state and sends
              your changes (settings, manual trades, stops, coin/timeframe, pause) to the brain;
    - browser (no brain running): works as before, and its saves are archived too.
+   Every bot (?bot=<id>) is a separate Crypto Pro: its own API paths and its own browser storage keys.
    Nothing is shared with the main TRADING-V2 app.
    ============================================================ */
 const PRO_BRIDGE = (() => {
-  const MAP = { cryptoSignalSettings_v3: 'settings', cryptoSignalSim_v3: 'sim', cryptoSignalHistory_v2: 'signals',
-                cryptoProView_v1: 'view' };
+  const BOT = new URLSearchParams(location.search).get('bot') || '';
+  const ns = (k) => (BOT ? `${k}@${BOT}` : k);           // this bot's own localStorage key
+  const API = '/api/pro/bots/' + encodeURIComponent(BOT);
+  const MAP = { [ns('cryptoSignalSettings_v3')]: 'settings', [ns('cryptoSignalSim_v3')]: 'sim',
+                [ns('cryptoSignalHistory_v2')]: 'signals', [ns('cryptoProView_v1')]: 'view' };
+  const VIEW_KEY = ns('cryptoProView_v1');
   const KEY_OF = Object.fromEntries(Object.entries(MAP).map(([k, v]) => [v, k]));
   const online = location.protocol === 'http:' || location.protocol === 'https:';
   const isBrain = new URLSearchParams(location.search).get('mode') === 'brain';
@@ -760,11 +765,11 @@ const PRO_BRIDGE = (() => {
     const name = MAP[k];
     if (isBrain) {  // a browser changed this since we last looked: take theirs instead of overwriting it
       try {
-        const vers = await getJSON('/api/pro/versions');
+        const vers = await getJSON(API + '/versions');
         if (vers[name] && vers[name].source !== 'brain' && vers[name].version > (seen[name] || 0)) { sync(); return; }
       } catch (e) { /* keep going */ }
     }
-    fetch('/api/pro/state/' + name, { method: 'PUT', keepalive: true, body: v,
+    fetch(API + '/state/' + name, { method: 'PUT', keepalive: true, body: v,
       headers: { 'content-type': 'application/json', 'x-pro-source': source() } })
       .then((r) => r.json()).then((j) => { if (j.version) seen[name] = Math.max(seen[name] || 0, j.version); window.__proSync = 'ok'; })
       .catch(() => { window.__proSync = 'offline'; });
@@ -782,7 +787,7 @@ const PRO_BRIDGE = (() => {
     try { for (const n of names) if (KEY_OF[n] && st[n] != null) origSet.call(localStorage, KEY_OF[n], JSON.stringify(st[n])); }
     finally { applying = false; }
   }
-  const readView = () => { try { return JSON.parse(localStorage.getItem('cryptoProView_v1') || 'null'); } catch (e) { return null; } };
+  const readView = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); } catch (e) { return null; } };
   function setRunning(on) {
     state.running = on;
     document.getElementById('pauseBtn').textContent = on ? '⏸ Pause' : '▶ Resume';
@@ -798,7 +803,7 @@ const PRO_BRIDGE = (() => {
     if (live && changed) onSymbolOrTFChange();
   }
   function saveView() {
-    localStorage.setItem('cryptoProView_v1', JSON.stringify({ coin: document.getElementById('coin').value,
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ coin: document.getElementById('coin').value,
       tf: document.getElementById('tf').value, running: state.running }));
   }
 
@@ -822,22 +827,33 @@ const PRO_BRIDGE = (() => {
   }
 
   // TRADING-V2 Admin → Advanced settings → "Crypto Pro enabled". Off: this page does nothing at all.
-  async function enabled() {
-    try { return (await getJSON('/api/pro/enabled')).enabled !== false; } catch (e) { return true; }  // unreachable: keep working
+  // Can this page run? 'ok', or why not: Crypto Pro switched off, no bot chosen, bot paused or deleted.
+  async function canRun() {
+    if (!BOT) return 'nobot';
+    try { if ((await getJSON('/api/pro/enabled')).enabled === false) return 'off'; } catch (e) { return 'ok'; }  // unreachable: keep working
+    try { return (await getJSON(API)).enabled === false ? 'paused' : 'ok'; }
+    catch (e) { return String(e.message) === '404' ? 'deleted' : 'ok'; }
   }
-  function showSwitchedOff() {
+  const STOPPED = {
+    off: ['Crypto Pro is switched off', 'It is not trading. Switch it back on in TRADING-V2 Admin → Advanced settings (Crypto Pro enabled). Its trades and settings are kept.'],
+    nobot: ['No bot chosen', 'Open Crypto Pro in TRADING-V2 and pick or create a bot.'],
+    paused: ['This bot is paused', 'It is not trading. Resume it in TRADING-V2 → Crypto Pro. Its trades and settings are kept.'],
+    deleted: ['This bot was deleted', 'Pick another bot in TRADING-V2 → Crypto Pro.'],
+  };
+  function showStopped(why) {
+    const [title, text] = STOPPED[why];
     document.body.innerHTML = '<div style="max-width:560px;margin:80px auto;padding:24px;border-radius:14px;text-align:center;'
       + 'background:rgba(240,185,11,.08);border:1px solid rgba(240,185,11,.3);color:#f0d27a;font:14px/1.6 system-ui,sans-serif">'
-      + '<b style="font-size:16px">Crypto Pro is switched off</b><br>It is not trading. Switch it back on in TRADING-V2 '
-      + 'Admin → Advanced settings (Crypto Pro enabled). Its trades and settings are kept.</div>';
-    setInterval(async () => { if (await enabled()) location.reload(); }, 30000);
+      + `<b style="font-size:16px">${title}</b><br>${text}</div>`;
+    if (why === 'off' || why === 'paused') setInterval(async () => { if (await canRun() === 'ok') location.reload(); }, 30000);
   }
   async function restore() {
     if (!online) return true;
-    if (!(await enabled())) { showSwitchedOff(); return false; }
+    const why = await canRun();
+    if (why !== 'ok') { showStopped(why); return false; }
     try {
-      const [st, brain, vers] = await Promise.all([getJSON('/api/pro/state'),
-        getJSON('/api/pro/brain').catch(() => null), getJSON('/api/pro/versions').catch(() => ({}))]);
+      const [st, brain, vers] = await Promise.all([getJSON(API + '/state'),
+        getJSON(API + '/brain').catch(() => null), getJSON(API + '/versions').catch(() => ({}))]);
       if (!isBrain && brain && brain.alive) becomeViewer();
       // another brain is already trading: wait without trading, take over only when it stops (never two at once)
       if (isBrain && brain && brain.alive && brain.info && brain.info.id && brain.info.id !== BRAIN_ID) { standby = true; becomeViewer(false); }
@@ -854,12 +870,12 @@ const PRO_BRIDGE = (() => {
     if (syncing || !(isBrain || viewer)) return;
     syncing = true;
     try {
-      const vers = await getJSON('/api/pro/versions');
+      const vers = await getJSON(API + '/versions');
       const changed = Object.entries(vers).filter(([n, v]) => v.version > (seen[n] || 0) && v.source !== source()
         && !pending[KEY_OF[n]]).map(([n]) => n);
       for (const [n, v] of Object.entries(vers)) if (v.source === source()) seen[n] = Math.max(seen[n] || 0, v.version);
       if (!changed.length) return;
-      const st = await getJSON('/api/pro/state');
+      const st = await getJSON(API + '/state');
       writeLocal(st, changed);
       for (const n of changed) seen[n] = vers[n].version;
       applying = true;
@@ -881,15 +897,15 @@ const PRO_BRIDGE = (() => {
     document.getElementById('pauseBtn').addEventListener('click', () => setTimeout(saveView, 0));
     document.getElementById('refreshBtn').addEventListener('click', () => setTimeout(saveView, 0));
     if (isBrain || viewer) setInterval(sync, 2000);
-    setInterval(async () => { if (!(await enabled())) location.reload(); }, 30000);  // switched off in Admin: stop
+    setInterval(async () => { if (await canRun() !== 'ok') location.reload(); }, 30000);  // switched off, paused or deleted: stop
     if (standby) {
       const check = async () => {
         window.__proBrainTick = Date.now();  // keep the watchdog quiet while waiting
-        try { const b = await getJSON('/api/pro/brain'); if (!b.alive) location.reload(); } catch (e) { /* retry */ }
+        try { const b = await getJSON(API + '/brain'); if (!b.alive) location.reload(); } catch (e) { /* retry */ }
       };
       setInterval(check, 15000);
     } else if (isBrain) {
-      const beat = () => fetch('/api/pro/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' },
+      const beat = () => fetch(API + '/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ id: BRAIN_ID, balance: simState.balance, position: simState.position ? simState.position.symbol : null,
           coin: document.getElementById('coin').value, tf: document.getElementById('tf').value, running: state.running,
           ws: !!state.wsLive, leverage: settings.leverage, autoTrade: settings.autoTrade,
@@ -900,12 +916,12 @@ const PRO_BRIDGE = (() => {
     if (viewer) {  // if the brain stops, become a normal page again so trading continues here
       let misses = 0;
       setInterval(async () => {
-        try { const b = await getJSON('/api/pro/brain'); misses = b.alive ? 0 : misses + 1; } catch (e) { misses += 1; }
+        try { const b = await getJSON(API + '/brain'); misses = b.alive ? 0 : misses + 1; } catch (e) { misses += 1; }
         if (misses >= 2) location.reload();
       }, 15000);
     }
   }
-  return { restore, start, get mode() { return source(); } };
+  return { restore, start, ns, bot: BOT, get mode() { return source(); } };
 })();
 </script>
 <script>
@@ -918,10 +934,10 @@ const CONFIG = {
   signalMaxStore: 200, historyDisplay: 20, simHistoryDisplay: 30,
   stalePriceMs: 30000, maxPriceAgeMs: 60000, positionPriceMaxAgeMs: 4000
 };
-const SETTINGS_KEY = 'cryptoSignalSettings_v3';
-const SIM_KEY = 'cryptoSignalSim_v3';
-const OLD_SIM_KEY = 'cryptoSignalSim_v2';
-const SIGNAL_KEY = 'cryptoSignalHistory_v2';
+const SETTINGS_KEY = PRO_BRIDGE.ns('cryptoSignalSettings_v3');  // TRADING-V2: one set of keys per bot
+const SIM_KEY = PRO_BRIDGE.ns('cryptoSignalSim_v3');
+const OLD_SIM_KEY = PRO_BRIDGE.ns('cryptoSignalSim_v2');
+const SIGNAL_KEY = PRO_BRIDGE.ns('cryptoSignalHistory_v2');
 
 const DEFAULT_SETTINGS = {
   // cont

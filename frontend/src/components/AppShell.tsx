@@ -30,9 +30,11 @@ export function AppShell() {
   const location = useLocation()
   const page = '/' + (location.pathname.split('/')[1] ?? '')
   const onPro = page === '/pro'
-  const [proStarted, setProStarted] = useState(onPro)
-  if (onPro && !proStarted) setProStarted(true)  // started once → keeps running on other pages
-  const showProApp = proOn && onPro && !['trades', 'stats'].includes(new URLSearchParams(location.search).get('tab') ?? '')
+  const search = new URLSearchParams(location.search)
+  const urlBot = onPro ? search.get('bot') : null
+  const [proBot, setProBot] = useState(urlBot)
+  if (urlBot && urlBot !== proBot) setProBot(urlBot)  // the bot opened last keeps running on other pages
+  const showProApp = proOn && onPro && !!urlBot && !['trades', 'stats'].includes(search.get('tab') ?? '')
   return (
     <div className="min-h-screen">
       {health.data?.demo && (
@@ -75,8 +77,8 @@ export function AppShell() {
           transition={{ duration: 0.25, ease: 'easeOut' }}>
           <Outlet />
         </motion.div>
-        {proStarted && proOn && (
-          <iframe title="Crypto Pro app" src="/crypto-pro/index.html"
+        {proBot && proOn && (
+          <iframe key={proBot} title="Crypto Pro app" src={`/crypto-pro/index.html?bot=${encodeURIComponent(proBot)}`}
             className={clsx('mt-4 h-[calc(100vh-14rem)] min-h-[600px] w-full rounded-2xl border border-zinc-800 bg-black', !showProApp && 'hidden')} />
         )}
       </main>

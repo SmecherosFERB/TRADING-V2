@@ -1,16 +1,18 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { getProBrain, getProBreakdown, getProEnabled, getProTrades } from '../lib/api'
-import type { ProBreakdown, ProGroupRow } from '../lib/types'
+import { createProBot, deleteProBot, getProBots, getProBrain, getProBreakdown, getProEnabled, getProPresets, getProTrades, patchProBot } from '../lib/api'
+import type { ProBot, ProBreakdown, ProGroupRow } from '../lib/types'
 import { fmtPrice } from '../lib/format'
-import { Badge, Card, CardHeader, EmptyState, Skeleton, Stat } from '../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, Skeleton, Stat } from '../components/ui'
+import { useToast } from '../components/Toast'
 
 const signed = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`)
 const when = (ms: number) => new Date(ms).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-function SavedTrades() {
-  const q = useQuery({ queryKey: ['pro-trades'], queryFn: getProTrades, refetchInterval: 15_000 })
+function SavedTrades({ bot }: { bot: string }) {
+  const q = useQuery({ queryKey: ['pro-trades', bot], queryFn: () => getProTrades(bot), refetchInterval: 15_000 })
   if (q.isError) return <Card><EmptyState title="Could not load the saved trades">{(q.error as Error).message}</EmptyState></Card>
   if (!q.data) return <Skeleton className="h-64" />
   const { trades, stats } = q.data
@@ -104,8 +106,8 @@ function GroupTable({ title, note, rows }: { title: string; note?: string; rows:
 }
 
 /** What works and what doesn't, from every trade in the Crypto Pro database. */
-function ProStatsTab() {
-  const q = useQuery({ queryKey: ['pro-breakdown'], queryFn: getProBreakdown, refetchInterval: 30_000 })
+function ProStatsTab({ bot }: { bot: string }) {
+  const q = useQuery({ queryKey: ['pro-breakdown', bot], queryFn: () => getProBreakdown(bot), refetchInterval: 30_000 })
   if (q.isError) return <Card><EmptyState title="Could not load the stats">{(q.error as Error).message}</EmptyState></Card>
   if (!q.data) return <Skeleton className="h-64" />
   const { summary: s, groups, small_sample: need } = q.data
@@ -138,8 +140,8 @@ function ProStatsTab() {
 /** A separate app with its own engine and database: nothing here reads or changes the main signals, positions or
  *  settings. The app itself runs unchanged in a frame held by the app shell (so it keeps running on other pages);
  *  its saves are archived on the server. */
-function BrainStatus() {
-  const q = useQuery({ queryKey: ['pro-brain'], queryFn: getProBrain, refetchInterval: 15_000 })
+function BrainStatus({ bot }: { bot: string }) {
+  const q = useQuery({ queryKey: ['pro-brain', bot], queryFn: () => getProBrain(bot), refetchInterval: 15_000 })
   if (!q.data) return null
   const b = q.data
   const i = (b.info ?? {}) as { coin?: string; tf?: string; leverage?: number; autoTrade?: boolean; multiCoin?: boolean; scanCoins?: number }
@@ -153,12 +155,149 @@ function BrainStatus() {
   )
 }
 
+
+const coinName = (c?: string | null) => (c === 'XAUUSD' ? 'Gold' : (c ?? '?').replace('USDT', ''))
+
+/** Create a bot from a preset, or copy another bot's settings. Every bot gets a fresh paper account. */
+function NewBotForm({ bots, onDone, onCancel }: { bots: ProBot[]; onDone: (id: string) => void; onCancel?: () => void }) {
+  const presets = useQuery({ queryKey: ['pro-presets'], queryFn: getProPresets })
+  const [name, setName] = useState('')
+  const [preset, setPreset] = useState('default')
+  const [copyFrom, setCopyFrom] = useState('')
+  const toast = useToast()
+  const qc = useQueryClient()
+  const create = useMutation({
+    mutationFn: () => createProBot({ name: name.trim(), preset, ...(copyFrom ? { copy_from: copyFrom } : {}) }),
+    onSuccess: (b) => { qc.invalidateQueries({ queryKey: ['pro-bots'] }); toast(`Bot “${b.name}” created`); onDone(b.id) },
+    onError: (e) => toast(`Could not create the bot: ${(e as Error).message}`, 'error'),
+  })
+  return (
+    <Card>
+      <CardHeader title="New bot" sub="A separate Crypto Pro with its own balance, settings, admin panel, trades and stats." />
+      <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate() }}>
+        <label className="block text-sm">
+          <span className="text-zinc-300">Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Gold 15m"
+            className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100" />
+        </label>
+        <fieldset disabled={!!copyFrom} className={clsx('space-y-2', copyFrom && 'opacity-50')}>
+          <legend className="text-sm text-zinc-300">Preset</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(presets.data ?? []).map((p) => (
+              <label key={p.id} className={clsx('cursor-pointer rounded-xl border p-3 text-sm transition',
+                preset === p.id ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-zinc-800 hover:border-zinc-700')}>
+                <input type="radio" name="preset" value={p.id} checked={preset === p.id} onChange={() => setPreset(p.id)} className="sr-only" />
+                <span className="font-medium text-zinc-100">{p.label}</span>
+                <span className="ml-2 text-xs text-zinc-500">{coinName(p.coin)} {p.tf} · starts with ${p.start_balance.toLocaleString('en-US')}</span>
+                <span className="mt-1 block text-xs text-zinc-400">{p.description}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {bots.length > 0 && (
+          <label className="block text-sm">
+            <span className="text-zinc-300">Or copy the settings of</span>
+            <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100">
+              <option value="">— no, use the preset —</option>
+              {bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={!name.trim() || create.isPending}>Create bot</Button>
+          {onCancel && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function botStatus(b: ProBot) {
+  if (!b.enabled) return <Badge tone="neutral">Paused</Badge>
+  if (b.brain?.alive) return <Badge tone="green">Running 24/7</Badge>
+  return <Badge tone="amber">Only while open</Badge>
+}
+
+/** Every bot side by side: is any of them making money? */
+function CompareBots({ bots, open }: { bots: ProBot[]; open: (id: string) => void }) {
+  return (
+    <Card>
+      <CardHeader title="All bots" sub="Each bot trades its own paper account. Click a bot to open it." />
+      <div className="overflow-x-auto px-2 pb-2">
+        <table aria-label="All bots" className="w-full min-w-[820px] text-left text-sm">
+          <thead className="text-xs text-zinc-400"><tr>
+            <th className="px-2 py-1.5 font-medium">Bot</th><th className="px-2 py-1.5 font-medium">Status</th>
+            <th className="px-2 py-1.5 text-right font-medium">Balance</th><th className="px-2 py-1.5 font-medium">Position</th>
+            <th className="px-2 py-1.5 text-right font-medium">Trades</th><th className="px-2 py-1.5 text-right font-medium">Wins / needed</th>
+            <th className="px-2 py-1.5 text-right font-medium">P&L</th><th className="px-2 py-1.5 text-right font-medium">Worst drawdown</th>
+          </tr></thead>
+          <tbody className="divide-y divide-zinc-800/70">
+            {bots.map((b) => {
+              const st = b.stats
+              return (
+                <tr key={b.id} onClick={() => open(b.id)} className="cursor-pointer hover:bg-zinc-800/30">
+                  <td className="px-2 py-2"><span className="font-medium text-zinc-100">{b.name}</span>
+                    {b.coin && <span className="ml-1.5 text-xs text-zinc-500">{coinName(b.coin)} {b.tf}</span>}</td>
+                  <td className="px-2 py-2">{botStatus(b)}</td>
+                  <td className="num px-2 py-2 text-right">{usd(b.balance)}</td>
+                  <td className="px-2 py-2">{b.position ? `${b.position.direction > 0 ? 'Long' : 'Short'} ${coinName(b.position.symbol)}` : <span className="text-zinc-500">—</span>}</td>
+                  <td className="num px-2 py-2 text-right">{st?.n ?? 0}</td>
+                  <td className={clsx('num px-2 py-2 text-right', st && st.n >= 20 && st.win_rate != null && st.breakeven_win_rate != null
+                    && (st.win_rate > st.breakeven_win_rate ? 'text-emerald-300' : 'text-rose-300'))}>
+                    {pct(st?.win_rate)} / {pct(st?.breakeven_win_rate)}</td>
+                  <td className={clsx('num px-2 py-2 text-right', (st?.total_pnl ?? 0) > 0 && 'text-emerald-300', (st?.total_pnl ?? 0) < 0 && 'text-rose-300')}>{usd(st?.total_pnl)}</td>
+                  <td className="num px-2 py-2 text-right">{usd(st?.max_drawdown)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
+/** The selected bot: rename, pause/resume, delete. */
+function BotHeader({ bot, onDeleted }: { bot: ProBot; onDeleted: () => void }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [renaming, setRenaming] = useState(false)
+  const [name, setName] = useState(bot.name)
+  const refresh = () => qc.invalidateQueries({ queryKey: ['pro-bots'] })
+  const patch = useMutation({ mutationFn: (p: { name?: string; enabled?: boolean }) => patchProBot(bot.id, p), onSuccess: refresh,
+    onError: (e) => toast(`Error: ${(e as Error).message}`, 'error') })
+  const del = useMutation({ mutationFn: () => deleteProBot(bot.id),
+    onSuccess: () => { refresh(); toast(`Bot “${bot.name}” deleted`); onDeleted() } })
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {renaming ? (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { patch.mutate({ name: name.trim() }); setRenaming(false) } }}>
+          <input aria-label="Bot name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm text-zinc-100" />
+          <Button size="sm" type="submit">Save</Button>
+        </form>
+      ) : <Button size="sm" variant="ghost" onClick={() => { setName(bot.name); setRenaming(true) }}>Rename</Button>}
+      <Button size="sm" variant="secondary" onClick={() => patch.mutate({ enabled: !bot.enabled })}>
+        {bot.enabled ? 'Pause bot' : 'Resume bot'}</Button>
+      <Button size="sm" variant="danger" onClick={() => {
+        if (window.confirm(`Delete the bot “${bot.name}” with all its trades and stats? This can’t be undone.`)) del.mutate()
+      }}>Delete bot</Button>
+    </div>
+  )
+}
+
+type Tab = 'app' | 'trades' | 'stats'
+
 export default function CryptoPro() {
   const [params, setParams] = useSearchParams()
   const enabled = useQuery({ queryKey: ['pro-enabled'], queryFn: getProEnabled, refetchInterval: 60_000 })
+  const botsQ = useQuery({ queryKey: ['pro-bots'], queryFn: getProBots, refetchInterval: 15_000 })
+  const [creating, setCreating] = useState(false)
+  const botId = params.get('bot')
   const p = params.get('tab')
-  const tab = p === 'trades' || p === 'stats' ? p : 'app'
-  const setTab = (v: 'app' | 'trades' | 'stats') => setParams(v === 'app' ? {} : { tab: v })
+  const tab: Tab = p === 'trades' || p === 'stats' ? p : 'app'
+  const open = (id: string | null, t: Tab = 'app') => { setCreating(false); setParams(id ? (t === 'app' ? { bot: id } : { bot: id, tab: t }) : {}) }
   if (enabled.data?.enabled === false) return (
     <Card>
       <EmptyState title="Crypto Pro is switched off">
@@ -167,25 +306,59 @@ export default function CryptoPro() {
       </EmptyState>
     </Card>
   )
+  const bots = botsQ.data ?? []
+  const bot = bots.find((b) => b.id === botId)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-50">Crypto Pro</h1>
-          <p className="text-sm text-zinc-400">A separate short-term crypto simulator with its own database. Paper trades only.</p>
-          <BrainStatus />
-        </div>
-        <div role="tablist" aria-label="Crypto Pro" className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
-          {([['app', 'App'], ['trades', 'Saved trades'], ['stats', 'Stats']] as const).map(([v, label]) => (
-            <button key={v} role="tab" type="button" aria-selected={tab === v} onClick={() => setTab(v)}
-              className={clsx('rounded-md px-3 py-1.5 text-xs font-medium transition', tab === v ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
-              {label}
+      <div>
+        <h1 className="text-xl font-semibold text-zinc-50">Crypto Pro</h1>
+        <p className="text-sm text-zinc-400">Separate short-term trading bots, each with its own balance, settings and database. Paper trades only.</p>
+      </div>
+      {botsQ.isError && <Card><EmptyState title="Could not load the bots">{(botsQ.error as Error).message}</EmptyState></Card>}
+      {botsQ.data && (
+        <nav aria-label="Bots" className="flex flex-wrap items-center gap-1.5">
+          <button type="button" onClick={() => open(null)} aria-current={!botId && !creating ? 'page' : undefined}
+            className={clsx('rounded-lg px-3 py-1.5 text-xs font-medium transition', !botId && !creating ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+            All bots</button>
+          {bots.map((b) => (
+            <button key={b.id} type="button" onClick={() => open(b.id)} aria-current={b.id === botId ? 'page' : undefined}
+              className={clsx('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition',
+                b.id === botId ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+              <span className={clsx('size-1.5 rounded-full', !b.enabled ? 'bg-zinc-600' : b.brain?.alive ? 'bg-emerald-400' : 'bg-amber-400')} />
+              {b.name}
             </button>
           ))}
+          <Button size="sm" variant="secondary" onClick={() => { setCreating(true); setParams({}) }}>+ New bot</Button>
+        </nav>
+      )}
+      {creating && botsQ.data && <NewBotForm bots={bots} onDone={(id) => open(id)} onCancel={() => setCreating(false)} />}
+      {!creating && botsQ.data && !botId && (bots.length ? <CompareBots bots={bots} open={open} /> : (
+        <NewBotForm bots={bots} onDone={(id) => open(id)} />
+      ))}
+      {!creating && botsQ.data && botId && !bot && (
+        <Card><EmptyState title="This bot doesn’t exist any more">Pick another bot above or create a new one.</EmptyState></Card>
+      )}
+      {!creating && bot && (<>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-zinc-100">{bot.name} {bot.coin && <span className="text-sm font-normal text-zinc-500">{coinName(bot.coin)} {bot.tf}</span>}</h2>
+            {bot.enabled ? <BrainStatus bot={bot.id} /> : <p className="text-xs text-zinc-400">Paused — not trading. Its trades and settings are kept.</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <BotHeader key={bot.id} bot={bot} onDeleted={() => open(null)} />
+            <div role="tablist" aria-label="Crypto Pro" className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
+              {([['app', 'App'], ['trades', 'Saved trades'], ['stats', 'Stats']] as const).map(([v, label]) => (
+                <button key={v} role="tab" type="button" aria-selected={tab === v} onClick={() => open(bot.id, v)}
+                  className={clsx('rounded-md px-3 py-1.5 text-xs font-medium transition', tab === v ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
-      {tab === 'trades' && <SavedTrades />}
-      {tab === 'stats' && <ProStatsTab />}
+        {tab === 'trades' && <SavedTrades bot={bot.id} />}
+        {tab === 'stats' && <ProStatsTab bot={bot.id} />}
+      </>)}
     </div>
   )
 }

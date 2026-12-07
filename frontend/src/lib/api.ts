@@ -1,4 +1,4 @@
-import type { AdminField, Bar, CatalystEvent, CoreTrend, PortfolioRisk, ProBreakdown, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, Bar, CatalystEvent, CoreTrend, PortfolioRisk, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -35,10 +35,18 @@ const qs = (p: Record<string, string | undefined>) => {
 
 export const getHealth = () => req<Health>('/health')
 export const getPortfolioRisk = () => req<PortfolioRisk>('/portfolio/risk')
-export const getProBrain = () => req<{ alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }>('/pro/brain')
+const proBot = (bot: string) => `/pro/bots/${encodeURIComponent(bot)}`
+export const getProBrain = (bot: string) => req<ProBrain>(`${proBot(bot)}/brain`)
 export const getProEnabled = () => req<{ enabled: boolean }>('/pro/enabled')
-export const getProBreakdown = () => req<ProBreakdown>('/pro/breakdown')
-export const getProTrades = () => req<{ trades: ProTrade[]; stats: ProStats }>('/pro/trades')
+export const getProBreakdown = (bot: string) => req<ProBreakdown>(`${proBot(bot)}/breakdown`)
+export const getProTrades = (bot: string) => req<{ trades: ProTrade[]; stats: ProStats }>(`${proBot(bot)}/trades`)
+export const getProBots = () => req<ProBot[]>('/pro/bots')
+export const getProPresets = () => req<ProPreset[]>('/pro/presets')
+export const createProBot = (b: { name: string; preset: string; copy_from?: string }) =>
+  req<ProBot>('/pro/bots', { method: 'POST', body: JSON.stringify(b) })
+export const patchProBot = (bot: string, p: { name?: string; enabled?: boolean }) =>
+  req<ProBot>(proBot(bot), { method: 'PATCH', body: JSON.stringify(p) })
+export const deleteProBot = (bot: string) => req<{ deleted: string }>(proBot(bot), { method: 'DELETE' })
 export const getCoreTrend = () => req<CoreTrend>('/core-trend')
 export const getRegime = () => req<Record<'stocks' | 'crypto', Regime | null>>('/regime')
 export const getSignals = (p: { market?: string; status?: string; date?: string } = {}) =>

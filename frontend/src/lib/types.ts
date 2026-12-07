@@ -273,4 +273,13 @@ export interface ProBreakdown {
   summary: Omit<ProGroupRow, 'key' | 'small'> & { total_fees: number; max_drawdown: number }
   groups: Record<'coin' | 'side' | 'hour' | 'reason' | 'confidence' | 'regime' | 'mode', ProGroupRow[]>
 }
+export interface ProBrain { alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }
+export interface ProPreset { id: string; label: string; description: string; coin: string; tf: string; start_balance: number }
+export interface ProBot {
+  id: string; name: string; preset: string; enabled: boolean; created_at: string
+  coin?: string | null; tf?: string | null; running?: boolean; balance?: number | null
+  position?: { symbol: string; direction: number } | null; brain?: ProBrain
+  stats?: { n: number; win_rate: number | null; breakeven_win_rate: number | null; total_pnl: number; expectancy: number | null
+    profit_factor: number | null; max_drawdown: number; total_fees: number }
+}
 export interface ProStats { n: number; wins: number; win_rate: number | null; total_pnl: number; avg_pnl: number | null; max_drawdown: number; profit_factor: number | null }
