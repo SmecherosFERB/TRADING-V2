@@ -263,4 +263,14 @@ export interface ProTrade {
   id: string; symbol: string; interval: string; direction: number; leverage: number; entry_price: number; exit_price: number
   entry_time: number; exit_time: number; reason: string; trade_pnl: number; pnl_pct: number; manual: number
 }
+export interface ProGroupRow {
+  key: string; n: number; wins: number; win_rate: number | null; total_pnl: number; avg_pnl: number | null; expectancy: number | null
+  avg_win: number | null; avg_loss: number | null; breakeven_win_rate: number | null; profit_factor: number | null
+  avg_r: number | null; n_r: number; small: boolean
+}
+export interface ProBreakdown {
+  small_sample: number
+  summary: Omit<ProGroupRow, 'key' | 'small'> & { total_fees: number; max_drawdown: number }
+  groups: Record<'coin' | 'side' | 'hour' | 'reason' | 'confidence' | 'regime' | 'mode', ProGroupRow[]>
+}
 export interface ProStats { n: number; wins: number; win_rate: number | null; total_pnl: number; avg_pnl: number | null; max_drawdown: number; profit_factor: number | null }

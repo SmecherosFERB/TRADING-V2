@@ -38,3 +38,40 @@ test('says when the brain is not running', async () => {
   wrap()
   expect(await screen.findByText(/Always-on brain: not running/)).toBeInTheDocument()
 })
+
+const row = (key: string, n: number, extra = {}) => ({ key, n, wins: 0, win_rate: 0.5, total_pnl: 1, avg_pnl: 0.1, expectancy: 0.1,
+  avg_win: 1, avg_loss: 1, breakeven_win_rate: 0.5, profit_factor: 1, avg_r: 0.2, n_r: n, small: n < 20, ...extra })
+const breakdown = (summary = {}) => ({
+  small_sample: 20,
+  summary: { n: 40, wins: 19, win_rate: 0.475, total_pnl: -12.5, avg_pnl: -0.31, expectancy: -0.31, avg_win: 2, avg_loss: 3.26,
+    breakeven_win_rate: 0.62, profit_factor: 0.8, avg_r: -0.12, n_r: 40, total_fees: 9.4, max_drawdown: -20, ...summary },
+  groups: { coin: [row('ETH', 30, { total_pnl: 8 }), row('SOL', 10, { total_pnl: -20.5 })], side: [row('Long', 40)], hour: [row('00–04', 40)],
+    reason: [row('SL', 40)], confidence: [row('55–65%', 40)], regime: [row('Risk-off', 40)], mode: [row('Multi-coin scan', 40)] },
+})
+
+test('stats tab says honestly whether the win rate beats the break-even win rate', async () => {
+  vi.spyOn(api, 'getProBreakdown').mockResolvedValue(breakdown() as never)
+  wrap()
+  await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
+  expect(await screen.findByText(/Losing money: 48% wins, but this payoff needs 62% to break even/)).toBeInTheDocument()
+  expect(screen.getByText('$9.40')).toBeInTheDocument()            // fees paid
+  const coins = screen.getByRole('table', { name: 'By coin' })
+  expect(within(coins).getByText('ETH')).toBeInTheDocument()
+  expect(within(coins).getByText(/few trades/)).toBeInTheDocument() // SOL: 10 trades, too few to judge
+  for (const t of ['By side', 'By time of day', 'By exit reason', 'By signal confidence', 'By market regime', 'By how it opened'])
+    expect(screen.getByRole('table', { name: t })).toBeInTheDocument()
+})
+
+test('stats tab waits for enough trades before judging', async () => {
+  vi.spyOn(api, 'getProBreakdown').mockResolvedValue(breakdown({ n: 7, win_rate: 0.7 }) as never)
+  wrap()
+  await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
+  expect(await screen.findByText(/Too few trades to judge yet: 7 of 20/)).toBeInTheDocument()
+})
+
+test('stats tab says when the strategy is above break-even', async () => {
+  vi.spyOn(api, 'getProBreakdown').mockResolvedValue(breakdown({ win_rate: 0.66, total_pnl: 30 }) as never)
+  wrap()
+  await userEvent.click(screen.getByRole('tab', { name: 'Stats' }))
+  expect(await screen.findByText(/Above break-even: 66% wins vs 62% needed/)).toBeInTheDocument()
+})

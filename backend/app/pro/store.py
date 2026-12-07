@@ -8,9 +8,11 @@ import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 KEYS = ("settings", "sim", "signals", "view")  # view = selected coin, timeframe, paused/running
 BRAIN_ALIVE_SECONDS = 60
+SMALL_SAMPLE = 20  # fewer closed trades than this in a group: too few to judge
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -148,3 +150,82 @@ class ProStore:
         return {"n": n, "wins": len(wins), "win_rate": len(wins) / n if n else None, "total_pnl": round(sum(pnls), 4),
                 "avg_pnl": sum(pnls) / n if n else None, "max_drawdown": round(dd, 4),
                 "profit_factor": sum(wins) / sum(losses) if losses else None}
+
+    def breakdown(self, tz: str = "Europe/Bucharest") -> dict:
+        """What works and what doesn't: the closed trades summed up, then split by coin, side, time of day, exit
+        reason, signal confidence, market regime at entry and how the trade was opened. Groups under SMALL_SAMPLE
+        trades are flagged: too few to judge."""
+        with self._conn() as c:
+            rows = c.execute("SELECT raw FROM trades WHERE partial = 0 ORDER BY exit_time").fetchall()
+        trades = [json.loads(r["raw"]) for r in rows]
+        zone = ZoneInfo(tz)
+
+        def pnl(t):
+            return float(t.get("tradePnl", t.get("pnl")) or 0.0)
+
+        def r_mult(t):
+            risk = t.get("riskAmt")
+            return pnl(t) / risk if isinstance(risk, int | float) and risk > 0 else None
+
+        def hour_block(t):
+            h = datetime.fromtimestamp(t["entryTime"] / 1000, zone).hour // 4 * 4
+            return f"{h:02d}–{h + 4:02d}"
+
+        def conf_bucket(t):
+            cf = t.get("confidence")
+            if not isinstance(cf, int | float):
+                return "unknown"
+            return "under 55%" if cf < 55 else "55–65%" if cf < 65 else "65–75%" if cf < 75 else "75%+"
+
+        def mode(t):
+            return "Manual" if t.get("manual") else "Multi-coin scan" if t.get("scan") else "Single coin"
+
+        keys = {
+            "coin": lambda t: str(t.get("symbol") or "?").removesuffix("USDT"),
+            "side": lambda t: "Long" if (t.get("direction") or 0) > 0 else "Short",
+            "hour": hour_block,
+            "reason": lambda t: str(t.get("reason") or "?"),
+            "confidence": conf_bucket,
+            "regime": lambda t: str(t.get("regime") or "unknown"),
+            "mode": mode,
+        }
+        conf_order = ["under 55%", "55–65%", "65–75%", "75%+", "unknown"]
+        groups = {}
+        for name, key in keys.items():
+            buckets: dict[str, list] = {}
+            for t in trades:
+                buckets.setdefault(key(t), []).append(t)
+            out = [{"key": k, **_summary(v, pnl, r_mult)} for k, v in buckets.items()]
+            for row in out:
+                row["small"] = row["n"] < SMALL_SAMPLE
+            if name == "hour":
+                out.sort(key=lambda r: r["key"])
+            elif name == "confidence":
+                out.sort(key=lambda r: conf_order.index(r["key"]))
+            else:  # the rest by number of trades
+                out.sort(key=lambda r: (-r["n"], r["key"]))
+            groups[name] = out
+        summary = _summary(trades, pnl, r_mult)
+        summary["total_fees"] = round(sum(float(t.get("fee") or 0) for t in trades), 4)
+        summary["max_drawdown"] = self.stats()["max_drawdown"]
+        return {"summary": summary, "groups": groups, "small_sample": SMALL_SAMPLE}
+
+
+def _summary(trades: list[dict], pnl, r_mult) -> dict:
+    pnls = [pnl(t) for t in trades]
+    n = len(pnls)
+    wins = [p for p in pnls if p > 0]
+    losses = [-p for p in pnls if p < 0]
+    avg_win = sum(wins) / len(wins) if wins else None
+    avg_loss = sum(losses) / len(losses) if losses else None
+    rs = [r for r in (r_mult(t) for t in trades) if r is not None]
+    return {
+        "n": n, "wins": len(wins), "win_rate": len(wins) / n if n else None,
+        "total_pnl": round(sum(pnls), 4), "avg_pnl": sum(pnls) / n if n else None,
+        "expectancy": sum(pnls) / n if n else None,
+        "avg_win": avg_win, "avg_loss": avg_loss,
+        # the win rate at which this payoff breaks even: below it the strategy loses money
+        "breakeven_win_rate": avg_loss / (avg_win + avg_loss) if avg_win and avg_loss else None,
+        "profit_factor": sum(wins) / sum(losses) if losses else None,
+        "avg_r": sum(rs) / len(rs) if rs else None, "n_r": len(rs),
+    }

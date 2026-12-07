@@ -227,6 +227,21 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   archived permanently, even after the app trims its history to 300 or the browser is cleared. A new browser or
   device starts from the last saved state.
 - **Saved trades tab:** all archived trades with win rate, total P&L and worst run.
+- **Stats tab:** answers "is it making money?". It compares the win rate with the win rate this payoff needs to break
+  even, and shows fees, average R and profit factor. It then splits the trades by coin, side, time of day (Bucharest),
+  exit reason, signal confidence, market regime at entry and how the trade opened. Groups under 20 trades are greyed
+  out as too few to judge. Each trade saves its signal confidence, the regime and the amount it risked, so trades
+  closed before this feature appear as "unknown" in those groups.
+- **Market regime filter (Admin → Signals, off by default):** reads the main app's daily crypto regime, read-only.
+  - "No longs in Risk-off" blocks auto-trade longs when the main app says crypto entries are "no", the same rule the
+    main app uses for its own longs.
+  - "…and no shorts in Risk-on" also blocks shorts when the regime is Risk-on.
+  - A missing regime, or one more than 4 days old, blocks nothing, and the page says so.
+- **Multi-coin scan (Admin → Signals, off by default):** analyses every chosen coin on the same timeframe.
+  - Every signal is recorded, but only the strongest one that passes the filters is traded, ranked by |score| ×
+    confidence. Still one position at a time.
+  - A scan table shows each coin's signal and why it wasn't traded; click a coin to show it.
+  - More signals only help if the stats show an edge.
 - **Always on (24/7):** a second Docker service, `crypto-pro-brain`, runs the Crypto Pro page in a headless browser
   (folder `brain/`), so it trades even when nobody has it open.
   - **Heartbeat:** the brain reports every 15 seconds; a watchdog reloads it if it goes quiet and restarts its

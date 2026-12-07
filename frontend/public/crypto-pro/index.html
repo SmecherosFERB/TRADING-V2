@@ -110,6 +110,12 @@
   .f input.invalid{border-color:var(--red)}
   .f.hidden{display:none}
   .f textarea{font-family:ui-monospace,Consolas,monospace;font-size:11px;min-height:120px;resize:vertical;cursor:text}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips label{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;font-size:12px;cursor:pointer;
+    background:rgba(0,0,0,.2);border:1px solid var(--border)}
+  .chips input{width:14px;height:14px;padding:0;accent-color:var(--accent)}
+  #scanTable tr.best td{background:rgba(59,130,246,.08)}
+  #scanTable tbody tr{cursor:pointer}
   .hint{font-size:11px;color:var(--muted);background:rgba(59,130,246,.06);
     border:1px solid rgba(59,130,246,.18);border-radius:8px;padding:8px 10px;margin:10px 0 12px;line-height:1.55}
   .hint b{color:var(--text)}
@@ -490,6 +496,19 @@
           <label class="f"><span>Signal evaluation window (min)</span><input type="number" data-set="signalWindowMin" step="5"><small>For the signals' WIN/LOSS statistics</small></label>
           <label class="f"><span>Max position duration (min)</span><input type="number" data-set="maxHoldMin" step="5"><small>0 = unlimited; closes at market</small></label>
         </div>
+        <div class="admin-section">Market regime filter</div>
+        <div class="fgrid">
+          <label class="f"><span>Use the main app’s crypto regime</span>
+            <select data-set="regimeFilter"><option value="off">Off</option><option value="noLongs">No longs in Risk-off</option><option value="trend">No longs in Risk-off, no shorts in Risk-on</option></select>
+            <small>Read-only from the main app’s daily crypto regime. Longs did worse there in Risk-off. Unknown or stale regime → nothing is blocked.</small></label>
+          <div class="f" style="justify-content:center"><small id="regimeSetting" style="font-size:12px"></small></div>
+        </div>
+        <div class="admin-section">Multi-coin scan</div>
+        <div class="fgrid">
+          <label class="f chk"><input type="checkbox" data-set="multiCoin"><span>Scan several coins and trade the strongest signal</span></label>
+          <div class="f" style="justify-content:center"><small>Same timeframe for every coin, one position at a time. More signals only help if the strategy has an edge — check the stats first.</small></div>
+          <div class="f" data-show="multiCoin:true" style="grid-column:1/-1"><span>Coins to scan</span><div id="scanCoinChips" class="chips"></div></div>
+        </div>
       </div>
 
       <!-- PROTECTIONS -->
@@ -611,6 +630,17 @@
         <div class="meta"><div class="meta-k">Confidence</div><div class="meta-v" id="metaConf">—</div></div>
         <div class="meta"><div class="meta-k">ATR</div><div class="meta-v" id="metaAtr">—</div></div>
       </div>
+      <div class="signal-sub" id="regimeLine" style="font-size:11px"></div>
+    </div>
+  </div>
+
+  <div class="card" id="scanCard" style="display:none">
+    <div class="section-title">🔎 Multi-coin scan <span id="scanMeta" style="font-weight:400;font-size:11px;color:var(--muted);margin-left:8px"></span></div>
+    <div class="history-wrap">
+      <table class="history-table" id="scanTable">
+        <thead><tr><th>Coin</th><th>Price</th><th>Score</th><th>Signal</th><th>Confidence</th><th>Status</th></tr></thead>
+        <tbody id="scanBody"></tbody>
+      </table>
     </div>
   </div>
 
@@ -848,7 +878,9 @@ const PRO_BRIDGE = (() => {
       const beat = () => fetch('/api/pro/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ id: BRAIN_ID, balance: simState.balance, position: simState.position ? simState.position.symbol : null,
           coin: document.getElementById('coin').value, tf: document.getElementById('tf').value, running: state.running,
-          ws: !!state.wsLive, leverage: settings.leverage, autoTrade: settings.autoTrade, at: Date.now() }) }).then(() => { window.__proBrainTick = Date.now(); }).catch(() => {});
+          ws: !!state.wsLive, leverage: settings.leverage, autoTrade: settings.autoTrade,
+          multiCoin: !!settings.multiCoin, scanCoins: settings.multiCoin ? scanList().length : 0,
+          regimeFilter: settings.regimeFilter, regime: regimeZone(), at: Date.now() }) }).then(() => { window.__proBrainTick = Date.now(); }).catch(() => {});
       beat(); setInterval(beat, 15000);
     }
     if (viewer) {  // if the brain stops, become a normal page again so trading continues here
@@ -895,7 +927,9 @@ const DEFAULT_SETTINGS = {
   buyThreshold: 2.0, sellThreshold: -2.0, minConfidence: 55,
   cooldownMin: 10, signalWindowMin: 60, maxHoldMin: 120,
   // protections
-  maxDailyLossPct: 0, maxConsecLosses: 0, pauseAfterLossMin: 0
+  maxDailyLossPct: 0, maxConsecLosses: 0, pauseAfterLossMin: 0,
+  // market regime from the main app (read-only) and the multi-coin scan
+  regimeFilter: 'off', multiCoin: false, scanCoins: 'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,DOGEUSDT'
 };
 const RANGES = {
   startBalance:[1,1e9], minBalanceToTrade:[0,1e6],
@@ -913,7 +947,8 @@ const INT_KEYS = new Set(['leverage','swingLookback','maxConsecLosses']);
 const ENUMS = {
   sizingMode:['pct','fixed','risk'], slMode:['atr','pct','swing','none'],
   slLiqMode:['clamp','reduceLev','skip','ignore'], slFill:['market','trigger'],
-  trailMode:['atr','pct'], tpMode:['R','atr','pct'], allowedDir:['both','long','short']
+  trailMode:['atr','pct'], tpMode:['R','atr','pct'], allowedDir:['both','long','short'],
+  regimeFilter:['off','noLongs','trend']
 };
 let settings = { ...DEFAULT_SETTINGS };
 
@@ -1059,6 +1094,7 @@ function populateSettingsUI(includeFocused=false){
     if (el.type==='checkbox') el.checked = !!v; else el.value = v;
     el.classList.remove('invalid');
   });
+  renderScanChips();
   updateVisibility();
 }
 function updateVisibility(){
@@ -1880,10 +1916,48 @@ function tradeGate(direction, manual){
   if (!manual){
     if (S.allowedDir==='long' && direction===-1) return { ok:false, reason:'Setting: LONG only' };
     if (S.allowedDir==='short' && direction===1) return { ok:false, reason:'Setting: SHORT only' };
+    const rb = regimeBlock(direction);
+    if (rb) return { ok:false, reason: rb };
     const rs = riskStatus();
     if (rs.blocked) return { ok:false, reason: rs.reason };
   }
   return { ok:true };
+}
+
+/* ============================================================
+   MARKET REGIME — read-only from the main TRADING-V2 app (its daily crypto regime). Crypto Pro never writes there.
+   "entries: no" is the main app's Risk-off: it blocks its own longs then, because longs did worse in that regime.
+   ============================================================ */
+const REGIME_MAX_AGE_DAYS = 4;  // older than this (the daily run stopped) → treated as unknown, the filter lets trades through
+function regimeZone(){ return state.regime?.ok ? state.regime.zone : 'unknown'; }
+async function refreshRegime(){
+  if (location.protocol !== 'http:' && location.protocol !== 'https:'){ state.regime = { ok:false, why:'not served by the app' }; return; }
+  try {
+    const r = await fetch('/api/regime', { cache:'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const c = (await r.json()).crypto;
+    if (!c || !c.zone) { state.regime = { ok:false, why:'the main app has no crypto regime yet' }; return; }
+    const age = (Date.now() - Date.parse(c.as_of + 'T00:00:00Z')) / 86400000;
+    state.regime = age > REGIME_MAX_AGE_DAYS
+      ? { ok:false, why:`the main app’s regime is ${Math.floor(age)} days old` }
+      : { ok:true, zone:c.zone, entries:c.entries, score:c.score, asOf:c.as_of };
+  } catch(e){ if (!state.regime?.ok) state.regime = { ok:false, why:'main app not reachable' }; }
+  scheduleRender();
+}
+function regimeBlock(direction){
+  const f = settings.regimeFilter, g = state.regime;
+  if (f==='off' || !g?.ok) return null;                       // unknown regime: don’t block on a guess
+  if (direction===1 && g.entries==='no') return `Market regime ${g.zone}: longs blocked (regime filter)`;
+  if (f==='trend' && direction===-1 && g.zone==='Risk-on') return 'Market regime Risk-on: shorts blocked (regime filter)';
+  return null;
+}
+function regimeText(){
+  const g = state.regime, f = settings.regimeFilter;
+  if (!g) return 'Market regime: loading…';
+  if (!g.ok) return `Market regime: unknown (${g.why})${f!=='off' ? ' — filter not applied' : ''}`;
+  const blocks = [regimeBlock(1) && 'longs blocked', regimeBlock(-1) && 'shorts blocked'].filter(Boolean);
+  return `Market regime (main app, ${g.asOf}): ${g.zone}` + (f==='off' ? ' · filter off'
+    : blocks.length ? ` · ${blocks.join(', ')}` : ' · nothing blocked');
 }
 
 /* ============================================================
@@ -1961,7 +2035,7 @@ function planTrade({ symbol, direction, refPrice, atr, candles }){
     riskUnit: sl!==null ? Math.abs(entry-sl) : a*S.slAtrMult
   };
 }
-function openSimPosition({ symbol, interval, direction, refPrice, atr, candles, signalId, manual }){
+function openSimPosition({ symbol, interval, direction, refPrice, atr, candles, signalId, manual, ctx }){
   const gate = tradeGate(direction, manual);
   if (!gate.ok) return gate;
   const plan = planTrade({ symbol, direction, refPrice, atr, candles });
@@ -1977,7 +2051,10 @@ function openSimPosition({ symbol, interval, direction, refPrice, atr, candles, 
     tp1: plan.tp1, tp2: plan.tp2, tp1Hit: false,
     atr: plan.atr, riskUnit: plan.riskUnit, bestPrice: plan.entry,
     realizedPnl: 0, entryFee: plan.entryFee, entryFeePaid: true, feesPaid: plan.entryFee,
-    events: [], lastTs: now
+    events: [], lastTs: now,
+    // context saved with the trade so the database stats can tell what works
+    confidence: ctx?.confidence ?? null, score: ctx?.score ?? null, regime: regimeZone(),
+    riskAmt: plan.lossAtSl, scan: !manual && !!settings.multiCoin
   };
   simState.position = pos;
   logPos(pos, `Opened ${direction===1?'LONG':'SHORT'} ${plan.leverage}× @ ${formatPrice(plan.entry)} · SL ${formatPrice(plan.sl)} · TP1 ${formatPrice(plan.tp1)}`, now);
@@ -2132,9 +2209,13 @@ function partialClose(frac, price, reason, ts=Date.now(), maker=false){
     id: pos.id, partial: true, symbol: pos.symbol, interval: pos.interval, direction: d,
     leverage: pos.leverage, entryPrice: pos.entryPrice, entryTime: pos.entryTime,
     exitPrice: price, exitTime: ts, reason, size: closeSize, margin: marginPart,
-    pnl: net, pnlPct: marginPart>0 ? net/marginPart*100 : 0, fee, balanceAfter: simState.balance
+    pnl: net, pnlPct: marginPart>0 ? net/marginPart*100 : 0, fee, balanceAfter: simState.balance, ...ctxOf(pos)
   });
   persistSim(true);
+}
+function ctxOf(pos){
+  return { signalId: pos.signalId ?? null, confidence: pos.confidence ?? null, score: pos.score ?? null,
+    regime: pos.regime ?? null, riskAmt: pos.riskAmt ?? null, scan: !!pos.scan };
 }
 function closeSimTrade(exitPrice, reason, ts=Date.now(), opts={}){
   const pos = simState.position;
@@ -2154,7 +2235,7 @@ function closeSimTrade(exitPrice, reason, ts=Date.now(), opts={}){
     exitPrice, exitTime: ts, reason, size: pos.size, margin: pos.margin, initialMargin: pos.initialMargin,
     grossPnl: gross, fee: pos.feesPaid + exitFee, pnl: net, tradePnl,
     pnlPct: pos.initialMargin>0 ? tradePnl/pos.initialMargin*100 : 0,
-    balanceAfter: simState.balance
+    balanceAfter: simState.balance, ...ctxOf(pos)
   });
   const label = REASONS[reason]?.label || reason;
   notify(`${pos.symbol.replace('USDT','')} closed — ${label} @ ${formatPrice(exitPrice)} · ${formatUsdSign(tradePnl)}`, tradePnl>=0 ? 'good' : 'bad', 6000);
@@ -2343,8 +2424,44 @@ function scheduleRender(){
   setTimeout(() => {
     state.renderPending = false;
     state.lastRender = Date.now();
-    renderSim(); renderAdmin(); renderAllOpenPositions(); redrawChart();
+    renderSim(); renderAdmin(); renderAllOpenPositions(); redrawChart(); renderScan(); renderRegime();
   }, wait);
+}
+function renderRegime(){
+  const t = regimeText();
+  $('regimeLine').textContent = t;
+  $('regimeSetting').textContent = t;
+}
+function renderScanChips(){
+  const box = $('scanCoinChips'), chosen = new Set(scanList());
+  box.innerHTML = [...$('coin').options].map(o =>
+    `<label><input type="checkbox" value="${o.value}"${chosen.has(o.value)?' checked':''}>${o.value.replace('USDT','')}</label>`).join('');
+}
+function renderScan(){
+  const card = $('scanCard'), sc = state.scan;
+  card.style.display = settings.multiCoin ? '' : 'none';
+  if (!settings.multiCoin) return;
+  if (!sc){ $('scanBody').innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">Scanning ${scanList().length} coins…</td></tr>`; return; }
+  $('scanMeta').textContent = `${sc.rows.length} coins · ${sc.interval} · updated ${formatClock(sc.time)} · click a coin to show it`;
+  const pos = simState.position, shown = $('coin').value;
+  const rows = [...sc.rows].sort((a, b) => (b.score==null ? -1 : strength({score:b.score, confidence:b.confidence}))
+    - (a.score==null ? -1 : strength({score:a.score, confidence:a.confidence})));
+  $('scanBody').innerHTML = rows.map(r => {
+    const name = r.symbol.replace('USDT','');
+    if (r.error) return `<tr data-sym="${r.symbol}"><td>${name}</td><td colspan="5" style="color:var(--muted)">no data (${r.error})</td></tr>`;
+    const cls = r.decision==='BUY' ? 'dir-pos' : r.decision==='SELL' ? 'dir-neg' : '';
+    const status = pos && pos.symbol===r.symbol ? '<span class="tag t-open">IN POSITION</span>'
+      : r.blocked ? `<span style="color:var(--muted);font-size:11px">${r.blocked}</span>`
+      : r.symbol===sc.best ? '<span class="tag t-pos">STRONGEST</span>'
+      : r.decision!=='WAIT' && r.confidence < settings.minConfidence ? '<span style="color:var(--muted);font-size:11px">confidence too low</span>' : '';
+    return `<tr data-sym="${r.symbol}" class="${r.symbol===sc.best?'best':''}">
+      <td><b>${name}</b>${r.symbol===shown?' <span style="color:var(--muted);font-size:11px">· on screen</span>':''}</td>
+      <td class="num">${formatPrice(r.price)}</td>
+      <td class="num" style="color:${colorOf(r.score)}">${r.score>=0?'+':''}${r.score.toFixed(2)}</td>
+      <td class="${cls}">${r.decision}</td>
+      <td class="num">${r.confidence}%</td>
+      <td>${status}</td></tr>`;
+  }).join('');
 }
 function renderIndicators(signals){
   const tbody = $('indBody');
@@ -2648,7 +2765,7 @@ function renderHistory(){
 /* ============================================================
    MAIN LOOP
    ============================================================ */
-function handleNewSignal(sig){
+function handleNewSignal(sig, candles=null){
   const pos = simState.position;
   if (pos && settings.closeOnReverse && pos.symbol===sig.symbol && pos.direction!==sig.direction){
     const p = freshPrice(pos.symbol) || sig.entryPrice;
@@ -2661,8 +2778,8 @@ function handleNewSignal(sig){
   const la = state.lastAnalysis;
   const r = openSimPosition({
     symbol: sig.symbol, interval: sig.interval, direction: sig.direction,
-    refPrice: sig.entryPrice, atr: sig.atr, candles: la?.symbol===sig.symbol ? la.candles : null,
-    signalId: sig.id, manual: false
+    refPrice: sig.entryPrice, atr: sig.atr, candles: candles || (la?.symbol===sig.symbol ? la.candles : null),
+    signalId: sig.id, manual: false, ctx: { confidence: sig.confidence, score: sig.score }
   });
   if (!r.ok && r.reason && !simState.position) notify(`Trade not executed: ${r.reason}`, 'warn');
   setWhy(r.ok ? null : r.reason);
@@ -2688,11 +2805,78 @@ function tryReentry(res, symbol, interval, candles){
   const left = lastClose + S.reentryMin*60000 - Date.now();
   if (left > 0){ setWhy(`Re-entry pause: ${Math.ceil(left/60000)} min`); return; }
   const r = openSimPosition({ symbol, interval, direction: dir, refPrice: freshPrice(symbol) || res.price,
-    atr: res.atr, candles, signalId: openSig?.id || null, manual: false });
+    atr: res.atr, candles, signalId: openSig?.id || null, manual: false,
+    ctx: { confidence: res.confidence, score: res.score } });
   if (r.ok){
     logPos(simState.position, `Re-entry: ${res.decision} still valid (score ${res.score.toFixed(2)}, confidence ${res.confidence}%)`, Date.now());
     setWhy(null);
   } else setWhy(r.reason);
+}
+/* ============================================================
+   MULTI-COIN SCAN (setting) — analyses every coin in the list on the same timeframe, records every signal (for the
+   statistics) and trades only the strongest one that passes the filters; one position at a time, as before.
+   ============================================================ */
+function scanList(){
+  const known = new Set([...$('coin').options].map(o => o.value));
+  const list = String(settings.scanCoins || '').split(',').map(x => x.trim().toUpperCase()).filter(x => known.has(x));
+  return [...new Set(list)];
+}
+const strength = (res) => Math.abs(res.score) * res.confidence;   // the strongest signal wins
+async function runScan(interval, shown){
+  const coins = scanList();
+  if (!coins.includes(shown.symbol)) coins.unshift(shown.symbol);  // the coin on screen is always part of the scan
+  const rows = [];
+  for (let i = 0; i < coins.length; i += 3){                       // three coins at a time: gentle on the exchange
+    rows.push(...await Promise.all(coins.slice(i, i+3).map(async (sym) => {
+      if (sym === shown.symbol) return { symbol: sym, res: shown.res, candles: shown.candles, source: shown.source };
+      try {
+        const { cur, ht } = await fetchAll(sym, interval);
+        if (cur.candles.length < 60) throw new Error('too little data');
+        const res = analyze(cur.candles, ht?.candles);
+        if (!freshPrice(sym)) setPrice(sym, res.price, { source:'rest' });
+        return { symbol: sym, res, candles: cur.candles, source: cur.source };
+      } catch(e){ return { symbol: sym, error: e.message }; }
+    })));
+  }
+  if (interval !== $('tf').value) return;                          // timeframe changed meanwhile: the next run redoes it
+  const ok = rows.filter(r => r.res);
+  // 1) record every new signal (statistics) and close a position its own coin now reverses
+  const fresh = [];
+  for (const r of ok){
+    const sig = createSignal(r.res, r.symbol, interval, r.candles);
+    if (!sig) continue;
+    const pos = simState.position;
+    if (pos && settings.closeOnReverse && pos.symbol===sig.symbol && pos.direction!==sig.direction)
+      closeSimTrade(slip(freshPrice(pos.symbol) || sig.entryPrice, pos.direction, 'exit'), 'REVERSE', Date.now());
+    fresh.push({ sig, r });
+  }
+  // 2) no position: open the strongest signal that passes the filters (new signals first, then re-entries)
+  let why = null;
+  if (!simState.position){
+    fresh.sort((a, b) => strength(b.r.res) - strength(a.r.res));
+    for (const { sig, r } of fresh){
+      if (!settings.autoTrade){ notify(`Signal ${sig.decision} ${sig.symbol.replace('USDT','')} — auto-trade is off`, 'info'); continue; }
+      const o = openSimPosition({ symbol: sig.symbol, interval, direction: sig.direction, refPrice: sig.entryPrice,
+        atr: sig.atr, candles: r.candles, signalId: sig.id, manual: false, ctx: { confidence: sig.confidence, score: sig.score } });
+      if (o.ok){ logPos(simState.position, `Multi-coin scan: strongest allowed signal of ${ok.length} coins`, Date.now()); break; }
+      r.blocked = o.reason; why = why || `${sig.symbol.replace('USDT','')}: ${o.reason}`;
+    }
+  }
+  if (!simState.position){
+    const cands = ok.filter(r => !r.blocked && (r.res.decision==='BUY' || r.res.decision==='SELL') && r.res.confidence >= settings.minConfidence)
+      .sort((a, b) => strength(b.res) - strength(a.res));
+    for (const r of cands){
+      tryReentry(r.res, r.symbol, interval, r.candles);
+      if (simState.position) break;
+      r.blocked = state.whyNoTrade; why = why || (state.whyNoTrade && `${r.symbol.replace('USDT','')}: ${state.whyNoTrade}`);
+    }
+    setWhy(simState.position ? null : why || (cands.length ? null : `No coin has a signal (${ok.length} scanned)`));
+  } else setWhy(null);
+  const best = ok.filter(r => r.res.decision!=='WAIT').sort((a, b) => strength(b.res) - strength(a.res))[0];
+  state.scan = { interval, time: Date.now(), best: best?.symbol || null,
+    rows: rows.map(r => ({ symbol: r.symbol, error: r.error, blocked: r.blocked || null,
+      price: r.res ? (freshPrice(r.symbol) || r.res.price) : null, score: r.res?.score, decision: r.res?.decision,
+      confidence: r.res?.confidence })) };
 }
 async function run(){
   if (state.busy || !state.running) return;
@@ -2720,15 +2904,20 @@ async function run(){
     updateTickerUI(symbol);
     managePositionFromLatest();
     await evaluateOpenSignals();
-    const newSig = createSignal(res, symbol, interval, cur.candles);
-    if (newSig) handleNewSignal(newSig);
-    else tryReentry(res, symbol, interval, cur.candles);
+    if (settings.multiCoin) await runScan(interval, { symbol, res, candles: cur.candles, source: cur.source });
+    else {
+      state.scan = null;
+      const newSig = createSignal(res, symbol, interval, cur.candles);
+      if (newSig) handleNewSignal(newSig);
+      else tryReentry(res, symbol, interval, cur.candles);
+    }
     redrawChart();
     renderHistory();
     renderSim();
     renderAdmin();
     renderAllOpenPositions();
     renderPreview();
+    renderScan();
   } catch(e){
     $('err').textContent = '⚠️ ' + e.message + ' — retrying automatically.';
     $('err').style.display = 'block';
@@ -2857,7 +3046,8 @@ function manualOpen(d){
   const la = state.lastAnalysis, sym = $('coin').value;
   if (!la || la.symbol !== sym){ notify('Waiting for data to load for ' + sym, 'warn'); return; }
   const r = openSimPosition({ symbol:sym, interval:la.interval, direction:d, refPrice:la.res.price,
-    atr:la.res.atr, candles:la.candles, signalId:null, manual:true });
+    atr:la.res.atr, candles:la.candles, signalId:null, manual:true,
+    ctx: { confidence: la.res.confidence, score: la.res.score } });
   if (!r.ok) notify('Not opened: ' + r.reason, 'bad');
   else renderPreview();
 }
@@ -2978,6 +3168,18 @@ $('clearHistoryBtn').addEventListener('click', () => {
   renderAllOpenPositions();
   syncWebSocket();
 });
+$('scanCoinChips').addEventListener('change', () => {
+  const list = [...$('scanCoinChips').querySelectorAll('input:checked')].map(i => i.value);
+  if (!list.length){ notify('Keep at least one coin in the scan', 'warn'); renderScanChips(); return; }
+  settings.scanCoins = list.join(',');
+  saveSettings(); flashSaved(); scheduleRender();
+});
+$('scanBody').addEventListener('click', (e) => {
+  const sym = e.target.closest('tr[data-sym]')?.dataset.sym;
+  if (!sym || sym === $('coin').value) return;
+  $('coin').value = sym;
+  $('coin').dispatchEvent(new Event('change'));
+});
 window.addEventListener('resize', redrawChart);
 
 /* ============================================================
@@ -2991,6 +3193,7 @@ window.addEventListener('resize', redrawChart);
   initSettingsUI();
   updateWsTag();
   syncWebSocket();
+  refreshRegime(); setInterval(refreshRegime, 10*60000);
   renderHistory();
   renderSim();
   renderAdmin();

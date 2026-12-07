@@ -48,4 +48,8 @@ def make_pro_router(db_path: Path) -> APIRouter:
     def stats():
         return store.stats()
 
+    @r.get("/breakdown")
+    def breakdown():
+        return store.breakdown()
+
     return r

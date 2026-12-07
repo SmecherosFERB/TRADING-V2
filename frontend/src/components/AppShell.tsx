@@ -29,7 +29,7 @@ export function AppShell() {
   const onPro = page === '/pro'
   const [proStarted, setProStarted] = useState(onPro)
   if (onPro && !proStarted) setProStarted(true)  // started once → keeps running on other pages
-  const showProApp = onPro && new URLSearchParams(location.search).get('tab') !== 'trades'
+  const showProApp = onPro && !['trades', 'stats'].includes(new URLSearchParams(location.search).get('tab') ?? '')
   return (
     <div className="min-h-screen">
       {health.data?.demo && (
