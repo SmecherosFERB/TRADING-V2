@@ -10,6 +10,7 @@ import { fmtDateTime } from '../lib/format'
 import { RegimeCard } from '../components/RegimeCard'
 import { CoreTrendCard } from '../components/CoreTrendCard'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
+import { groupBySymbol } from '../lib/group'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
 import { Link } from 'react-router'
 import { Newspaper } from 'lucide-react'
@@ -57,13 +58,13 @@ export default function Today() {
   const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
   const rows = useMemo(
-    () => (signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(chipOf(actionOf(s)))),
+    () => groupBySymbol((signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(chipOf(actionOf(s))))),
     [signals.data, market, statuses],
   )
   const counts = useMemo(() => {
-    const c: Record<string, number> = {}
-    for (const s of signals.data ?? []) if (market === 'all' || s.market === market) { const k = chipOf(actionOf(s)); c[k] = (c[k] ?? 0) + 1 }
-    return c
+    const sets: Record<string, Set<string>> = {}  // stocks per chip: a symbol with two setups counts once
+    for (const s of signals.data ?? []) if (market === 'all' || s.market === market) (sets[chipOf(actionOf(s))] ??= new Set()).add(`${s.market}|${s.symbol}`)
+    return Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v.size]))
   }, [signals.data, market])
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
   const toggle = (s: Chip) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))

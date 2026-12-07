@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
+import type { SignalRow } from '../lib/group'
 import { SETUP_LABEL } from '../lib/labels'
 import { fmtPrice, fmtR } from '../lib/format'
 import { ActionBadge, actionOf, isOrder, orderLine } from './ActionBadge'
@@ -18,11 +19,26 @@ export function ActionDetail({ s, className }: { s: Signal; className?: string }
   return <div className={`text-xs ${tone} ${className ?? ''}`}>{text}</div>
 }
 
+/** The symbol's other setups today, each a link to its own signal. */
+function OtherSetups({ others, className }: { others?: Signal[]; className?: string }) {
+  if (!others?.length) return null
+  return (
+    <div className={`flex flex-wrap gap-1 ${className ?? ''}`}>
+      {others.map((o) => (
+        <Link key={o.id} to={`/signal/${o.id}`} onClick={(e) => e.stopPropagation()}
+          className="rounded-md bg-zinc-800/80 px-1.5 py-0.5 text-[11px] text-zinc-400 ring-1 ring-zinc-700/60 hover:text-zinc-200">
+          also: {SETUP_LABEL[o.setup] ?? o.setup} · {Math.round(o.score)}
+        </Link>
+      ))}
+    </div>
+  )
+}
+
 function ActionCell({ s }: { s: Signal }) {
   return <div className="space-y-1"><ActionBadge action={actionOf(s)} /><ActionDetail s={s} className="max-w-56" /></div>
 }
 
-export function SignalsTable({ signals }: { signals: Signal[] }) {
+export function SignalsTable({ signals }: { signals: (Signal | SignalRow)[] }) {
   const nav = useNavigate()
   return (
     <div className="hidden overflow-x-auto sm:block">
@@ -58,7 +74,8 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
                   </div>
                   <div className="max-w-60 truncate text-xs text-zinc-500" title={s.name ?? undefined}>{s.name ? `${s.name} · ` : ''}{s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>
                 </td>
-                <td className="px-2 py-2.5 text-zinc-300">{SETUP_LABEL[s.setup] ?? s.setup}</td>
+                <td className="px-2 py-2.5 text-zinc-300">{SETUP_LABEL[s.setup] ?? s.setup}
+                  <OtherSetups others={'others' in s ? s.others : undefined} className="mt-1" /></td>
                 <td className="num px-2 py-2.5 text-right font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</td>
                 <td className="px-2 py-2.5"><ActionCell s={s} /></td>
                 <td className="px-2 py-2.5"><OddsSummary s={s} /></td>
@@ -78,7 +95,7 @@ export function SignalsTable({ signals }: { signals: Signal[] }) {
 }
 
 /** Phone layout: one card per signal instead of the wide table. */
-export function SignalCards({ signals }: { signals: Signal[] }) {
+export function SignalCards({ signals }: { signals: (Signal | SignalRow)[] }) {
   return (
     <ul aria-label="Signals list" className="divide-y divide-zinc-800/70 sm:hidden">
       <AnimatePresence initial={false}>
@@ -105,6 +122,7 @@ export function SignalCards({ signals }: { signals: Signal[] }) {
                   <div className={`num ${exp == null ? 'text-zinc-500' : exp > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtR(exp)}</div></div>
               </div>
             </Link>
+            <OtherSetups others={'others' in s ? s.others : undefined} className="px-4 pb-3" />
           </motion.li>
         )
       })}

@@ -91,3 +91,24 @@ test('the signals list shows the full name under the ticker', async () => {
   const list = await screen.findByRole('list', { name: 'Signals list' })
   expect(within(list).getByText(/AtriCure, Inc\./)).toBeInTheDocument()
 })
+
+test('one row per stock: a second setup on the same symbol is listed inside the row, not as a duplicate', async () => {
+  vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: null })
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
+  vi.spyOn(api, 'getSignals').mockResolvedValue([
+    { ...sig(1, 'ETON', 'watch'), setup: 'pullback', score: 60 } as Signal,
+    { ...sig(2, 'ETON', 'confirmed'), setup: 'vcp', score: 71 } as Signal,
+    sig(3, 'NVDA', 'watch'),
+  ])
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
+  const list = await screen.findByRole('list', { name: 'Signals list' })
+  expect(within(list).getAllByRole('listitem')).toHaveLength(2)                // ETON once, NVDA
+  const eton = within(list).getAllByRole('listitem')[0]
+  expect(within(eton).getByRole('link', { name: /ETON/ })).toHaveAttribute('href', '/signal/2')   // the BUY setup leads
+  expect(within(eton).getByRole('link', { name: /also: Trend pullback/i })).toHaveAttribute('href', '/signal/1')
+  expect(screen.getByText('Signals (2)')).toBeInTheDocument()
+  const table = screen.getAllByRole('table')[0]
+  expect(within(table).getAllByText('ETON')).toHaveLength(1)
+  expect(within(table).getByRole('link', { name: /also: Trend pullback/i })).toHaveAttribute('href', '/signal/1')
+})
