@@ -41,3 +41,20 @@ context only; it is not part of the rule.
 - Holds up → the gold preset is offered as "Gold MA 20/60 (clip rules, checked on N days)".
 - Does not hold up → the preset is still offered (the user asked for it), labelled "not supported by our check"
   with the numbers, and paper trading only.
+
+## Result (added after the run; rules above unchanged)
+Data: Yahoo `GC=F` 15m, 2026-09-28 → 2026-12-07 (70 days, 4,495 candles). Dukascopy spot history refused the
+download (HTTP 429), so the long window could not be checked.
+
+| | |
+|---|---|
+| Trades | 85 (~8.5 / week, average hold 19.7 h, 38% winners) |
+| Net P&L, 0.1 lot | **+$5,032** (costs $272, swap −$133) |
+| First half / second half | **−$1,956** / +$7,121 |
+| Max drawdown | −$3,348 |
+| Buy & hold 0.1 lot | −$4,486 (gold 4,232 → 3,784) |
+
+**Verdict: does not hold up on this data.** Rule 2 fails (the first half lost money). Rules 1 and 3 pass. It
+behaves like a classic trend follower: many small losses while gold chops sideways, a few large wins in trends.
+70 days is far too short to confirm or reject the clip's 23-month claim. The preset is offered labelled "not
+supported by our check", paper only, per the rule above.
