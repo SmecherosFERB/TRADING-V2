@@ -417,3 +417,12 @@ def test_core_trend_endpoint_without_data(setup):
     client, *_ = setup
     d = client.get("/api/core-trend").json()
     assert d["coins"] == [] and d["available"] is False
+
+
+def test_scheduler_can_be_switched_off_for_tests(tmp_path, monkeypatch):
+    monkeypatch.setenv("TV2_SCHEDULER", "0")
+    started = []
+    monkeypatch.setattr("app.api.setup_scheduler", lambda *a, **k: started.append(1))
+    with TestClient(create_app(data_dir=tmp_path, runner=Runner(lambda m: None))) as client:
+        assert client.get("/api/health").status_code == 200
+    assert started == []

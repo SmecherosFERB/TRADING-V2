@@ -149,7 +149,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         sched = None
-        if start_scheduler:
+        if start_scheduler and os.environ.get("TV2_SCHEDULER", "1") != "0":  # TV2_SCHEDULER=0: no daily runs (tests)
             sched = setup_scheduler(run_ctl, lambda: db.connect(db_path))
             sched.start()
             app.state.sched = sched

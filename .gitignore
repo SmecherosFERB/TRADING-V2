@@ -9,3 +9,5 @@ __pycache__/
 .ruff_cache/
 .env
 .superpowers/
+.e2e-data/
+frontend/test-results/

@@ -438,6 +438,22 @@ If a regime component is missing, the score is computed from the rest and confid
 make test
 ```
 
+Crypto Pro page tests: they start the real app on port 8013 with an empty data folder and no scheduler, and feed
+the page fake market data, so no exchange is contacted. They cover:
+- the multi-coin scan with the regime filter;
+- the MA crossover;
+- swap;
+- viewer mode never trading;
+- bots staying separate;
+- the stopped states (switched off, paused, deleted, no bot);
+- gold.
+
+```bash
+cd frontend && npm run e2e
+```
+
+The first time on a new machine, install the browser with `npx playwright install chromium`.
+
 ## Layout
 
 ```
