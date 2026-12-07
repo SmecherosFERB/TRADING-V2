@@ -216,6 +216,22 @@ many setups were held back, with a button to see them. This was measured on cryp
   with a 10-day exit. They stay off.
 - Buying resumes on its own when the regime score is back above 40.
 
+## Alpaca paper trading (optional)
+
+Sends the stock BUYs as real orders to your free Alpaca **paper** account: real fills and slippage, no real money.
+- **Setup:** create a free account at alpaca.markets and open Paper Trading. Generate an API key there and paste the
+  key ID and secret into Admin → Advanced settings → *Alpaca paper trading*, then switch it on.
+  - The secret is stored in this app's database, is never shown again and is sent only to Alpaca.
+  - The app can only reach `paper-api.alpaca.markets`, never a live account.
+- **What is sent:** today's stock BUYs after the portfolio limits (the same sizes as the Today page), in whole
+  shares, as bracket orders: market at the open or buy stop at the entry, plus the plan's stop and 2R target.
+  - They are "day" orders, valid for the next session like the signal.
+  - Each signal is sent once. Shorts and crypto are not sent.
+  - The app's trailing exit modes are not mirrored at Alpaca: the bracket uses the stop and the 2R target.
+- **When:** with the button in Admin → Alpaca, or automatically after each stocks run ("Send automatically").
+- **Admin → Alpaca** shows the paper account (equity, cash, buying power), its positions, recent orders and what this
+  app sent.
+
 ## Crypto Pro (separate app)
 
 **Crypto Pro** (top menu) is a separate short-term crypto simulator: 1–15 minute charts, simulated leveraged

@@ -24,6 +24,10 @@ class Field:
 
 F = Field
 SCHEMA: list[Field] = [
+    F("alpaca.enabled", "Alpaca paper trading", "Alpaca paper trading", "Send the stock BUYs to your free Alpaca paper account (alpaca.markets → Paper Trading) as bracket orders: entry, the plan's stop and 2R target. Paper money only — this app can't reach a live account.", "bool"),
+    F("alpaca.auto", "Alpaca paper trading", "Send automatically after each stocks run", "Off: send from Admin → Alpaca with a button. On: today's BUYs are sent when the daily stocks run finishes.", "bool"),
+    F("alpaca.key_id", "Alpaca paper trading", "Paper API key ID", "From your Alpaca paper account (Home → API Keys). Sent only to paper-api.alpaca.markets.", "text"),
+    F("alpaca.secret", "Alpaca paper trading", "Paper API secret key", "Stored in this app's database, never shown again here, used only for requests to Alpaca. Leave empty to keep the stored one.", "text", secret=True),
     F("crypto_pro.enabled", "Crypto Pro", "Crypto Pro enabled", "Off hides Crypto Pro from the menu and stops it trading everywhere: the always-on brain goes idle and open pages stop. Its database, trades and settings are kept; an open position stays as it is (its SL/TP are not watched while off), so close it first if needed. Switch back on to continue.", "bool"),
     F("core_trend.budget_pct", "Core trend", "Core trend budget", "Share of capital held in BTC/ETH by the core trend (in its trend, cash otherwise). Separate from the setups' risk budget. 0 hides the card.", "int", 0, 100, "%"),
     F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),

@@ -273,6 +273,14 @@ export interface ProBreakdown {
   summary: Omit<ProGroupRow, 'key' | 'small'> & { total_fees: number; max_drawdown: number }
   groups: Record<'coin' | 'side' | 'hour' | 'reason' | 'confidence' | 'regime' | 'mode', ProGroupRow[]>
 }
+export interface AlpacaResult { signal_id: number; symbol: string; status: 'sent' | 'already sent' | 'skipped' | 'error'; reason?: string; order_id?: string; qty?: string; updated_at?: string }
+export interface AlpacaStatus {
+  enabled: boolean; configured: boolean; auto: boolean; paper: boolean; error: string | null
+  account: { equity?: number; cash?: number; buying_power?: number; status?: string } | null
+  positions: { symbol: string; qty: number; avg_entry_price: number; market_value: number; unrealized_pl: number }[]
+  orders: { id: string; client_order_id: string; symbol: string; qty: string; side: string; type: string; status: string; stop_price: string | null; filled_avg_price: string | null; submitted_at: string }[]
+  sent: AlpacaResult[]
+}
 export interface ProBrain { alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }
 export interface ProPreset { id: string; label: string; description: string; coin: string; tf: string; start_balance: number }
 export interface ProBot {

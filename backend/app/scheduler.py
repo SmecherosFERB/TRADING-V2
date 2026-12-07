@@ -30,6 +30,13 @@ class Runner:
         ctx = self.ctx_factory(market)
         try:
             run_market(market, ctx)
+            if market == "stocks":
+                try:
+                    from app.alpaca import after_stocks_run
+
+                    after_stocks_run(ctx.conn)  # Alpaca paper trading, when on with "send automatically"
+                except Exception:  # noqa: BLE001 - never fails the run
+                    log.exception("Alpaca: sending the BUYs failed")
         finally:
             ctx.conn.close()
 

@@ -116,6 +116,12 @@ risk:
   max_positions: 8
   max_per_sector: 2      # crypto counts as one sector
 
+alpaca:               # Alpaca PAPER trading (Admin → Advanced settings); paper-api.alpaca.markets only
+  enabled: false
+  auto: false
+  key_id: ""
+  secret: ""
+
 crypto_pro:
   enabled: true        # off: Crypto Pro hidden and not trading (Admin → Advanced settings)
 

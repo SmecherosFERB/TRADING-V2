@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS setup_stats(
   updated_at TEXT NOT NULL, PRIMARY KEY(market, setup, bucket));
 CREATE TABLE IF NOT EXISTS dominance_history(as_of TEXT PRIMARY KEY, value REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS alpaca_orders(signal_id INTEGER PRIMARY KEY, symbol TEXT NOT NULL, status TEXT NOT NULL,
+  json TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logs(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, level TEXT NOT NULL, logger TEXT,
   message TEXT, market TEXT, run_id INTEGER, traceback TEXT);
