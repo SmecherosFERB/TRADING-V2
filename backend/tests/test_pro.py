@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import create_app
-from app.pro.store import ProStore
+from app.pro.store import ProStore, UnknownBot
 from app.scheduler import Runner
 
 
@@ -17,52 +17,63 @@ def trade(i, pnl, partial=False, exit_time=None):
             "balanceAfter": 1000 + pnl}
 
 
+def new_store(path):
+    s = ProStore(path)
+    return s, s.create_bot("Test bot")["id"]
+
+
 def sim(history):
     return {"balance": 1000, "position": None, "history": history, "netDeposits": 0, "riskResetAt": 0}
 
 
 def test_trades_are_kept_forever_even_when_the_browser_trims_its_history(tmp_path):
-    s = ProStore(tmp_path / "crypto_pro.db")
-    s.save_state("sim", sim([trade(1, 5.0), trade(2, -3.0)]))
-    s.save_state("sim", sim([trade(2, -3.0), trade(3, 2.0)]))           # the browser dropped trade 1
-    trades = s.list_trades()
+    s, b = new_store(tmp_path / "crypto_pro.db")
+    s.save_state(b, "sim", sim([trade(1, 5.0), trade(2, -3.0)]))
+    s.save_state(b, "sim", sim([trade(2, -3.0), trade(3, 2.0)]))           # the browser dropped trade 1
+    trades = s.list_trades(b)
     assert [t["id"] for t in trades] == ["pos3", "pos2", "pos1"]        # newest first, nothing lost or doubled
-    assert s.stats()["n"] == 3 and s.stats()["total_pnl"] == pytest.approx(4.0)
-    assert s.stats()["win_rate"] == pytest.approx(2 / 3)
+    assert s.stats(b)["n"] == 3 and s.stats(b)["total_pnl"] == pytest.approx(4.0)
+    assert s.stats(b)["win_rate"] == pytest.approx(2 / 3)
 
 
 def test_partial_closes_are_stored_but_counted_inside_their_trade(tmp_path):
-    s = ProStore(tmp_path / "p.db")
-    s.save_state("sim", sim([trade(1, 2.0, partial=True, exit_time=1_700_000_050_000), trade(1, 6.0)]))
-    assert len(s.list_trades(include_partial=True)) == 2 and s.stats()["n"] == 1
+    s, b = new_store(tmp_path / "p.db")
+    s.save_state(b, "sim", sim([trade(1, 2.0, partial=True, exit_time=1_700_000_050_000), trade(1, 6.0)]))
+    assert len(s.list_trades(b, include_partial=True)) == 2 and s.stats(b)["n"] == 1
 
 
 def test_signals_are_upserted_and_state_round_trips(tmp_path):
-    s = ProStore(tmp_path / "p.db")
+    s, b = new_store(tmp_path / "p.db")
     sig = {"id": "BTCUSDT-5m-1", "symbol": "BTCUSDT", "interval": "5m", "decision": "CUMPĂRĂ", "direction": 1,
            "entryPrice": 100, "entryTime": 1, "sl": 99, "tp1": 101, "tp2": 103, "confidence": 70, "score": 2.5,
            "status": "OPEN", "exitPrice": None, "exitTime": None, "exitReason": None}
-    s.save_state("signals", [sig])
-    s.save_state("signals", [{**sig, "status": "TP2", "exitPrice": 103, "exitTime": 5, "exitReason": "TP2"}])
-    sigs = s.list_signals()
+    s.save_state(b, "signals", [sig])
+    s.save_state(b, "signals", [{**sig, "status": "TP2", "exitPrice": 103, "exitTime": 5, "exitReason": "TP2"}])
+    sigs = s.list_signals(b)
     assert len(sigs) == 1 and sigs[0]["status"] == "TP2" and sigs[0]["exit_price"] == 103
-    s.save_state("settings", {"leverage": 10})
-    assert s.get_state()["settings"]["leverage"] == 10
+    s.save_state(b, "settings", {"leverage": 10})
+    assert s.get_state(b)["settings"]["leverage"] == 10
 
 
 def test_unknown_state_keys_are_refused(tmp_path):
     with pytest.raises(KeyError):
-        ProStore(tmp_path / "p.db").save_state("main_app_settings", {})
+        s, b = new_store(tmp_path / "p.db")
+        s.save_state(b, "main_app_settings", {})
+
+
+def api(tmp_path):
+    return TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
 
 
 def test_api_uses_its_own_database_file(tmp_path):
-    client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
-    r = client.put("/api/pro/state/sim", content=json.dumps(sim([trade(1, 5.0)])), headers={"content-type": "application/json"})
+    client = api(tmp_path)
+    b = "/api/pro/bots/" + client.post("/api/pro/bots", json={"name": "A"}).json()["id"]
+    r = client.put(b + "/state/sim", content=json.dumps(sim([trade(1, 5.0)])), headers={"content-type": "application/json"})
     assert r.status_code == 200
-    assert client.get("/api/pro/trades").json()["trades"][0]["id"] == "pos1"
-    assert client.get("/api/pro/stats").json()["n"] == 1
-    assert client.get("/api/pro/state").json()["sim"]["balance"] == 1000
-    assert client.put("/api/pro/state/other", json={}).status_code == 404
+    assert client.get(b + "/trades").json()["trades"][0]["id"] == "pos1"
+    assert client.get(b + "/stats").json()["n"] == 1
+    assert client.get(b + "/state").json()["sim"]["balance"] == 1000
+    assert client.put(b + "/state/other", json={}).status_code == 404
     assert (tmp_path / "crypto_pro.db").exists()
     import sqlite3
     main = sqlite3.connect(tmp_path / "trading.db")
@@ -70,35 +81,36 @@ def test_api_uses_its_own_database_file(tmp_path):
 
 
 def test_every_save_gets_a_new_version_and_its_source(tmp_path):
-    s = ProStore(tmp_path / "p.db")
-    v1 = s.save_state("settings", {"leverage": 10}, source="brain")
-    v2 = s.save_state("view", {"coin": "ETHUSDT", "tf": "15m", "running": True}, source="viewer")
+    s, b = new_store(tmp_path / "p.db")
+    v1 = s.save_state(b, "settings", {"leverage": 10}, source="brain")
+    v2 = s.save_state(b, "view", {"coin": "ETHUSDT", "tf": "15m", "running": True}, source="viewer")
     assert v2 > v1
-    vs = s.versions()
+    vs = s.versions(b)
     assert vs["settings"] == {"version": v1, "source": "brain"} and vs["view"] == {"version": v2, "source": "viewer"}
 
 
 def test_brain_heartbeat(tmp_path, monkeypatch):
-    s = ProStore(tmp_path / "p.db")
-    assert s.brain_status()["alive"] is False
-    s.heartbeat({"balance": 1000})
-    st = s.brain_status()
+    s, b = new_store(tmp_path / "p.db")
+    assert s.brain_status(b)["alive"] is False
+    s.heartbeat(b, {"balance": 1000})
+    st = s.brain_status(b)
     assert st["alive"] is True and st["info"]["balance"] == 1000
     import time as _time
 
     later = _time.time() + 120
     monkeypatch.setattr("app.pro.store.time.time", lambda: later)
-    assert s.brain_status()["alive"] is False                       # no heartbeat for 2 minutes
+    assert s.brain_status(b)["alive"] is False                       # no heartbeat for 2 minutes
 
 
 def test_api_versions_heartbeat_and_source_header(tmp_path):
-    client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
-    r = client.put("/api/pro/state/view", json={"coin": "SOLUSDT", "tf": "5m", "running": True}, headers={"x-pro-source": "viewer"})
+    client = api(tmp_path)
+    b = "/api/pro/bots/" + client.post("/api/pro/bots", json={"name": "A"}).json()["id"]
+    r = client.put(b + "/state/view", json={"coin": "SOLUSDT", "tf": "5m", "running": True}, headers={"x-pro-source": "viewer"})
     assert r.json()["version"] >= 1
-    assert client.get("/api/pro/versions").json()["view"]["source"] == "viewer"
-    assert client.get("/api/pro/brain").json()["alive"] is False
-    client.post("/api/pro/heartbeat", json={"balance": 999})
-    assert client.get("/api/pro/brain").json()["alive"] is True
+    assert client.get(b + "/versions").json()["view"]["source"] == "viewer"
+    assert client.get(b + "/brain").json()["alive"] is False
+    client.post(b + "/heartbeat", json={"balance": 999})
+    assert client.get(b + "/brain").json()["alive"] is True
 
 
 # ---- stats from the database: what works and what doesn't --------------------------------------------------------
@@ -111,9 +123,9 @@ def ctx_trade(i, pnl, *, symbol="BTCUSDT", direction=1, reason="TP2", hour_utc=1
 
 
 def test_breakdown_summary_says_what_win_rate_breaks_even(tmp_path):
-    s = ProStore(tmp_path / "p.db")
-    s.save_state("sim", sim([ctx_trade(1, 2), ctx_trade(2, 2), ctx_trade(3, 2), ctx_trade(4, -4), ctx_trade(5, -4)]))
-    b = s.breakdown()["summary"]
+    s, b = new_store(tmp_path / "p.db")
+    s.save_state(b, "sim", sim([ctx_trade(1, 2), ctx_trade(2, 2), ctx_trade(3, 2), ctx_trade(4, -4), ctx_trade(5, -4)]))
+    b = s.breakdown(b)["summary"]
     assert b["n"] == 5 and b["wins"] == 3 and b["win_rate"] == pytest.approx(0.6)
     assert b["avg_win"] == pytest.approx(2) and b["avg_loss"] == pytest.approx(4)
     assert b["breakeven_win_rate"] == pytest.approx(4 / 6)       # wins pay half of what losses cost
@@ -122,15 +134,15 @@ def test_breakdown_summary_says_what_win_rate_breaks_even(tmp_path):
 
 
 def test_breakdown_without_losses_or_trades(tmp_path):
-    s = ProStore(tmp_path / "p.db")
-    assert s.breakdown()["summary"]["n"] == 0 and s.breakdown()["groups"]["coin"] == []
-    s.save_state("sim", sim([ctx_trade(1, 2)]))
-    assert s.breakdown()["summary"]["breakeven_win_rate"] is None
+    s, b = new_store(tmp_path / "p.db")
+    assert s.breakdown(b)["summary"]["n"] == 0 and s.breakdown(b)["groups"]["coin"] == []
+    s.save_state(b, "sim", sim([ctx_trade(1, 2)]))
+    assert s.breakdown(b)["summary"]["breakeven_win_rate"] is None
 
 
 def test_breakdown_groups_by_coin_side_hour_reason_confidence_regime_and_mode(tmp_path):
-    s = ProStore(tmp_path / "p.db")
-    s.save_state("sim", sim([
+    s, b = new_store(tmp_path / "p.db")
+    s.save_state(b, "sim", sim([
         ctx_trade(1, 3, symbol="ETHUSDT", direction=-1, reason="TP1", hour_utc=1, confidence=72, regime="Risk-off",
                   riskAmt=1.5, scan=True),
         ctx_trade(2, -1, symbol="ETHUSDT", direction=1, reason="SL", hour_utc=13, confidence=58, regime="Risk-off",
@@ -138,7 +150,7 @@ def test_breakdown_groups_by_coin_side_hour_reason_confidence_regime_and_mode(tm
         ctx_trade(3, -2, hour_utc=13, confidence=81, regime="Neutral", riskAmt=2.0),
         {**ctx_trade(4, 1, hour_utc=22), "manual": True},
     ]))
-    g = s.breakdown(tz="Europe/Bucharest")["groups"]   # UTC+2 in December
+    g = s.breakdown(b, tz="Europe/Bucharest")["groups"]   # UTC+2 in December
     row = lambda name, key: next(r for r in g[name] if r["key"] == key)  # noqa: E731
     assert row("coin", "ETH")["n"] == 2 and row("coin", "ETH")["total_pnl"] == pytest.approx(2)
     assert row("side", "Short")["win_rate"] == 1 and row("side", "Long")["n"] == 3
@@ -153,8 +165,9 @@ def test_breakdown_groups_by_coin_side_hour_reason_confidence_regime_and_mode(tm
 
 def test_api_breakdown(tmp_path):
     client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
-    client.put("/api/pro/state/sim", json=sim([ctx_trade(1, 2), ctx_trade(2, -1)]))
-    r = client.get("/api/pro/breakdown").json()
+    b = "/api/pro/bots/" + client.post("/api/pro/bots", json={"name": "A"}).json()["id"]
+    client.put(b + "/state/sim", json=sim([ctx_trade(1, 2), ctx_trade(2, -1)]))
+    r = client.get(b + "/breakdown").json()
     assert r["summary"]["n"] == 2 and {"coin", "side", "hour", "reason", "confidence", "regime", "mode"} <= r["groups"].keys()
 
 
@@ -167,3 +180,87 @@ def test_crypto_pro_can_be_switched_off_in_admin_advanced_settings(tmp_path):
     assert client.get("/api/pro/enabled").json() == {"enabled": False}
     client.delete("/api/admin/settings/crypto_pro.enabled")
     assert client.get("/api/pro/enabled").json() == {"enabled": True}
+
+
+# ---- bots: separate Crypto Pros ---------------------------------------------------------------------------------
+def test_bots_keep_their_data_apart(tmp_path):
+    s = ProStore(tmp_path / "p.db")
+    assert s.list_bots() == []                                   # no starting bots
+    a = s.create_bot("Scalper")["id"]
+    g = s.create_bot("Gold 15m", preset="gold_ma")["id"]
+    assert a != g and a.startswith("scalper-") and g.startswith("gold-15m-")
+    s.save_state(a, "sim", sim([trade(1, 5.0)]))
+    s.save_state(g, "sim", sim([trade(1, -3.0)]))                # same trade id in another bot: kept apart
+    assert s.stats(a)["total_pnl"] == pytest.approx(5) and s.stats(g)["total_pnl"] == pytest.approx(-3)
+    s.heartbeat(a, {"coin": "BTCUSDT"})
+    assert s.brain_status(a)["alive"] and not s.brain_status(g)["alive"]
+    s.delete_bot(g)
+    assert [b["id"] for b in s.list_bots()] == [a] and s.stats(a)["n"] == 1
+    with pytest.raises(UnknownBot):
+        s.get_state(g)
+
+
+def test_new_bot_starts_from_its_preset_with_a_fresh_account(tmp_path):
+    s = ProStore(tmp_path / "p.db")
+    g = s.create_bot("Gold", preset="gold_ma")["id"]
+    st = s.get_state(g)
+    assert st["view"] == {"coin": "XAUUSD", "tf": "15m", "running": True}
+    assert st["settings"]["strategy"] == "maCross" and st["settings"]["maSlow"] == 60 and st["settings"]["_v"] == 2
+    assert st["sim"]["balance"] == 10000 and st["sim"]["history"] == [] and st["sim"]["position"] is None
+    d = s.create_bot("Plain")["id"]
+    assert s.get_state(d)["settings"] == {"_v": 2} and s.get_state(d)["sim"]["balance"] == 1000
+    s.save_state(d, "settings", {"leverage": 7, "_v": 2})
+    c = s.create_bot("Copy", copy_from=d)["id"]
+    assert s.get_state(c)["settings"]["leverage"] == 7 and s.get_state(c)["sim"]["history"] == []
+    with pytest.raises(KeyError):
+        s.create_bot("X", preset="nope")
+
+
+def test_the_single_crypto_pro_from_before_bots_becomes_a_bot(tmp_path):
+    import sqlite3
+    path = tmp_path / "crypto_pro.db"
+    old = sqlite3.connect(path)
+    old.executescript("""
+      CREATE TABLE state (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL,
+                          version INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '');
+      CREATE TABLE trades (id TEXT NOT NULL, exit_time INTEGER NOT NULL, partial INTEGER NOT NULL, symbol TEXT,
+        interval TEXT, direction INTEGER, leverage REAL, manual INTEGER, entry_price REAL, entry_time INTEGER,
+        exit_price REAL, reason TEXT, size REAL, margin REAL, fee REAL, pnl REAL, trade_pnl REAL, pnl_pct REAL,
+        balance_after REAL, raw TEXT NOT NULL, saved_at TEXT NOT NULL, PRIMARY KEY (id, exit_time, partial));
+      CREATE TABLE signals (id TEXT PRIMARY KEY, symbol TEXT, interval TEXT, decision TEXT, direction INTEGER,
+        entry_price REAL, entry_time INTEGER, sl REAL, tp1 REAL, tp2 REAL, confidence REAL, score REAL, status TEXT,
+        exit_price REAL, exit_time INTEGER, exit_reason TEXT, raw TEXT NOT NULL, saved_at TEXT NOT NULL);
+      CREATE TABLE brain (id INTEGER PRIMARY KEY, last_seen REAL NOT NULL, info TEXT NOT NULL);
+    """)
+    old.execute("INSERT INTO state VALUES ('sim', ?, 'x', 7, 'brain')", (json.dumps({"balance": 2021.73}),))
+    t = trade(1, 4.0)
+    old.execute("INSERT INTO trades(id, exit_time, partial, trade_pnl, raw, saved_at) VALUES ('pos1', ?, 0, 4.0, ?, 'x')",
+                (t["exitTime"], json.dumps(t)))
+    old.execute("INSERT INTO signals(id, raw, saved_at) VALUES ('sig1', '{}', 'x')")
+    old.commit()
+    old.close()
+    s = ProStore(path)
+    assert [(b["id"], b["name"]) for b in s.list_bots()] == [("main", "Crypto Pro")]
+    assert s.get_state("main")["sim"]["balance"] == 2021.73 and s.versions("main")["sim"] == {"version": 7, "source": "brain"}
+    assert s.stats("main")["n"] == 1 and s.list_signals("main")[0]["id"] == "sig1"
+    tables = {r[0] for r in sqlite3.connect(path).execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert not {"state", "trades", "signals", "brain"} & tables
+    assert len(ProStore(path).list_bots()) == 1                  # opening it again changes nothing
+
+
+def test_api_bots(tmp_path):
+    client = api(tmp_path)
+    assert client.get("/api/pro/bots").json() == []
+    assert {p["id"] for p in client.get("/api/pro/presets").json()} == {"default", "gold_ma"}
+    g = client.post("/api/pro/bots", json={"name": "Gold", "preset": "gold_ma"})
+    assert g.status_code == 201
+    gid = g.json()["id"]
+    assert client.post("/api/pro/bots", json={"name": "X", "preset": "nope"}).status_code == 422
+    assert client.post("/api/pro/bots", json={"name": "X", "copy_from": "nope"}).status_code == 404
+    row = client.get("/api/pro/bots").json()[0]
+    assert row["coin"] == "XAUUSD" and row["balance"] == 10000 and row["brain"]["alive"] is False and row["stats"]["n"] == 0
+    assert client.patch(f"/api/pro/bots/{gid}", json={"name": "Gold A", "enabled": False}).json() == client.get(f"/api/pro/bots/{gid}").json()
+    assert client.get(f"/api/pro/bots/{gid}").json()["enabled"] is False
+    assert client.get("/api/pro/bots/nope/state").status_code == 404
+    assert client.put("/api/pro/bots/nope/state/sim", json={}).status_code == 404
+    assert client.delete(f"/api/pro/bots/{gid}").status_code == 200 and client.get("/api/pro/bots").json() == []
