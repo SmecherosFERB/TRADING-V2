@@ -89,7 +89,7 @@ def test_symbol_history_non_overlapping_and_low_sample():
 
 
 def test_symbol_history_empty_when_no_signals():
-    res = symbol_history(random_walk(100), "vcp", "stocks")
+    res = symbol_history(random_walk(100), "pullback", "stocks")
     assert res.n == 0 and res.low_sample and res.win_rate is None and res.expectancy is None
 
 

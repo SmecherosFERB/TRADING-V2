@@ -19,8 +19,8 @@ def test_validate_ranges_and_types():
     assert "odds.max_bars" in err
     _, err = validate({"costs.stocks": "abc"}, {})
     assert "costs.stocks" in err
-    ok, err = validate({"setups.enabled.vcp": False}, {})
-    assert err == {} and ok == {"setups.enabled.vcp": False}
+    ok, err = validate({"setups.enabled.pullback": False}, {})
+    assert err == {} and ok == {"setups.enabled.pullback": False}
     _, err = validate({"made.up": 1}, {})
     assert err["made.up"] == "Unknown setting"
 

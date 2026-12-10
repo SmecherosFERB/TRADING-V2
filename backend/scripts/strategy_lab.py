@@ -25,7 +25,7 @@ from app.store import BarStore  # noqa: E402
 
 EXIT_VARIANTS = {"fixed": {}, "partial_trail": {"plan.exit_mode": "partial_trail"},
                  "trail_ema20": {"plan.exit_mode": "trail_ema20"}, "chandelier": {"plan.exit_mode": "chandelier"}}
-LONG_SETUPS = ["vcp", "momentum_burst", "pullback", "high52"]
+LONG_SETUPS = ["momentum_burst", "pullback", "high52"]
 SHRINK_KS = [0, 10, 20, 40]
 
 

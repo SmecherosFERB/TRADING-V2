@@ -2,8 +2,8 @@ from app.config import get_param, load_defaults
 
 
 def test_crypto_override_wins():
-    assert get_param("setups.vcp.max_last_contraction", "stocks") == 0.08
-    assert get_param("setups.vcp.max_last_contraction", "crypto") == 0.15
+    assert get_param("setups.momentum_burst.min_return", "stocks") == 0.04
+    assert get_param("setups.momentum_burst.min_return", "crypto") == 0.06
 
 
 def test_defaults_have_account_and_costs():
@@ -15,9 +15,9 @@ def test_defaults_have_account_and_costs():
 
 
 def test_crypto_override_dict_is_deep_merged():
-    vcp = get_param("setups.vcp", "crypto")
-    assert vcp["max_last_contraction"] == 0.15
-    assert vcp["base_bars"] == 40
+    mb = get_param("setups.momentum_burst", "crypto")
+    assert mb["min_return"] == 0.06
+    assert mb["min_range_pos"] == 0.70   # not overridden for crypto: inherited
 
 
 def test_override_changes_get_param():
@@ -39,6 +39,6 @@ def test_unknown_override_key_ignored():
 def test_crypto_override_key():
     from app.config import set_overrides
 
-    set_overrides({"crypto_overrides.setups.vcp.max_last_contraction": 0.2})
-    assert get_param("setups.vcp.max_last_contraction", "crypto") == 0.2
-    assert get_param("setups.vcp.max_last_contraction", "stocks") == 0.08
+    set_overrides({"crypto_overrides.setups.momentum_burst.min_return": 0.2})
+    assert get_param("setups.momentum_burst.min_return", "crypto") == 0.2
+    assert get_param("setups.momentum_burst.min_return", "stocks") == 0.04
