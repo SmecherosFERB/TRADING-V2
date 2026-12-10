@@ -28,7 +28,7 @@ regime:
     weights: {btc_trend: 25, alt_breadth: 20, dominance: 15, funding: 15, drawdown_vol: 15, momentum: 10}
 
 setups:
-  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true, gap_up: false, breakdown: false, failed_rally: false, oversold_bounce: false}
+  enabled: {vcp: true, momentum_burst: true, pullback: true, high52: true, gap_up: false, breakdown: false, failed_rally: false, oversold_bounce: false, break_retest: false, break_retest_short: false}
   gap_up:
     min_gap: 0.08          # open at least 8% above the prior close
     volume_mult: 3.0       # volume ≥ 3× the 50-day average
@@ -41,6 +41,17 @@ setups:
     touch_tolerance: 0.99
     max_range_pos: 0.5
     min_rally: 0.05
+    structure_lookback: 3
+  break_retest:            # break & retest, long and short (mirror) — pre-registered 2026-12-10, see docs/superpowers/specs
+    level_lookback: 50     # the level: highest high (short: lowest low) of the 50 bars before the break
+    min_break: 0.01        # the break closes ≥ 1% beyond the level
+    volume_mult: 1.3       # break-day volume ≥ 1.3× the 50-day average
+    retest_min: 2          # the retest comes 2–15 bars after the break
+    retest_max: 15
+    min_away: 0.03         # in between, price moved ≥ 3% away from the level
+    touch_tol: 0.01        # the retest bar comes within 1% of the level
+    max_pierce: 0.03       # …without going more than 3% through it
+    max_fail: 0.02         # no close more than 2% back through the level before the retest
     structure_lookback: 3
   oversold_bounce:         # research only (crypto lab 2026-12-04: lost money after costs) — not in Settings
     min_drop: 0.15         # 3-day drop of at least 15%

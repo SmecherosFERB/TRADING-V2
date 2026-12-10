@@ -10,6 +10,7 @@ export const SETUP_LABEL: Record<string, string> = {
   pullback: 'Trend pullback',
   high52: '52-week high breakout',
   gap_up: 'News gap (long)', breakdown: 'Breakdown (short)', failed_rally: 'Failed rally (short)',
+  break_retest: 'Break & retest', break_retest_short: 'Break & retest (short)',
 }
 
 export const MARKET_LABEL: Record<string, string> = { stocks: 'US stocks', crypto: 'Crypto' }
@@ -86,6 +87,14 @@ export const CHECK_LABEL: Record<string, string> = {
   below_sma200: 'Price below 200-day average',
   bearish_candle: 'Bearish candle',
   real_rally: 'Rally of at least 5%',
+  broke_out: 'Broke the 50-day level on volume',
+  moved_away: 'Moved at least 3% away after the break',
+  retest_touch: 'Came back to the broken level',
+  holds_level: 'Held the level (closed back beyond it)',
+  no_failure: 'No failed break before the retest',
+  first_retest: 'First retest',
+  trend: 'With the 200-day trend',
+  retest_candle: 'Retest day closes in the trade’s direction',
   trend_template: 'Minervini trend template',
   contractions: 'Shrinking contractions',
   tight_last: 'Tight last contraction',

@@ -12,7 +12,8 @@ from app.indicators import atr, ema, sma
 
 SETUP_NAMES = {"vcp": "VCP (volatility contraction pattern)", "momentum_burst": "Momentum burst",
                "pullback": "Trend pullback", "high52": "52-week high breakout", "gap_up": "News gap (long)",
-               "breakdown": "Breakdown (short)", "failed_rally": "Failed rally (short)"}
+               "breakdown": "Breakdown (short)", "failed_rally": "Failed rally (short)",
+               "break_retest": "Break & retest", "break_retest_short": "Break & retest (short)"}
 SETUP_RULES = {
     "vcp": "Minervini trend template (close > SMA50 > SMA150 > SMA200, SMA200 rising, ≥25% above the 52w low, "
            "within 25% of the 52w high) + three shrinking contractions over a 40-bar base (15/15/10 bars), the last "
@@ -32,6 +33,15 @@ SETUP_RULES = {
                  "of the range, with SMA50 below SMA200. Entry: sell short at the next open; stop above the last 10 bars' high.",
     "failed_rally": "SHORT. Downtrend (SMA50 < SMA200, SMA50 falling, close < SMA200); a rally ≥ 5% off the 20-day low "
                     "reaches EMA20/EMA50 and fails with a bearish candle. Entry: sell stop just below the day's low.",
+    "break_retest": "Close ≥ 1% above the highest high of the prior 50 bars on volume ≥ 1.3× the 50-day average, "
+                    "closing in the upper half, above SMA200; price then moves ≥ 3% higher and, 2–15 bars after the break, "
+                    "comes back within 1% of the broken level for the first time, closes back above it (no deeper than "
+                    "3% through it) in the upper half of the day's range. Entry: buy stop just above the retest day's "
+                    "high; stop below the last 3 bars' low.",
+    "break_retest_short": "SHORT. The mirror of Break & retest: close ≥ 1% below the lowest low of the prior 50 bars on "
+                          "volume, below SMA200; price falls ≥ 3% further, then the first bounce back to the broken "
+                          "level fails, closing back below it in the lower half of the range. Entry: sell stop just "
+                          "below the retest day's low; stop above the last 3 bars' high.",
 }
 
 

@@ -59,6 +59,8 @@ SCHEMA: list[Field] = [
     F("setups.enabled.high52", "Setups", "52-week high breakout enabled", "Close above the 52-week high on volume.", "bool"),
     F("setups.enabled.gap_up", "Setups", "News gap enabled", "Gap up ≥ 8% on ≥ 3× volume that holds (earnings / major news). Long.", "bool"),
     F("setups.enabled.breakdown", "Setups", "Breakdown (short) enabled", "Close below the 52-week low on volume in a downtrend. SHORT — start on paper.", "bool"),
+    F("setups.enabled.break_retest", "Setups", "Break & retest enabled", "Close above the 50-day high on volume, then the first pullback to that level holds; buy stop above the retest day. Long.", "bool"),
+    F("setups.enabled.break_retest_short", "Setups", "Break & retest (short) enabled", "Mirror: close below the 50-day low on volume, then the first bounce back to that level fails. SHORT — start on paper.", "bool"),
     F("setups.enabled.failed_rally", "Setups", "Failed rally (short) enabled", "Rally into EMA20/50 fails in a downtrend. SHORT — start on paper.", "bool"),
     F("setups.gap_up.min_gap", "Setups", "News gap minimum", "Open vs prior close.", "float", 0.03, 0.5),
     F("setups.high52.volume_mult", "Setups", "Breakout volume multiple", "Breakout-day volume vs 50-day average.", "float", 1, 5, "×"),
