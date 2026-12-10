@@ -98,6 +98,15 @@ sector (crypto counts as one sector). New BUYs are resized to fit, or wait, high
 
 ## Reading a signal
 
+The signal page opens with a large daily chart (entry, stop and targets drawn on it) and, beside it, the **trade plan** as
+one block: what to do today in one sentence ("Buy 4 shares with a buy stop at 257.65"), any reason the size changed
+(earnings, risk limits), the price ladder from the highest level down (3R, 2R, entry, stop, each with its distance
+from the entry), today's quantity, risk and position value, the exit rule, and the "I bought this" button. Odds,
+news, score and checklist follow below.
+
+![Signal page, dark](docs/screenshots/signal-dark.png)
+![Signal page, light](docs/screenshots/signal-light.png)
+
 | Status | Meaning |
 |---|---|
 | **Confirmed** | score ≥ 70, regime allows entries, positive history on a large enough sample |

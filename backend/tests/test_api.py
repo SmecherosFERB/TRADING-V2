@@ -1,3 +1,4 @@
+import dataclasses
 from datetime import date
 
 import pytest
@@ -467,3 +468,15 @@ def test_strategy_performance_puts_every_strategy_side_by_side(setup):
     assert [p["cum_r"] for p in h["live"]["points"]] == [2.0, 1.0]
     assert d["pullback"]["live"]["n"] == 0 and d["pullback"]["verdict"] == "not_started"
     assert d["trend_portfolio"]["kind"] == "portfolio" and d["trend_portfolio"]["verdict"] == "not_started"
+
+
+def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sig = make_signal("STR")
+    sig.candidate = dataclasses.replace(sig.candidate, setup="pullback")
+    sid = db.upsert_signal(conn, run, sig)
+    db.put_settings(conn, {"capital": 100000, "risk_pct": 2.0})          # the old account-wide risk is not used
+    d = client.get(f"/api/signals/{sid}").json()
+    assert d["plan_now"]["risk_pct"] == 0.5                               # Trend pullback's own risk per trade
+    assert d["plan_now"]["qty"] == d["action_now"]["qty"] or d["action_now"]["action"] != "buy"

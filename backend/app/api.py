@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 from app import db
 from app.admin_api import make_admin_router
 from app.config import get_param, set_overrides, strategy_scope
-from app.engine.actions import apply_limits, open_risk
+from app.engine.actions import apply_limits, open_risk, strategy_of
 from app.engine.context import EVENT_HORIZON_DAYS
 from app.engine.insights import insights
 from app.engine.pipeline import Context
@@ -357,7 +357,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         s = db.get_signal(conn, signal_id)
         if s is None:
             raise HTTPException(404, "Signal not found")
-        s["plan_now"] = resize(s, db.get_settings(conn))
+        with strategy_scope(strategy_of(s["setup"])):  # the strategy's own risk, as its BUY action uses
+            s["plan_now"] = resize(s, db.get_settings(conn))
         s = _with_actions(conn, [s])[0]
         s["position"] = next((p for p in db.list_positions(conn) if p["signal_id"] == s["id"]), None)
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))

@@ -1,7 +1,7 @@
 import { Check, X } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import { BREAKDOWN_LABEL, BREAKDOWN_MAX, CHECK_LABEL, OUTCOME_LABEL } from '../lib/labels'
-import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR } from '../lib/format'
+import { fmtDate, fmtPrice, fmtR } from '../lib/format'
 import { Badge, Card, CardHeader, Stat } from './ui'
 
 export function ChecklistCard({ s }: { s: Signal }) {
@@ -41,42 +41,6 @@ export function ScoreCard({ s }: { s: Signal }) {
           </li>
         ))}
       </ul>
-    </Card>
-  )
-}
-
-const EXIT_TEXT: Record<string, string> = {
-  fixed: 'Exit at the stop, at the 2R target or after 20 days.',
-  partial_trail: 'Exit: sell half at the 2R target and move the stop to entry; sell the rest on a close through EMA20 (max 40 days).',
-  trail_ema20: 'Exit at the stop or on a close through EMA20 (max 40 days).',
-  chandelier: 'Exit on a trailing stop 3 ATR from the best price (max 40 days).',
-}
-
-export function PlanCard({ s }: { s: Signal }) {
-  const short = s.direction === 'short'
-  const risk = Math.abs(s.entry - s.stop)
-  return (
-    <Card>
-      <CardHeader title="Trade plan"
-        right={<Badge tone="blue">{s.entry_type === 'next_open' ? (short ? 'Short at the open' : 'At the open') : `${short ? 'Sell stop' : 'Buy stop'} at ${fmtPrice(s.entry)}`}</Badge>} />
-      <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
-        <Stat label="Entry" value={fmtPrice(s.entry)} hint={s.entry_type === 'next_open' ? 'estimated, next open' : short ? 'only if price falls to this level' : 'only if price rises to this level'} />
-        <Stat label="Stop" value={<span className="text-rose-400">{fmtPrice(s.stop)}</span>} hint={`risk ${fmtPrice(risk)} / unit`} />
-        <Stat label="Target 2R / 3R" value={<span className="text-emerald-400">{fmtPrice(s.target_2r)}</span>} hint={fmtPrice(s.target_3r)} />
-        <Stat label="Quantity" value={fmtQty(s.qty, s.market)} />
-        <Stat label="Total risk" value={fmtMoney(s.risk_amount)} />
-        <Stat label="Position value" value={fmtMoney(s.position_value)} />
-      </div>
-      <div className="space-y-1 border-t border-zinc-800 px-4 py-2 text-xs text-zinc-500">
-        {s.sizing && (
-          <p>Sized on signal date with capital {fmtMoney(s.sizing.capital)}, risk {s.sizing.risk_pct}%
-            {s.sizing.effective_risk_pct !== s.sizing.risk_pct ? ` (effective ${s.sizing.effective_risk_pct}% — reduced regime)` : ''}.</p>
-        )}
-        {s.plan_now && s.plan_now.qty !== s.qty && (
-          <p className="text-amber-300">With your current settings: {fmtQty(s.plan_now.qty, s.market)} units, risk {fmtMoney(s.plan_now.risk_amount)}, value {fmtMoney(s.plan_now.position_value)}.</p>
-        )}
-        <p>{EXIT_TEXT[s.exit_mode ?? 'fixed'] ?? EXIT_TEXT.fixed} The decision to enter is yours.</p>
-      </div>
     </Card>
   )
 }
