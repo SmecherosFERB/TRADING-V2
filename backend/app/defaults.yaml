@@ -138,14 +138,14 @@ strategies:
     research: {supported: false, older_sharpe: 0.81, recent_sharpe: 0.60, bh_older_sharpe: 0.68, bh_recent_sharpe: 0.86,
                max_dd: -0.164, bh_max_dd: -0.375, cagr: 0.074, bh_cagr: 0.102}   # scripts/portfolios_lab.py 2026-12-10
 
-alpaca:               # Alpaca PAPER trading (Admin → Advanced settings); paper-api.alpaca.markets only
+alpaca:               # Alpaca PAPER trading (Admin → Connections); paper-api.alpaca.markets only
   enabled: false
   auto: false
   key_id: ""
   secret: ""
 
 crypto_pro:
-  enabled: true        # off: Crypto Pro hidden and not trading (Admin → Advanced settings)
+  enabled: true        # off: Crypto Pro hidden and not trading (Admin → Connections)
 
 validation:
   recent_years: 3      # Stats: compare older years with the last N years

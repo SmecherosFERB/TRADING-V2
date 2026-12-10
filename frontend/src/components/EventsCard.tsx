@@ -54,7 +54,7 @@ export function EventsCard({ symbol, market }: { symbol?: string; market?: Marke
   return (
     <Card>
       <CardHeader title="Catalyst calendar"
-        sub={scoped ? 'Your events for this symbol' : 'Clinical readouts, conferences, regulatory dates. A blocking event vetoes new signals within the veto window (Admin → Advanced settings).'} />
+        sub={scoped ? 'Your events for this symbol' : 'Clinical readouts, conferences, regulatory dates. A blocking event vetoes new signals within the veto window (Admin → Settings → News & sentiment).'} />
       <div className="space-y-3 p-4 text-sm">
         {q.isPending && <Skeleton className="h-10" />}
         {q.isError && <p className="text-zinc-500">Could not load events</p>}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRuns } from '../../lib/api'
 import { fmtDateTime } from '../../lib/format'
@@ -45,7 +45,7 @@ function RunRow({ r, onLogs }: { r: Run; onLogs: (id: number) => void }) {
         <td className="num px-2 text-zinc-400">{dur == null ? '—' : dur < 120 ? `${dur}s` : `${Math.round(dur / 60)} min`}</td>
         <td className="px-2"><Badge tone={r.status === 'ok' ? 'green' : r.status === 'failed' ? 'red' : 'amber'}>{r.status === 'ok' ? 'Succeeded' : r.status === 'failed' ? 'Failed' : 'Running'}</Badge></td>
         <td className="num px-2 text-zinc-400">{failed.length}</td>
-        <td className="px-4 text-right"><Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onLogs(r.id) }} className="text-emerald-300">View logs</Button></td>
+        <td className="px-4 text-right"><Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onLogs(r.id) }} className="text-accent">View logs</Button></td>
       </tr>
       {open && (
         <tr className="border-b border-zinc-800/60 bg-zinc-950/60">
@@ -60,11 +60,11 @@ function RunRow({ r, onLogs }: { r: Run; onLogs: (id: number) => void }) {
   )
 }
 
-export function RunsTab({ onLogs }: { onLogs: (id: number) => void }) {
+export function RunsTab({ onLogs, action }: { onLogs: (id: number) => void; action?: ReactNode }) {
   const runs = useQuery({ queryKey: ['runs'], queryFn: getRuns })
   return (
     <Card>
-      <CardHeader title="Runs" sub="Click a run for its full summary." />
+      <CardHeader title="Runs" sub="Click a run for its full summary." right={action} />
       {!runs.data?.runs.length ? <EmptyState title="No runs yet" /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

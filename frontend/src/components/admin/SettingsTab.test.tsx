@@ -13,16 +13,18 @@ const fields: AdminField[] = [
   { key: 'plan.exit_mode', group: 'Plan', label: 'Exit rule', help: 'Exit.', type: 'choice', choices: ['fixed', 'partial_trail', 'trail_ema20', 'chandelier'], min: null, max: null, unit: '', value: 'fixed', default: 'fixed', overridden: false },
 ]
 
-function setup() {
+async function setup() {
   vi.spyOn(api, 'getAdminSettings').mockResolvedValue(fields)
   render(<QueryClientProvider client={new QueryClient()}><SettingsTab /></QueryClientProvider>)
+  await screen.findByRole('button', { name: /Tracking/ })
+  for (const b of screen.getAllByRole('button', { expanded: false })) await userEvent.click(b)   // open every group
 }
 
 afterEach(() => vi.restoreAllMocks())
 
 test('saves only changed keys', async () => {
   const put = vi.spyOn(api, 'putAdminSettings').mockResolvedValue(fields)
-  setup()
+  await setup()
   const input = await screen.findByLabelText('Maximum holding period')
   await userEvent.clear(input)
   await userEvent.type(input, '30')
@@ -34,7 +36,7 @@ test('shows field errors from the server', async () => {
   vi.spyOn(api, 'putAdminSettings').mockRejectedValue(
     new api.ApiError(422, 'invalid', { errors: { 'odds.max_bars': 'Must be between 3 and 120' } }),
   )
-  setup()
+  await setup()
   const input = await screen.findByLabelText('Maximum holding period')
   await userEvent.clear(input)
   await userEvent.type(input, '500')
@@ -44,7 +46,7 @@ test('shows field errors from the server', async () => {
 
 test('clearing a number field sends the empty value instead of 0', async () => {
   const put = vi.spyOn(api, 'putAdminSettings').mockResolvedValue(fields)
-  setup()
+  await setup()
   const input = await screen.findByLabelText('Maximum holding period')
   await userEvent.clear(input)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -53,20 +55,20 @@ test('clearing a number field sends the empty value instead of 0', async () => {
 
 test('choice settings use a dropdown and send the chosen value', async () => {
   const put = vi.spyOn(api, 'putAdminSettings').mockResolvedValue(fields)
-  setup()
+  await setup()
   await userEvent.selectOptions(await screen.findByLabelText('Exit rule'), 'partial_trail')
   await userEvent.click(screen.getByRole('button', { name: /Save/ }))
   await waitFor(() => expect(put).toHaveBeenCalledWith({ 'plan.exit_mode': 'partial_trail' }))
 })
 
 test('secret settings use a password box', async () => {
-  setup()
+  await setup()
   const box = await screen.findByLabelText('Reddit app secret (optional)')
   expect(box).toHaveAttribute('type', 'password')
 })
 
 test('search and "changed only" narrow the list', async () => {
-  setup()
+  await setup()
   await screen.findByLabelText('Maximum holding period')
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'holding')
   expect(screen.getByLabelText('Maximum holding period')).toBeInTheDocument()
@@ -76,4 +78,24 @@ test('search and "changed only" narrow the list', async () => {
   expect(screen.getByLabelText('Reddit app secret (optional)')).toBeInTheDocument()
   expect(screen.queryByLabelText('Maximum holding period')).not.toBeInTheDocument()
   expect(screen.getByText('1 of 4 settings')).toBeInTheDocument()
+})
+
+test('groups start folded, say how many settings they hold and how many you changed', async () => {
+  vi.spyOn(api, 'getAdminSettings').mockResolvedValue(fields)
+  render(<QueryClientProvider client={new QueryClient()}><SettingsTab /></QueryClientProvider>)
+  const news = await screen.findByRole('button', { name: /News/ })
+  expect(news).toHaveAttribute('aria-expanded', 'false')
+  expect(news).toHaveTextContent('1 changed')
+  expect(screen.queryByLabelText('Reddit app secret (optional)')).not.toBeInTheDocument()
+  await userEvent.click(news)
+  expect(screen.getByLabelText('Reddit app secret (optional)')).toBeInTheDocument()
+})
+
+test('only some groups: shown open, without search or "Reset all"', async () => {
+  vi.spyOn(api, 'getAdminSettings').mockResolvedValue(fields)
+  render(<QueryClientProvider client={new QueryClient()}><SettingsTab only={['News']} /></QueryClientProvider>)
+  expect(await screen.findByLabelText('Reddit app secret (optional)')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Maximum holding period')).not.toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Reset all' })).not.toBeInTheDocument()
 })

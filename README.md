@@ -210,6 +210,13 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
   buy (1M / 3M / 1Y / All; point at it to read a day), with the starting capital as a dashed line. Below: open profit,
   realised profit, the change since you started, and open risk (what you lose if every stop is hit). It counts only the
   positions you record on *Positions*, so it is as accurate as they are. API: `GET /api/account/equity`.
+  **Why is it up or down?** Open **What moved it** under the hero: it writes the value out
+  (`value = starting capital + profit from positions you sold + open profit at the last close`) and lists every
+  position with what it added on the last price day and since you bought it, biggest movers first. The value only
+  changes when a recorded position's price changes (after each daily run), when you record a buy or a sale, or when
+  you change your capital.
+
+  ![What moved it](docs/screenshots/hero-what-moved.png)
 - **Light or dark:** the sun/moon button in the header. The choice is kept in this browser; until you pick one the app follows
   your system setting.
 
@@ -442,15 +449,25 @@ the comparison on your own cache with `cd backend && uv run python scripts/compa
 
 ## Admin page
 
-**Admin** (top menu) gives you:
-- **Account** (opens first) — capital, watchlists, the one-click risk profile and the catalyst calendar.
+**Admin** (top menu) has five sections in a menu on the left (a row at the top on a phone):
+- **Account** (opens first) — capital, watchlists, the one-click risk profile and your catalyst calendar.
 - **Strategies** — every strategy's switch, test result and its own settings drawer (see *Strategies*).
-- **Logs** — everything the app logged, filterable by level, market, run and text, with full error tracebacks, live refresh during a run and export to `.txt`. Kept 30 days.
-- **Runs** — full summary of every run, failed symbols and errors.
-- **Sources** — status and last error of every data source.
-- **Data quality** — broken or suspicious price bars found by the last run (skipped symbols and warnings).
-- **Advanced settings** — only the general settings, in a fixed order with a line on what each part changes: General (schedule, universe), Signals: scoring & history, Trade plan, Costs, Data quality, News & sentiment, Integrations. "Reset all" resets these and leaves every strategy's own settings alone. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
-- **System** — version, disk usage, cached symbols, next scheduled runs and a "Recompute universe stats" button.
+- **Settings** — the rules every strategy shares, in folding groups (each says what it changes and how many of its
+  settings you changed): General (schedule, universe), Signals: scoring & history, Trade plan, Costs, Data quality,
+  News & sentiment. Search and "Changed only" open the matching groups. "Reset all" resets these and leaves every
+  strategy's own settings alone; each setting has its own reset. Settings live in the database, so they survive image
+  rebuilds. Changing setup/plan/cost settings recomputes the universe statistics on the next run.
+- **Connections** — Alpaca paper trading (how to start, account status, the switch and keys), the optional Reddit key
+  and the Crypto Pro on/off switch.
+- **Health** — is the app working? The latest stocks and crypto run, data sources and the next run at the top (the
+  menu shows an amber dot when a run failed or a source is failing); then every run with its summary ("View logs" opens
+  that run's logs in a side panel, "All logs" every log line, filterable, with error details and export), data
+  sources, data quality, storage, the schedule and the "Recompute universe stats" button.
+
+Old links such as `/admin?tab=logs` still open the right section.
+
+![Admin → Settings](docs/screenshots/admin-settings.png)
+![Admin → Health](docs/screenshots/admin-health.png)
 
 There is no login: run it on your home network only.
 

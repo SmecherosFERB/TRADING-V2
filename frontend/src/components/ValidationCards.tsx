@@ -32,7 +32,7 @@ export function OutOfSampleCard({ data }: { data: Validation }) {
       <CardHeader title="Out-of-sample check"
         sub="Cases · win rate (95% range) · expectancy per setup, across the universe." />
       {!names.length ? (
-        <EmptyState title="No history statistics yet">They are computed at the next universe-stats refresh (or Admin → System → Recompute).</EmptyState>
+        <EmptyState title="No history statistics yet">They are computed at the next universe-stats refresh (or Admin → Health → Recompute).</EmptyState>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">

@@ -5,7 +5,7 @@
 - Each signal is sent once (client_order_id "tv2-<signal id>"; Alpaca also refuses a repeat).
 - Longs on stocks only, whole shares (Alpaca bracket orders need whole shares). Shorts and crypto are not sent.
 - Orders are "day" orders: sent after the US close, they are live for the next session only, like the signal.
-- The keys are the user's own (Admin → Advanced settings → Alpaca); the secret is never sent back to the browser and
+- The keys are the user's own (Admin → Connections); the secret is never sent back to the browser and
   is used only for requests to Alpaca.
 """
 from __future__ import annotations
@@ -208,7 +208,7 @@ def make_alpaca_router(db_path: Path) -> APIRouter:
             out["orders"] = [{k: o.get(k) for k in ("id", "client_order_id", "symbol", "qty", "side", "type", "status",
                                                      "stop_price", "filled_avg_price", "submitted_at")} for o in client.orders()]
         except AlpacaError as e:
-            out["error"] = "Alpaca refused the keys — check them in Admin → Advanced settings" if e.status in (401, 403) else e.message
+            out["error"] = "Alpaca refused the keys — check them in Admin → Connections" if e.status in (401, 403) else e.message
         except requests.RequestException:
             out["error"] = "Alpaca is not reachable right now"
         return out
@@ -217,7 +217,7 @@ def make_alpaca_router(db_path: Path) -> APIRouter:
     def send():
         client = client_from_settings()
         if client is None:
-            raise HTTPException(400, "Turn on Alpaca and add your paper keys in Admin → Advanced settings first")
+            raise HTTPException(400, "Turn on Alpaca and add your paper keys in Admin → Connections first")
         conn = db.connect(db_path)
         try:
             return {"results": send_todays_buys(conn, client)}

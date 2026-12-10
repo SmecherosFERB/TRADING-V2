@@ -51,3 +51,20 @@ test('with history: value, last day change, curve, ranges and the stat cells', a
   fireEvent.pointerMove(box, { clientX: 100 })
   expect(within(box).getAllByText('$10,995').length).toBeGreaterThan(0)       // the readout follows the pointer
 })
+
+test('“What moved it” shows where the value comes from and each position’s part', async () => {
+  const points = [{ d: '2026-11-02', v: 10000 }, { d: '2026-11-03', v: 10150 }]
+  show({ ...base, value: 10150, change_day: 150, change_day_pct: 1.5, open_pnl: 50, realized_pnl: 100, total_pnl: 150, total_pct: 1.5,
+    since: '2026-11-02', points, positions_open: 1,
+    contributions: [{ id: 1, symbol: 'AAA', market: 'stocks', status: 'open', day_change: 50, total: 50 },
+      { id: 2, symbol: 'BBB', market: 'stocks', status: 'closed', day_change: 100, total: 100 }] })
+  const hero = await screen.findByRole('region', { name: 'Account value' })
+  const toggle = await within(hero).findByRole('button', { name: /What moved it/ })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await userEvent.click(toggle)
+  expect(within(hero).getByLabelText('How the value is made')).toHaveTextContent(
+    '$10,150=starting capital $10,000+profit from positions you sold +$100+open profit at the last close +$50')
+  const rows = within(within(hero).getByRole('table')).getAllByRole('row')
+  expect(rows[1]).toHaveTextContent(/AAA\s*Holding\s*\+\$50\s*\+\$50/)
+  expect(rows[2]).toHaveTextContent(/BBB\s*Sold\s*\+\$100\s*\+\$100/)
+})

@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import clsx from 'clsx'
 import { Link } from 'react-router'
 import { getAccountEquity } from '../lib/api'
 import type { AccountEquity } from '../lib/types'
 import { fmtDate } from '../lib/format'
 import { AnimatedNumber } from './motion'
-import { Segmented, Skeleton } from './ui'
+import { ChevronDown } from 'lucide-react'
+import { Segmented, Skeleton, focusRing } from './ui'
 
 type Range = '1m' | '3m' | '1y' | 'all'
 const RANGES: { value: Range; label: string }[] = [
@@ -100,6 +101,58 @@ function Cell({ label, children, hint }: { label: string; children: React.ReactN
   )
 }
 
+/** Where the value comes from, and which position moved it: the answer to "why is it up or down?". */
+function WhatMoved({ d }: { d: AccountEquity }) {
+  const [open, setOpen] = useState(false)
+  const rows = d.contributions ?? []
+  return (
+    <div className="border-t border-zinc-800/80">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className={clsx('flex w-full items-center gap-2 px-5 py-3 text-left text-sm text-zinc-300 transition-colors hover:text-zinc-50 sm:px-7', focusRing)}>
+        <ChevronDown className={clsx('size-4 text-zinc-500 transition-transform', open && 'rotate-180')} />
+        What moved it
+        <span className="ml-auto text-xs text-zinc-500">{rows.length} {rows.length === 1 ? 'position' : 'positions'}</span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
+            <div className="px-5 pb-5 sm:px-7">
+              <p aria-label="How the value is made" className="num flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-400">
+                <span className="font-medium text-zinc-50">{money(d.value)}</span>=
+                <span>starting capital <span className="text-zinc-200">{money(d.capital)}</span></span>+
+                <span>profit from positions you sold <span className={tone(d.realized_pnl)}>{signedMoney(d.realized_pnl)}</span></span>+
+                <span>open profit at the last close <span className={tone(d.open_pnl)}>{signedMoney(d.open_pnl)}</span></span>
+              </p>
+              <table className="mt-3 w-full text-sm">
+                <caption className="sr-only">What each position added</caption>
+                <thead><tr className="text-left text-xs text-zinc-500">
+                  <th className="py-1.5 font-medium">Position</th><th className="py-1.5 font-medium">Status</th>
+                  <th className="py-1.5 text-right font-medium">Last day</th><th className="py-1.5 text-right font-medium">Since bought</th>
+                </tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-t border-zinc-800/60">
+                      <td className="py-2 font-medium text-zinc-100"><Link to="/positions" className="hover:underline">{r.symbol}</Link></td>
+                      <td className="py-2 text-zinc-400">{r.status === 'open' ? 'Holding' : 'Sold'}</td>
+                      <td className={clsx('num py-2 text-right', tone(r.day_change))}>{r.status === 'open' || r.day_change ? signedMoney(r.day_change) : '—'}</td>
+                      <td className={clsx('num py-2 text-right', tone(r.total))}>{signedMoney(r.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-zinc-500">
+                “Last day” is the change since the previous price day: the biggest movers are on top. Prices are the last stored
+                closes, so the value moves after each daily run; sold positions stay counted at their sale price.
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 export function AccountHero() {
   const q = useQuery({ queryKey: ['positions', 'equity'], queryFn: getAccountEquity })
   const [range, setRange] = useState<Range>('3m')
@@ -159,6 +212,7 @@ export function AccountHero() {
           {d.open_risk_pct.toFixed(1)}% <span className="text-sm font-normal text-zinc-500">of capital</span>
         </Cell>
       </div>
+      {has && <WhatMoved d={d} />}
     </section>
   )
 }

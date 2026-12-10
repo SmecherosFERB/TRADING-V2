@@ -19,7 +19,7 @@ test('risk per trade is set per strategy, not on the account', async () => {
   setup()
   await screen.findByLabelText('Capital')
   expect(screen.queryByLabelText('Risk per trade (%)')).not.toBeInTheDocument()
-  expect(screen.getByText(/Risk per trade is set per strategy in Admin → Strategies/)).toBeInTheDocument()
+  expect(screen.getByText(/the risk profile below sets how much each one risks/)).toBeInTheDocument()
 })
 
 test('saves valid capital and uppercases watchlist', async () => {

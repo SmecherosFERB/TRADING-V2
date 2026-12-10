@@ -15,7 +15,7 @@ test('without keys it explains how to set up a free paper account', async () => 
   vi.spyOn(api, 'getAlpacaStatus').mockResolvedValue({ ...base, enabled: false, configured: false })
   wrap()
   expect(await screen.findByText(/Create a free account at alpaca.markets/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Advanced settings → Alpaca paper trading/ })).toHaveAttribute('href', '/admin?tab=settings')
+  expect(screen.getByText('Paste both in the Alpaca fields below and switch it on.')).toBeInTheDocument()
 })
 
 test('shows the paper account and sends today’s BUYs', async () => {
@@ -33,7 +33,7 @@ test('shows the paper account and sends today’s BUYs', async () => {
 })
 
 test('says when Alpaca refuses the keys', async () => {
-  vi.spyOn(api, 'getAlpacaStatus').mockResolvedValue({ ...base, error: 'Alpaca refused the keys — check them in Admin → Advanced settings' })
+  vi.spyOn(api, 'getAlpacaStatus').mockResolvedValue({ ...base, error: 'Alpaca refused the keys — check them in Admin → Connections' })
   wrap()
   expect(await screen.findByText(/Alpaca refused the keys/)).toBeInTheDocument()
 })

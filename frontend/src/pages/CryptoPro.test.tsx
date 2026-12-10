@@ -87,7 +87,7 @@ test('stats tab says when the strategy is above break-even', async () => {
 test('says where to switch Crypto Pro back on when it is off', async () => {
   wrap('/pro?bot=b1', [BOT], false)
   expect(await screen.findByText('Crypto Pro is switched off')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Admin → Advanced settings/ })).toHaveAttribute('href', '/admin?tab=settings')
+  expect(screen.getByRole('link', { name: /Admin → Connections/ })).toHaveAttribute('href', '/admin?tab=connections')
   expect(screen.queryByRole('tab', { name: 'Stats' })).not.toBeInTheDocument()
 })
 

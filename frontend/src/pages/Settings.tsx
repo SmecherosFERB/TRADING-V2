@@ -51,9 +51,9 @@ export default function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="max-w-3xl space-y-6">
       <Card>
-        <CardHeader title="Account" sub="Your capital sizes every strategy's positions. Risk per trade is set per strategy in Admin → Strategies." />
+        <CardHeader title="Capital and watchlists" sub="Your capital sizes every strategy's positions; the risk profile below sets how much each one risks." />
         {settings.isLoading ? <div className="p-4"><Skeleton className="h-40" /></div> : (
           <form onSubmit={submit} className="space-y-4 p-4">
             <Field id="capital" label="Capital" hint="In your account currency (USD for stocks and crypto).">

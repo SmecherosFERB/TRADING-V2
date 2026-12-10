@@ -24,7 +24,7 @@ export function AppShell() {
     refetchInterval: (q) => (q.state.data && (q.state.data.running.stocks || q.state.data.running.crypto) ? 3000 : 30000),
   })
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: Infinity })
-  // Admin → Advanced settings can switch Crypto Pro off: no menu link, its app is not loaded
+  // Admin → Connections can switch Crypto Pro off: no menu link, its app is not loaded
   const proOn = useQuery({ queryKey: ['pro-enabled'], queryFn: getProEnabled, refetchInterval: 60_000 }).data?.enabled !== false
   const nav = proOn ? links : links.filter((l) => l.to !== '/pro')
   const failing = runs.data?.sources.filter((s) => !s.ok) ?? []

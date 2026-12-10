@@ -52,3 +52,19 @@ def test_today_change_is_against_the_previous_point_and_dates_stop_at_today():
     c = account_curve([a], {1: _closes("2026-11-02", [10, 11, 12])}, 5000.0, today=date(2026, 11, 3))
     assert [p["d"] for p in c["points"]] == ["2026-11-02", "2026-11-03"]
     assert c["change_day"] == 100.0 and round(c["change_day_pct"], 4) == round(100 / 5000 * 100, 4)
+
+
+def test_each_position_shows_what_it_added_on_the_last_day_and_in_total():
+    a = {**_pos(1, "2026-11-02", 100.0, 10), "symbol": "AAA"}
+    b = {**_pos(2, "2026-11-03", 50.0, 20, "closed", 55.0, "2026-11-05"), "symbol": "BBB"}
+    c = {**_pos(3, "2026-11-02", 30.0, 10), "symbol": "CCC"}
+    bars = {1: _closes("2026-11-02", [100, 102, 101, 105, 110]),
+            2: _closes("2026-11-02", [50, 50, 52, 55, 60]),
+            3: _closes("2026-11-02", [30, 30, 30, 31, 29])}
+    out = account_curve([a, b, c], bars, 10000.0)
+    by = {x["symbol"]: x for x in out["contributions"]}
+    assert by["AAA"] == {"id": 1, "symbol": "AAA", "market": "stocks", "status": "open", "day_change": 50.0, "total": 100.0}
+    assert by["BBB"]["day_change"] == 0.0 and by["BBB"]["total"] == 100.0 and by["BBB"]["status"] == "closed"
+    assert by["CCC"]["day_change"] == -20.0 and by["CCC"]["total"] == -10.0
+    assert sum(x["day_change"] for x in out["contributions"]) == out["change_day"]
+    assert [x["symbol"] for x in out["contributions"]] == ["AAA", "CCC", "BBB"]   # biggest move on the last day first

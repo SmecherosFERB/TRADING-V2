@@ -34,7 +34,7 @@ export function AlpacaTab() {
       <ol className="list-decimal space-y-1.5 p-4 pl-9 text-sm text-zinc-300">
         <li>Create a free account at alpaca.markets and open <b>Paper Trading</b>.</li>
         <li>On the paper dashboard, generate an <b>API key</b> (key ID and secret key).</li>
-        <li>Paste both in <Link to="/admin?tab=settings" className="text-accent underline underline-offset-2">Advanced settings → Alpaca paper trading</Link> and switch it on.</li>
+        <li>Paste both in the Alpaca fields below and switch it on.</li>
       </ol>
       <p className="px-4 pb-4 text-xs text-zinc-500">Only BUYs on stocks are sent, in whole shares, as bracket orders (entry, the plan’s stop, 2R target), valid for the next session. Shorts and crypto stay in the app. This app can only reach Alpaca’s paper address.</p>
     </Card>
@@ -42,7 +42,7 @@ export function AlpacaTab() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="Alpaca paper account" sub={st.auto ? 'Today’s BUYs are sent automatically after each stocks run.' : 'Send today’s BUYs with the button (or turn on “Send automatically” in Advanced settings).'}
+        <CardHeader title="Alpaca paper account" sub={st.auto ? 'Today’s BUYs are sent automatically after each stocks run.' : 'Send today’s BUYs with the button (or turn on “Send automatically” below).'}
           right={<Button size="sm" onClick={() => send.mutate()} disabled={send.isPending}>Send today’s BUYs now</Button>} />
         {st.error ? <p className="p-4 text-sm text-rose-300">{st.error}</p> : (
           <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">

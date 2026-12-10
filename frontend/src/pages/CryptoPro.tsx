@@ -302,7 +302,7 @@ export default function CryptoPro() {
     <Card>
       <EmptyState title="Crypto Pro is switched off">
         It is not trading anywhere: the always-on brain is idle and open pages are stopped. Its trades and settings are
-        kept. Switch it back on in <Link to="/admin?tab=settings" className="text-accent underline underline-offset-2">Admin → Advanced settings</Link> (Crypto Pro enabled).
+        kept. Switch it back on in <Link to="/admin?tab=connections" className="text-accent underline underline-offset-2">Admin → Connections</Link> (Crypto Pro enabled).
       </EmptyState>
     </Card>
   )

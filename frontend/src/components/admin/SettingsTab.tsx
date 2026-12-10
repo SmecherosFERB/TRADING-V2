@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
 import clsx from 'clsx'
 import { ApiError, getAdminSettings, putAdminSettings, resetAdminSetting, resetAllAdminSettings } from '../../lib/api'
 import type { AdminField } from '../../lib/types'
 import { useToast } from '../Toast'
-import { Button, Card, CardHeader, IconButton, Skeleton, ToggleChip } from '../ui'
+import { Badge, Button, Card, CardHeader, IconButton, Skeleton, ToggleChip, focusRing } from '../ui'
 
 type Draft = Record<string, string | boolean>
 const toDraft = (fields: AdminField[]): Draft =>
   Object.fromEntries(fields.map((f) => [f.key, f.type === 'bool' ? Boolean(f.value) : String(f.value)]))
 const input = 'w-40 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-accent'
 
-/** One line under each general group, so it's clear what each part changes. */
+/** One line under each settings group, so it's clear what each part changes. */
 const GROUP_HELP: Record<string, string> = {
   General: 'When the daily runs happen and which stocks and coins are scanned.',
   'Signals: scoring & history': 'How signals are scored and how their historical odds are measured.',
@@ -23,8 +23,9 @@ const GROUP_HELP: Record<string, string> = {
   Integrations: 'Alpaca paper trading, Reddit news and the separate Crypto Pro app.',
 }
 
-/** Advanced settings (general fields only), or — with `strategy` — that strategy's own fields for its drawer. */
-export function SettingsTab({ strategy }: { strategy?: string } = {}) {
+/** General settings (folding groups), only some groups (`only`, e.g. the integrations on Connections), or — with
+ *  `strategy` — that strategy's own fields for its drawer. */
+export function SettingsTab({ strategy, only, exclude }: { strategy?: string; only?: string[]; exclude?: string[] } = {}) {
   const qc = useQueryClient()
   const toast = useToast()
   const q = useQuery({ queryKey: ['admin-settings'], queryFn: getAdminSettings })
@@ -32,16 +33,20 @@ export function SettingsTab({ strategy }: { strategy?: string } = {}) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [query, setQuery] = useState('')
   const [changedOnly, setChangedOnly] = useState(false)
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
+  const inScope = (f: AdminField) => (strategy ? f.strategy === strategy : !f.strategy)
+    && (!only || only.includes(f.group)) && !(exclude ?? []).includes(f.group)
+  const folding = !strategy && !only
   useEffect(() => { if (q.data) setDraft(toDraft(q.data)) }, [q.data])
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return (q.data ?? []).filter((f) => (strategy ? f.strategy === strategy : !f.strategy) && (!changedOnly || f.overridden)
+    return (q.data ?? []).filter((f) => inScope(f) && (!changedOnly || f.overridden)
       && words.every((w) => `${f.label} ${f.help} ${f.group} ${f.key}`.toLowerCase().includes(w)))
-  }, [q.data, query, changedOnly, strategy])
-  const own = useMemo(() => (q.data ?? []).filter((f) => (strategy ? f.strategy === strategy : !f.strategy)), [q.data, strategy])
+  }, [q.data, query, changedOnly, strategy, only, exclude])
+  const own = useMemo(() => (q.data ?? []).filter(inScope), [q.data, strategy, only, exclude])
   const groups = useMemo(() => {
     const g: Record<string, AdminField[]> = {}
-    for (const f of visible) (g[(strategy ? f.section : f.group) || f.group] ??= []).push(f)
+    for (const f of visible) (g[((strategy || only) && f.section) || f.group] ??= []).push(f)
     return g
   }, [visible, strategy])
 
@@ -87,18 +92,36 @@ export function SettingsTab({ strategy }: { strategy?: string } = {}) {
   if (q.isLoading || !q.data) return <Skeleton className="h-96" />
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      {!strategy && <div className="flex flex-wrap items-center gap-2">
+      {folding && <div className="flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search settings" placeholder="Search settings, e.g. exit, crypto, news"
           value={query} onChange={(e) => setQuery(e.target.value)}
           className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-accent" />
-        <ToggleChip pressed={changedOnly} onClick={() => setChangedOnly((x) => !x)} count={(q.data ?? []).filter((f) => f.overridden).length}>Changed only</ToggleChip>
+        <ToggleChip pressed={changedOnly} onClick={() => setChangedOnly((x) => !x)} count={own.filter((f) => f.overridden).length}>Changed only</ToggleChip>
         <span className="text-xs text-zinc-500">{visible.length} of {own.length} settings</span>
       </div>}
       {visible.length === 0 && <Card className="p-6 text-center text-sm text-zinc-400">No setting matches. Clear the search or the filter.</Card>}
-      {Object.entries(groups).map(([group, fields]) => (
+      {Object.entries(groups).map(([group, fields]) => {
+        const expanded = !folding || openGroups.has(group) || query.trim() !== '' || changedOnly
+        const changed = fields.filter((f) => f.overridden).length
+        return (
         <Card key={group}>
-          <CardHeader title={group} sub={strategy ? undefined : GROUP_HELP[group]} />
-          <div className="divide-y divide-zinc-800/70">
+          {folding ? (
+            <button type="button" aria-expanded={expanded}
+              onClick={() => setOpenGroups((g) => { const n = new Set(g); if (n.has(group)) n.delete(group); else n.add(group); return n })}
+              className={clsx('flex w-full items-center gap-3 rounded-[14px] px-4 py-3.5 text-left transition-colors hover:bg-zinc-800/30', focusRing)}>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-zinc-100">{group}</h3>
+                  {changed > 0 && <Badge tone="amber">{changed} changed</Badge>}
+                </div>
+                {GROUP_HELP[group] && <p className="mt-0.5 text-xs text-zinc-400">{GROUP_HELP[group]}</p>}
+              </div>
+              <span className="text-xs text-zinc-500">{fields.length}</span>
+              <ChevronDown className={clsx('size-4 text-zinc-500 transition-transform', expanded && 'rotate-180')} />
+            </button>
+          ) : <CardHeader title={group} sub={strategy || only ? undefined : GROUP_HELP[group]} />}
+          {expanded && (
+          <div className={clsx('divide-y divide-zinc-800/70', folding && 'border-t border-zinc-800/80')}>
             {fields.map((f) => (
               <div key={f.key} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
@@ -128,12 +151,14 @@ export function SettingsTab({ strategy }: { strategy?: string } = {}) {
               </div>
             ))}
           </div>
+          )}
         </Card>
-      ))}
+        )
+      })}
       <div className="sticky bottom-4 z-10 ml-auto flex w-fit items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-xl backdrop-blur">
         {strategy
           ? <Button type="button" variant="ghost" disabled={!own.some((f) => f.overridden)} onClick={() => window.confirm('Reset this strategy’s settings to their defaults?') && resetStrategy.mutate()}>Reset to defaults</Button>
-          : <Button type="button" variant="ghost" onClick={() => window.confirm('Reset all general settings to defaults? (Strategy settings keep their values.)') && resetAll.mutate()}>Reset all</Button>}
+          : folding ? <Button type="button" variant="ghost" onClick={() => window.confirm('Reset all general settings to defaults? (Strategy settings keep their values.)') && resetAll.mutate()}>Reset all</Button> : null}
         <Button type="submit" disabled={save.isPending}>Save</Button>
       </div>
     </form>

@@ -24,7 +24,8 @@ def account_curve(positions: list[dict], closes: dict[int, pd.Series], capital: 
     capital = float(capital)
     if not positions:
         return {"capital": capital, "value": capital, "change_day": 0.0, "change_day_pct": 0.0, "open_pnl": 0.0,
-                "realized_pnl": 0.0, "total_pnl": 0.0, "total_pct": 0.0, "since": None, "points": []}
+                "realized_pnl": 0.0, "total_pnl": 0.0, "total_pct": 0.0, "since": None, "points": [],
+                "contributions": []}
     start = min(_d(p["opened_at"]) for p in positions)
     days: set[date] = {start}
     series: dict[int, pd.Series] = {}
@@ -48,22 +49,30 @@ def account_curve(positions: list[dict], closes: dict[int, pd.Series], capital: 
         upto = s[s.index <= d]
         return float(upto.iloc[-1]) if len(upto) else float(p["entry"])
 
-    def realised(p: dict) -> float:
-        return _sign(p) * (float(p["exit_price"]) - float(p["entry"])) * float(p["qty"])
+    def share(p: dict, d: date) -> float:
+        """What this position adds to the account on day d: its profit if sold by then, else its open profit."""
+        if _d(p["opened_at"]) > d:
+            return 0.0
+        sold = p.get("status") == "closed" and p.get("closed_at") and p.get("exit_price") is not None
+        if sold and _d(p["closed_at"]) <= d:
+            return _sign(p) * (float(p["exit_price"]) - float(p["entry"])) * float(p["qty"])
+        return _sign(p) * (price_on(p, d) - float(p["entry"])) * float(p["qty"])
 
-    points, last_open, last_real = [], 0.0, 0.0
-    for d in dates:
-        real = open_ = 0.0
-        for p in positions:
-            if _d(p["opened_at"]) > d:
-                continue
-            sold = p.get("status") == "closed" and p.get("closed_at") and p.get("exit_price") is not None
-            if sold and _d(p["closed_at"]) <= d:
-                real += realised(p)
-            else:
-                open_ += _sign(p) * (price_on(p, d) - float(p["entry"])) * float(p["qty"])
-        points.append({"d": d.isoformat(), "v": round(capital + real + open_, 2)})
-        last_open, last_real = open_, real
+    def is_sold(p: dict, d: date) -> bool:
+        return bool(p.get("status") == "closed" and p.get("closed_at") and p.get("exit_price") is not None
+                    and _d(p["closed_at"]) <= d)
+
+    points = [{"d": d.isoformat(), "v": round(capital + sum(share(p, d) for p in positions), 2)} for d in dates]
+    last = dates[-1]
+    prev_day = dates[-2] if len(dates) > 1 else None
+    last_real = sum(share(p, last) for p in positions if is_sold(p, last))
+    last_open = sum(share(p, last) for p in positions if not is_sold(p, last))
+    contributions = [{"id": p["id"], "symbol": p.get("symbol", ""), "market": p.get("market", "stocks"),
+                      "status": "closed" if is_sold(p, last) else "open",
+                      "day_change": round(share(p, last) - (share(p, prev_day) if prev_day else 0.0), 2),
+                      "total": round(share(p, last), 2)}
+                     for p in positions if _d(p["opened_at"]) <= last]
+    contributions.sort(key=lambda x: (-abs(x["day_change"]), -abs(x["total"])))
     value = points[-1]["v"]
     prev = points[-2]["v"] if len(points) > 1 else capital
     change = round(value - prev, 2)
@@ -71,4 +80,5 @@ def account_curve(positions: list[dict], closes: dict[int, pd.Series], capital: 
     return {"capital": capital, "value": value, "change_day": change,
             "change_day_pct": (change / prev * 100) if prev else 0.0,
             "open_pnl": round(last_open, 2), "realized_pnl": round(last_real, 2), "total_pnl": total,
-            "total_pct": (total / capital * 100) if capital else 0.0, "since": dates[0].isoformat(), "points": points}
+            "total_pct": (total / capital * 100) if capital else 0.0, "since": dates[0].isoformat(), "points": points,
+            "contributions": contributions}

@@ -321,4 +321,5 @@ export interface AccountEquity {
   open_pnl: number; realized_pnl: number; total_pnl: number; total_pct: number
   since: string | null; points: { d: string; v: number }[]
   positions_open: number; open_risk_pct: number
+  contributions?: { id: number; symbol: string; market: string; status: "open" | "closed"; day_change: number; total: number }[]
 }
