@@ -205,12 +205,12 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 
 ## Easier daily use
 
-- **Today → Account value (top of the page):** your account as it stands — starting capital + profit of positions you sold +
+- **Positions → Account value (top of *My positions*):** your account as it stands — starting capital + profit of positions you sold +
   open profit of positions you hold, priced at the last stored close. The curve shows it day by day since your first recorded
   buy (1M / 3M / 1Y / All; point at it to read a day), with the starting capital as a dashed line. Below: open profit,
   realised profit, the change since you started, and open risk (what you lose if every stop is hit). It counts only the
   positions you record on *Positions*, so it is as accurate as they are. API: `GET /api/account/equity`.
-  **Why is it up or down?** Open **What moved it** under the hero: it writes the value out
+  **Why is it up or down?** Open **What moved it** under it (each symbol jumps to its position below): it writes the value out
   (`value = starting capital + profit from positions you sold + open profit at the last close`) and lists every
   position with what it added on the last price day and since you bought it, biggest movers first. The value only
   changes when a recorded position's price changes (after each daily run), when you record a buy or a sale, or when

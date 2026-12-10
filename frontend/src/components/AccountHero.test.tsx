@@ -25,7 +25,7 @@ test('without positions: the starting capital and where the curve comes from', a
   show(base)
   const hero = await screen.findByRole('region', { name: 'Account value' })
   expect(await within(hero).findByText('$10,000')).toBeInTheDocument()
-  expect(within(hero).getByRole('link', { name: 'Positions' })).toHaveAttribute('href', '/positions')
+  expect(within(hero).getByText(/curve starts with your first recorded buy/)).toBeInTheDocument()
   expect(within(hero).queryByRole('img')).not.toBeInTheDocument()
   expect(within(hero).getByText('no positions yet')).toBeInTheDocument()
 })
@@ -65,6 +65,7 @@ test('“What moved it” shows where the value comes from and each position’s
   expect(within(hero).getByLabelText('How the value is made')).toHaveTextContent(
     '$10,150=starting capital $10,000+profit from positions you sold +$100+open profit at the last close +$50')
   const rows = within(within(hero).getByRole('table')).getAllByRole('row')
+  expect(within(rows[1]).getByRole('link', { name: 'AAA' })).toHaveAttribute('href', '#position-1')   // jumps to its row below
   expect(rows[1]).toHaveTextContent(/AAA\s*Holding\s*\+\$50\s*\+\$50/)
   expect(rows[2]).toHaveTextContent(/BBB\s*Sold\s*\+\$100\s*\+\$100/)
 })

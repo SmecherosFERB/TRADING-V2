@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import clsx from 'clsx'
-import { Link } from 'react-router'
 import { getAccountEquity } from '../lib/api'
 import type { AccountEquity } from '../lib/types'
 import { fmtDate } from '../lib/format'
@@ -133,7 +132,7 @@ function WhatMoved({ d }: { d: AccountEquity }) {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id} className="border-t border-zinc-800/60">
-                      <td className="py-2 font-medium text-zinc-100"><Link to="/positions" className="hover:underline">{r.symbol}</Link></td>
+                      <td className="py-2 font-medium text-zinc-100"><a href={`#position-${r.id}`} className="hover:underline">{r.symbol}</a></td>
                       <td className="py-2 text-zinc-400">{r.status === 'open' ? 'Holding' : 'Sold'}</td>
                       <td className={clsx('num py-2 text-right', tone(r.day_change))}>{r.status === 'open' || r.day_change ? signedMoney(r.day_change) : '—'}</td>
                       <td className={clsx('num py-2 text-right', tone(r.total))}>{signedMoney(r.total)}</td>
@@ -194,7 +193,7 @@ export function AccountHero() {
           </>
         ) : (
           <p className="max-w-prose pb-2 text-sm text-zinc-400">
-            {has ? 'Your curve appears after the next day’s prices.' : <>This is your starting capital. The curve starts when you record your first buy on <Link to="/positions" className="text-accent underline underline-offset-2">Positions</Link>.</>}
+            {has ? 'Your curve appears after the next day’s prices.' : 'This is your starting capital. The curve starts with your first recorded buy: open a signal and press “I bought this”.'}
           </p>
         )}
       </div>

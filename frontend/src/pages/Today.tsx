@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getPortfolios, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
 import { TodayPlan } from '../components/TodayPlan'
-import { AccountHero } from '../components/AccountHero'
 import { ActionNeededCard } from '../components/ActionNeededCard'
 import { actionOf } from '../components/ActionBadge'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
@@ -78,7 +77,6 @@ export default function Today() {
 
   return (
     <div className="space-y-6">
-      <AccountHero />
       {signals.data && positions.data && (
         <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} />
       )}

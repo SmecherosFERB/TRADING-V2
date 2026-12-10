@@ -9,6 +9,7 @@ import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR, todayLocal } from '../lib/fo
 import { useToast } from '../components/Toast'
 import { TradePath } from '../components/TradePath'
 import { PortfolioRiskCard } from '../components/PortfolioRiskCard'
+import { AccountHero } from '../components/AccountHero'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
 
@@ -75,7 +76,7 @@ function OpenRow({ p }: { p: Position }) {
     if (window.confirm(`Delete the ${p.symbol} position? Use this only for a position recorded by mistake — it will not count in your results.`)) remove.mutate()
   }
   return (
-    <li className="space-y-2 px-4 py-3">
+    <li id={`position-${p.id}`} className="scroll-mt-24 space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <Link to={`/signal/${p.signal_id}`} title={p.name ?? undefined} className="w-24 text-base font-semibold text-zinc-100 hover:underline">{p.symbol}{p.name && <span className="block truncate text-xs font-normal text-zinc-500">{p.name}</span>}{p.direction === 'short' && <span className="ml-1.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-xs text-violet-200">Short</span>}</Link>
         <Stat label="Entry" value={fmtPrice(p.entry)} hint={`${fmtQty(p.qty, p.market)} × · ${fmtDate(p.opened_at)}`} />
@@ -127,6 +128,7 @@ export default function Positions() {
         <h1 className="text-xl font-semibold text-zinc-50">My positions</h1>
         <p className="text-sm text-zinc-400">Signals you bought. The app checks them after every run and raises SELL alerts.</p>
       </div>
+      <AccountHero />
       <Card className="grid gap-4 p-4 sm:grid-cols-3">
         <div className="sm:col-span-2">
           <div className="flex items-baseline justify-between text-xs text-zinc-400">
@@ -161,7 +163,7 @@ export default function Positions() {
               </tr></thead>
               <tbody className="divide-y divide-zinc-800/70">
                 {d.closed.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} id={`position-${p.id}`} className="scroll-mt-24">
                     <td className="px-4 py-2 font-medium text-zinc-100">{p.symbol}</td>
                     <td className="num px-4 py-2 text-zinc-300">{fmtPrice(p.entry)} · {fmtDate(p.opened_at)}</td>
                     <td className="num px-4 py-2 text-zinc-300">{fmtPrice(p.exit_price)} · {fmtDate(p.closed_at)}</td>

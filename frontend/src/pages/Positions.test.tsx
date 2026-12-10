@@ -19,6 +19,8 @@ const data: PositionsResp = {
 
 function setup() {
   vi.spyOn(api, 'getPositions').mockResolvedValue(data)
+  vi.spyOn(api, 'getAccountEquity').mockResolvedValue({ capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0,
+    realized_pnl: 0, total_pnl: 0, total_pct: 0, since: null, points: [], positions_open: 0, open_risk_pct: 0 })
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><Positions /></MemoryRouter></ToastProvider></QueryClientProvider>)
 }
 
@@ -76,4 +78,9 @@ test('a failed background refresh keeps showing the positions already loaded', a
   await new Promise((r) => setTimeout(r, 20))
   expect(screen.getByText(/4\.2% of 6%/)).toBeInTheDocument()
   expect(screen.queryByText(/Could not load your positions/)).not.toBeInTheDocument()
+})
+
+test('the account value sits on top of My positions', async () => {
+  setup()
+  expect(await screen.findByRole('region', { name: 'Account value' })).toBeInTheDocument()
 })
