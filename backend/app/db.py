@@ -267,7 +267,7 @@ def get_signal(conn, signal_id: int) -> dict | None:
 def open_outcomes(conn) -> list[dict]:
     rows = conn.execute(
         "SELECT o.signal_id, o.state, s.market, s.symbol, s.signal_date, s.entry_type, s.entry, s.stop, "
-        "s.target_2r, COALESCE(s.exit_mode, 'fixed') exit_mode, COALESCE(s.direction, 'long') direction "
+        "s.target_2r, COALESCE(s.exit_mode, 'fixed') exit_mode, COALESCE(s.direction, 'long') direction, s.setup "
         "FROM outcomes o JOIN signals s ON s.id = o.signal_id WHERE o.state IN ('pending', 'open')"
     ).fetchall()
     return [dict(r) for r in rows]
@@ -409,6 +409,29 @@ def migrate_market_overrides(conn) -> None:
     if copy:
         put_overrides(conn, copy)
     set_meta(conn, "migrated.market_overrides", True)
+
+
+SIGNAL_STRATEGIES = ("pullback", "high52", "momentum_burst")
+TO_EACH_STRATEGY = {"plan.exit_mode": "plan.exit_mode", "crypto_overrides.plan.exit_mode": "crypto.plan.exit_mode",
+                    "plan.trail_max_bars": "plan.trail_max_bars", "plan.chandelier_atr": "plan.chandelier_atr"}
+
+
+def migrate_strategy_overrides(conn) -> None:
+    """Once (2026-12-10, every strategy got its own settings): a setup switched on or off becomes its strategy's
+    switch, and exit settings changed before then are copied to every signal strategy. Risk limits are not copied:
+    they are now per strategy with smaller defaults. Switches of removed setups are dropped."""
+    if get_meta(conn, "migrated.strategy_overrides"):
+        return
+    ov = get_overrides(conn)
+    new = {k: v for k, v in ov.items() if not k.startswith("setups.enabled.") and k not in TO_EACH_STRATEGY}
+    for k, v in ov.items():
+        if k.startswith("setups.enabled.") and (sid := k.removeprefix("setups.enabled.")) in SIGNAL_STRATEGIES:
+            new.setdefault(f"strategies.{sid}.enabled", v)
+        if k in TO_EACH_STRATEGY:
+            for sid in SIGNAL_STRATEGIES:
+                new.setdefault(f"strategies.{sid}.{TO_EACH_STRATEGY[k]}", v)
+    _save_overrides(conn, new)
+    set_meta(conn, "migrated.strategy_overrides", True)
 
 
 def put_overrides(conn, flat: dict) -> dict:

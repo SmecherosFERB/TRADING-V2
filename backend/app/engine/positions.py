@@ -48,6 +48,14 @@ def _px(x: float) -> str:
 
 
 def price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
+    """See _price_alerts; read under the position's own strategy (its trailing limits)."""
+    from app.config import strategy_scope
+
+    with strategy_scope(pos.get("setup")):
+        return _price_alerts(pos, bars, max_bars)
+
+
+def _price_alerts(pos: dict, bars, max_bars: int) -> list[dict]:
     """SELL (or COVER, for shorts) alerts from the bars after the opening day, following the position's exit rule:
     stop hit, target (fixed) or half at the target (partial_trail), trailing exits (close through EMA20, chandelier
     stop) and the time limit (`max_bars` for fixed, plan.trail_max_bars for trailing rules). A moved stop is only

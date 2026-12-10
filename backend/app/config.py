@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import copy
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -76,13 +78,37 @@ def effective_defaults() -> dict:
         return _effective
 
 
+_strategy: ContextVar[str | None] = ContextVar("strategy", default=None)
+
+
+@contextmanager
+def strategy_scope(name: str | None):
+    """While the engine works on one strategy, get_param reads that strategy's own settings first
+    (strategies.<name>.<market>.<path>, then strategies.<name>.<path>), then the general ones. A strategy's settings
+    therefore never reach another strategy (design: docs/superpowers/specs/2026-12-10-strategies-design.md)."""
+    token = _strategy.set(name)
+    try:
+        yield
+    finally:
+        _strategy.reset(token)
+
+
+def current_strategy() -> str | None:
+    return _strategy.get()
+
+
 def get_param(path: str, market: str | None = None) -> Any:
     d = effective_defaults()
     v = _lookup(d, path)
     if market == "crypto":
         o = _lookup(d.get("crypto_overrides", {}), path)
         if o is not _MISSING:
-            return _merge(v if v is not _MISSING else None, o)
+            v = _merge(v if v is not _MISSING else None, o)
+    if (name := _strategy.get()) and isinstance(strat := d.get("strategies", {}).get(name), dict):
+        layers = [_lookup(strat, path)] + ([_lookup(strat.get(market) or {}, path)] if market in ("stocks", "crypto") else [])
+        for o in layers:
+            if o is not _MISSING:
+                v = _merge(v if v is not _MISSING else None, o)
     if v is _MISSING:
         raise KeyError(path)
     return v

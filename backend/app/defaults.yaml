@@ -88,10 +88,36 @@ reddit:            # optional free Reddit app (reddit.com/prefs/apps, type "scri
   client_id: ""
   client_secret: ""
 
-risk:
+risk:                    # general fallback; every signal strategy has its own values under strategies.<id>.risk
+  per_trade_pct: 1.0     # risk per trade, % of capital
   max_open_risk_pct: 6   # total risk of open positions (entry − stop) × qty, % of capital
   max_positions: 8
   max_per_sector: 2      # crypto counts as one sector
+
+# Strategies (design: docs/superpowers/specs/2026-12-10-strategies-design.md). Each reads only its own settings here
+# (then the general ones above); limits count only the strategy's own positions. Realistic defaults, not fitted.
+strategies:
+  pullback:
+    enabled: true
+    markets: {stocks: true, crypto: false}   # crypto off: recent expectancy ≈ 0 (strategy lab 2026-12-04)
+    risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
+    plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
+    crypto:
+      plan: {exit_mode: trail_ema20}
+  high52:
+    enabled: true
+    markets: {stocks: true, crypto: true}
+    risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
+    plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
+    crypto:
+      plan: {exit_mode: trail_ema20}
+  momentum_burst:
+    enabled: true
+    markets: {stocks: true, crypto: true}
+    risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
+    plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
+    crypto:
+      plan: {exit_mode: trail_ema20}
 
 alpaca:               # Alpaca PAPER trading (Admin → Advanced settings); paper-api.alpaca.markets only
   enabled: false

@@ -6,7 +6,7 @@ import sqlite3
 import pandas as pd
 
 from app import db
-from app.config import get_param
+from app.config import get_param, strategy_scope
 from app.engine.odds import exit_kwargs, simulate_from_levels
 from app.store import BarStore
 
@@ -21,7 +21,8 @@ def update_outcomes(conn: sqlite3.Connection, store: BarStore, costs: dict[str, 
         start = int((bars.index <= pd.Timestamp(row["signal_date"])).sum())
         after = bars.iloc[start:]
         trigger = row["entry"] if row["entry_type"] == "buy_stop" else None
-        ex = exit_kwargs(row["exit_mode"], row["market"], row["direction"], bars, start)
+        with strategy_scope(row.get("setup")):  # trailing limits of the signal's own strategy
+            ex = exit_kwargs(row["exit_mode"], row["market"], row["direction"], bars, start)
         out = simulate_from_levels(after, row["entry_type"], trigger, row["stop"], p["target_r"],
                                    p["max_bars"], p["trigger_bars"], costs[row["market"]],
                                    target=row["target_2r"], **ex)

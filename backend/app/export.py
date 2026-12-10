@@ -187,7 +187,7 @@ def _plan(s: dict, settings: dict | None) -> list[str]:
 
         now = resize(s, settings)
         out.append(f"- **With your current settings (capital {float(settings['capital']):,.0f}, risk "
-                   f"{float(settings['risk_pct']):.1f}%, effective {now['effective_risk_pct']:.1f}%):** "
+                   f"{float(now['risk_pct']):.1f}%, effective {now['effective_risk_pct']:.1f}%):** "
                    f"{now['qty']:g} units, risk {now['risk_amount']:,.2f}, position value {now['position_value']:,.2f}")
     return out + [""]
 
@@ -557,6 +557,15 @@ def _bm(s: dict, bars) -> list[dict]:
 def render_signal_markdown(signal: dict, bars: pd.DataFrame | None, regime: dict | None, now: datetime,
                            version: str, settings: dict | None = None, enrichment: dict | None = None,
                            events: list[dict] | None = None, position: dict | None = None) -> str:
+    """The signal as a Markdown report, with its own strategy's settings (exit rule, risk) where they apply."""
+    from app.config import strategy_scope
+    from app.engine.actions import strategy_of
+
+    with strategy_scope(strategy_of(signal.get("setup"))):
+        return _render(signal, bars, regime, now, version, settings, enrichment, events, position)
+
+
+def _render(signal, bars, regime, now, version, settings, enrichment, events, position) -> str:
     s = signal
     lines = [f"# {s['symbol']} — {SETUP_NAMES.get(s['setup'], s['setup'])} signal ({s['signal_date']})", ""]
     lines += _request(s) + _signal(s) + _plan(s, settings) + _odds(s, bars) + _outcome(s) + _position(position)

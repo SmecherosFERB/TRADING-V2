@@ -28,7 +28,7 @@ def test_add_list_close_roundtrip(setup):
     o = data["open"][0]
     assert o["symbol"] == "AAA" and o["initial_stop"] == 94.9 and o["target"] == 110.2 and o["sector"] == "Technology"
     assert data["risk"]["open_risk"] == pytest.approx((100.5 - 94.9) * 19, abs=0.01)
-    assert data["risk"]["max_pct"] == 6 and data["risk"]["positions"] == 1
+    assert data["risk"]["max_pct"] == 7.5 and data["risk"]["positions"] == 1   # 3 strategies × their own 2.5%
     assert client.patch(f"/api/positions/{pid}", json={"stop": 99.0}).json()["stop"] == 99.0
     assert client.patch(f"/api/positions/{pid}", json={"stop": 0}).status_code == 422
     c = client.post(f"/api/positions/{pid}/close", json={"exit_price": 110.2, "closed_at": "2026-12-08"})

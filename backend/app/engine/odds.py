@@ -10,7 +10,7 @@ from datetime import timedelta
 import numpy as np
 import pandas as pd
 
-from app.config import get_param
+from app.config import get_param, strategy_scope
 from app.engine.plan import compute_stop
 from app.engine.setups import SETUPS
 from app.engine.setups.base import clean
@@ -124,8 +124,13 @@ def _params(market: Market) -> dict:
 
 
 def trade_rules(setup_name: str, market: Market) -> dict:
-    """Exit rule of a setup: the market's (plan.exit_mode, odds.target_r, odds.max_bars) unless the setup has its own
-    `setups.<name>.exit` (per market through crypto_overrides)."""
+    """Exit rule of a setup: its strategy's own (or the market's) plan.exit_mode, odds.target_r, odds.max_bars, unless
+    the setup has its own `setups.<name>.exit` (per market through crypto_overrides)."""
+    with strategy_scope(setup_name):
+        return _trade_rules(setup_name, market)
+
+
+def _trade_rules(setup_name: str, market: Market) -> dict:
     rules = {"mode": get_param("plan.exit_mode", market), "target_r": get_param("odds.target_r", market),
              "max_bars": get_param("odds.max_bars", market)}
     try:
@@ -150,7 +155,13 @@ def exit_kwargs(mode: str, market: Market, direction: str, bars: pd.DataFrame | 
 
 
 def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], list]:
-    """Completed simulated trades and the signal dates of buy stops that never triggered."""
+    """Completed simulated trades and the signal dates of buy stops that never triggered, under the strategy's own
+    settings (exit rule, trailing limits)."""
+    with strategy_scope(setup_name):
+        return _trades_in_scope(bars, setup_name, market, max_years)
+
+
+def _trades_in_scope(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], list]:
     b = clean(bars)
     setup = SETUPS[setup_name]
     sig = setup.signals(b, market).to_numpy().copy()

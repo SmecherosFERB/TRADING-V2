@@ -129,3 +129,38 @@ def test_signals_given_in_after_are_allocated_after_todays():
     older = [sig(2, "OLD", 90)]
     out = apply_limits(today, seven, SETTINGS, after=older)
     assert act(out, 1)["action"] == "buy" and act(out, 2)["action"] == "wait"
+
+
+# ---- every strategy has its own limits ----------------------------------------------------------------------
+def test_each_strategy_counts_only_its_own_positions_and_uses_its_own_risk():
+    from app.config import get_overrides, set_overrides
+    base = get_overrides()
+    set_overrides({**base, "strategies.pullback.risk.max_positions": 1, "strategies.pullback.risk.per_trade_pct": 0.5,
+                   "strategies.high52.risk.per_trade_pct": 1.0})
+    try:
+        held = [{**pos("XOM"), "setup": "pullback"}]            # pullback is full (1 of 1)
+        out = apply_limits([{**sig(1, "A", 80), "setup": "pullback"}, {**sig(2, "B", 70), "setup": "high52"}], held, SETTINGS)
+    finally:
+        set_overrides(base)
+    a, b = act(out, 1), act(out, 2)
+    assert a["action"] == "wait" and a["reasons"] == ["1 of 1 Trend pullback positions open"]
+    assert b["action"] == "buy" and b["risk_amount"] == 100.0 and b["qty"] == 20   # high52: 1% of 10,000 / $5 risk
+
+
+def test_a_strategys_open_risk_does_not_use_another_strategys_budget():
+    from app.config import get_overrides, set_overrides
+    base = get_overrides()
+    set_overrides({**base, "strategies.high52.risk.max_open_risk_pct": 2.5, "strategies.high52.risk.per_trade_pct": 0.5,
+                   "strategies.momentum_burst.risk.max_open_risk_pct": 2.5, "strategies.momentum_burst.risk.per_trade_pct": 0.5})
+    try:
+        held = [{**pos("XOM", entry=50, stop=45, qty=48), "setup": "momentum_burst"}]  # 240 = 2.4% of momentum burst's 2.5%
+        out = apply_limits([{**sig(1, "A", 80), "setup": "high52"}, {**sig(2, "B", 70), "setup": "momentum_burst"}], held, SETTINGS)
+    finally:
+        set_overrides(base)
+    assert act(out, 1)["action"] == "buy" and act(out, 1)["risk_amount"] == 50.0      # high52's budget is untouched
+    assert act(out, 2)["action"] == "wait" and act(out, 2)["reasons"][0].startswith("Momentum burst limit:")
+
+
+def test_the_same_stock_is_never_bought_twice_by_two_strategies():
+    out = apply_limits([{**sig(1, "A", 80), "setup": "high52"}, {**sig(2, "A", 70), "setup": "pullback"}], [], SETTINGS)
+    assert act(out, 1)["action"] == "buy" and act(out, 2)["action"] == "wait"

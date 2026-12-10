@@ -160,13 +160,23 @@ def test_pipeline_run_logs_are_tagged(tmp_path):
         logging.getLogger().removeHandler(h)
 
 
-def test_disabled_setup_is_skipped(tmp_path):
+def test_disabled_strategy_is_skipped(tmp_path):
     from app.config import set_overrides
 
-    set_overrides({"setups.enabled.high52": False})
+    set_overrides({"strategies.high52.enabled": False})
     c = ctx(tmp_path)
     run_market("stocks", c)
     assert not any(s["setup"] == "high52" for s in db.list_signals(c.conn))
+
+
+def test_strategy_off_for_one_market_only(tmp_path):
+    from app.config import set_overrides
+    from app.engine.pipeline import enabled_setups
+
+    set_overrides({"strategies.high52.markets.crypto": False})
+    assert "high52" in enabled_setups("stocks") and "high52" not in enabled_setups("crypto")
+    set_overrides({})
+    assert "pullback" in enabled_setups("stocks") and "pullback" not in enabled_setups("crypto")  # the default
 
 
 def _brk(c):

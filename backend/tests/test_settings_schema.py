@@ -19,8 +19,8 @@ def test_validate_ranges_and_types():
     assert "odds.max_bars" in err
     _, err = validate({"costs.stocks": "abc"}, {})
     assert "costs.stocks" in err
-    ok, err = validate({"setups.enabled.pullback": False}, {})
-    assert err == {} and ok == {"setups.enabled.pullback": False}
+    ok, err = validate({"strategies.pullback.enabled": False}, {})
+    assert err == {} and ok == {"strategies.pullback.enabled": False}
     _, err = validate({"made.up": 1}, {})
     assert err["made.up"] == "Unknown setting"
 
@@ -90,15 +90,17 @@ def test_score_weights_are_settings():
 
 
 def test_crypto_exit_rule_is_its_own_setting():
-    from app.config import get_param, set_overrides
+    from app.config import get_param, set_overrides, strategy_scope
     from app.settings_schema import SCHEMA
 
     paths = {f.key for f in SCHEMA}
-    assert "crypto_overrides.plan.exit_mode" in paths
-    assert get_param("plan.exit_mode", "crypto") == "trail_ema20"      # adopted by the crypto lab (2026-12-04)
-    assert get_param("plan.exit_mode", "stocks") == "partial_trail"
-    set_overrides({"crypto_overrides.plan.exit_mode": "fixed", "plan.exit_mode": "chandelier"})
-    assert get_param("plan.exit_mode", "crypto") == "fixed" and get_param("plan.exit_mode", "stocks") == "chandelier"
+    assert "strategies.pullback.crypto.plan.exit_mode" in paths       # every strategy has its own, per market
+    with strategy_scope("pullback"):
+        assert get_param("plan.exit_mode", "crypto") == "trail_ema20"  # adopted by the crypto lab (2026-12-04)
+        assert get_param("plan.exit_mode", "stocks") == "partial_trail"
+        set_overrides({"strategies.pullback.crypto.plan.exit_mode": "fixed", "strategies.pullback.plan.exit_mode": "chandelier"})
+        assert get_param("plan.exit_mode", "crypto") == "fixed" and get_param("plan.exit_mode", "stocks") == "chandelier"
+    set_overrides({})
 
 
 def test_crypto_score_weights_are_their_own_setting():

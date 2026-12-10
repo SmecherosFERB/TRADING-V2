@@ -198,9 +198,11 @@ def test_crypto_overrides_change_crypto_only(crypto_defaults):
 
 
 def test_exit_mode_per_market(crypto_defaults, monkeypatch):
+    from app.config import set_overrides
     from app.engine import odds as odds_mod
     from tests.engine.setups.helpers import random_walk
 
+    set_overrides({"strategies.pullback.crypto.plan.exit_mode": "fixed"})  # the strategy's own exit rule per market
     seen = []
     real = odds_mod.exit_kwargs
     monkeypatch.setattr(odds_mod, "exit_kwargs", lambda mode, *a, **k: seen.append(mode) or real(mode, *a, **k))

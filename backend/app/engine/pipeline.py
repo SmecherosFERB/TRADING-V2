@@ -15,7 +15,7 @@ from types import ModuleType, SimpleNamespace
 import pandas as pd
 
 from app import db
-from app.config import get_param
+from app.config import get_param, strategy_scope
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
@@ -69,9 +69,14 @@ class Context:
     context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
 
-def enabled_setups() -> list[str]:
-    flags = get_param("setups.enabled")
-    return [n for n in SETUPS if flags.get(n, True)]
+def enabled_setups(market: Market | None = None) -> list[str]:
+    """Signal strategies that are on (for `market`, when given): strategies.<id>.enabled and .markets."""
+    out = []
+    for n in SETUPS:
+        s = get_param(f"strategies.{n}")
+        if s.get("enabled", True) and (market is None or s.get("markets", {}).get(market, True)):
+            out.append(n)
+    return out
 
 
 def _safe(fn, *a):
@@ -339,7 +344,7 @@ def _refresh_setup_stats(market: Market, bars: dict[str, pd.DataFrame], universe
             and db.get_meta(ctx.conn, f"stats_rules.{market}") == rules):  # unknown (first run after update) = changed
         return False
     histories = [(s, bars[s]) for s in universe if s in bars]
-    names = enabled_setups()
+    names = enabled_setups(market)
     db.drop_setup_stats_except(ctx.conn, market, names)
     for name in names:
         rows: list[dict] = []
@@ -515,56 +520,58 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             df = bars.get(sym)
             if df is None or df.empty or df.index[-1].date() != session:
                 continue
-            for name in enabled_setups():
-                setup = SETUPS[name]
-                sig = setup.signals(df, market)
-                if not sig.iloc[-1]:
-                    continue
-                cand = setup.candidate(df, len(df) - 1, sym, market)
-                plan, sizing = build_plan(cand, regime, settings["capital"], settings["risk_pct"])
-                odds_sym = symbol_history(df, name, market)
-                odds_sym.mc_target_first = monte_carlo(df, plan.entry, plan.stop, plan.target_2r,
-                                                       p["max_bars"], p["mc_paths"], p["mc_lookback"],
-                                                       p["mc_seed"])
-                odds_setup = pick_setup_odds(ctx.conn, market, name, bucket)
-                chosen = pick_odds(odds_sym, odds_setup, market)
-                score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market, direction=cand.direction)
-                bucket_odds = db.get_setup_stats(ctx.conn, market, name, bucket) if bucket != "all" else None
-                pre_status, pre_reasons = decide_status(score, chosen, regime, vetoes=[], direction=cand.direction)
-                if pre_status is not None:
-                    pre_status, _ = apply_gate(pre_status, pre_reasons, bucket_odds, market)
-                if pre_status is None:
-                    continue
-                shortlist.append({"cand": cand, "plan": plan, "odds_sym": odds_sym, "odds_setup": odds_setup,
-                                  "chosen": chosen, "rs": rs.get(sym, 0.0), "pre_status": pre_status,
-                                  "sizing": sizing, "bucket_odds": bucket_odds})
+            for name in enabled_setups(market):
+                with strategy_scope(name):  # this strategy's own settings only
+                    setup = SETUPS[name]
+                    sig = setup.signals(df, market)
+                    if not sig.iloc[-1]:
+                        continue
+                    cand = setup.candidate(df, len(df) - 1, sym, market)
+                    plan, sizing = build_plan(cand, regime, settings["capital"], get_param("risk.per_trade_pct", market))
+                    odds_sym = symbol_history(df, name, market)
+                    odds_sym.mc_target_first = monte_carlo(df, plan.entry, plan.stop, plan.target_2r,
+                                                           p["max_bars"], p["mc_paths"], p["mc_lookback"],
+                                                           p["mc_seed"])
+                    odds_setup = pick_setup_odds(ctx.conn, market, name, bucket)
+                    chosen = pick_odds(odds_sym, odds_setup, market)
+                    score, _ = score_signal(cand, rs.get(sym, 0.0), chosen, regime, market, direction=cand.direction)
+                    bucket_odds = db.get_setup_stats(ctx.conn, market, name, bucket) if bucket != "all" else None
+                    pre_status, pre_reasons = decide_status(score, chosen, regime, vetoes=[], direction=cand.direction)
+                    if pre_status is not None:
+                        pre_status, _ = apply_gate(pre_status, pre_reasons, bucket_odds, market)
+                    if pre_status is None:
+                        continue
+                    shortlist.append({"cand": cand, "plan": plan, "odds_sym": odds_sym, "odds_setup": odds_setup,
+                                      "chosen": chosen, "rs": rs.get(sym, 0.0), "pre_status": pre_status,
+                                      "sizing": sizing, "bucket_odds": bucket_odds})
 
         contexts = _gather_context(market, shortlist, ctx, session)
         for item in shortlist:
-            cand = item["cand"]
-            context, vetoes, points = contexts[(cand.symbol, cand.setup)]
-            score, breakdown = score_signal(cand, item["rs"], item["chosen"], regime, market, sentiment=points,
-                                            direction=cand.direction)
-            # A veto only "counts" (and is tracked) if it blocked a trade the app would otherwise allow.
-            counted = bool(vetoes) and item["pre_status"] in ("confirmed", "watch")
-            status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes if counted else [],
-                                            direction=cand.direction)
-            if status is None:
-                continue
-            status, reasons = apply_gate(status, reasons, item["bucket_odds"], market)
-            if vetoes and not counted:
-                reasons = reasons + vetoes
-            context["vetoed"] = counted
-            context["score_weights"] = dict(get_param("scoring.weights", market))  # shown as each part's maximum
-            action = base_action(status, score, item["chosen"], regime.entries, cand.direction)
-            db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
-                                                      score, breakdown, status, reasons, context=context,
-                                                      vetoed=counted, sizing=item["sizing"], action=action,
-                                                      exit_mode=get_param("plan.exit_mode", market),
-                                                      direction=cand.direction, odds_used=item["chosen"]))
-            log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
-                     " (vetoed)" if counted else "")
-            counts[status] += 1
+            with strategy_scope(item["cand"].setup):
+                cand = item["cand"]
+                context, vetoes, points = contexts[(cand.symbol, cand.setup)]
+                score, breakdown = score_signal(cand, item["rs"], item["chosen"], regime, market, sentiment=points,
+                                                direction=cand.direction)
+                # A veto only "counts" (and is tracked) if it blocked a trade the app would otherwise allow.
+                counted = bool(vetoes) and item["pre_status"] in ("confirmed", "watch")
+                status, reasons = decide_status(score, item["chosen"], regime, vetoes=vetoes if counted else [],
+                                                direction=cand.direction)
+                if status is None:
+                    continue
+                status, reasons = apply_gate(status, reasons, item["bucket_odds"], market)
+                if vetoes and not counted:
+                    reasons = reasons + vetoes
+                context["vetoed"] = counted
+                context["score_weights"] = dict(get_param("scoring.weights", market))  # shown as each part's maximum
+                action = base_action(status, score, item["chosen"], regime.entries, cand.direction)
+                db.upsert_signal(ctx.conn, run_id, Signal(cand, item["plan"], item["odds_sym"], item["odds_setup"],
+                                                          score, breakdown, status, reasons, context=context,
+                                                          vetoed=counted, sizing=item["sizing"], action=action,
+                                                          exit_mode=get_param("plan.exit_mode", market),
+                                                          direction=cand.direction, odds_used=item["chosen"]))
+                log.info("signal %s %s %s score %.1f%s", cand.symbol, cand.setup, status, score,
+                         " (vetoed)" if counted else "")
+                counts[status] += 1
         summary["signals"] = counts
         _save_names(market, ctx, sorted({item["cand"].symbol for item in shortlist}))
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}

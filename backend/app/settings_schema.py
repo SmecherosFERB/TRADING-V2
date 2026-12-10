@@ -20,70 +20,73 @@ class Field:
     unit: str = ""
     choices: tuple[str, ...] = ()
     secret: bool = False  # never sent back to the browser; an empty value on save keeps the stored one
+    strategy: str = ""    # set: the field belongs to one strategy and is shown only in that strategy's drawer
+    section: str = ""     # the drawer section (Strategy, Entry rules, Risk & size, Exits, Portfolio)
 
 
 F = Field
+
+EXIT_HELP = ("fixed = stop / 2R target / time limit; partial_trail = sell half at 2R, stop to entry, rest on a close "
+             "below EMA20; trail_ema20 = exit on a close below EMA20; chandelier = trailing stop N ATR below the "
+             "highest high.")
+EXITS = ("fixed", "partial_trail", "trail_ema20", "chandelier")
+
+
+def signal_strategy(sid: str, name: str, entry: list[Field]) -> list[Field]:
+    """A daily signal strategy's own settings (design 2026-12-10): read only while the engine works on it."""
+    p, own = f"strategies.{sid}", {"group": name, "strategy": sid}
+    return [
+        F(f"{p}.enabled", name, "On", f"Scan for {name} signals.", "bool", strategy=sid, section="Strategy"),
+        F(f"{p}.markets.stocks", name, "US stocks", "Look for this setup on stocks.", "bool", strategy=sid, section="Strategy"),
+        F(f"{p}.markets.crypto", name, "Crypto", "Look for this setup on crypto.", "bool", strategy=sid, section="Strategy"),
+        *[Field(**{**asdict(f), **own, "section": "Entry rules"}) for f in entry],
+        F(f"{p}.risk.per_trade_pct", name, "Risk per trade", "Money lost if the stop is hit, as % of capital.", "float", 0.1, 3, "%", strategy=sid, section="Risk & size"),
+        F(f"{p}.risk.max_open_risk_pct", name, "Maximum open risk", "This strategy's open positions together risk at most this % of capital; its new BUYs are resized or wait. Other strategies don't count.", "float", 0.5, 15, "%", strategy=sid, section="Risk & size"),
+        F(f"{p}.risk.max_positions", name, "Maximum positions", "This strategy's new BUYs wait when it holds this many positions.", "int", 1, 20, strategy=sid, section="Risk & size"),
+        F(f"{p}.risk.max_per_sector", name, "Maximum per sector", "Crypto counts as one sector.", "int", 1, 10, strategy=sid, section="Risk & size"),
+        F(f"{p}.plan.exit_mode", name, "Exit rule — stocks", EXIT_HELP, "choice", choices=EXITS, strategy=sid, section="Exits"),
+        F(f"{p}.crypto.plan.exit_mode", name, "Exit rule — crypto", EXIT_HELP, "choice", choices=EXITS, strategy=sid, section="Exits"),
+        F(f"{p}.plan.trail_max_bars", name, "Maximum holding (trailing exits)", "Trailing exit rules close the trade after this many bars.", "int", 5, 120, "bars", strategy=sid, section="Exits"),
+        F(f"{p}.plan.chandelier_atr", name, "Chandelier distance", "Trailing stop distance below the highest high, in ATR(14).", "float", 1, 6, "ATR", strategy=sid, section="Exits"),
+    ]
+
+
 SCHEMA: list[Field] = [
-    F("alpaca.enabled", "Alpaca paper trading", "Alpaca paper trading", "Send the stock BUYs to your free Alpaca paper account (alpaca.markets → Paper Trading) as bracket orders: entry, the plan's stop and 2R target. Paper money only — this app can't reach a live account.", "bool"),
-    F("alpaca.auto", "Alpaca paper trading", "Send automatically after each stocks run", "Off: send from Admin → Alpaca with a button. On: today's BUYs are sent when the daily stocks run finishes.", "bool"),
-    F("alpaca.key_id", "Alpaca paper trading", "Paper API key ID", "From your Alpaca paper account (Home → API Keys). Sent only to paper-api.alpaca.markets.", "text"),
-    F("alpaca.secret", "Alpaca paper trading", "Paper API secret key", "Stored in this app's database, never shown again here, used only for requests to Alpaca. Leave empty to keep the stored one.", "text", secret=True),
-    F("crypto_pro.enabled", "Crypto Pro", "Crypto Pro enabled", "Off hides Crypto Pro from the menu and stops it trading everywhere: the always-on brain goes idle and open pages stop. Its database, trades and settings are kept; an open position stays as it is (its SL/TP are not watched while off), so close it first if needed. Switch back on to continue.", "bool"),
-    F("core_trend.budget_pct", "Core trend", "Core trend budget", "Share of capital held in BTC/ETH by the core trend (in its trend, cash otherwise). Separate from the setups' risk budget. 0 hides the card.", "int", 0, 100, "%"),
-    F("schedule.stocks", "Schedule", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
-    F("schedule.crypto", "Schedule", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
-    F("odds.shrink_k", "History", "Shrink symbol history", "0 = off. Otherwise a symbol's own history is blended with the setup's universe history: weight n / (n + k). Small samples count less.", "int", 0, 200),
-    F("odds.require_positive_bucket", "History", "Only BUY where the setup works now", "No Confirmed when the setup's universe history in today's market state (benchmark vs SMA200) is negative.", "bool"),
-    F("plan.exit_mode", "Plan", "Exit rule (stocks)", "fixed = stop / 2R target / 20 days; partial_trail = sell half at 2R, stop to entry, rest on a close below EMA20; trail_ema20 = exit on a close below EMA20; chandelier = trailing stop 3 ATR below the highest high. Applies to new signals, history and alerts.", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
-    F("crypto_overrides.plan.exit_mode", "Plan", "Exit rule (crypto)", "Same choices, for crypto only. Default trail_ema20 — it beat the other exit rules on crypto in both the older and the recent years (strategy lab, 2026-12-04).", "choice", choices=("fixed", "partial_trail", "trail_ema20", "chandelier")),
-    F("plan.trail_max_bars", "Plan", "Maximum holding (trailing exits)", "Trailing exit modes close the trade after this many bars.", "int", 5, 120, "bars"),
-    F("plan.chandelier_atr", "Plan", "Chandelier distance", "Trailing stop distance below the highest high, in ATR(14).", "float", 1, 6, "ATR"),
-    F("plan.short_risk_mult", "Plan", "Risk on shorts", "Shorts risk this fraction of the normal risk per trade (squeeze and gap risk).", "float", 0.1, 1),
-    F("costs.short_daily", "Costs", "Short borrow / funding per day", "Daily cost of holding a short (stock borrow, crypto funding), as a fraction of the price.", "float", 0, 0.01),
-    F("reddit.client_id", "News", "Reddit app client ID (optional)", "Without it, Reddit is read through its public search, which Reddit may refuse. Create a free app at reddit.com/prefs/apps (type: script) and paste its ID here. Sent only to reddit.com.", "text"),
-    F("reddit.client_secret", "News", "Reddit app secret (optional)", "The secret of the same Reddit app. Stored in this app's database, never shown again here, used only for requests to reddit.com. Leave empty to keep the stored one.", "text", secret=True),
-    F("risk.max_open_risk_pct", "Portfolio risk", "Maximum open risk", "Total risk of all open positions (entry − stop) × quantity, as % of capital. New BUYs are resized or wait.", "float", 1, 30, "%"),
-    F("risk.max_positions", "Portfolio risk", "Maximum open positions", "New BUYs wait when this many positions are open.", "int", 1, 50),
-    F("risk.max_per_sector", "Portfolio risk", "Maximum positions per sector", "Crypto counts as one sector; stocks with an unknown sector are not limited.", "int", 1, 20),
+    F("schedule.stocks", "General", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
+    F("schedule.crypto", "General", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("universe.min_price", "General", "Minimum stock price", "Stocks below this price are not scanned.", "float", 1, 1000, "$"),
+    F("universe.min_dollar_volume", "General", "Minimum daily dollar volume", "Average 30-day volume × price.", "float", 1e6, 1e9, "$"),
+    F("universe.crypto_top_n", "General", "Number of coins", "Top coins by market cap (stablecoins excluded).", "int", 10, 250),
+    F("universe.symbol_limit", "General", "Symbol limit", "Scan only the first N symbols (0 = no limit). Useful for testing.", "int", 0, 5000),
+    F("odds.shrink_k", "Signals: scoring & history", "Shrink symbol history", "0 = off. Otherwise a symbol's own history is blended with the setup's universe history: weight n / (n + k). Small samples count less.", "int", 0, 200),
+    F("odds.require_positive_bucket", "Signals: scoring & history", "Only BUY where the setup works now", "No Confirmed when the setup's universe history in today's market state (benchmark vs SMA200) is negative.", "bool"),
+    F("odds.max_bars", "Signals: scoring & history", "Maximum holding period", "Trades exit at the close after this many bars.", "int", 3, 120, "bars"),
+    F("odds.target_r", "Signals: scoring & history", "Target", "Profit target as a multiple of risk.", "float", 1, 10, "R"),
+    F("odds.min_cases", "Signals: scoring & history", "Min cases (symbol)", "History on one symbol counts only above this sample.", "int", 3, 100),
+    F("odds.min_setup_cases", "Signals: scoring & history", "Min cases (universe)", "Universe history counts only above this sample.", "int", 10, 500),
+    F("scoring.confirm_min_score", "Signals: scoring & history", "Confirmed threshold", "Minimum score for Confirmed.", "int", 0, 100),
+    F("scoring.watch_min_score", "Signals: scoring & history", "Watch threshold", "Minimum score for Watch.", "int", 0, 100),
+    F("scoring.weights.setup", "Signals: scoring & history", "Stock weight: setup quality", "Points for pattern quality (default 30).", "int", 0, 50, "pts"),
+    F("scoring.weights.relative_strength", "Signals: scoring & history", "Stock weight: relative strength", "Points for strength vs SPY/BTC (default 20).", "int", 0, 50, "pts"),
+    F("scoring.weights.history", "Signals: scoring & history", "Stock weight: history", "Points for historical expectancy (default 25).", "int", 0, 50, "pts"),
+    F("scoring.weights.liquidity", "Signals: scoring & history", "Stock weight: liquidity", "Points for dollar volume (default 10).", "int", 0, 50, "pts"),
+    F("scoring.weights.regime", "Signals: scoring & history", "Stock weight: market regime", "Points for the regime score (default 15).", "int", 0, 50, "pts"),
+    F("crypto_overrides.scoring.weights.setup", "Signals: scoring & history", "Crypto weight: setup quality", "Points for setup quality on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.relative_strength", "Signals: scoring & history", "Crypto weight: relative strength", "Points for relative strength on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.history", "Signals: scoring & history", "Crypto weight: history", "Points for history on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.liquidity", "Signals: scoring & history", "Crypto weight: liquidity", "Points for liquidity on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("crypto_overrides.scoring.weights.regime", "Signals: scoring & history", "Crypto weight: market regime", "Points for market regime on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("plan.reduced_risk_mult", "Trade plan", "Risk in a reduced regime", "Multiplier on your risk per trade when the regime allows only reduced (or no) entries.", "float", 0, 1, "×"),
+    F("plan.min_atr_mult", "Trade plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
+    F("plan.max_atr_mult", "Trade plan", "Maximum stop distance", "Stop at most this many ATRs below entry.", "float", 1, 10, "ATR"),
+    F("plan.wide_stop_pct", "Trade plan", "Wide-stop warning", "Warn when the stop is further than this below entry.", "float", 1, 50, "%"),
+    F("plan.max_position_pct", "Trade plan", "Maximum position size", "Cap per position as % of capital.", "float", 1, 100, "%"),
+    F("costs.stocks", "Costs", "Round-trip cost (stocks)", "Commissions + slippage, as a fraction (0.001 = 0.1%).", "float", 0, 0.02),
+    F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
     F("validation.recent_years", "Data quality", "Out-of-sample split", "Stats compares older years with the last N years of history.", "int", 1, 8, "years"),
     F("quality.max_move", "Data quality", "Suspicious daily move", "Warn when a close-to-close move is larger than this (0.6 = 60%; crypto 0.9).", "float", 0.2, 5),
     F("quality.stale_days", "Data quality", "Stale data", "Warn when the last bar is older than this many trading days.", "int", 1, 60, "days"),
     F("quality.error_window", "Data quality", "Blocking window", "Broken bars within the last N bars skip the symbol; older ones are warnings.", "int", 50, 2000, "bars"),
-    F("universe.min_price", "Universe", "Minimum stock price", "Stocks below this price are not scanned.", "float", 1, 1000, "$"),
-    F("universe.min_dollar_volume", "Universe", "Minimum daily dollar volume", "Average 30-day volume × price.", "float", 1e6, 1e9, "$"),
-    F("universe.crypto_top_n", "Universe", "Number of coins", "Top coins by market cap (stablecoins excluded).", "int", 10, 250),
-    F("universe.symbol_limit", "Universe", "Symbol limit", "Scan only the first N symbols (0 = no limit). Useful for testing.", "int", 0, 5000),
-    F("setups.enabled.momentum_burst", "Setups", "Momentum burst enabled", "Big up day on volume out of a tight base.", "bool"),
-    F("setups.enabled.pullback", "Setups", "Pullback enabled", "Pullback to a rising EMA in an uptrend.", "bool"),
-    F("setups.enabled.high52", "Setups", "52-week high breakout enabled", "Close above the 52-week high on volume.", "bool"),
-    F("setups.high52.volume_mult", "Setups", "Breakout volume multiple", "Breakout-day volume vs 50-day average.", "float", 1, 5, "×"),
-    F("setups.momentum_burst.min_return", "Setups", "Momentum burst min move (stocks)", "Minimum one-day gain.", "float", 0.01, 0.2),
-    F("crypto_overrides.setups.momentum_burst.min_return", "Setups", "Momentum burst min move (crypto)", "Minimum one-day gain (also scales with volatility).", "float", 0.01, 0.3),
-    F("setups.pullback.min_pullback", "Setups", "Pullback minimum depth", "Distance from the prior 20-day high.", "float", 0.01, 0.3),
-    F("setups.pullback.max_depth_pct", "Setups", "Pullback maximum depth", "Optional: skip pullbacks deeper than this below the prior 20-day high (0.20 = 20%; 0 = off).", "float", 0, 0.6),
-    F("setups.pullback.max_depth_atr", "Setups", "Pullback maximum depth (ATR)", "Optional: skip pullbacks deeper than this many ATR(14) below the prior 20-day high (0 = off).", "float", 0, 10),
-    F("setups.pullback.require_close_above_sma20", "Setups", "Pullback: close above SMA20", "Optional: require the signal-day close above its 20-day average.", "bool"),
-    F("plan.reduced_risk_mult", "Plan", "Risk in a reduced regime", "Multiplier on your risk per trade when the regime allows only reduced (or no) entries.", "float", 0, 1, "×"),
-    F("plan.min_atr_mult", "Plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
-    F("plan.max_atr_mult", "Plan", "Maximum stop distance", "Stop at most this many ATRs below entry.", "float", 1, 10, "ATR"),
-    F("plan.wide_stop_pct", "Plan", "Wide-stop warning", "Warn when the stop is further than this below entry.", "float", 1, 50, "%"),
-    F("plan.max_position_pct", "Plan", "Maximum position size", "Cap per position as % of capital.", "float", 1, 100, "%"),
-    F("odds.max_bars", "Tracking", "Maximum holding period", "Trades exit at the close after this many bars.", "int", 3, 120, "bars"),
-    F("odds.target_r", "Tracking", "Target", "Profit target as a multiple of risk.", "float", 1, 10, "R"),
-    F("odds.min_cases", "Tracking", "Min cases (symbol)", "History on one symbol counts only above this sample.", "int", 3, 100),
-    F("odds.min_setup_cases", "Tracking", "Min cases (universe)", "Universe history counts only above this sample.", "int", 10, 500),
-    F("scoring.confirm_min_score", "Scoring", "Confirmed threshold", "Minimum score for Confirmed.", "int", 0, 100),
-    F("scoring.watch_min_score", "Scoring", "Watch threshold", "Minimum score for Watch.", "int", 0, 100),
-    F("scoring.weights.setup", "Scoring", "Stock weight: setup quality", "Points for pattern quality (default 30).", "int", 0, 50, "pts"),
-    F("scoring.weights.relative_strength", "Scoring", "Stock weight: relative strength", "Points for strength vs SPY/BTC (default 20).", "int", 0, 50, "pts"),
-    F("scoring.weights.history", "Scoring", "Stock weight: history", "Points for historical expectancy (default 25).", "int", 0, 50, "pts"),
-    F("scoring.weights.liquidity", "Scoring", "Stock weight: liquidity", "Points for dollar volume (default 10).", "int", 0, 50, "pts"),
-    F("scoring.weights.regime", "Scoring", "Stock weight: market regime", "Points for the regime score (default 15).", "int", 0, 50, "pts"),
-    F("crypto_overrides.scoring.weights.setup", "Scoring", "Crypto weight: setup quality", "Points for setup quality on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.relative_strength", "Scoring", "Crypto weight: relative strength", "Points for relative strength on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.history", "Scoring", "Crypto weight: history", "Points for history on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.liquidity", "Scoring", "Crypto weight: liquidity", "Points for liquidity on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
-    F("crypto_overrides.scoring.weights.regime", "Scoring", "Crypto weight: market regime", "Points for market regime on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
     F("news.lookback_days", "News & sentiment", "News lookback", "Headlines older than this are ignored.", "int", 1, 30, "days"),
     F("news.earnings_veto_days", "News & sentiment", "Earnings veto window", "Block stock signals with earnings within this many trading days (0 = off).", "int", 0, 20, "days"),
     F("news.veto_enabled.earnings", "News & sentiment", "Veto: upcoming earnings", "Block stock signals before earnings.", "bool"),
@@ -99,8 +102,26 @@ SCHEMA: list[Field] = [
     F("sentiment.crowded_bullish", "News & sentiment", "Crowded: bullish share", "StockTwits bullish share that counts as crowded.", "float", 0.5, 1),
     F("sentiment.crowded_rate_mult", "News & sentiment", "Crowded: message rate", "Message rate vs normal that counts as crowded.", "float", 1, 20, "×"),
     F("sentiment.bearish_below", "News & sentiment", "Bearish below", "Bullish share under this costs points.", "float", 0, 0.5),
-    F("costs.stocks", "Costs", "Round-trip cost (stocks)", "Commissions + slippage, as a fraction (0.001 = 0.1%).", "float", 0, 0.02),
-    F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
+    F("alpaca.enabled", "Integrations", "Alpaca paper trading", "Send the stock BUYs to your free Alpaca paper account (alpaca.markets → Paper Trading) as bracket orders: entry, the plan's stop and 2R target. Paper money only — this app can't reach a live account.", "bool"),
+    F("alpaca.auto", "Integrations", "Send automatically after each stocks run", "Off: send from Admin → Alpaca with a button. On: today's BUYs are sent when the daily stocks run finishes.", "bool"),
+    F("alpaca.key_id", "Integrations", "Paper API key ID", "From your Alpaca paper account (Home → API Keys). Sent only to paper-api.alpaca.markets.", "text"),
+    F("alpaca.secret", "Integrations", "Paper API secret key", "Stored in this app's database, never shown again here, used only for requests to Alpaca. Leave empty to keep the stored one.", "text", secret=True),
+    F("reddit.client_id", "Integrations", "Reddit app client ID (optional)", "Without it, Reddit is read through its public search, which Reddit may refuse. Create a free app at reddit.com/prefs/apps (type: script) and paste its ID here. Sent only to reddit.com.", "text"),
+    F("reddit.client_secret", "Integrations", "Reddit app secret (optional)", "The secret of the same Reddit app. Stored in this app's database, never shown again here, used only for requests to reddit.com. Leave empty to keep the stored one.", "text", secret=True),
+    F("crypto_pro.enabled", "Integrations", "Crypto Pro enabled", "Off hides Crypto Pro from the menu and stops it trading everywhere: the always-on brain goes idle and open pages stop. Its database, trades and settings are kept; an open position stays as it is (its SL/TP are not watched while off), so close it first if needed. Switch back on to continue.", "bool"),
+    *signal_strategy("pullback", "Trend pullback", [
+        F("setups.pullback.min_pullback", "Setups", "Pullback minimum depth", "Distance from the prior 20-day high.", "float", 0.01, 0.3),
+        F("setups.pullback.max_depth_pct", "Setups", "Pullback maximum depth", "Optional: skip pullbacks deeper than this below the prior 20-day high (0.20 = 20%; 0 = off).", "float", 0, 0.6),
+        F("setups.pullback.max_depth_atr", "Setups", "Pullback maximum depth (ATR)", "Optional: skip pullbacks deeper than this many ATR(14) below the prior 20-day high (0 = off).", "float", 0, 10),
+        F("setups.pullback.require_close_above_sma20", "Setups", "Pullback: close above SMA20", "Optional: require the signal-day close above its 20-day average.", "bool"),
+    ]),
+    *signal_strategy("high52", "52-week high breakout", [
+        F("setups.high52.volume_mult", "Setups", "Breakout volume multiple", "Breakout-day volume vs 50-day average.", "float", 1, 5, "×"),
+    ]),
+    *signal_strategy("momentum_burst", "Momentum burst", [
+        F("setups.momentum_burst.min_return", "Setups", "Momentum burst min move (stocks)", "Minimum one-day gain.", "float", 0.01, 0.2),
+        F("crypto_overrides.setups.momentum_burst.min_return", "Setups", "Momentum burst min move (crypto)", "Minimum one-day gain (also scales with volatility).", "float", 0.01, 0.3),
+    ]),
 ]
 BY_KEY = {f.key: f for f in SCHEMA}
 # Settings that change simulated trades or the validation records: changing one recomputes universe statistics.
@@ -109,6 +130,13 @@ STATS_PATHS = ("setups", "costs", "validation.recent_years", "plan.stop_buffer",
                "plan.chandelier_atr", "odds.shrink_k", "odds.max_bars", "odds.trigger_bars", "odds.target_r",
                "odds.max_years", "odds.min_cases", "odds.min_setup_cases")
 STATS_PREFIXES = tuple(p + "." for p in STATS_PATHS) + STATS_PATHS + tuple(f"crypto_overrides.{p}" for p in STATS_PATHS)
+STRATEGY_STATS_RE = re.compile(r"^strategies\.[^.]+\.(crypto\.|stocks\.)?plan\.")  # a strategy's own exit settings
+
+
+def changes_stats(key: str) -> bool:
+    return key.startswith(STATS_PREFIXES) or bool(STRATEGY_STATS_RE.match(key))
+
+
 TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from app.config import get_param
+from app.config import current_strategy, get_param
 from app.models import Candidate, Market, RegimeResult, TradePlan
 
 
@@ -76,9 +76,11 @@ def resize(signal: dict, settings: dict) -> dict:
     """The stored plan re-sized with the current account settings (stored plans are never rewritten)."""
     sz = signal.get("sizing") or {}
     entries = sz.get("entries", "yes")
-    eff = effective_risk_pct(float(settings["risk_pct"]), entries, signal.get("direction") or "long")
+    # a signal strategy sizes with its own risk per trade; old signals of removed setups with the account's
+    rp = float(get_param("risk.per_trade_pct", signal["market"])) if current_strategy() else float(settings["risk_pct"])
+    eff = effective_risk_pct(rp, entries, signal.get("direction") or "long")
     qty, risk_amount, value = size_position(float(signal["entry"]), float(signal["stop"]),
                                             float(settings["capital"]), eff,
                                             float(sz.get("exposure_ceiling", 100.0)), signal["market"])
     return {"qty": qty, "risk_amount": risk_amount, "position_value": value, "effective_risk_pct": eff,
-            "capital": settings["capital"], "risk_pct": settings["risk_pct"]}
+            "capital": settings["capital"], "risk_pct": rp}

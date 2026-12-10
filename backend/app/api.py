@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app import db
 from app.admin_api import make_admin_router
-from app.config import get_param, set_overrides
+from app.config import get_param, set_overrides, strategy_scope
 from app.engine.actions import apply_limits, open_risk
 from app.engine.context import EVENT_HORIZON_DAYS
 from app.engine.insights import insights
@@ -135,6 +135,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     store = BarStore(data / "bars")
     boot = db.connect(db_path)
     db.migrate_market_overrides(boot)
+    db.migrate_strategy_overrides(boot)  # after it: crypto exit copies are moved per strategy too
     set_overrides(db.get_overrides(boot))
     db.prune_logs(boot)
     boot.close()
@@ -236,8 +237,15 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         open_ = [_position_out(p) for p in db.list_positions(conn, "open")]
         closed = [_position_out(p) for p in db.list_positions(conn, "closed")]
         risk = open_risk(open_)
-        lim = get_param("risk")
         summary = positions_summary(closed)
+        # every signal strategy has its own limits: the page shows their sum (each strategy's are in Admin → Strategies)
+        from app.engine.pipeline import enabled_setups
+        lims = []
+        for sid in enabled_setups():
+            with strategy_scope(sid):
+                lims.append(get_param("risk"))
+        lim = {"max_open_risk_pct": round(sum(x["max_open_risk_pct"] for x in lims), 2),
+               "max_positions": sum(int(x["max_positions"]) for x in lims)} if lims else get_param("risk")
         open_, closed = _with_names(conn, open_), _with_names(conn, closed)
         return {"open": open_, "closed": closed, "summary": summary,
                 "risk": {"open_risk": risk, "open_risk_pct": round(risk / float(settings["capital"]) * 100, 2),

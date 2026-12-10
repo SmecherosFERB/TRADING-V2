@@ -12,7 +12,7 @@ from app import db
 from app.config import set_overrides
 from app.models import MARKETS
 from app.scheduler import Runner, reschedule
-from app.settings_schema import STATS_PREFIXES, current, validate
+from app.settings_schema import changes_stats, current, validate
 from app.store import BarStore
 
 
@@ -32,7 +32,7 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
         set_overrides(ov)
         if any(k.startswith("schedule.") for k in changed) and get_scheduler() is not None:
             reschedule(get_scheduler())
-        if any(k.startswith(STATS_PREFIXES) for k in changed):
+        if any(changes_stats(k) for k in changed):
             db.mark_setup_stats_stale(c)
         return current(ov)
 
