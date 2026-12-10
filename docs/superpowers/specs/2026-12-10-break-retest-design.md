@@ -61,3 +61,28 @@ This is the rule from the 2026-12-04 strategy-lab design for new setups.
 - **Crypto:** a market that passes when the other doesn't gets its own default (`crypto_overrides`).
 - **Otherwise** the setup ships **disabled**. It can still be switched on in Admin → Advanced settings, and the
   result is written down here.
+
+## Result (added after the run; rules above unchanged)
+`scripts/break_retest_lab.py`, research caches, each market's exit mode (stocks `partial_trail`, crypto
+`trail_ema20`), recent period from 2023-12-10.
+
+| | Older: cases · expectancy | Recent: cases · expectancy | Rule |
+|---|---|---|---|
+| **Stocks long** break & retest | 216 · −0.004R | 130 · +0.176R | ❌ older not > 0 |
+| Stocks: existing long setups pooled (context) | 11,888 · +0.133R | 6,942 · +0.168R | — |
+| Stocks: `high52`, buying the break itself (context) | 1,151 · +0.059R | 815 · +0.189R | — |
+| **Stocks short** (bear days) | 90 · −0.021R | 21 · −0.691R | ❌ |
+| **Crypto long** break & retest | 34 · +0.009R | 39 · +0.108R | ❌ < 100 recent cases |
+| Crypto: existing long setups pooled (context) | 2,349 · +0.482R | 3,296 · +0.206R | — |
+| **Crypto short** (bear days) | 16 · −0.163R | 14 · −0.091R | ❌ |
+
+**Verdict: neither setup passes in either market, so both ship disabled.** They can be switched on in Admin →
+Advanced settings for paper trading.
+
+What the numbers say:
+- Waiting for the retest did **not** beat buying the break itself (`high52`), nor the setups already in use.
+- Clean first retests are rare: 346 stock cases in 10 years against 1,966 for `high52`.
+- The sensitivity check gives older-period results near zero for every variant (−0.13R to +0.04R on stocks). The
+  rule doesn't hinge on the exact numbers; the older-period edge simply isn't there.
+- The positive recent results (+0.13R to +0.26R on stocks) fall inside wide confidence intervals that include zero.
+- The short version lost money in every sample.
