@@ -53,9 +53,9 @@ export function RiskProfile() {
           return (
             <button key={p.id} type="button" role="radio" aria-checked={on} disabled={apply.isPending}
               onClick={() => !on && apply.mutate(p)}
-              className={clsx('relative rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-emerald-400',
-                on ? 'border-emerald-500/50' : 'border-zinc-800 hover:border-zinc-600')}>
-              {on && <motion.span layoutId="risk-profile" className="absolute inset-0 rounded-xl bg-emerald-500/10"
+              className={clsx('relative rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent',
+                on ? 'border-accent/50' : 'border-zinc-800 hover:border-zinc-600')}>
+              {on && <motion.span layoutId="risk-profile" className="absolute inset-0 rounded-xl bg-accent/10"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
               <span className="relative block text-sm font-semibold text-zinc-100">{p.label}</span>
               <span className="num relative mt-0.5 block text-xs text-zinc-300">{p.risk}% per trade · {p.open}% open · {p.positions} positions</span>

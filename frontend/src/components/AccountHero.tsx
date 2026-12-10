@@ -1,0 +1,164 @@
+import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { motion } from 'motion/react'
+import clsx from 'clsx'
+import { Link } from 'react-router'
+import { getAccountEquity } from '../lib/api'
+import type { AccountEquity } from '../lib/types'
+import { fmtDate } from '../lib/format'
+import { AnimatedNumber } from './motion'
+import { Segmented, Skeleton } from './ui'
+
+type Range = '1m' | '3m' | '1y' | 'all'
+const RANGES: { value: Range; label: string }[] = [
+  { value: '1m', label: '1M' }, { value: '3m', label: '3M' }, { value: '1y', label: '1Y' }, { value: 'all', label: 'All' },
+]
+const DAYS: Record<Range, number> = { '1m': 31, '3m': 92, '1y': 366, all: Infinity }
+
+const money = (x: number, digits = 0) => `$${Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+const signedMoney = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${money(x)}`
+const signedPct = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(Math.abs(x) < 10 ? 2 : 1)}%`
+const tone = (x: number) => (x > 0 ? 'text-emerald-400' : x < 0 ? 'text-rose-400' : 'text-zinc-400')
+
+/** The points within the range (all of them when the range holds fewer than two). */
+function inRange(points: AccountEquity['points'], range: Range): AccountEquity['points'] {
+  if (range === 'all' || points.length < 2) return points
+  const last = Date.parse(points[points.length - 1].d)
+  const out = points.filter((p) => last - Date.parse(p.d) <= DAYS[range] * 86_400_000)
+  return out.length >= 2 ? out : points
+}
+
+const W = 1000, H = 180, PAD = 14
+
+function Curve({ points, capital }: { points: AccountEquity['points']; capital: number }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [hover, setHover] = useState<number | null>(null)
+  const geo = useMemo(() => {
+    const vs = points.map((p) => p.v)
+    let lo = Math.min(...vs, capital), hi = Math.max(...vs, capital)
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1 }
+    const span = hi - lo
+    const x = (i: number) => (points.length === 1 ? W / 2 : (i / (points.length - 1)) * W)
+    const y = (v: number) => PAD + (1 - (v - lo) / span) * (H - 2 * PAD)
+    const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
+    return { x, y, line, area: `${line} L${W},${H} L0,${H} Z`, base: y(capital) }
+  }, [points, capital])
+
+  const onMove = (e: PointerEvent) => {
+    const r = box.current?.getBoundingClientRect()
+    if (!r || !r.width) return
+    const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+    setHover(Math.round(f * (points.length - 1)))
+  }
+  const h = hover != null ? points[hover] : null
+  const first = points[0], last = points[points.length - 1]
+  return (
+    <div ref={box} className="relative h-44 touch-none select-none sm:h-48" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible"
+        role="img" aria-label={`Account value from ${money(first.v)} on ${fmtDate(first.d)} to ${money(last.v)} on ${fmtDate(last.d)}`}>
+        <defs>
+          <linearGradient id="hero-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <line x1="0" x2={W} y1={geo.base} y2={geo.base} stroke="var(--color-zinc-700)" strokeDasharray="3 5"
+          vectorEffect="non-scaling-stroke" />
+        <motion.path d={geo.area} fill="url(#hero-fill)" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.5 }} />
+        <motion.path d={geo.line} fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+          vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
+          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
+        {h && <line x1={geo.x(hover!)} x2={geo.x(hover!)} y1="0" y2={H} stroke="var(--color-zinc-600)" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      {h && (
+        <>
+          <span className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-4 ring-accent/20"
+            style={{ left: `${(geo.x(hover!) / W) * 100}%`, top: `${(geo.y(h.v) / H) * 100}%` }} />
+          <div className={clsx('pointer-events-none absolute top-0 rounded-lg border border-zinc-800 bg-zinc-900/95 px-2.5 py-1.5 text-xs shadow-lg',
+            hover! > points.length / 2 ? '-translate-x-[calc(100%+10px)]' : 'translate-x-2.5')}
+            style={{ left: `${(geo.x(hover!) / W) * 100}%` }}>
+            <div className="text-zinc-400">{fmtDate(h.d)}</div>
+            <div className="num font-medium text-zinc-50">{money(h.v)}</div>
+          </div>
+        </>
+      )}
+      <span className="pointer-events-none absolute right-0 text-[11px] text-zinc-500" style={{ top: `calc(${(geo.base / H) * 100}% + 4px)` }}>
+        start {money(capital)}
+      </span>
+    </div>
+  )
+}
+
+function Cell({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) {
+  return (
+    <div className="min-w-0 px-4 py-3 sm:px-5">
+      <div className="text-xs text-zinc-400">{label}</div>
+      <div className="num mt-1 text-base font-medium text-zinc-100">{children}</div>
+      {hint && <div className="mt-0.5 truncate text-xs text-zinc-500">{hint}</div>}
+    </div>
+  )
+}
+
+export function AccountHero() {
+  const q = useQuery({ queryKey: ['positions', 'equity'], queryFn: getAccountEquity })
+  const [range, setRange] = useState<Range>('3m')
+  const d = q.data
+  const pts = useMemo(() => (d ? inRange(d.points, range) : []), [d, range])
+  if (!d) {
+    return (
+      <section className="surface-hero p-5 sm:p-7" aria-busy={q.isLoading}>
+        <Skeleton className="h-4 w-28" /><Skeleton className="mt-3 h-12 w-64" /><Skeleton className="mt-6 h-40" />
+      </section>
+    )
+  }
+  const has = d.points.length > 0
+  const rangeChange = pts.length > 1 ? pts[pts.length - 1].v - pts[0].v : 0
+  return (
+    <section aria-labelledby="hero-title" className="surface-hero overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-7">
+        <div className="min-w-0">
+          <h2 id="hero-title" className="text-sm text-zinc-400">Account value</h2>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <AnimatedNumber value={d.value} format={(v) => money(v)} duration={1.1}
+              className="num text-5xl font-light tracking-tight text-zinc-50 sm:text-6xl" />
+            {has && (
+              <span className={clsx('num text-sm font-medium', tone(d.change_day))}>
+                <AnimatedNumber value={d.change_day} format={signedMoney} /> ({signedPct(d.change_day_pct)}) <span className="font-normal text-zinc-400">last day</span>
+              </span>
+            )}
+          </div>
+        </div>
+        {has && d.points.length > 1 && <Segmented value={range} onChange={setRange} options={RANGES} />}
+      </div>
+      <div className="px-5 pt-4 sm:px-7">
+        {has && pts.length > 1 ? (
+          <>
+            <Curve key={range} points={pts} capital={d.capital} />
+            <p className="num mt-1 text-xs text-zinc-500">
+              {fmtDate(pts[0].d)} to {fmtDate(pts[pts.length - 1].d)}: <span className={tone(rangeChange)}>{signedMoney(rangeChange)}</span>
+            </p>
+          </>
+        ) : (
+          <p className="max-w-prose pb-2 text-sm text-zinc-400">
+            {has ? 'Your curve appears after the next day’s prices.' : <>This is your starting capital. The curve starts when you record your first buy on <Link to="/positions" className="text-accent underline underline-offset-2">Positions</Link>.</>}
+          </p>
+        )}
+      </div>
+      <div className="mt-4 grid grid-cols-2 divide-zinc-800/80 border-t border-zinc-800/80 sm:grid-cols-4 sm:divide-x">
+        <Cell label="Open profit" hint={`${d.positions_open} ${d.positions_open === 1 ? 'position' : 'positions'} open`}>
+          <span className={tone(d.open_pnl)}><AnimatedNumber value={d.open_pnl} format={signedMoney} /></span>
+        </Cell>
+        <Cell label="Realised" hint="from positions you sold">
+          <span className={tone(d.realized_pnl)}><AnimatedNumber value={d.realized_pnl} format={signedMoney} /></span>
+        </Cell>
+        <Cell label="Since start" hint={d.since ? `since ${fmtDate(d.since)}` : 'no positions yet'}>
+          <span className={tone(d.total_pnl)}>{signedPct(d.total_pct)}</span>
+        </Cell>
+        <Cell label="Open risk" hint="lost if every stop is hit">
+          {d.open_risk_pct.toFixed(1)}% <span className="text-sm font-normal text-zinc-500">of capital</span>
+        </Cell>
+      </div>
+    </section>
+  )
+}

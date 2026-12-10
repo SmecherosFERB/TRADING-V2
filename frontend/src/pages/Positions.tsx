@@ -12,7 +12,7 @@ import { PortfolioRiskCard } from '../components/PortfolioRiskCard'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
 
-const input = 'w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-emerald-500'
+const input = 'w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 outline-none focus:border-accent'
 
 function StopEditor({ p }: { p: Position }) {
   const [v, setV] = useState(fmtPrice(p.stop).replace(/,/g, ''))

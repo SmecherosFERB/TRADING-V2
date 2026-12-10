@@ -62,7 +62,7 @@ export function LogsTab({ runId, onRunId }: { runId: string | null; onRunId: (v:
           </Button>
         )}
         <input aria-label="Search logs" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)}
-          className="min-w-40 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500" />
+          className="min-w-40 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-accent" />
         {active && <span className="text-xs text-emerald-400">● live</span>}
         <a href={logsExportUrl(params)} download
           className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800">

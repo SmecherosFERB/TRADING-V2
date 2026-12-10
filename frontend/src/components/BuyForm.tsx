@@ -6,7 +6,7 @@ import type { Signal } from '../lib/types'
 import { useToast } from './Toast'
 import { Button } from './ui'
 
-const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500'
+const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-accent'
 
 export function BuyForm({ signal, today }: { signal: Signal; today: string }) {
   const [open, setOpen] = useState(false)

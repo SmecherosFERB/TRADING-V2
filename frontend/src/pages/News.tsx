@@ -16,7 +16,7 @@ const PLATFORM: Record<FeedPlatform, { label: string; tone: 'blue' | 'amber' | '
 }
 const VETO = new Set(['dilution', 'investigation', 'hack', 'delisting'])
 const PAGE = 60
-const input = 'rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500'
+const input = 'rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-accent'
 
 function minutesSince(iso: string) {
   return Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000))
@@ -42,7 +42,7 @@ function Row({ it, i }: { it: FeedItem; i: number }) {
         <span>· {ago(it.published)}</span>
         {it.also_in.length > 0 && <span className="text-zinc-500">· also in {it.also_in.join(', ')}</span>}
       </div>
-      <a href={it.url} target="_blank" rel="noreferrer" className="group inline-flex items-start gap-1 font-medium text-zinc-100 hover:text-emerald-300">
+      <a href={it.url} target="_blank" rel="noreferrer" className="group inline-flex items-start gap-1 font-medium text-zinc-100 hover:text-accent">
         {it.title}<ExternalLink aria-hidden className="mt-1 size-3 shrink-0 opacity-0 transition group-hover:opacity-70" />
       </a>
       {showText && <p className="text-sm text-zinc-400">{it.text}</p>}

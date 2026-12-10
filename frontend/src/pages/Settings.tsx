@@ -18,7 +18,7 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   )
 }
 
-const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500'
+const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-accent'
 
 export default function Settings() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings })

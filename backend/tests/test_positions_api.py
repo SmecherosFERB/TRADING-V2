@@ -147,3 +147,22 @@ def test_portfolio_risk_endpoint(setup, tmp_path):
     assert d["vol_pct"] > 0 and d["positions"][0]["symbol"] == "AAA" and abs(d["positions"][0]["risk_share"] - 1) < 1e-9
     bbb = next(c for c in d["candidates"] if c["symbol"] == "BBB")         # today's BBB BUY moves with AAA
     assert bbb["with"] == "AAA" and bbb["warn"] is True and bbb["signal_id"] == b
+
+
+def test_account_value_history_from_recorded_positions(setup, tmp_path):
+    import pandas as pd
+
+    from app.store import BarStore
+
+    client, conn, (a, b) = setup
+    db.put_settings(conn, {"capital": 10000})
+    empty = client.get("/api/account/equity").json()
+    assert empty["value"] == 10000 and empty["points"] == [] and empty["positions_open"] == 0
+    idx = pd.date_range("2026-12-02", periods=3, freq="B", name="date")
+    BarStore(tmp_path / "bars").save("stocks", "AAA", pd.DataFrame(
+        {"open": 100.0, "high": 100.0, "low": 100.0, "close": [100.0, 104.0, 110.0], "volume": 1e6}, index=idx))
+    client.post("/api/positions", json={"signal_id": a, "entry": 100.0, "qty": 10, "opened_at": "2026-12-02"})
+    d = client.get("/api/account/equity").json()
+    assert [p["v"] for p in d["points"]] == [10000, 10040, 10100]
+    assert d["value"] == 10100 and d["change_day"] == 60 and d["open_pnl"] == 100 and d["positions_open"] == 1
+    assert d["open_risk_pct"] == pytest.approx((100 - 94.9) * 10 / 10000 * 100, abs=0.01)

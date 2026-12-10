@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TRADING-V2</title>
+    <script>
+      // the theme before the first paint, so a light page never flashes dark (see src/lib/theme.ts)
+      try {
+        var t = localStorage.getItem('tv2-theme')
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.className = t
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -12,7 +12,7 @@ export function Sparkline({ id, width = 96, height = 28 }: { id: number; width?:
     .map((c, i) => `${(i / (closes.length - 1)) * width},${height - ((c - min) / (max - min || 1)) * (height - 2) - 1}`)
     .join(' ')
   const up = closes[closes.length - 1] >= closes[0]
-  const color = up ? '#3ddc97' : '#fb7185'
+  const color = up ? 'var(--color-emerald-400)' : 'var(--color-rose-400)'
   const lastY = height - ((closes[closes.length - 1] - min) / (max - min || 1)) * (height - 2) - 1
   return (
     <svg width={width + 4} height={height} aria-hidden className="overflow-visible">

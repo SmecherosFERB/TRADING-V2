@@ -9,7 +9,7 @@ import { useToast } from './Toast'
 import { Badge, Button, Card, CardHeader, IconButton, Skeleton } from './ui'
 
 const KINDS: EventKind[] = ['clinical', 'conference', 'regulatory', 'other']
-const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500'
+const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-accent'
 const label = 'mb-1 block text-xs text-zinc-400'
 // Same calendar day the server uses for "upcoming" (New York), as YYYY-MM-DD.
 const todayNY = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
@@ -92,7 +92,7 @@ export function EventsCard({ symbol, market }: { symbol?: string; market?: Marke
           <div className="col-span-2"><label htmlFor={`ev-note-${symbol ?? 'all'}`} className={label}>Note</label>
             <input id={`ev-note-${symbol ?? 'all'}`} maxLength={200} className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Phase 1 data at ASH" /></div>
           <label className="col-span-2 flex items-center gap-2 text-xs text-zinc-400">
-            <input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} className="accent-emerald-500" />
+            <input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} className="accent-[var(--color-accent)]" />
             Block signals
           </label>
           {error && <p role="alert" className="col-span-2 text-xs text-rose-400">{error}</p>}

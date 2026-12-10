@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { getPortfolioRisk } from '../lib/api'
 import { Card, CardHeader } from './ui'
 
-const COLORS = ['#3ddc97', '#60a5fa', '#f5b83d', '#a78bfa', '#fb923c', '#2dd4bf', '#f472b6', '#9aa8b0']
+const COLORS = ['var(--color-emerald-400)', 'var(--color-sky-400)', 'var(--color-amber-400)', 'var(--color-violet-400)', 'var(--color-orange-400)', 'var(--color-teal-400)', 'var(--color-pink-400)', 'var(--color-zinc-400)']
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
 /** How much the open positions swing together, who carries the risk, and BUYs that would repeat a holding. */

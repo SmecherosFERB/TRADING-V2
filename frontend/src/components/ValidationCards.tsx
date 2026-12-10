@@ -106,16 +106,16 @@ export function CalibrationCard({ backtest, live, setupLabel }: { backtest: CalB
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 8, right: 12, bottom: 18, left: 0 }}>
-                <CartesianGrid stroke="#27272a" />
-                <XAxis type="number" dataKey="x" domain={[0, 100]} unit="%" tick={{ fill: '#a1a1aa', fontSize: 11 }}
-                  label={{ value: 'App said', position: 'insideBottom', offset: -10, fill: '#a1a1aa', fontSize: 11 }} />
-                <YAxis type="number" dataKey="y" domain={[0, 100]} unit="%" tick={{ fill: '#a1a1aa', fontSize: 11 }} width={44} />
+                <CartesianGrid stroke="var(--color-zinc-800)" />
+                <XAxis type="number" dataKey="x" domain={[0, 100]} unit="%" tick={{ fill: 'var(--color-zinc-400)', fontSize: 11 }}
+                  label={{ value: 'App said', position: 'insideBottom', offset: -10, fill: 'var(--color-zinc-400)', fontSize: 11 }} />
+                <YAxis type="number" dataKey="y" domain={[0, 100]} unit="%" tick={{ fill: 'var(--color-zinc-400)', fontSize: 11 }} width={44} />
                 <ZAxis type="number" dataKey="n" range={[40, 400]} />
-                <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 100, y: 100 }]} stroke="#52525b" strokeDasharray="4 4" />
-                <Tooltip cursor={false} contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', fontSize: 12 }}
+                <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 100, y: 100 }]} stroke="var(--color-zinc-600)" strokeDasharray="4 4" />
+                <Tooltip cursor={false} contentStyle={{ background: 'var(--color-zinc-900)', border: '1px solid var(--color-zinc-700)', color: 'var(--color-zinc-200)', fontSize: 12 }}
                   formatter={(val, name) => [name === 'n' ? val : `${val}%`, name === 'x' ? 'App said' : name === 'y' ? 'Actually won' : 'Cases']} />
                 <Scatter name="History" data={pts(backtest)} fill="#34d399"><ErrorBar dataKey="err" direction="y" stroke="#34d399" /></Scatter>
-                {live.length > 0 && <Scatter name="Live (all setups)" data={pts(live)} fill="#fbbf24"><ErrorBar dataKey="err" direction="y" stroke="#fbbf24" /></Scatter>}
+                {live.length > 0 && <Scatter name="Live (all setups)" data={pts(live)} fill="var(--color-amber-400)"><ErrorBar dataKey="err" direction="y" stroke="var(--color-amber-400)" /></Scatter>}
               </ScatterChart>
             </ResponsiveContainer>
           </div>

@@ -123,7 +123,7 @@ export function StrategiesTab() {
                     {ev && <Evidence supported={ev.supported} title={ev.text} label={ev.label} />}</div>
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
-                  <input type="checkbox" role="switch" aria-label={`${s.name} on`} checked={on(s.id)} className="size-5 accent-emerald-500"
+                  <input type="checkbox" role="switch" aria-label={`${s.name} on`} checked={on(s.id)} className="size-5 accent-[var(--color-accent)]"
                     onChange={(e) => toggle.mutate({ id: s.id, on: e.target.checked })} />
                   {on(s.id) ? 'On' : 'Off'}
                 </label>

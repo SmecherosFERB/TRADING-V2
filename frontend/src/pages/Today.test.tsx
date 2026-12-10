@@ -22,6 +22,7 @@ function setup() {
   vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: null })
   vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
   vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
+  vi.spyOn(api, 'getAccountEquity').mockResolvedValue({ capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0, realized_pnl: 0, total_pnl: 0, total_pct: 0, since: null, points: [], positions_open: 0, open_risk_pct: 0 })
   vi.spyOn(api, 'getSignals').mockResolvedValue([sig(1, 'ABSI', 'watch'), sig(2, 'ADSK', 'watch'), sig(3, 'NVDA', 'confirmed'), sig(4, 'ZZZ', 'no_buy')])
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
 }
@@ -45,6 +46,7 @@ test('short chip counts and filters shorts', async () => {
   vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: false, crypto: false }, sources: [] })
   vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
   const short = { ...sig(9, 'SHRT', 'confirmed'), direction: 'short', action_now: { action: 'short', qty: 8, risk_amount: 24, reasons: [] } } as unknown as Signal
+  vi.spyOn(api, 'getAccountEquity').mockResolvedValue({ capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0, realized_pnl: 0, total_pnl: 0, total_pct: 0, since: null, points: [], positions_open: 0, open_risk_pct: 0 })
   vi.spyOn(api, 'getSignals').mockResolvedValue([sig(1, 'ABSI', 'watch'), short])
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
   const list = await screen.findByRole('list', { name: 'Signals list' })

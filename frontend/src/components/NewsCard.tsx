@@ -86,7 +86,7 @@ export function NewsCard({ context, market }: { context: SignalContext | null; m
           <ul className="space-y-2">
             {context.news.map((n) => (
               <li key={n.link + n.title} className="text-sm">
-                <a href={n.link} target="_blank" rel="noreferrer" className="group inline-flex items-start gap-1 text-zinc-200 hover:text-emerald-300">
+                <a href={n.link} target="_blank" rel="noreferrer" className="group inline-flex items-start gap-1 text-zinc-200 hover:text-accent">
                   <span>{n.title}</span><ExternalLink className="mt-1 size-3 shrink-0 opacity-0 group-hover:opacity-100" />
                 </a>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">

@@ -25,8 +25,8 @@ export function RunButton({ running }: { running: Record<Market, boolean> | unde
     <div className="relative">
       <Button variant="secondary" size="sm" onClick={() => setOpen((o) => !o)} disabled={m.isPending}
         aria-label={busy ? label : 'Run now'} aria-haspopup="menu" aria-expanded={open}
-        className={busy ? 'border-emerald-500/40 text-emerald-200' : undefined}>
-        {busy ? <Loader2 className="size-4 animate-spin text-emerald-400" /> : <Play className="size-4" />}
+        className={busy ? 'border-accent/40 text-accent' : undefined}>
+        {busy ? <Loader2 className="size-4 animate-spin text-accent" /> : <Play className="size-4" />}
         <span className="hidden sm:inline">{busy ? label : 'Run now'}</span>
         <span className="sm:hidden">{busy ? 'Running' : 'Run'}</span>
         <ChevronDown className="size-3.5 opacity-70" />

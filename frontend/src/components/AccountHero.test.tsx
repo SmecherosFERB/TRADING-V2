@@ -1,0 +1,53 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'motion/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, vi } from 'vitest'
+import * as api from '../lib/api'
+import type { AccountEquity } from '../lib/types'
+import { AccountHero } from './AccountHero'
+
+const base: AccountEquity = {
+  capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0, realized_pnl: 0, total_pnl: 0, total_pct: 0,
+  since: null, points: [], positions_open: 0, open_risk_pct: 0,
+}
+
+function show(data: AccountEquity) {
+  vi.spyOn(api, 'getAccountEquity').mockResolvedValue(data)
+  // reduced motion: numbers show their final value at once
+  render(<MotionConfig reducedMotion="always"><QueryClientProvider client={new QueryClient()}><MemoryRouter><AccountHero /></MemoryRouter></QueryClientProvider></MotionConfig>)
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+test('without positions: the starting capital and where the curve comes from', async () => {
+  show(base)
+  const hero = await screen.findByRole('region', { name: 'Account value' })
+  expect(await within(hero).findByText('$10,000')).toBeInTheDocument()
+  expect(within(hero).getByRole('link', { name: 'Positions' })).toHaveAttribute('href', '/positions')
+  expect(within(hero).queryByRole('img')).not.toBeInTheDocument()
+  expect(within(hero).getByText('no positions yet')).toBeInTheDocument()
+})
+
+test('with history: value, last day change, curve, ranges and the stat cells', async () => {
+  const points = Array.from({ length: 200 }, (_, i) => ({ d: new Date(Date.UTC(2026, 4, 1) + i * 86_400_000).toISOString().slice(0, 10), v: 10000 + i * 5 }))
+  show({ ...base, value: 10995, change_day: 5, change_day_pct: 0.0455, open_pnl: 700, realized_pnl: 295, total_pnl: 995,
+    total_pct: 9.95, since: '2026-05-01', points, positions_open: 2, open_risk_pct: 1.84 })
+  const hero = await screen.findByRole('region', { name: 'Account value' })
+  expect(await within(hero).findByText('$10,995')).toBeInTheDocument()
+  expect(within(hero).getByText('+$5')).toBeInTheDocument()
+  expect(within(hero).getByText('+$700').closest('.text-emerald-400')).not.toBeNull()
+  expect(within(hero).getByText('2 positions open')).toBeInTheDocument()
+  expect(within(hero).getByText('+9.95%')).toBeInTheDocument()
+  expect(within(hero).getByText(/1\.8%/)).toBeInTheDocument()
+  const curve = within(hero).getByRole('img')
+  expect(curve).toHaveAccessibleName(/^Account value from \$10,535 on Aug 16, 2026 to \$10,995 on /)  // 3M by default
+  await userEvent.click(within(hero).getByRole('button', { name: 'All' }))
+  expect(within(hero).getByRole('img')).toHaveAccessibleName(/^Account value from \$10,000 on /)
+  expect(within(hero).getByText('+$995')).toBeInTheDocument()                 // change over the whole range
+  const box = within(hero).getByRole('img').parentElement!
+  box.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 100, right: 100, bottom: 100, x: 0, y: 0, toJSON: () => ({}) })
+  fireEvent.pointerMove(box, { clientX: 100 })
+  expect(within(box).getAllByText('$10,995').length).toBeGreaterThan(0)       // the readout follows the pointer
+})

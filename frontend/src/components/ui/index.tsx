@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import type { ButtonHTMLAttributes, ComponentType, HTMLAttributes, ReactNode } from 'react'
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={clsx('rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-zinc-900/90 to-zinc-900/50 shadow-sm shadow-black/30 ring-1 ring-inset ring-white/[0.03]', className)} {...p} />
+  return <div className={clsx('surface', className)} {...p} />
 }
 
 export function CardHeader({ title, right, sub }: { title: ReactNode; right?: ReactNode; sub?: ReactNode }) {
@@ -38,13 +38,13 @@ export function Badge({ tone = 'neutral', className, children }: { tone?: Tone; 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md'
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400 shadow-[0_0_0_1px_rgba(16,185,129,.35),0_6px_16px_-6px_rgba(16,185,129,.55)]',
+  primary: 'bg-accent text-accent-ink hover:bg-accent-strong shadow-[0_1px_0_rgb(255_255_255/.18)_inset,0_6px_16px_-8px_color-mix(in_oklab,var(--color-accent)_70%,transparent)]',
   secondary: 'border border-zinc-700 bg-zinc-900/60 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800',
   ghost: 'text-zinc-300 hover:bg-zinc-800/80 hover:text-zinc-100',
   danger: 'text-rose-300 hover:bg-rose-500/10 hover:text-rose-200',
 }
 const SIZE: Record<Size, string> = { sm: 'h-8 px-3 text-xs', md: 'h-9 px-3.5 text-sm' }
-export const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950'
+export const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950'
 
 /** Button look for elements that are not <button>s (download links). */
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', className?: string) {
@@ -100,7 +100,7 @@ export function Segmented<T extends string>({ value, options, onChange }: {
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={clsx('h-7 min-h-9 whitespace-nowrap rounded-md px-3 text-xs font-medium transition sm:min-h-0', focusRing,
-            value === o.value ? 'bg-zinc-700 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200')}
+            value === o.value ? 'bg-zinc-800 text-zinc-50 shadow-sm ring-1 ring-inset ring-zinc-700' : 'text-zinc-400 hover:text-zinc-200')}
         >
           {o.label}
         </button>

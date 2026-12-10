@@ -302,7 +302,7 @@ export default function CryptoPro() {
     <Card>
       <EmptyState title="Crypto Pro is switched off">
         It is not trading anywhere: the always-on brain is idle and open pages are stopped. Its trades and settings are
-        kept. Switch it back on in <Link to="/admin?tab=settings" className="text-emerald-300 underline">Admin → Advanced settings</Link> (Crypto Pro enabled).
+        kept. Switch it back on in <Link to="/admin?tab=settings" className="text-accent underline underline-offset-2">Admin → Advanced settings</Link> (Crypto Pro enabled).
       </EmptyState>
     </Card>
   )
@@ -318,12 +318,12 @@ export default function CryptoPro() {
       {botsQ.data && (
         <nav aria-label="Bots" className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => open(null)} aria-current={!botId && !creating ? 'page' : undefined}
-            className={clsx('rounded-lg px-3 py-1.5 text-xs font-medium transition', !botId && !creating ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+            className={clsx('rounded-lg px-3 py-1.5 text-xs font-medium transition', !botId && !creating ? 'bg-zinc-800 text-zinc-50 ring-1 ring-inset ring-zinc-700' : 'text-zinc-400 hover:text-zinc-200')}>
             All bots</button>
           {bots.map((b) => (
             <button key={b.id} type="button" onClick={() => open(b.id)} aria-current={b.id === botId ? 'page' : undefined}
               className={clsx('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition',
-                b.id === botId ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+                b.id === botId ? 'bg-zinc-800 text-zinc-50 ring-1 ring-inset ring-zinc-700' : 'text-zinc-400 hover:text-zinc-200')}>
               <span className={clsx('size-1.5 rounded-full', !b.enabled ? 'bg-zinc-600' : b.brain?.alive ? 'bg-emerald-400' : 'bg-amber-400')} />
               {b.name}
             </button>
@@ -349,7 +349,7 @@ export default function CryptoPro() {
             <div role="tablist" aria-label="Crypto Pro" className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
               {([['app', 'App'], ['trades', 'Saved trades'], ['stats', 'Stats']] as const).map(([v, label]) => (
                 <button key={v} role="tab" type="button" aria-selected={tab === v} onClick={() => open(bot.id, v)}
-                  className={clsx('rounded-md px-3 py-1.5 text-xs font-medium transition', tab === v ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+                  className={clsx('rounded-md px-3 py-1.5 text-xs font-medium transition', tab === v ? 'bg-zinc-800 text-zinc-50 ring-1 ring-inset ring-zinc-700' : 'text-zinc-400 hover:text-zinc-200')}>
                   {label}
                 </button>
               ))}

@@ -1,27 +1,94 @@
 @import "tailwindcss";
 @import "@fontsource-variable/ibm-plex-sans";
 
-/* Trading-desk palette: a cool night slate instead of neutral grey-black. The zinc scale is remapped so every
-   component picks it up; semantic colours keep their meaning (jade = gain, rose = loss, amber = caution,
-   violet = short). */
+/* One design system, two themes.
+   - The zinc scale is the ink: 950 = page, 900 = card, 800 = lines and quiet fills, 400/500 = secondary text,
+     100/50 = primary text. Light mode reverses it, so every component follows without its own light classes.
+   - One accent, brass, for the app's own controls (main buttons, focus, the active page, the hero curve).
+   - Green and red only ever mean gain and loss; amber = caution, violet = short, sky = information. */
 @theme {
   --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-zinc-950: #0e1417;
-  --color-zinc-900: #151d21;
-  --color-zinc-800: #24313a;
-  --color-zinc-700: #34434d;
-  --color-zinc-600: #4f5f69;
-  --color-zinc-500: #71818b;
-  --color-zinc-400: #9aa8b0;
-  --color-zinc-300: #c3cdd2;
-  --color-zinc-200: #dde4e7;
-  --color-zinc-100: #eef2f3;
-  --color-zinc-50: #f7f9fa;
-  --color-emerald-300: #7ef0bd;
-  --color-emerald-400: #3ddc97;
-  --color-emerald-500: #22c07d;
+
+  --color-zinc-950: #0c121c;
+  --color-zinc-900: #131b28;
+  --color-zinc-800: #253142;
+  --color-zinc-700: #34425a;
+  --color-zinc-600: #4c5a70;
+  --color-zinc-500: #6f7c90;
+  --color-zinc-400: #8a96a8;
+  --color-zinc-300: #b9c2cf;
+  --color-zinc-200: #e6ebf2;
+  --color-zinc-100: #eef2f7;
+  --color-zinc-50: #f7f9fc;
+
+  --color-accent: #d8a856;
+  --color-accent-strong: #e7bd72;
+  --color-accent-ink: #1b1305;
+
+  --color-emerald-200: #a6f0d4;
+  --color-emerald-300: #6fe0b8;
+  --color-emerald-400: #33c49a;
+  --color-emerald-500: #1fae84;
+  --color-rose-200: #fbc7bf;
+  --color-rose-300: #f59a8e;
+  --color-rose-400: #ee6a5a;
+  --color-rose-500: #e0533f;
+  --color-rose-800: #7a2a20;
+  --color-rose-950: #2b100c;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -18px rgb(0 0 0 / 0.7);
+  --shadow-hero: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 2px 4px rgb(0 0 0 / 0.3), 0 30px 60px -30px rgb(0 0 0 / 0.8);
+
   --animate-tape: tape var(--tape-duration, 60s) linear infinite;
   --animate-pulse-dot: pulse-dot 2.4s ease-in-out infinite;
+}
+
+/* Light: the same roles, reversed ink and deeper colours so text stays readable on white. */
+html.light {
+  color-scheme: light;
+  --color-zinc-950: #f2f4f8;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #dfe4ec;
+  --color-zinc-700: #c9d1dc;
+  --color-zinc-600: #9aa5b4;
+  --color-zinc-500: #677487;
+  --color-zinc-400: #536074;
+  --color-zinc-300: #3a4657;
+  --color-zinc-200: #243042;
+  --color-zinc-100: #152033;
+  --color-zinc-50: #0f1a2b;
+
+  --color-accent: #9e701d;
+  --color-accent-strong: #86601a;
+  --color-accent-ink: #ffffff;
+
+  --color-emerald-200: #0a654b;
+  --color-emerald-300: #0d7a5b;
+  --color-emerald-400: #0e8160;
+  --color-emerald-500: #12936e;
+  --color-rose-200: #9b2f1e;
+  --color-rose-300: #b83a29;
+  --color-rose-400: #c13e2d;
+  --color-rose-500: #d9503e;
+  --color-rose-800: #f0b4aa;
+  --color-rose-950: #fdecea;
+  --color-amber-200: #7f4f04;
+  --color-amber-300: #8f5a05;
+  --color-amber-400: #a36806;
+  --color-amber-500: #d18a0a;
+  --color-violet-200: #573ab0;
+  --color-violet-300: #6446c2;
+  --color-violet-400: #6d4ac9;
+  --color-violet-500: #7c5ad6;
+  --color-sky-300: #1d68a6;
+  --color-sky-400: #2477b8;
+  --color-sky-500: #2b84c9;
+  --color-orange-400: #c8641a;
+  --color-teal-400: #10857c;
+  --color-pink-400: #b8437f;
+
+  --shadow-card: 0 1px 2px rgb(15 26 43 / 0.05), 0 10px 24px -16px rgb(15 26 43 / 0.18);
+  --shadow-hero: 0 1px 2px rgb(15 26 43 / 0.06), 0 24px 48px -28px rgb(15 26 43 / 0.28);
 }
 
 @keyframes tape {
@@ -40,11 +107,33 @@
 
 body {
   @apply bg-zinc-950 text-zinc-200 antialiased;
-  background-image: radial-gradient(1200px 500px at 10% -10%, rgb(61 220 151 / 0.05), transparent 60%);
+  background-image:
+    radial-gradient(1100px 520px at 0% -12%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 62%),
+    radial-gradient(900px 480px at 100% 0%, color-mix(in oklab, var(--color-zinc-800) 35%, transparent), transparent 70%);
   background-attachment: fixed;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-.num {
+/* Three depths: the hero (largest radius, deepest shadow), cards, and things inside cards (rounded-lg). */
+@utility surface {
+  border: 1px solid color-mix(in oklab, var(--color-zinc-800) 80%, transparent);
+  border-radius: 14px;
+  background-image: linear-gradient(to bottom, var(--color-zinc-900), color-mix(in oklab, var(--color-zinc-900) 82%, var(--color-zinc-950)));
+  box-shadow: var(--shadow-card);
+}
+
+@utility surface-hero {
+  border: 1px solid color-mix(in oklab, var(--color-zinc-800) 80%, transparent);
+  border-radius: 20px;
+  background-image:
+    radial-gradient(700px 260px at 0% 0%, color-mix(in oklab, var(--color-accent) 9%, transparent), transparent 70%),
+    linear-gradient(to bottom, var(--color-zinc-900), color-mix(in oklab, var(--color-zinc-900) 75%, var(--color-zinc-950)));
+  box-shadow: var(--shadow-hero);
+}
+
+/* numbers line up in every table and wherever .num is used */
+.num,
+table {
   font-variant-numeric: tabular-nums;
 }
 

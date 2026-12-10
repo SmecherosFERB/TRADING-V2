@@ -24,6 +24,6 @@ test('Button variants and sizes', () => {
   render(<><Button variant="secondary" size="sm">Small</Button><Button>Primary</Button></>)
   expect(screen.getByRole('button', { name: 'Small' }).className).toMatch(/h-8/)
   expect(screen.getByRole('button', { name: 'Small' }).className).toMatch(/border/)
-  expect(screen.getByRole('button', { name: 'Primary' }).className).toMatch(/bg-emerald-500/)
+  expect(screen.getByRole('button', { name: 'Primary' }).className).toMatch(/bg-accent /)
   expect(screen.getByRole('button', { name: 'Primary' }).className).toMatch(/focus-visible:ring/)
 })

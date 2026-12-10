@@ -1,4 +1,4 @@
-import type { AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AccountEquity, AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -86,6 +86,7 @@ export const getPerformance = (p: { market?: string; setup?: string } = {}) => r
 export const reportUrl = (p: { market?: string; setup?: string } = {}) => `/api/stats/report.html${qs(p)}`
 export const getValidation = (market: string) => req<Validation>(`/stats/validation?market=${market}`)
 export const getPositions = () => req<PositionsResp>('/positions')
+export const getAccountEquity = () => req<AccountEquity>('/account/equity')
 export const addPosition = (b: { signal_id: number; entry: number; qty: number; opened_at: string; note?: string }) =>
   req<Position>('/positions', { method: 'POST', body: JSON.stringify(b) })
 export const updateStop = (id: number, stop: number) => req<Position>(`/positions/${id}`, { method: 'PATCH', body: JSON.stringify({ stop }) })

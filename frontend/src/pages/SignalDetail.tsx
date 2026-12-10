@@ -22,15 +22,15 @@ export default function SignalDetail() {
   const bars = useQuery({ queryKey: ['bars', id, 250], queryFn: () => getBars(id, 250), enabled: sig.isSuccess })
   const s = sig.data
   const levels = useMemo<Level[]>(() => (s ? [
-    { price: s.entry, color: '#e4e4e7', title: 'Entry' },
-    { price: s.stop, color: '#fb7185', title: 'Stop' },
-    { price: s.target_2r, color: '#34d399', title: 'Target 2R' },
-    { price: s.target_3r, color: '#34d399', title: '3R', dashed: true },
+    { price: s.entry, color: 'var(--color-zinc-200)', title: 'Entry' },
+    { price: s.stop, color: 'var(--color-rose-400)', title: 'Stop' },
+    { price: s.target_2r, color: 'var(--color-emerald-400)', title: 'Target 2R' },
+    { price: s.target_3r, color: 'var(--color-emerald-400)', title: '3R', dashed: true },
   ] : []), [s])
 
   if (sig.error instanceof ApiError && sig.error.status === 404)
     return (
-      <Card><EmptyState title="Signal not found"><Link to="/" className="text-emerald-400 hover:underline">Back to today's signals</Link></EmptyState></Card>
+      <Card><EmptyState title="Signal not found"><Link to="/" className="text-accent hover:underline">Back to today's signals</Link></EmptyState></Card>
     )
   if (!s) return <div className="space-y-4"><Skeleton className="h-10 w-64" /><Skeleton className="h-[420px]" /></div>
 

@@ -314,3 +314,11 @@ export interface ProBot {
     profit_factor: number | null; max_drawdown: number; total_fees: number }
 }
 export interface ProStats { n: number; wins: number; win_rate: number | null; total_pnl: number; avg_pnl: number | null; max_drawdown: number; profit_factor: number | null }
+
+/** GET /api/account/equity: the account's value day by day, from the recorded positions. */
+export interface AccountEquity {
+  capital: number; value: number; change_day: number; change_day_pct: number
+  open_pnl: number; realized_pnl: number; total_pnl: number; total_pct: number
+  since: string | null; points: { d: string; v: number }[]
+  positions_open: number; open_risk_pct: number
+}

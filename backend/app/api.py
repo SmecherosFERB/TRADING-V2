@@ -252,6 +252,26 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                          "max_pct": lim["max_open_risk_pct"], "positions": len(open_),
                          "max_positions": lim["max_positions"]}}
 
+    @app.get("/api/account/equity")
+    def account_equity(conn=Depends(get_conn)):
+        """Your account's value day by day, from the positions you recorded (the hero on Today)."""
+        import pandas as pd
+
+        from app.engine.account import account_curve
+
+        capital = float(db.get_settings(conn)["capital"])
+        positions = db.list_positions(conn)
+        closes = {}
+        for p in positions:
+            bars = store.load(p["market"], p["symbol"])
+            if bars is not None and not bars.empty:
+                closes[p["id"]] = pd.Series(bars["close"].to_numpy(), index=bars.index.date)
+        out = account_curve(positions, closes, capital, today=datetime.now(UTC).date())
+        open_ = [p for p in positions if p["status"] == "open"]
+        out["positions_open"] = len(open_)
+        out["open_risk_pct"] = round(open_risk(open_) / capital * 100, 2) if capital else 0.0
+        return out
+
     @app.post("/api/positions")
     def positions_add(body: PositionIn, conn=Depends(get_conn)):
         s = db.get_signal(conn, body.signal_id)

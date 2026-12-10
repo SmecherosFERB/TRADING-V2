@@ -10,7 +10,7 @@ import { Button, Card, CardHeader, IconButton, Skeleton, ToggleChip } from '../u
 type Draft = Record<string, string | boolean>
 const toDraft = (fields: AdminField[]): Draft =>
   Object.fromEntries(fields.map((f) => [f.key, f.type === 'bool' ? Boolean(f.value) : String(f.value)]))
-const input = 'w-40 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500'
+const input = 'w-40 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-accent'
 
 /** One line under each general group, so it's clear what each part changes. */
 const GROUP_HELP: Record<string, string> = {
@@ -90,7 +90,7 @@ export function SettingsTab({ strategy }: { strategy?: string } = {}) {
       {!strategy && <div className="flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search settings" placeholder="Search settings, e.g. exit, crypto, news"
           value={query} onChange={(e) => setQuery(e.target.value)}
-          className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500" />
+          className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-accent" />
         <ToggleChip pressed={changedOnly} onClick={() => setChangedOnly((x) => !x)} count={(q.data ?? []).filter((f) => f.overridden).length}>Changed only</ToggleChip>
         <span className="text-xs text-zinc-500">{visible.length} of {own.length} settings</span>
       </div>}
@@ -108,7 +108,7 @@ export function SettingsTab({ strategy }: { strategy?: string } = {}) {
                 </div>
                 <div className="flex items-center gap-2">
                   {f.type === 'bool' ? (
-                    <input id={f.key} type="checkbox" checked={Boolean(draft[f.key])} className="size-5 accent-emerald-500"
+                    <input id={f.key} type="checkbox" checked={Boolean(draft[f.key])} className="size-5 accent-[var(--color-accent)]"
                       onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.checked }))} />
                   ) : f.type === 'choice' ? (
                     <select id={f.key} className={clsx(input, errors[f.key] && 'border-rose-500')} value={String(draft[f.key] ?? '')}

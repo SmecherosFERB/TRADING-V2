@@ -1,13 +1,14 @@
-import { NavLink, Outlet, useLocation } from 'react-router'
-import { motion } from 'motion/react'
+import { NavLink, useLocation, useOutlet } from 'react-router'
+import { AnimatePresence, motion } from 'motion/react'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useState } from 'react'
-import { Activity, BarChart3, Briefcase, LayoutDashboard, ShieldCheck, Zap } from 'lucide-react'
+import { Activity, BarChart3, Briefcase, LayoutDashboard, Moon, ShieldCheck, Sun, Zap } from 'lucide-react'
 import { getHealth, getProEnabled, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
 import { MarketTape } from './MarketTape'
-import { focusRing } from './ui'
+import { focusRing, IconButton } from './ui'
+import { setTheme, useTheme } from '../lib/theme'
 
 const links = [
   { to: '/', label: 'Today', icon: LayoutDashboard },
@@ -34,6 +35,8 @@ export function AppShell() {
   const urlBot = onPro ? search.get('bot') : null
   const [proBot, setProBot] = useState(urlBot)
   if (urlBot && urlBot !== proBot) setProBot(urlBot)  // the bot opened last keeps running on other pages
+  const outlet = useOutlet()
+  const theme = useTheme()
   const showProApp = proOn && onPro && !!urlBot && !['trades', 'stats'].includes(search.get('tab') ?? '')
   return (
     <div className="min-h-screen">
@@ -43,8 +46,8 @@ export function AppShell() {
       <header className="sticky top-0 z-10 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6">
           <div className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-zinc-100">
-            <span className="grid size-7 place-items-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-500/30">
-              <Activity className="size-4 text-emerald-400" />
+            <span className="grid size-7 place-items-center rounded-lg bg-accent/15 ring-1 ring-accent/35">
+              <Activity className="size-4 text-accent" />
             </span>
             <span>TRADING-V2</span>
           </div>
@@ -52,10 +55,12 @@ export function AppShell() {
             {nav.map((l) => (
               <NavLink key={l.to} to={l.to} end
                 className={({ isActive }) => clsx('relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                  focusRing, isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-200')}>
+                  focusRing, isActive ? 'text-zinc-50' : 'text-zinc-400 hover:text-zinc-200')}>
                 {({ isActive }) => (<>
-                  {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-zinc-800/90 ring-1 ring-zinc-700"
-                    transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                  {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-zinc-800/70 ring-1 ring-inset ring-zinc-700/70"
+                    transition={{ type: 'spring', stiffness: 500, damping: 38 }}>
+                    <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent" />
+                  </motion.span>}
                   <l.icon className="relative size-4" /><span className="relative">{l.label}</span>
                 </>)}
               </NavLink>
@@ -67,19 +72,25 @@ export function AppShell() {
               <span className={clsx('size-2 rounded-full animate-pulse-dot', failing.length ? 'bg-amber-400 text-amber-400' : 'bg-emerald-500 text-emerald-500')} />
               {failing.length ? `${failing.length} ${failing.length === 1 ? 'source' : 'sources'} failing` : 'Sources OK'}
             </span>
+            <IconButton label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              icon={theme === 'light' ? Moon : Sun} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} />
             <RunButton running={runs.data?.running} />
           </div>
         </div>
       </header>
       <MarketTape />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:pb-8">
-        <motion.div key={page} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}>
-          <Outlet />
-        </motion.div>
+        {/* pages cross-fade: the old one fades out quickly, the new one settles in */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.12, ease: 'easeIn' } }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            {outlet}
+          </motion.div>
+        </AnimatePresence>
         {proBot && proOn && (
           <iframe key={proBot} title="Crypto Pro app" src={`/crypto-pro/index.html?bot=${encodeURIComponent(proBot)}`}
-            className={clsx('mt-4 h-[calc(100vh-14rem)] min-h-[600px] w-full rounded-2xl border border-zinc-800 bg-black', !showProApp && 'hidden')} />
+            className={clsx('mt-4 h-[calc(100vh-14rem)] min-h-[600px] w-full rounded-[14px] border border-zinc-800 bg-black', !showProApp && 'hidden')} />
         )}
       </main>
       <nav aria-label="Primary mobile"
@@ -88,10 +99,10 @@ export function AppShell() {
         {nav.map((l) => (
           <NavLink key={l.to} to={l.to} end
             className={({ isActive }) => clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', focusRing,
-              isActive ? 'text-emerald-300' : 'text-zinc-400')}>
+              isActive ? 'text-accent' : 'text-zinc-400')}>
             {({ isActive }) => (<>
               <span className="relative grid h-7 w-12 place-items-center">
-                {isActive && <motion.span layoutId="nav-pill-mobile" className="absolute inset-0 rounded-full bg-emerald-500/15"
+                {isActive && <motion.span layoutId="nav-pill-mobile" className="absolute inset-0 rounded-full bg-accent/15"
                   transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                 <l.icon className="relative size-5" />
               </span>

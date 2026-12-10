@@ -54,7 +54,7 @@ function Entry({ it, hidden }: { it: Item; hidden?: boolean }) {
   const cls = 'inline-flex shrink-0 items-center gap-1.5 px-4 text-xs'
   return (
     <Link to={it.to ?? '/'} tabIndex={hidden ? -1 : undefined} aria-hidden={hidden || undefined} aria-label={hidden ? undefined : it.label}
-      className={clsx(cls, 'rounded transition-colors hover:bg-zinc-800/70 focus-visible:outline-2 focus-visible:outline-emerald-400')}>
+      className={clsx(cls, 'rounded transition-colors hover:bg-zinc-800/70 focus-visible:outline-2 focus-visible:outline-accent')}>
       {body}
     </Link>
   )

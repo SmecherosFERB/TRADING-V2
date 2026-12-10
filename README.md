@@ -187,6 +187,17 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 
 ## Easier daily use
 
+- **Today → Account value (top of the page):** your account as it stands — starting capital + profit of positions you sold +
+  open profit of positions you hold, priced at the last stored close. The curve shows it day by day since your first recorded
+  buy (1M / 3M / 1Y / All; point at it to read a day), with the starting capital as a dashed line. Below: open profit,
+  realised profit, the change since you started, and open risk (what you lose if every stop is hit). It counts only the
+  positions you record on *Positions*, so it is as accurate as they are. API: `GET /api/account/equity`.
+- **Light or dark:** the sun/moon button in the header. The choice is kept in this browser; until you pick one the app follows
+  your system setting.
+
+  ![Today, dark](docs/screenshots/today-dark.png)
+  ![Today, light](docs/screenshots/today-light.png)
+
 - **Full names next to tickers:** for example "ATRC (AtriCure, Inc.)" on the signal page, and under the ticker on Today,
   Positions and Stats. Names come from TradingView (stocks) and CoinGecko (coins), are saved after each run for that
   day's signals, and are looked up once the first time an older signal page opens.
