@@ -83,6 +83,8 @@ test('the momentum and trend portfolios show what to hold, and a News button sit
   expect(screen.getByText(/GLD is now above its average/)).toBeInTheDocument()
   expect(screen.getAllByText('Not supported by our check').length).toBeGreaterThan(0)
   expect(screen.getByText('Supported by our check')).toBeInTheDocument()
+  expect(screen.getByText((_, el) => el?.tagName === 'P' && /^Live since Oct 1: \+4\.2% vs SPY \+1\.8% · too early to judge$/.test(el.textContent ?? ''))).toBeInTheDocument()
+  expect(screen.getAllByText('Live tracking starts with the next run.').length).toBeGreaterThan(0)
 })
 
 

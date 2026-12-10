@@ -253,12 +253,26 @@ export interface MomentumMarket {
   settings?: { capital_pct: number; holdings: number; lookback_days: number; skip_days: number; rebalance: string; market_filter: boolean }
 }
 export interface TrendAsset { symbol: string; close: number; sma: number; above_now: boolean; held: boolean; weight: number; amount: number; qty: number; as_of: string }
+export interface LivePortfolio {
+  started_on: string | null; decisions: number; days: number; verdict: 'not_started' | 'too_early' | 'ahead' | 'behind'
+  total_return: number | null; benchmark_return: number | null; max_drawdown: number | null; benchmark: string
+  points: { date: string; value: number }[]; benchmark_points: { date: string; value: number }[]; holdings: Record<string, number>
+}
+export interface StrategyPerf {
+  id: string; name: string; kind: 'signals' | 'portfolio'; enabled: boolean
+  verdict: 'not_started' | 'too_early' | 'making_money' | 'losing' | 'ahead' | 'behind'
+  live: LivePortfolio | {
+    n: number; wins: number; win_rate: number | null; expectancy: number | null; avg_r: number | null; total_r: number
+    max_drawdown_r: number; open: number; first_signal: string | null; points: { date: string; cum_r: number }[]
+  }
+  positions?: { n: number; win_rate: number | null; avg_r: number | null; total_pnl: number }
+}
 export interface Portfolios {
-  momentum: { stocks: MomentumMarket; crypto: MomentumMarket
+  momentum: { stocks: MomentumMarket & { live?: LivePortfolio }; crypto: MomentumMarket & { live?: LivePortfolio }
     stocks_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
     crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number } }
   trend: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
-    assets: TrendAsset[]; capital_pct: number; sma_days: number
+    assets: TrendAsset[]; capital_pct: number; sma_days: number; live?: LivePortfolio
     research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number } }
 }
 

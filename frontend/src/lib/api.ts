@@ -1,4 +1,4 @@
-import type { AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -50,6 +50,7 @@ export const patchProBot = (bot: string, p: { name?: string; enabled?: boolean }
   req<ProBot>(proBot(bot), { method: 'PATCH', body: JSON.stringify(p) })
 export const deleteProBot = (bot: string) => req<{ deleted: string }>(proBot(bot), { method: 'DELETE' })
 export const getPortfolios = () => req<Portfolios>('/portfolios')
+export const getStrategyPerformance = () => req<{ strategies: StrategyPerf[]; min_trades: number; min_days: number }>('/strategies/performance')
 export const getRegime = () => req<Record<'stocks' | 'crypto', Regime | null>>('/regime')
 export const getSignals = (p: { market?: string; status?: string; date?: string } = {}) =>
   req<Signal[]>(`/signals${qs(p)}`)

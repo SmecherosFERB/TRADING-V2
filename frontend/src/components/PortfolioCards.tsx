@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import clsx from 'clsx'
 import { getPortfolios } from '../lib/api'
-import type { MomentumMarket, Portfolios } from '../lib/types'
+import type { LivePortfolio, MomentumMarket, Portfolios } from '../lib/types'
 import { fmtPrice } from '../lib/format'
 import { Badge, Card, CardHeader, Skeleton } from './ui'
 
@@ -14,6 +14,20 @@ const money = (x?: number) => (x == null ? '—' : `$${x.toLocaleString('en-US',
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`
 const day = (d?: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : '—')
 
+/** The live record since the strategy's first saved decision (not a backtest). */
+function LiveLine({ live }: { live?: LivePortfolio }) {
+  if (!live) return null
+  if (!live.started_on) return <p className="text-xs text-zinc-500">Live tracking starts with the next run.</p>
+  const judged = live.verdict === 'ahead' || live.verdict === 'behind'
+  return (
+    <p className="text-xs text-zinc-400">
+      Live since {day(live.started_on)}: <span className={clsx('num', (live.total_return ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{pct(live.total_return ?? 0)}</span>
+      {' '}vs {live.benchmark} <span className="num">{pct(live.benchmark_return ?? 0)}</span>
+      {' · '}{judged ? (live.verdict === 'ahead' ? 'ahead' : 'behind') : 'too early to judge'}
+    </p>
+  )
+}
+
 /** Our pre-registered check, in one badge (the numbers are in the title). */
 export function Evidence({ supported, title, label }: { supported: boolean; title: string; label?: string }) {
   return (
@@ -23,7 +37,7 @@ export function Evidence({ supported, title, label }: { supported: boolean; titl
   )
 }
 
-function MomentumMarketBlock({ label, m, research }: { label: string; m: MomentumMarket; research: Portfolios['momentum']['stocks_research'] }) {
+function MomentumMarketBlock({ label, m, research }: { label: string; m: MomentumMarket & { live?: LivePortfolio }; research: Portfolios['momentum']['stocks_research'] }) {
   if (!m.enabled) return null
   const ev = `Older years ${pct(research.older_cagr)} a year vs ${pct(research.universe_older_cagr)} for the whole universe; recent ${pct(research.recent_cagr)} vs ${pct(research.universe_recent_cagr)}. Worst fall ${pct(research.max_dd)}.`
   return (
@@ -33,6 +47,7 @@ function MomentumMarketBlock({ label, m, research }: { label: string; m: Momentu
           · {m.settings?.capital_pct}% of capital ({money(m.budget)}) · next rebalance {day(m.next_rebalance)}</span></h4>
         <Evidence supported={research.supported} title={ev} />
       </div>
+      <LiveLine live={m.live} />
       {!m.available ? <p className="text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p>
         : m.cash ? <p className="text-sm text-amber-300">In cash: the market is below its 200-day average (market filter).</p>
         : (
@@ -90,6 +105,7 @@ export function TrendPortfolioCard({ data }: { data?: Portfolios }) {
       {!t.available ? <p className="p-4 text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p> : (
         <div className="space-y-2 p-4">
           <p className="text-xs text-zinc-500">Held since {day(t.rebalanced_on)} · next check {day(t.next_rebalance)} · invested {money(t.invested)} of {money(t.budget)}</p>
+          <LiveLine live={t.live} />
           <table aria-label="Trend assets" className="w-full text-sm">
             <tbody className="divide-y divide-zinc-800/60">{t.assets.map((a) => (
               <tr key={a.symbol}>

@@ -167,6 +167,18 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 | **Momentum portfolio** | portfolio | stocks: 25% of capital, 10 holdings, 12-month return skipping the last month, monthly. Crypto: 10%, 5 holdings, 4-week return, weekly. Cash while SPY / BTC is below its 200-day average | crypto **supported** (beat the equal-weight universe in both periods, but fell up to −77%); stocks **not supported** (behind the universe in the older years) |
 | **Multi-asset trend** | portfolio | 30% of capital, equal shares of SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC and ETH, each held only above its 200-day average, checked monthly | **not supported** by its rule: it cut the worst fall from −37.5% to −16%, but its recent Sharpe was below buy & hold |
 
+- **Live tracking (the honest record):**
+  - After each run, every portfolio's decision for its last completed rebalance period is saved once, dated the day
+    the app made it, and **never rewritten**, not even after a settings change.
+  - It's marked to market as if bought at the next close after that day, so no past price goes in, next to its
+    benchmark (SPY, BTC, or equal-weight buy & hold for the trend).
+  - Each portfolio card shows "Live since …: +x% vs SPY +y%".
+- **Stats → Strategies — live results:** every strategy side by side.
+  - Daily signals: their automatically tracked trades in R (closed/open, win rate, R per trade, total R, worst run)
+    plus your own closed positions for that strategy.
+  - Portfolios: their live return next to the benchmark, with a small chart.
+  - Each gets a verdict only once there is enough to judge: 20 closed trades, or 3 months for a portfolio. Until then
+    it says "Too early to judge".
 - **On Today:** the momentum and trend cards show what to hold, in money and units, with the next rebalance date.
   "Your plan for today" says when a rebalance is due.
 - **Daily downloads:** the trend ETFs are downloaded with the daily stocks run, but never scanned for signals.

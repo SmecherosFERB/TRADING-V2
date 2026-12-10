@@ -1,0 +1,92 @@
+import { useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { getStrategyPerformance } from '../lib/api'
+import type { LivePortfolio, StrategyPerf } from '../lib/types'
+import { Badge, Card, CardHeader, Skeleton } from './ui'
+
+const pct = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`)
+const r = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}R`)
+const day = (d?: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
+
+const VERDICT: Record<StrategyPerf['verdict'], { label: string; tone: 'green' | 'red' | 'neutral' | 'amber' }> = {
+  not_started: { label: 'No live results yet', tone: 'neutral' }, too_early: { label: 'Too early to judge', tone: 'amber' },
+  making_money: { label: 'Making money', tone: 'green' }, losing: { label: 'Losing money', tone: 'red' },
+  ahead: { label: 'Ahead of its benchmark', tone: 'green' }, behind: { label: 'Behind its benchmark', tone: 'red' },
+}
+
+/** A tiny line of the live results (cumulative R, or value), with the benchmark dashed for portfolios. */
+export function MiniLine({ values, bench, label }: { values: number[]; bench?: number[]; label: string }) {
+  if (values.length < 2) return <span className="text-xs text-zinc-600">—</span>
+  const all = [...values, ...(bench ?? [])]
+  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1
+  const path = (v: number[]) => v.map((x, i) => `${(i / (v.length - 1)) * 100},${28 - ((x - lo) / span) * 26}`).join(' ')
+  const up = values[values.length - 1] >= values[0]
+  return (
+    <svg role="img" aria-label={label} viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-28">
+      {bench && bench.length > 1 && <polyline points={path(bench)} fill="none" stroke="currentColor" strokeDasharray="2 2" className="text-zinc-600" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+      <polyline points={path(values)} fill="none" stroke="currentColor" className={up ? 'text-emerald-400' : 'text-rose-400'} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function Row({ s }: { s: StrategyPerf }) {
+  const v = VERDICT[s.verdict]
+  if (s.kind === 'portfolio') {
+    const l = s.live as LivePortfolio
+    return (
+      <tr className={clsx(!s.enabled && 'opacity-60')}>
+        <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
+          <div className="text-xs text-zinc-500">portfolio · since {day(l.started_on)}</div></td>
+        <td className="px-3 py-2 text-xs text-zinc-400">{l.decisions} rebalance{l.decisions === 1 ? '' : 's'} · {l.days} days</td>
+        <td className="num px-3 py-2 text-right"><span className={clsx((l.total_return ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{pct(l.total_return)}</span>
+          <div className="text-xs text-zinc-500">{l.benchmark} {pct(l.benchmark_return)}</div></td>
+        <td className="num px-3 py-2 text-right text-zinc-300">{pct(l.max_drawdown)}</td>
+        <td className="px-3 py-2 text-xs text-zinc-600">—</td>
+        <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={l.points.map((p) => p.value)} bench={l.benchmark_points.map((p) => p.value)} /></td>
+        <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge></td>
+      </tr>
+    )
+  }
+  const l = s.live as Exclude<StrategyPerf['live'], LivePortfolio>
+  return (
+    <tr className={clsx(!s.enabled && 'opacity-60')}>
+      <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
+        <div className="text-xs text-zinc-500">daily signals · since {day(l.first_signal)}</div></td>
+      <td className="px-3 py-2 text-xs text-zinc-400">{l.n} closed · {l.open} open</td>
+      {l.n ? (<>
+        <td className="num px-3 py-2 text-right"><span className={clsx(l.total_r >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{r(l.total_r)}</span>
+          <div className="text-xs text-zinc-500">{l.win_rate == null ? '—' : `${Math.round(l.win_rate * 100)}% wins`} · {r(l.expectancy)} a trade</div></td>
+        <td className="num px-3 py-2 text-right text-zinc-300">{r(l.max_drawdown_r)}</td>
+      </>) : (<>
+        <td className="px-3 py-2 text-right text-zinc-600">—</td><td className="px-3 py-2 text-right text-zinc-600">—</td>
+      </>)}
+      <td className="num px-3 py-2 text-xs text-zinc-400">{s.positions?.n ? <>{s.positions.n} · <span className={s.positions.total_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{s.positions.total_pnl >= 0 ? '+' : '−'}${Math.abs(s.positions.total_pnl).toFixed(0)}</span></> : '—'}</td>
+      <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={[0, ...l.points.map((p) => p.cum_r)]} /></td>
+      <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge></td>
+    </tr>
+  )
+}
+
+/** Which strategy makes money live: every strategy side by side, judged only once it has enough results. */
+export function StrategyPerformance() {
+  const q = useQuery({ queryKey: ['strategy-performance'], queryFn: getStrategyPerformance })
+  if (q.isError) return null
+  if (!q.data) return <Skeleton className="h-48" />
+  return (
+    <Card>
+      <CardHeader title="Strategies — live results"
+        sub={`Real results since each strategy went live (not backtests). Daily signals in R per trade (R = the amount risked), judged after ${q.data.min_trades} closed trades; portfolios as a return next to their benchmark, judged after ${q.data.min_days} days.`} />
+      <div className="overflow-x-auto px-1 pb-2">
+        <table aria-label="Strategies live results" className="w-full min-w-[900px] text-left text-sm">
+          <thead className="text-xs text-zinc-400"><tr>
+            <th className="px-3 py-1.5 font-medium">Strategy</th><th className="px-3 py-1.5 font-medium">Activity</th>
+            <th className="px-3 py-1.5 text-right font-medium">Result</th><th className="px-3 py-1.5 text-right font-medium">Worst fall</th>
+            <th className="px-3 py-1.5 font-medium">Your trades</th><th className="px-3 py-1.5 font-medium">Since start</th>
+            <th className="px-3 py-1.5 font-medium">Verdict</th>
+          </tr></thead>
+          <tbody className="divide-y divide-zinc-800/70">{q.data.strategies.map((s) => <Row key={s.id} s={s} />)}</tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}

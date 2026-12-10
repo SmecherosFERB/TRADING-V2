@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { StrategyPerformance } from '../components/StrategyPerformance'
 import { useQuery } from '@tanstack/react-query'
 import { getStats } from '../lib/api'
 import type { Agg } from '../lib/types'
@@ -80,6 +81,7 @@ export default function Stats() {
           </select>
         </div>
       </div>
+      <StrategyPerformance />
       {q.isError && !s ? <Card><EmptyState title="Could not load stats">{(q.error as Error).message}</EmptyState></Card> : q.isLoading || !s ? <Skeleton className="h-64" /> : (
         <>
           <Card className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">
