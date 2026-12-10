@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS setup_stats(
   updated_at TEXT NOT NULL, PRIMARY KEY(market, setup, bucket));
 CREATE TABLE IF NOT EXISTS dominance_history(as_of TEXT PRIMARY KEY, value REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS portfolio_decisions(key TEXT NOT NULL, period_end TEXT NOT NULL, decided_on TEXT NOT NULL,
+  weights_json TEXT NOT NULL, settings_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (key, period_end));
 CREATE TABLE IF NOT EXISTS alpaca_orders(signal_id INTEGER PRIMARY KEY, symbol TEXT NOT NULL, status TEXT NOT NULL,
   json TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logs(
@@ -720,3 +722,19 @@ def get_names(conn, market: str, symbols: list[str]) -> dict[str, str]:
     rows = conn.execute(f"SELECT symbol, name FROM names WHERE market=? AND symbol IN ({marks})",  # noqa: S608
                         [market, *symbols]).fetchall()
     return {r["symbol"]: r["name"] for r in rows}
+
+
+# ---- live tracking of the portfolio strategies (never rewritten) ---------------------------------------------
+def add_portfolio_decision(conn, key: str, period_end: str, decided_on: str, weights: dict, settings: dict) -> bool:
+    """Saves a rebalance decision the first time it is made; an existing one is never changed. True when added."""
+    cur = conn.execute("INSERT OR IGNORE INTO portfolio_decisions(key, period_end, decided_on, weights_json, settings_json, "
+                       "created_at) VALUES (?,?,?,?,?,?)",
+                       (key, period_end, decided_on, json.dumps(weights), json.dumps(settings), _now()))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def portfolio_decisions(conn, key: str) -> list[dict]:
+    return [{"key": r["key"], "period_end": r["period_end"], "decided_on": r["decided_on"],
+             "weights": json.loads(r["weights_json"]), "settings": json.loads(r["settings_json"])}
+            for r in conn.execute("SELECT * FROM portfolio_decisions WHERE key=? ORDER BY decided_on, period_end", (key,))]

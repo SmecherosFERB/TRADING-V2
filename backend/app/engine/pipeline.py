@@ -580,6 +580,12 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
         summary["position_alerts"] = _check_positions(market, ctx, session)
+        try:  # live tracking of the portfolio strategies: save the new rebalance decisions (never rewritten)
+            from app.engine.portfolio_track import record_decisions
+
+            summary["portfolio_decisions"] = [d["key"] for d in record_decisions(ctx.conn, ctx.store, market, session)]
+        except Exception:  # noqa: BLE001 - never fails the run
+            log.exception("portfolio decisions could not be saved")
         db.finish_run(ctx.conn, run_id, "ok", summary)
         log.info("run finished: %s", summary)
         db.prune_logs(ctx.conn)

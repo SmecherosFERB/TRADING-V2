@@ -83,6 +83,8 @@ def test_pipeline_end_to_end_offline(tmp_path):
     assert summary["universe"] == 4 and summary["failed_symbols"] == []
     assert c.store.load("stocks", "TLT") is not None                                  # trend asset downloaded
     assert not any(x["symbol"] == "TLT" for x in db.list_signals(c.conn))             # …but never scanned
+    assert "momentum_portfolio:stocks" in summary["portfolio_decisions"]              # live tracking started
+    assert db.portfolio_decisions(c.conn, "momentum_portfolio:stocks")[0]["decided_on"] == "2026-12-01"
     stored = db.list_signals(c.conn)
     assert any(s["symbol"] == "BRK" and s["setup"] == "high52" for s in stored)
     s = db.get_signal(c.conn, stored[0]["id"])

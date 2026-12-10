@@ -378,7 +378,6 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         import time as _time
 
         from app.engine.portfolios import momentum_now, trend_now
-        from app.engine.setups.base import clean
 
         capital = float(db.get_settings(conn)["capital"])
         mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
@@ -387,37 +386,25 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if hit and hit[0] == key and _time.time() - hit[1] < 600:
             return hit[2]
 
-        def closes(market: str, syms=None, min_len: int = 30) -> dict:
-            d = store.root / market
-            names = syms if syms is not None else ([p.stem for p in d.glob("*.parquet")] if d.exists() else [])
-            out = {}
-            for sym in names:
-                b = store.load(market, sym)
-                if b is not None and len(b) >= min_len:
-                    out[sym] = clean(b)["close"]
-            return out
+        from app.engine.portfolio_track import momentum_inputs, track, trend_inputs
 
-        trend_syms = {m: [s for s, on in tp[f"assets_{m}"].items() if on] for m in ("stocks", "crypto")}
-        not_stocks = set(trend_syms["stocks"]) | set(get_param("universe.benchmarks.stocks")) | {"BIL"}
+        live = track(conn, store)
         momentum = {}
-        for m, bench_sym in (("stocks", "SPY"), ("crypto", "BTC")):
+        for m in ("stocks", "crypto"):
             p = mp[m]
             on = bool(mp["enabled"] and mp["markets"].get(m, True))
-            bench = closes(m, [bench_sym], 1).get(bench_sym)
+            universe, bench = momentum_inputs(store, m) if on else ({}, None)
             if not on:
                 res = {"available": False, "enabled": False}
             elif bench is None:
                 res = {"available": False, "enabled": True, "budget": round(capital * p["capital_pct"] / 100, 2)}
             else:
-                universe = {k: v for k, v in closes(m, min_len=p["lookback_days"] + 1).items()
-                            if not (m == "stocks" and k in not_stocks)}
                 res = {**momentum_now(universe, bench, p, capital), "enabled": True}
-            momentum[m] = {**res, "settings": p}
+            momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
-        trend_closes = {**closes("stocks", trend_syms["stocks"], 1), **closes("crypto", trend_syms["crypto"], 1)}
-        trend = ({**trend_now(trend_closes, tp, capital), "enabled": True} if tp["enabled"]
+        trend = ({**trend_now(trend_inputs(store), tp, capital), "enabled": True} if tp["enabled"]
                  else {"available": False, "enabled": False, "assets": []})
-        trend.update(research=tp["research"], capital_pct=tp["capital_pct"], sma_days=tp["sma_days"])
+        trend.update(research=tp["research"], capital_pct=tp["capital_pct"], sma_days=tp["sma_days"], live=live["trend_portfolio"])
         out = {"momentum": momentum, "trend": trend}
         _portfolio_cache["v"] = (key, _time.time(), out)
         return out
@@ -586,6 +573,44 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             equity.append({"date": r["exit_date"], "cum_r": round(cum, 4)})
         return {"overall": overall, **{k: {g: _agg(v) for g, v in d.items()} for k, d in groups.items()},
                 "by_veto": {k: _agg(v) for k, v in veto_groups.items()}, "equity": equity}
+
+    @app.get("/api/strategies/performance")
+    def strategies_performance(conn=Depends(get_conn)):
+        """Every strategy's live results side by side: the daily signals' tracked trades (in R) and your own closed
+        positions per strategy, and the portfolios' live record since their first saved decision."""
+        from app.engine.portfolio_track import TOO_EARLY_DAYS, track
+        from app.engine.positions import positions_summary
+
+        min_trades = 20
+        names = {"pullback": "Trend pullback", "high52": "52-week high breakout", "momentum_burst": "Momentum burst"}
+        closed_positions = db.list_positions(conn, "closed")
+        out = []
+        for sid, name in names.items():
+            rows = [r for r in db.closed_outcomes(conn, setup=sid) if not r["vetoed"]]
+            closed = sorted((r for r in rows if r["state"] in CLOSED and r["r"] is not None), key=lambda r: r["exit_date"] or "")
+            cum = peak = dd = 0.0
+            points = []
+            for r in closed:
+                cum += r["r"]
+                peak, dd = max(peak, cum), min(dd, cum - max(peak, cum))
+                points.append({"date": r["exit_date"], "cum_r": round(cum, 4)})
+            agg = _agg(closed)
+            live = {**agg, "total_r": round(cum, 4), "max_drawdown_r": round(dd, 4), "points": points,
+                    "open": sum(r["state"] in ("pending", "open") for r in rows),
+                    "first_signal": min((r["signal_date"] for r in rows), default=None)}
+            verdict = ("not_started" if not rows else "too_early" if agg["n"] < min_trades
+                       else "making_money" if (agg["expectancy"] or 0) > 0 else "losing")
+            out.append({"id": sid, "name": name, "kind": "signals", "enabled": bool(get_param(f"strategies.{sid}.enabled")),
+                        "live": live, "verdict": verdict,
+                        "positions": positions_summary([p for p in closed_positions if p.get("setup") == sid])})
+        live = track(conn, store)
+        mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
+        for key, name, on in (("momentum_portfolio:stocks", "Momentum portfolio — stocks", mp["enabled"] and mp["markets"]["stocks"]),
+                              ("momentum_portfolio:crypto", "Momentum portfolio — crypto", mp["enabled"] and mp["markets"]["crypto"]),
+                              ("trend_portfolio", "Multi-asset trend", tp["enabled"])):
+            out.append({"id": key, "name": name, "kind": "portfolio", "enabled": bool(on), "live": live[key],
+                        "verdict": live[key]["verdict"]})
+        return {"strategies": out, "min_trades": min_trades, "min_days": TOO_EARLY_DAYS}
 
     @app.get("/api/runs")
     def runs(conn=Depends(get_conn)):

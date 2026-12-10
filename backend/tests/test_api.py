@@ -443,3 +443,27 @@ def test_scheduler_can_be_switched_off_for_tests(tmp_path, monkeypatch):
     with TestClient(create_app(data_dir=tmp_path, runner=Runner(lambda m: None))) as client:
         assert client.get("/api/health").status_code == 200
     assert started == []
+
+
+def test_strategy_performance_puts_every_strategy_side_by_side(setup):
+    client, conn, _runner, tmp = setup
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    import dataclasses
+
+    def as_high52(sig):
+        return dataclasses.replace(sig, candidate=dataclasses.replace(sig.candidate, setup="high52"))
+    a = db.upsert_signal(conn, run, as_high52(make_signal("AAA", "confirmed")))
+    b = db.upsert_signal(conn, run, as_high52(make_signal("BBB", "confirmed")))
+    old = db.upsert_signal(conn, run, make_signal("CCC", "confirmed"))           # a removed setup (vcp): not listed
+    db.update_outcome(conn, a, TradeOutcome("target", date(2026, 12, 2), 100, date(2026, 12, 4), 110, 2.0, 2, 0, 3))
+    db.update_outcome(conn, b, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 5), 95, -1.0, 0, -1, 3))
+    db.update_outcome(conn, old, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 5), 95, -1.0, 0, -1, 3))
+    d = {s["id"]: s for s in client.get("/api/strategies/performance").json()["strategies"]}
+    assert list(d) == ["pullback", "high52", "momentum_burst", "momentum_portfolio:stocks", "momentum_portfolio:crypto",
+                       "trend_portfolio"]
+    h = d["high52"]
+    assert h["kind"] == "signals" and h["live"]["n"] == 2 and h["live"]["total_r"] == pytest.approx(1.0)
+    assert h["live"]["max_drawdown_r"] == pytest.approx(-1.0) and h["verdict"] == "too_early"   # 2 of 20 trades
+    assert [p["cum_r"] for p in h["live"]["points"]] == [2.0, 1.0]
+    assert d["pullback"]["live"]["n"] == 0 and d["pullback"]["verdict"] == "not_started"
+    assert d["trend_portfolio"]["kind"] == "portfolio" and d["trend_portfolio"]["verdict"] == "not_started"
