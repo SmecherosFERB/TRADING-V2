@@ -4,11 +4,18 @@ import { CalendarClock, ShieldAlert } from 'lucide-react'
 import type { Signal } from '../lib/types'
 import type { SignalRow } from '../lib/group'
 import { SETUP_LABEL } from '../lib/labels'
-import { fmtPrice, fmtR } from '../lib/format'
+import { fmtDate, fmtPrice, fmtR, todayLocal } from '../lib/format'
 import { ActionBadge, actionOf, isOrder, orderLine } from './ActionBadge'
 import { Sparkline } from './Sparkline'
 import { OddsSummary, bestOdds } from './OddsSummary'
 import { scoreColor } from './ScoreRing'
+
+/** A report within the next two weeks (the date is refreshed in every run while the order waits). */
+function earningsSoon(day: string | null | undefined): boolean {
+  if (!day) return false
+  const days = (Date.parse(`${day}T00:00:00`) - Date.parse(`${todayLocal()}T00:00:00`)) / 86_400_000
+  return days >= 0 && days <= 14
+}
 
 /** The order for BUY actions, else the first reason. */
 export function ActionDetail({ s, className }: { s: Signal; className?: string }) {
@@ -67,8 +74,8 @@ export function SignalsTable({ signals }: { signals: (Signal | SignalRow)[] }) {
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-1.5 font-semibold text-zinc-100">
                     {s.symbol}
-                    {s.context?.earnings_in_days != null && s.context.earnings_in_days >= 0 && s.context.earnings_in_days <= 10 && (
-                      <span title={`Earnings in ${s.context.earnings_in_days} trading days`}><CalendarClock className="size-3.5 text-amber-400" /></span>
+                    {earningsSoon(s.context?.earnings_date) && (
+                      <span title={`Earnings on ${fmtDate(s.context!.earnings_date)}`}><CalendarClock className="size-3.5 text-amber-400" /></span>
                     )}
                     {s.vetoed && <span title="Vetoed"><ShieldAlert className="size-3.5 text-rose-400" /></span>}
                   </div>

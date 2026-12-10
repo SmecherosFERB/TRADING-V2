@@ -101,6 +101,7 @@ strategies:
     enabled: true
     markets: {stocks: true, crypto: false}   # crypto off: recent expectancy ≈ 0 (strategy lab 2026-12-04)
     risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
+    earnings: {skip_days: 5, half_days: 10}
     plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
     crypto:
       plan: {exit_mode: trail_ema20}
@@ -108,6 +109,7 @@ strategies:
     enabled: true
     markets: {stocks: true, crypto: true}
     risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
+    earnings: {skip_days: 5, half_days: 10}
     plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
     crypto:
       plan: {exit_mode: trail_ema20}
@@ -115,6 +117,7 @@ strategies:
     enabled: true
     markets: {stocks: true, crypto: true}
     risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
+    earnings: {skip_days: 5, half_days: 10}
     plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
     crypto:
       plan: {exit_mode: trail_ema20}
@@ -166,10 +169,13 @@ crypto_overrides:
       min_return: 0.06
       base_max_range: 0.25
 
+# Earnings guard: a stock BUY is skipped when the company reports within skip_days trading days (today included)
+# and halved within half_days (you would likely still hold it on the report). Each signal strategy has its own.
+earnings: {skip_days: 5, half_days: 10}
+
 news:
   lookback_days: 7
   dilution_lookback_days: 30
-  earnings_veto_days: 5
   event_veto_days: 5
   filing_offering_days: 30   # 424B4/424B5 (share offering) filed within this many days → No buy
   filing_shelf_days: 90      # S-3/S-1/F-3/424B3 within this many days → warning only

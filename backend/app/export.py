@@ -534,7 +534,7 @@ def _how(market: str) -> list[str]:
             f"{get_param('costs.crypto') * 100:.1f}% (crypto) round trip; if stop and target are hit on the same bar it "
             f"counts as a stop; max holding {get_param('odds.max_bars')} bars; a buy stop not triggered within "
             f"{get_param('odds.trigger_bars')} bars expires; target {get_param('odds.target_r')}R; gaps exit at the open.",
-            f"- **Vetoes:** stock earnings within {news['earnings_veto_days']} trading days (including the signal day); "
+            f"- **Vetoes:** stock earnings within {get_param('earnings.skip_days')} trading days (including the signal day; each strategy can set its own, and a report within {get_param('earnings.half_days')} trading days halves the size); "
             f"catalyst-calendar events marked as blocking within {news['event_veto_days']} trading days (entered by "
             f"the user); headline tags {', '.join(news['veto']['stocks'])} (stocks) and "
             f"{', '.join(news['veto']['crypto'])} (crypto, ticker must appear) — dilution looks back "

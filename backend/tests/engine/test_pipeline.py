@@ -619,3 +619,21 @@ def test_skipped_list_is_capped(tmp_path, monkeypatch):
 
     _, failed, report = pl._update_bars("stocks", ["A", "B", "C"], ctx(tmp_path, fetch=down), _date(2026, 12, 1))
     assert failed == ["A", "B", "C"] and len(report["skipped"]) == 2 and report["skipped_count"] == 3
+
+
+def test_run_refreshes_the_earnings_date_of_orders_still_waiting(tmp_path):
+    from tests.test_db import make_signal
+
+    asked = []
+
+    def earnings(symbols, today):
+        asked.append(list(symbols))
+        return {"WAITX": date(2026, 12, 4)}
+
+    c = ctx(tmp_path, earnings=earnings)
+    run = db.start_run(c.conn, "stocks", date(2026, 11, 30))
+    sid = db.upsert_signal(c.conn, run, make_signal("WAITX", d=date(2026, 11, 30)))   # found before the date was known
+    run_market("stocks", c)
+    s = db.get_signal(c.conn, sid)
+    assert s["outcome"]["state"] == "pending" and s["context"]["earnings_date"] == "2026-12-04"
+    assert any("WAITX" in a for a in asked)

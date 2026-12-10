@@ -72,3 +72,18 @@ def test_settings_saved_before_strategies_move_to_each_strategy(tmp_path):
     db.put_overrides(conn, {"strategies.high52.plan.exit_mode": "trail_ema20"})
     db.migrate_strategy_overrides(conn)                     # once only
     assert db.get_overrides(conn)["strategies.high52.plan.exit_mode"] == "trail_ema20"
+
+
+def test_old_earnings_veto_settings_become_every_strategys_skip_window(tmp_path):
+    from app import db
+
+    conn = db.connect(tmp_path / "t.db")
+    db.put_overrides(conn, {"news.earnings_veto_days": 3})
+    db.migrate_earnings_overrides(conn)
+    ov = db.get_overrides(conn)
+    assert "news.earnings_veto_days" not in ov
+    assert all(ov[f"strategies.{s}.earnings.skip_days"] == 3 for s in ("pullback", "high52", "momentum_burst"))
+    conn2 = db.connect(tmp_path / "u.db")
+    db.put_overrides(conn2, {"news.veto_enabled.earnings": False})
+    db.migrate_earnings_overrides(conn2)
+    assert db.get_overrides(conn2)["strategies.pullback.earnings.skip_days"] == 0   # the veto was switched off

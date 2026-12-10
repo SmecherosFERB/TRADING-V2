@@ -6,8 +6,11 @@ order, so following every instruction can never exceed them.
 from __future__ import annotations
 
 import math
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from app.config import get_param, strategy_scope
+from app.engine.earnings_guard import earnings_check
 from app.engine.plan import resize
 
 DERIVED = {"confirmed": "buy", "watch": "wait", "no_buy": "skip"}
@@ -68,11 +71,12 @@ class _Book:
 
 
 def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
-                 after: list[dict] | None = None) -> list[dict]:
+                 after: list[dict] | None = None, today: date | None = None) -> list[dict]:
     """`after`: signals allocated only once `signals` have been (e.g. an older signal opened on its own page must
     not take budget from today's BUYs). Every signal strategy has its own limits (design 2026-12-10); a stock is
     never bought twice, whichever strategy holds it."""
     capital = float(settings["capital"])
+    today = today or datetime.now(ZoneInfo("America/New_York")).date()
     books: dict[str | None, _Book] = {}
     held = {(p["market"], p["symbol"]) for p in positions}
     buying: set[tuple[str, str]] = set()
@@ -85,11 +89,21 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
         base = s.get("action") or DERIVED.get(s["status"], "skip")
         with strategy_scope(key):
             now = resize(s, settings)
-        res = {"action": base, "qty": now["qty"], "risk_amount": now["risk_amount"], "reasons": []}
+            guard = earnings_check(s, today) if base in ("buy", "buy_half", "short", "short_half", "wait") else None
+        note = []
+        if guard and guard[0] == "half":  # earnings while the trade is likely open: half the size
+            per_unit = abs(float(s["entry"]) - float(s["stop"]))
+            qty = _floor_qty(now["qty"] / 2, s["market"])
+            now = {**now, "qty": qty, "risk_amount": round(qty * per_unit, 2)}
+            base = {"buy": "buy_half", "short": "short_half"}.get(base, base)
+            note = [guard[1]]
+        res = {"action": base, "qty": now["qty"], "risk_amount": now["risk_amount"], "reasons": list(note)}
         state = (s.get("outcome") or {}).get("state")
         if base in ("buy", "buy_half", "short", "short_half", "wait") and state not in LIVE_STATES:
             res = {"action": "expired", "qty": 0, "risk_amount": 0.0,
                    "reasons": ["The buy order is no longer valid (triggered or expired)"]}
+        elif guard and guard[0] == "skip":
+            res = {"action": "skip", "qty": 0, "risk_amount": 0.0, "reasons": [guard[1]]}
         elif base in ("buy", "buy_half", "short", "short_half"):
             sec = sector_of(s["market"], (s.get("context") or {}).get("sector"))
             wait = None
@@ -116,7 +130,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                                    if reserved > 0 else ""))
                     else:
                         res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
-                                   reasons=[f"Size resized to fit the {bk.name('risk limit') if bk.label else 'portfolio risk limit'} "
+                                   reasons=note + [f"Size resized to fit the {bk.name('risk limit') if bk.label else 'portfolio risk limit'} "
                                             f"({lim['max_open_risk_pct']:g}% of capital)"])
             if wait:
                 res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [wait]}
@@ -129,6 +143,6 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
         elif base == "wait":
             reasons = list(s.get("reasons") or [])
             # the reduced-entry regime alone would give BUY ½, so it is never the blocking reason of a WAIT
-            res["reasons"] = [r for r in reasons if not r.startswith("Market regime allows only reduced")] or reasons
+            res["reasons"] = note + ([r for r in reasons if not r.startswith("Market regime allows only reduced")] or reasons)
         result[s["id"]] = res
     return [{**s, "action_now": result[s["id"]]} for s in [*signals, *(after or [])]]

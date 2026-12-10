@@ -119,7 +119,16 @@ sector (crypto counts as one sector). New BUYs are resized to fit, or wait, high
 
 Before a signal is stored, the app checks (for that signal only):
 
-- **Earnings** (stocks) — next report date from TradingView (fallback: Nasdaq). Earnings today or within 5 trading days → **No buy**, because an earnings gap can jump straight over your stop.
+- **Earnings guard** (stocks) — next report date from TradingView (fallback: Nasdaq), refreshed in every run while an
+  order still waits for its entry, and re-checked against *today* every time the page shows what to do (not only on the
+  signal's day):
+  - report today or within **5** trading days → **SKIP** ("a report gap can jump over the stop");
+  - report within **10** trading days → **BUY ½** (half size: you would likely still hold it on the report); together with
+    a reduced-entry market this makes a quarter size.
+
+  Each signal strategy has its own windows in *Admin → Strategies → (strategy) → Earnings guard* (0 switches either off).
+  Alpaca paper orders follow the same sizes. This is a risk rule, not a measured edge: free historic report dates are not
+  good enough to back-test it honestly.
 - **Catalyst calendar** — events you enter yourself (clinical readout, conference, regulatory date, other) on the Signal page or **Admin → Account → Catalyst calendar**. An event marked *Block signals* within 5 trading days of the signal (signal day included) → **No buy**. Events added later show on the Signal page right away but never change a signal that is already stored.
 - **SEC filings** (stocks) — the company's filing list via Nasdaq (official SEC filings; **no name or email is sent anywhere**). A share-offering prospectus (424B4/424B5) filed in the last 30 days → **No buy**, quoting the filing and date. A shelf registration (S-3, S-3ASR, S-1, F-3, 424B3) in the last 90 days → a warning only ("the company can sell new shares"). 424B2 is ignored (structured notes and bond deals), and companies that file many 424Bs (banks running notes programmes) are never vetoed on them.
 - **Dilution headlines** — used only when the filing list can't be loaded: a Google News search for offerings over the last 30 days, keeping only headlines that name the ticker.

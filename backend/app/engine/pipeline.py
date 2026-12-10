@@ -434,6 +434,27 @@ def _save_names(market: Market, ctx: Context, symbols: list[str]) -> None:
         log.warning("name lookup failed", exc_info=True)
 
 
+def _refresh_waiting_earnings(market: Market, ctx: Context, session) -> int:
+    """Earnings dates for stock signals still waiting for their entry: a company may announce its date after the signal
+    appeared, and the earnings guard re-checks it every time the actions are read (best effort)."""
+    if market != "stocks":
+        return 0
+    waiting = [o for o in db.open_outcomes(ctx.conn) if o["state"] == "pending" and o["market"] == "stocks"]
+    if not waiting:
+        return 0
+    try:
+        found = ctx.fetch_earnings(sorted({o["symbol"] for o in waiting}), session)
+    except Exception as e:  # noqa: BLE001
+        log.warning("earnings unavailable for waiting signals: %s", e)
+        return 0
+    n = 0
+    for o in waiting:
+        if (day := found.get(o["symbol"])) is not None:
+            db.set_signal_earnings(ctx.conn, o["signal_id"], day.isoformat())
+            n += 1
+    return n
+
+
 def _check_positions(market: Market, ctx: Context, session) -> int:
     """SELL / review alerts for open positions of this market (prices, filings, news, earnings; best effort)."""
     positions = [p for p in db.list_positions(ctx.conn, "open") if p["market"] == market]
@@ -580,6 +601,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
         summary["position_alerts"] = _check_positions(market, ctx, session)
+        summary["earnings_refreshed"] = _refresh_waiting_earnings(market, ctx, session)
         try:  # live tracking of the portfolio strategies: save the new rebalance decisions (never rewritten)
             from app.engine.portfolio_track import record_decisions
 

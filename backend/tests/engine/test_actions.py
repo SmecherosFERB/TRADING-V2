@@ -164,3 +164,67 @@ def test_a_strategys_open_risk_does_not_use_another_strategys_budget():
 def test_the_same_stock_is_never_bought_twice_by_two_strategies():
     out = apply_limits([{**sig(1, "A", 80), "setup": "high52"}, {**sig(2, "A", 70), "setup": "pullback"}], [], SETTINGS)
     assert act(out, 1)["action"] == "buy" and act(out, 2)["action"] == "wait"
+
+
+# --- earnings guard (2026-12-10): re-checked every time the actions are read ---------------------------------
+from datetime import date  # noqa: E402
+
+MON = date(2026, 12, 7)   # Mon Dec 7 2026; Fri Dec 11; Mon Dec 14 … Fri Dec 18; Mon Dec 21
+
+
+def esig(id_, symbol, earnings, action="buy", setup="pullback", market="stocks", score=80):
+    s = sig(id_, symbol, score, action=action, market=market)
+    s["setup"] = setup
+    s["context"] = {"sector": "Technology", "earnings_date": earnings}
+    return s
+
+
+def test_earnings_soon_skips_a_buy_even_if_the_signal_was_fine_when_found():
+    out = apply_limits([esig(1, "A", "2026-12-10")], [], SETTINGS, today=MON)        # 3 trading days away
+    a = act(out, 1)
+    assert a["action"] == "skip" and a["qty"] == 0
+    assert a["reasons"] == ["Earnings on Thu Dec 10 (in 3 trading days): a report gap can jump over the stop"]
+
+
+def test_earnings_within_the_holding_period_halves_the_size():
+    full = act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)
+    half = act(apply_limits([esig(1, "A", "2026-12-17")], [], SETTINGS, today=MON), 1)  # 8 trading days away
+    assert full["action"] == "buy" and half["action"] == "buy_half"
+    assert half["qty"] == full["qty"] // 2 and half["risk_amount"] == full["risk_amount"] / 2
+    assert half["reasons"][0] == ("Half size: earnings on Thu Dec 17 (in 8 trading days), "
+                                  "likely while you still hold it")
+
+
+def test_far_or_past_earnings_crypto_and_switched_off_change_nothing():
+    far = act(apply_limits([esig(1, "A", "2027-01-28")], [], SETTINGS, today=MON), 1)
+    past = act(apply_limits([esig(2, "B", "2026-12-03")], [], SETTINGS, today=MON), 2)
+    coin = act(apply_limits([esig(3, "SOL", "2026-12-08", market="crypto", setup="high52")], [], SETTINGS, today=MON), 3)
+    assert far["action"] == past["action"] == coin["action"] == "buy"
+    from app.config import set_overrides
+    set_overrides({"strategies.pullback.earnings.skip_days": 0, "strategies.pullback.earnings.half_days": 0})
+    try:
+        off = act(apply_limits([esig(4, "C", "2026-12-08")], [], SETTINGS, today=MON), 4)
+        other = act(apply_limits([esig(5, "D", "2026-12-08", setup="high52")], [], SETTINGS, today=MON), 5)
+    finally:
+        set_overrides({})
+    assert off["action"] == "buy"            # pullback's guard is off …
+    assert other["action"] == "skip"         # … the other strategies keep their own
+
+
+def test_a_waiting_order_shows_what_earnings_will_do():
+    out = apply_limits([esig(1, "A", "2026-12-08", action="wait"), esig(2, "B", "2026-12-17", action="wait")],
+                       [], SETTINGS, today=MON)
+    assert act(out, 1)["action"] == "skip"
+    w = act(out, 2)
+    assert w["action"] == "wait" and any(r.startswith("Half size: earnings on Thu Dec 17") for r in w["reasons"])
+
+
+def test_reduced_regime_and_earnings_halve_twice_and_a_skipped_buy_takes_no_budget():
+    s = esig(1, "A", "2026-12-17", action="buy_half")
+    base = act(apply_limits([esig(1, "A", None, action="buy_half")], [], SETTINGS, today=MON), 1)
+    both = act(apply_limits([s], [], SETTINGS, today=MON), 1)
+    assert both["action"] == "buy_half" and both["qty"] == base["qty"] // 2
+    out = apply_limits([esig(1, "A", "2026-12-08", score=90), esig(2, "B", None, score=70)],
+                       [{**pos(f"P{i}", qty=1, sector=f"S{i}"), "setup": "pullback"} for i in range(3)], SETTINGS,
+                       today=MON)
+    assert act(out, 1)["action"] == "skip" and act(out, 2)["action"] == "buy"   # the last slot goes to B

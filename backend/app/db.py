@@ -275,6 +275,19 @@ def open_outcomes(conn) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def set_signal_earnings(conn, signal_id: int, day: str) -> None:
+    """A newer earnings date for a signal still waiting for its entry (read by the earnings guard)."""
+    row = conn.execute("SELECT context_json FROM signals WHERE id=?", (signal_id,)).fetchone()
+    if row is None:
+        return
+    ctx = json.loads(row[0]) if row[0] else {}
+    if ctx.get("earnings_date") == day:
+        return
+    ctx["earnings_date"] = day
+    conn.execute("UPDATE signals SET context_json=? WHERE id=?", (dumps(ctx), signal_id))
+    conn.commit()
+
+
 def update_outcome(conn, signal_id: int, o: TradeOutcome) -> None:
     def iso(d):
         return d.isoformat() if d else None
@@ -434,6 +447,23 @@ def migrate_strategy_overrides(conn) -> None:
                 new.setdefault(f"strategies.{sid}.{TO_EACH_STRATEGY[k]}", v)
     _save_overrides(conn, new)
     set_meta(conn, "migrated.strategy_overrides", True)
+
+
+def migrate_earnings_overrides(conn) -> None:
+    """Once (2026-12-10, earnings guard per strategy): the old general earnings veto window, or the veto switched off,
+    becomes every signal strategy's own skip window."""
+    if get_meta(conn, "migrated.earnings_overrides"):
+        return
+    ov = get_overrides(conn)
+    days, on = ov.pop("news.earnings_veto_days", None), ov.pop("news.veto_enabled.earnings", None)
+    if on is False:
+        days = 0
+    if days is not None:
+        ov["earnings.skip_days"] = days
+        for sid in SIGNAL_STRATEGIES:
+            ov.setdefault(f"strategies.{sid}.earnings.skip_days", days)
+    _save_overrides(conn, ov)
+    set_meta(conn, "migrated.earnings_overrides", True)
 
 
 def put_overrides(conn, flat: dict) -> dict:

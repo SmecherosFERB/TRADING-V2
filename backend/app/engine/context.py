@@ -109,8 +109,8 @@ def build_context(c: Candidate, earnings: date | None, news: list[dict] | None, 
     vetoes: list[str] = []
 
     in_days = trading_days_until(c.signal_date, earnings, c.market) if earnings else None
-    if (c.market == "stocks" and in_days is not None and 0 <= in_days <= cfg["earnings_veto_days"]
-            and enabled.get("earnings", True)):
+    skip = int(get_param("earnings.skip_days") or 0)  # the strategy's own earnings guard (see earnings_guard.py)
+    if c.market == "stocks" and in_days is not None and skip and 0 <= in_days <= skip:
         when = "today" if in_days == 0 else f"in {in_days} trading days"
         vetoes.append(f"Earnings on {_fmt_day(earnings)} ({when})")
 

@@ -136,6 +136,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     boot = db.connect(db_path)
     db.migrate_market_overrides(boot)
     db.migrate_strategy_overrides(boot)  # after it: crypto exit copies are moved per strategy too
+    db.migrate_earnings_overrides(boot)
     set_overrides(db.get_overrides(boot))
     db.prune_logs(boot)
     boot.close()
