@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { getCoreTrend, getPositions, getRegime, getSignals } from '../lib/api'
+import { getPortfolios, getPositions, getRegime, getSignals } from '../lib/api'
 import { actionOf } from './ActionBadge'
 import { scoreColor } from './ScoreRing'
 import { MARKET_LABEL } from '../lib/labels'
@@ -15,7 +15,7 @@ function useItems(): Item[] {
   const signals = useQuery({ queryKey: ['signals'], queryFn: () => getSignals() })
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
   const regime = useQuery({ queryKey: ['regime'], queryFn: getRegime })
-  const core = useQuery({ queryKey: ['core-trend'], queryFn: getCoreTrend })
+  const portfolios = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios })
   const items: Item[] = []
   for (const p of positions.data?.open ?? []) {
     for (const a of p.alerts.filter((x) => x.level === 'sell' && !x.dismissed)) {
@@ -34,11 +34,11 @@ function useItems(): Item[] {
     if (r) items.push({ key: `regime-${m}`, to: '/', tone: r.entries === 'yes' ? 'gain' : r.entries === 'no' ? 'loss' : 'muted',
       label: `${MARKET_LABEL[m]} ${r.zone} ${Math.round(r.score)}`, parts: [MARKET_LABEL[m], r.zone, String(Math.round(r.score))] })
   }
-  for (const c of core.data?.available ? core.data.coins : []) {
-    const votes = c.votes.map((v) => (v ? '▲' : '▼')).join('')
-    items.push({ key: `core-${c.symbol}`, to: '/', tone: c.weight ? 'gain' : 'muted',
-      label: `${c.symbol} core ${c.weight ? `hold ${Math.round(c.weight * 100)}%` : 'cash'} ${votes}`,
-      parts: [c.symbol, c.weight ? `core hold ${Math.round(c.weight * 100)}%` : 'core cash', votes] })
+  const trend = portfolios.data?.trend
+  for (const a of trend?.enabled && trend.available ? trend.assets : []) {
+    items.push({ key: `trend-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
+      label: `${a.symbol} trend ${a.held ? 'held' : 'cash'} ${a.above_now ? '▲' : '▼'}`,
+      parts: [a.symbol, a.held ? 'trend held' : 'trend cash', a.above_now ? '▲' : '▼'] })
   }
   return items
 }
@@ -61,7 +61,7 @@ function Entry({ it, hidden }: { it: Item; hidden?: boolean }) {
 }
 
 /** An exchange-style ticker of what matters today: sells on your positions, BUY/SHORT signals, market state and the
- *  crypto core trend. Pauses on hover or focus; still with reduced motion. */
+ *  multi-asset trend. Pauses on hover or focus; still with reduced motion. */
 export function MarketTape() {
   const items = useItems()
   if (!items.length) return null

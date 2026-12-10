@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import * as api from '../lib/api'
 import type { Signal } from '../lib/types'
 import Today from './Today'
+import { PORTFOLIOS } from '../test/portfolios'
 
 vi.mock('../components/Sparkline', () => ({ Sparkline: () => <div /> }))
 
@@ -71,14 +72,17 @@ test('explains when the market regime pauses longs and can show the blocked sign
 })
 
 
-test('the crypto core trend sits under the crypto card details, and a News button sits next to the signal filters', async () => {
+test('the momentum and trend portfolios show what to hold, and a News button sits next to the signal filters', async () => {
+  vi.spyOn(api, 'getPortfolios').mockResolvedValue(PORTFOLIOS)
   setup()
-  vi.spyOn(api, 'getCoreTrend').mockResolvedValue({ available: true, budget_pct: 30, budget: 3000, band: 0.1, coins: [
-    { symbol: 'BTC', as_of: '2026-12-04', close: 50000, votes: [false, false, false], horizons: [20, 60, 125], vol: 0.5, weight: 0, prev_weight: 0, amount: 0, qty: 0 }],
-    research: { cagr_trend: 0.29, cagr_hold: 0.17, max_dd_trend: -0.43, max_dd_hold: -0.87, sharpe_trend: 1, sharpe_hold: 0.6, recent_cagr_trend: 0.1, recent_cagr_hold: 0 } } as never)
   expect(await screen.findByRole('link', { name: /News/ })).toHaveAttribute('href', '/news')
-  await screen.findByText('Your plan for today')
-  expect(screen.queryByText('Crypto core trend')).not.toBeInTheDocument()
+  const holdings = await screen.findByRole('table', { name: 'Momentum Stocks holdings' })
+  expect(within(holdings).getByText('NVDA')).toBeInTheDocument()
+  expect(screen.getByText(/In cash: the market is below its 200-day average/)).toBeInTheDocument()   // crypto
+  expect(within(screen.getByRole('table', { name: 'Trend assets' })).getAllByText('Held')).toHaveLength(1)
+  expect(screen.getByText(/GLD is now above its average/)).toBeInTheDocument()
+  expect(screen.getAllByText('Not supported by our check').length).toBeGreaterThan(0)
+  expect(screen.getByText('Supported by our check')).toBeInTheDocument()
 })
 
 
@@ -101,6 +105,9 @@ test('one row per stock: a second setup on the same symbol is listed inside the 
     { ...sig(2, 'ETON', 'confirmed'), setup: 'vcp', score: 71 } as Signal,
     sig(3, 'NVDA', 'watch'),
   ])
+  vi.spyOn(api, 'getPortfolios').mockResolvedValue({ ...PORTFOLIOS, momentum: { ...PORTFOLIOS.momentum,
+    stocks: { ...PORTFOLIOS.momentum.stocks, enabled: false }, crypto: { ...PORTFOLIOS.momentum.crypto, enabled: false } },
+    trend: { ...PORTFOLIOS.trend, enabled: false } })
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
   const list = await screen.findByRole('list', { name: 'Signals list' })
   expect(within(list).getAllByRole('listitem')).toHaveLength(2)                // ETON once, NVDA

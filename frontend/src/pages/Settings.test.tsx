@@ -15,14 +15,11 @@ function setup() {
   return put
 }
 
-test('rejects risk above 5%', async () => {
-  const put = setup()
-  const risk = await screen.findByLabelText('Risk per trade (%)')
-  await userEvent.clear(risk)
-  await userEvent.type(risk, '6')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText('Risk must be between 0 and 5%')).toBeInTheDocument()
-  expect(put).not.toHaveBeenCalled()
+test('risk per trade is set per strategy, not on the account', async () => {
+  setup()
+  await screen.findByLabelText('Capital')
+  expect(screen.queryByLabelText('Risk per trade (%)')).not.toBeInTheDocument()
+  expect(screen.getByText(/Risk per trade is set per strategy in Admin → Strategies/)).toBeInTheDocument()
 })
 
 test('saves valid capital and uppercases watchlist', async () => {

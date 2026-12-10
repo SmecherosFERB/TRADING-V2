@@ -25,7 +25,6 @@ export default function Settings() {
   const qc = useQueryClient()
   const toast = useToast()
   const [capital, setCapital] = useState('')
-  const [risk, setRisk] = useState('')
   const [wlStocks, setWlStocks] = useState('')
   const [wlCrypto, setWlCrypto] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -33,7 +32,6 @@ export default function Settings() {
   useEffect(() => {
     if (!settings.data) return
     setCapital(String(settings.data.capital))
-    setRisk(String(settings.data.risk_pct))
     setWlStocks(settings.data.watchlist_stocks.join(', '))
     setWlCrypto(settings.data.watchlist_crypto.join(', '))
   }, [settings.data])
@@ -47,24 +45,19 @@ export default function Settings() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const c = Number(capital.replace(',', '.'))
-    const r = Number(risk.replace(',', '.'))
     if (!(c > 0)) return setError('Capital must be greater than 0')
-    if (!(r > 0 && r <= 5)) return setError('Risk must be between 0 and 5%')
     setError(null)
-    save.mutate({ capital: c, risk_pct: r, watchlist_stocks: parseList(wlStocks), watchlist_crypto: parseList(wlCrypto) })
+    save.mutate({ capital: c, watchlist_stocks: parseList(wlStocks), watchlist_crypto: parseList(wlCrypto) })
   }
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <Card>
-        <CardHeader title="Account & risk" sub="Used to size positions in new signals." />
+        <CardHeader title="Account" sub="Your capital sizes every strategy's positions. Risk per trade is set per strategy in Admin → Strategies." />
         {settings.isLoading ? <div className="p-4"><Skeleton className="h-40" /></div> : (
           <form onSubmit={submit} className="space-y-4 p-4">
             <Field id="capital" label="Capital" hint="In your account currency (USD for stocks and crypto).">
               <input id="capital" inputMode="decimal" className={input} value={capital} onChange={(e) => setCapital(e.target.value)} />
-            </Field>
-            <Field id="risk" label="Risk per trade (%)" hint="What you lose if the stop is hit. Recommended: 0.5–1%.">
-              <input id="risk" inputMode="decimal" className={input} value={risk} onChange={(e) => setRisk(e.target.value)} />
             </Field>
             <Field id="wls" label="Stock watchlist" hint="Symbols always scanned in addition to the automatic universe. Comma-separated.">
               <input id="wls" className={input} value={wlStocks} onChange={(e) => setWlStocks(e.target.value)} placeholder="e.g. PLTR, ASML" />

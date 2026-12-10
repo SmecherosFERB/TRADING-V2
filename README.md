@@ -4,7 +4,8 @@ A personal **swing-trading signal** app (holding days to weeks) for **US stocks*
 built on **free data only**. Every day after the close it:
 
 1. scores the **market regime** (stocks and crypto): 0–100 score, maximum exposure, whether new entries are allowed;
-2. scans for 4 setups: **VCP**, **momentum burst**, **trend pullback**, **52-week high breakout**;
+2. scans for 3 daily setups — **trend pullback**, **52-week high breakout**, **momentum burst** — and shows two portfolios,
+   the **momentum portfolio** and the **multi-asset trend** (see *Strategies*);
 3. attaches **historical odds** to each signal ("Time Machine": every occurrence in the last 10 years + 10,000 Monte Carlo simulations);
 4. builds a **trade plan**: entry, stop, 2R/3R targets, position size from your capital and risk;
 5. **tracks every signal automatically** to its outcome — the *Stats* page shows the real accuracy.
@@ -148,20 +149,29 @@ stay on your server (the secret is never shown again in the page) and are used o
 - **Out-of-sample check**: each setup's history split into older years vs the last 3 years vs live tracked signals. The rules were written in 2026, so live tracked signals are the true out-of-sample test.
 - **Calibration**: "when the app says X% win rate, does X% win?" Every past trade is scored with only the trades that had already finished (no look-ahead), bucketed, and compared with what happened. Measured on 317 large/mid caps, the setups' universe-wide win rates hold up, but a single symbol's own win rate (e.g. "78% on 9 cases") does **not** predict its next trade — high claims win much less often. Treat small-sample symbol history as noise.
 
-## Crypto core trend (BTC/ETH)
+## Strategies
 
-Under **Details** on Today's Crypto card, the core trend shows how much of a **core budget** (default 30% of capital, Admin → Advanced settings → Core trend) to hold in
-BTC and ETH.
-- **When to hold:** a coin is held only while its own trend is up (votes over 20, 60 and 125 days).
-- **How much:** each coin is sized by its volatility; the rest sits in cash.
-- **What you see:** the target in money and in coins, the trend votes, and a BUY/SELL line when the target changes
-  by 10% or more of the budget.
+Five strategies, each with **its own settings** in **Admin → Strategies**: a card per strategy with its switch, what it
+does, our test result and a **Settings** drawer holding only its settings, plus "Reset to defaults" for it.
+- **How settings stay separate:** while the engine works on a strategy, it reads that strategy's own settings first
+  (`strategies.<id>` in `defaults.yaml`). Nothing one strategy sets reaches another.
+- **Limits per strategy:** a strategy's BUY limits count only its own positions and BUYs. A stock is still never bought
+  twice.
+- **Design and checks:** [docs/superpowers/specs/2026-12-10-strategies-design.md](docs/superpowers/specs/2026-12-10-strategies-design.md).
 
-Tested 2017–2026 with costs: +29%/yr with a −43% worst drop, against +17%/yr and −87% for holding 50/50
-([results](docs/research/2026-12-04-crypto-core-trend.md)). In the last 3 years: +11%/yr against +0.2%/yr. It earns
-mostly by sitting in cash during crashes, so in strong bull years it can lag. A robustness check (vectorbt, 36 nearby
-settings plus a bootstrap) rated it **fragile**: it holds across most settings, but its edge over holding isn't
-statistically certain. The reliable benefit is much smaller drops.
+| Strategy | Kind | Default | Our check (after costs) |
+|---|---|---|---|
+| **Trend pullback** | daily signals | stocks only, 0.5% per trade, max 2.5% open, 4 positions | stocks +0.10R / +0.17R per trade (older / recent); crypto ≈ 0 recently, so off |
+| **52-week high breakout** | daily signals | stocks + crypto, same risk | stocks +0.06R / +0.19R; crypto +0.74R / +0.36R |
+| **Momentum burst** | daily signals | stocks + crypto, same risk | stocks +0.23R / +0.16R; crypto +0.55R / +0.34R |
+| **Momentum portfolio** | portfolio | stocks: 25% of capital, 10 holdings, 12-month return skipping the last month, monthly. Crypto: 10%, 5 holdings, 4-week return, weekly. Cash while SPY / BTC is below its 200-day average | crypto **supported** (beat the equal-weight universe in both periods, but fell up to −77%); stocks **not supported** (behind the universe in the older years) |
+| **Multi-asset trend** | portfolio | 30% of capital, equal shares of SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC and ETH, each held only above its 200-day average, checked monthly | **not supported** by its rule: it cut the worst fall from −37.5% to −16%, but its recent Sharpe was below buy & hold |
+
+- **On Today:** the momentum and trend cards show what to hold, in money and units, with the next rebalance date.
+  "Your plan for today" says when a rebalance is due.
+- **Daily downloads:** the trend ETFs are downloaded with the daily stocks run, but never scanned for signals.
+- **Removed:** VCP, the news gap, the shorts, break & retest, the oversold bounce and the crypto core trend (BTC/ETH are
+  now in the multi-asset trend). Their old signals keep their names in the history.
 
 ## Easier daily use
 
@@ -170,15 +180,15 @@ statistically certain. The reliable benefit is much smaller drops.
   day's signals, and are looked up once the first time an older signal page opens.
 
 - **Today → "Your plan for today":** a few lines on top — what to sell, what to buy (or short), which market is paused,
-  and what the core trend holds — each linked to its details.
+  and when a portfolio rebalances — each linked to its details.
 - **Admin → Account → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
-  positions in one click:
+  positions of **each** signal strategy in one click (the values are per strategy; they never share a budget):
 
   | Profile | Risk per trade | Open-risk limit | Positions |
   |---|---|---|---|
-  | Careful | 0.5% | 4% | 6 |
-  | Normal | 1% | 6% | 8 |
-  | Bold | 1.5% | 9% | 10 |
+  | Careful | 0.25% | 1.5% | 3 |
+  | Normal | 0.5% | 2.5% | 4 |
+  | Bold | 0.75% | 4% | 5 |
 
   Any other mix shows as "Custom".
 - **Admin → Advanced settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"
@@ -337,14 +347,12 @@ years, with an adoption rule fixed before looking at results. On 317 stocks / 10
 - **Exit rule now: sell half at 2R, move the stop to entry, sell the rest on a close below EMA20** (max 40 days).
   Expectancy rose in both periods (+0.085R → +0.128R older, +0.128R → +0.175R recent). The plan, history, tracking and
   SELL alerts all follow it ("SELL HALF … move the stop to entry", then "SELL the rest — close below EMA20"). Other
-  rules (fixed 2R, EMA20 trail, chandelier) are in **Admin → Advanced settings → Plan → Exit rule**.
+  rules (fixed 2R, EMA20 trail, chandelier) are set per strategy in **Admin → Strategies → Settings → Exits**.
 - **Odds shrinkage on (k = 40):** a stock's own short history is blended with the setup's universe history — 9 cases
   count about 18%. Calibration error dropped.
 - **Market-state gate:** tested, not adopted (it skipped good trades). Opt-in setting.
-- **Short signals (SHORT / SHORT ½)** and a **news-gap** long setup are built in but **disabled**: the shorts lost
-  money in every test (no better than shorting at random on this data), and the news gap looked good but had too few
-  recent cases. Both can be switched on in Admin → Advanced settings → Setups; shorts are labelled "start on paper", risk half
-  size and count against the same portfolio limits.
+- **Short signals and the news-gap setup** were removed on 2026-12-10: the shorts lost money in every test (no better
+  than shorting at random on this data), and the news gap had too few recent cases.
 
 Universe statistics recompute automatically whenever a rule that affects them changes (only those rules: risk
 sizes and warning thresholds don't trigger it). Note: signals still being tracked are re-checked with the current exit
@@ -385,7 +393,7 @@ cd backend && uv run --group research python scripts/robustness_lab.py --bars ..
 
 ## Optional pullback filters
 
-**Admin → Advanced settings → Setups** has three optional pullback rules, off by default: maximum depth below the 20-day
+**Admin → Strategies → Trend pullback → Settings → Entry rules** has three optional pullback rules, off by default: maximum depth below the 20-day
 high (%), maximum depth in ATR, and close above SMA20. Measured over 317 large/mid caps and 10 years they did not
 clearly improve results. Close > SMA20 was slightly worse, and depth ≤ 2.5 ATR was marginally better but halved the
 number of trades. See [docs/research/2026-12-03-pullback-rules.md](docs/research/2026-12-03-pullback-rules.md). Re-run
@@ -394,12 +402,13 @@ the comparison on your own cache with `cd backend && uv run python scripts/compa
 ## Admin page
 
 **Admin** (top menu) gives you:
-- **Account** (opens first) — capital, risk per trade, watchlists, the one-click risk profile and the catalyst calendar.
+- **Account** (opens first) — capital, watchlists, the one-click risk profile and the catalyst calendar.
+- **Strategies** — every strategy's switch, test result and its own settings drawer (see *Strategies*).
 - **Logs** — everything the app logged, filterable by level, market, run and text, with full error tracebacks, live refresh during a run and export to `.txt`. Kept 30 days.
 - **Runs** — full summary of every run, failed symbols and errors.
 - **Sources** — status and last error of every data source.
 - **Data quality** — broken or suspicious price bars found by the last run (skipped symbols and warnings).
-- **Advanced settings** — advanced, validated settings: schedule, universe filters, which setups are enabled and their thresholds, stop/target/holding rules, score thresholds, costs. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
+- **Advanced settings** — only the general settings, in a fixed order with a line on what each part changes: General (schedule, universe), Signals: scoring & history, Trade plan, Costs, Data quality, News & sentiment, Integrations. "Reset all" resets these and leaves every strategy's own settings alone. Each has a "reset to default". Settings are stored in the database, so they survive image rebuilds. Changing setup/plan/cost settings triggers a recompute of universe statistics on the next run.
 - **System** — version, disk usage, cached symbols, next scheduled runs and a "Recompute universe stats" button.
 
 There is no login: run it on your home network only.
@@ -426,7 +435,7 @@ If a regime component is missing, the score is computed from the rest and confid
 
 ## Configuration
 
-- Capital, risk per trade and watchlists: **Admin → Account**.
+- Capital and watchlists: **Admin → Account**. Risk per trade, limits and exits: per strategy in **Admin → Strategies**.
 - Advanced thresholds: **Admin → Advanced settings** (defaults live in `backend/app/defaults.yaml`).
 - Environment variables: `TV2_DATA_DIR` (data folder), `TV2_STATIC_DIR` (built frontend),
   `TV2_UNIVERSE_LIMIT` (cap the universe, overrides the setting), `TV2_DEMO=1` (demo banner),

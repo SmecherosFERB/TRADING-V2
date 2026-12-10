@@ -133,9 +133,8 @@ def split_stats(equity: pd.Series, cut: pd.Timestamp) -> dict[str, dict]:
 
 def next_rebalance(last_day: pd.Timestamp, every: str) -> pd.Timestamp:
     """The calendar date the next rebalance is due on (month end / week end after `last_day`)."""
-    if every == "monthly":
-        return (last_day + pd.offsets.MonthEnd(1)).normalize()
-    return (last_day + pd.offsets.Week(weekday=6)).normalize()
+    period = last_day.to_period("M" if every == "monthly" else "W-SUN") + 1  # the period after the last rebalance
+    return period.end_time.normalize()
 
 
 # ---- today, for the app ---------------------------------------------------------------------------------------
@@ -146,7 +145,8 @@ def momentum_now(closes: dict[str, pd.Series], bench: pd.Series, p: dict, capita
     days = rebalance_days(idx, p["rebalance"])
     if not days:
         return {"available": False, "budget": budget}
-    last = days[-1] if days[-1] < idx[-1] or p["rebalance"] == "weekly" else days[-1]
+    # the newest day is the end of its month / week only once that period is over: until then the last completed one
+    last = days[-2] if days[-1] == idx[-1] and len(days) > 1 else days[-1]
     ok = market_ok(bench, last) if p["market_filter"] else None
     picks = [] if ok is False else momentum_picks(closes, last, p["lookback_days"], p["skip_days"], p["holdings"],
                                                   p.get("min_price", 0))
@@ -176,7 +176,8 @@ def trend_now(closes: dict[str, pd.Series], p: dict, capital: float) -> dict:
     if not ready:
         return {"available": False, "budget": budget, "assets": []}
     union = pd.DatetimeIndex(sorted(set().union(*[c.index for c in ready.values()])))
-    last = rebalance_days(union[union < union[-1]] if len(union) > 1 else union, "monthly")[-1]
+    days = rebalance_days(union, "monthly")
+    last = days[-2] if days[-1] == union[-1] and len(days) > 1 else days[-1]  # the last COMPLETED month end
     held = trend_schedule(ready, [last], sma_days)[last]
     assets = []
     for s, c in ready.items():

@@ -12,7 +12,19 @@ const toDraft = (fields: AdminField[]): Draft =>
   Object.fromEntries(fields.map((f) => [f.key, f.type === 'bool' ? Boolean(f.value) : String(f.value)]))
 const input = 'w-40 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500'
 
-export function SettingsTab() {
+/** One line under each general group, so it's clear what each part changes. */
+const GROUP_HELP: Record<string, string> = {
+  General: 'When the daily runs happen and which stocks and coins are scanned.',
+  'Signals: scoring & history': 'How signals are scored and how their historical odds are measured.',
+  'Trade plan': 'Stop distance and position caps that every signal strategy uses.',
+  Costs: 'Commissions and slippage used in every simulated trade and backtest.',
+  'Data quality': 'When price data counts as broken or stale.',
+  'News & sentiment': 'Which news vetoes a signal and when sentiment counts as crowded.',
+  Integrations: 'Alpaca paper trading, Reddit news and the separate Crypto Pro app.',
+}
+
+/** Advanced settings (general fields only), or — with `strategy` — that strategy's own fields for its drawer. */
+export function SettingsTab({ strategy }: { strategy?: string } = {}) {
   const qc = useQueryClient()
   const toast = useToast()
   const q = useQuery({ queryKey: ['admin-settings'], queryFn: getAdminSettings })
@@ -23,14 +35,15 @@ export function SettingsTab() {
   useEffect(() => { if (q.data) setDraft(toDraft(q.data)) }, [q.data])
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return (q.data ?? []).filter((f) => (!changedOnly || f.overridden)
+    return (q.data ?? []).filter((f) => (strategy ? f.strategy === strategy : !f.strategy) && (!changedOnly || f.overridden)
       && words.every((w) => `${f.label} ${f.help} ${f.group} ${f.key}`.toLowerCase().includes(w)))
-  }, [q.data, query, changedOnly])
+  }, [q.data, query, changedOnly, strategy])
+  const own = useMemo(() => (q.data ?? []).filter((f) => (strategy ? f.strategy === strategy : !f.strategy)), [q.data, strategy])
   const groups = useMemo(() => {
     const g: Record<string, AdminField[]> = {}
-    for (const f of visible) (g[f.group] ??= []).push(f)
+    for (const f of visible) (g[(strategy ? f.section : f.group) || f.group] ??= []).push(f)
     return g
-  }, [visible])
+  }, [visible, strategy])
 
   const onSaved = (data: AdminField[], msg: string) => {
     qc.setQueryData(['admin-settings'], data)
@@ -49,11 +62,19 @@ export function SettingsTab() {
   })
   const reset = useMutation({ mutationFn: (key: string) => resetAdminSetting(key), onSuccess: (d) => onSaved(d, 'Reset to default') })
   const resetAll = useMutation({ mutationFn: () => resetAllAdminSettings(), onSuccess: (d) => onSaved(d, 'All settings reset') })
+  const resetStrategy = useMutation({  // only this strategy's own fields
+    mutationFn: async () => {
+      let last: AdminField[] | undefined
+      for (const f of own.filter((x) => x.overridden)) last = await resetAdminSetting(f.key)
+      return last ?? (q.data ?? [])
+    },
+    onSuccess: (d) => onSaved(d, 'Strategy reset to its defaults'),
+  })
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const patch: Record<string, unknown> = {}
-    for (const f of q.data ?? []) {
+    for (const f of own) {
       const v = draft[f.key]
       const original = f.type === 'bool' ? Boolean(f.value) : String(f.value)
       if (v === original) continue
@@ -66,17 +87,17 @@ export function SettingsTab() {
   if (q.isLoading || !q.data) return <Skeleton className="h-96" />
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
+      {!strategy && <div className="flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search settings" placeholder="Search settings, e.g. exit, crypto, news"
           value={query} onChange={(e) => setQuery(e.target.value)}
           className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500" />
         <ToggleChip pressed={changedOnly} onClick={() => setChangedOnly((x) => !x)} count={(q.data ?? []).filter((f) => f.overridden).length}>Changed only</ToggleChip>
-        <span className="text-xs text-zinc-500">{visible.length} of {q.data.length} settings</span>
-      </div>
+        <span className="text-xs text-zinc-500">{visible.length} of {own.length} settings</span>
+      </div>}
       {visible.length === 0 && <Card className="p-6 text-center text-sm text-zinc-400">No setting matches. Clear the search or the filter.</Card>}
       {Object.entries(groups).map(([group, fields]) => (
         <Card key={group}>
-          <CardHeader title={group} />
+          <CardHeader title={group} sub={strategy ? undefined : GROUP_HELP[group]} />
           <div className="divide-y divide-zinc-800/70">
             {fields.map((f) => (
               <div key={f.key} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
@@ -110,7 +131,9 @@ export function SettingsTab() {
         </Card>
       ))}
       <div className="sticky bottom-4 z-10 ml-auto flex w-fit items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-xl backdrop-blur">
-        <Button type="button" variant="ghost" onClick={() => window.confirm('Reset all advanced settings to defaults?') && resetAll.mutate()}>Reset all</Button>
+        {strategy
+          ? <Button type="button" variant="ghost" disabled={!own.some((f) => f.overridden)} onClick={() => window.confirm('Reset this strategy’s settings to their defaults?') && resetStrategy.mutate()}>Reset to defaults</Button>
+          : <Button type="button" variant="ghost" onClick={() => window.confirm('Reset all general settings to defaults? (Strategy settings keep their values.)') && resetAll.mutate()}>Reset all</Button>}
         <Button type="submit" disabled={save.isPending}>Save</Button>
       </div>
     </form>

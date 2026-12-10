@@ -69,3 +69,20 @@ def test_period_stats_split_older_and_recent():
     eq = series(np.linspace(1, 2, 1000))
     st = pf.split_stats(eq, pd.Timestamp(eq.index[600]))
     assert st["older"]["cagr"] > 0 and st["recent"]["cagr"] > 0 and st["all"]["max_drawdown"] == 0
+
+
+def test_today_uses_the_last_completed_month_not_the_unfinished_one():
+    idx = pd.date_range("2024-01-01", "2024-12-04", freq="B")              # December has only begun
+    up = series(np.linspace(50, 150, len(idx)), start="2024-01-01")
+    closes = {"A": up, "B": series(np.linspace(50, 120, len(idx)), start="2024-01-01")}
+    p = {"capital_pct": 20, "holdings": 1, "lookback_days": 100, "skip_days": 0, "rebalance": "monthly", "market_filter": False}
+    now = pf.momentum_now(closes, up, p, 10000)
+    assert now["rebalanced_on"] == "2024-11-29" and now["next_rebalance"] == "2024-12-31"
+    assert now["holdings"][0]["symbol"] == "A" and now["holdings"][0]["amount"] == 2000
+
+
+def test_trend_today_uses_the_last_completed_month_too():
+    closes = {"UP": series(np.linspace(50, 150, 240), start="2024-01-01"),                     # ends 2024-11-29
+              "COIN": series(np.linspace(10, 30, 340), start="2024-01-01", freq="D")}          # ends 2024-12-05
+    now = pf.trend_now(closes, {"capital_pct": 30, "sma_days": 200}, 10000)
+    assert now["rebalanced_on"] == "2024-11-30" and now["next_rebalance"] == "2024-12-31"

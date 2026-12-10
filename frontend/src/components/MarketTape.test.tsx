@@ -18,7 +18,7 @@ test('runs today\'s actions, sells and the market state, each clickable, with th
     closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 1, max_positions: 8 } } as never)
   vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: { market: 'stocks', score: 72, zone: 'Risk-on', entries: 'yes' },
     crypto: { market: 'crypto', score: 11, zone: 'Risk-off', entries: 'no' } } as never)
-  vi.spyOn(api, 'getCoreTrend').mockResolvedValue({ available: false, coins: [] } as never)
+  vi.spyOn(api, 'getPortfolios').mockResolvedValue({ momentum: { stocks: { enabled: false }, crypto: { enabled: false } }, trend: { enabled: false, assets: [] } } as never)
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MarketTape /></MemoryRouter></QueryClientProvider>)
   const tape = await screen.findByRole('region', { name: 'Market tape' })
   expect(await within(tape).findByRole('link', { name: /NVDA Buy 78/ })).toHaveAttribute('href', '/signal/1')

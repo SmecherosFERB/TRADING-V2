@@ -1,45 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { motion } from 'motion/react'
-import { getAdminSettings, getSettings, putAdminSettings, putSettings } from '../lib/api'
+import { getAdminSettings, putAdminSettings } from '../lib/api'
 import { useToast } from './Toast'
 import { Card, CardHeader } from './ui'
 
+/** The daily signal strategies; each has its own risk numbers (Admin → Strategies). */
+const SIGNAL_STRATEGIES = ['pullback', 'high52', 'momentum_burst'] as const
+
 const PROFILES = [
-  { id: 'careful', label: 'Careful', risk: 0.5, open: 4, positions: 6, text: 'Smaller trades, fewer at once. For learning or a nervous market.' },
-  { id: 'normal', label: 'Normal', risk: 1, open: 6, positions: 8, text: 'The tested default.' },
-  { id: 'bold', label: 'Bold', risk: 1.5, open: 9, positions: 10, text: 'Bigger trades and more of them. Larger swings, both ways.' },
+  { id: 'careful', label: 'Careful', risk: 0.25, open: 1.5, positions: 3, text: 'Smaller trades, fewer at once. For learning or a nervous market.' },
+  { id: 'normal', label: 'Normal', risk: 0.5, open: 2.5, positions: 4, text: 'The default for each strategy.' },
+  { id: 'bold', label: 'Bold', risk: 0.75, open: 4, positions: 5, text: 'Bigger trades and more of them. Larger swings, both ways.' },
 ] as const
 
-/** One click sets risk per trade, the open-risk limit and the number of positions. The single numbers stay in Admin. */
+const key = (s: string, k: string) => `strategies.${s}.risk.${k}`
+
+/** One click sets risk per trade, open-risk limit and positions for every signal strategy (each keeps its own). */
 export function RiskProfile() {
   const qc = useQueryClient()
   const toast = useToast()
-  const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings })
   const admin = useQuery({ queryKey: ['admin-settings'], queryFn: getAdminSettings })
   const val = (k: string) => Number(admin.data?.find((f) => f.key === k)?.value)
-  const risk = settings.data?.risk_pct
-  const open = val('risk.max_open_risk_pct')
-  const positions = val('risk.max_positions')
-  const current = PROFILES.find((p) => p.risk === risk && p.open === open && p.positions === positions)
+  const current = PROFILES.find((p) => SIGNAL_STRATEGIES.every((s) =>
+    val(key(s, 'per_trade_pct')) === p.risk && val(key(s, 'max_open_risk_pct')) === p.open && val(key(s, 'max_positions')) === p.positions))
   const apply = useMutation({
     mutationFn: async (p: (typeof PROFILES)[number]) => {
-      await putSettings({ risk_pct: p.risk })
-      await putAdminSettings({ 'risk.max_open_risk_pct': p.open, 'risk.max_positions': p.positions })
+      const patch: Record<string, number> = {}
+      for (const s of SIGNAL_STRATEGIES) {
+        patch[key(s, 'per_trade_pct')] = p.risk
+        patch[key(s, 'max_open_risk_pct')] = p.open
+        patch[key(s, 'max_positions')] = p.positions
+      }
+      await putAdminSettings(patch)
       return p
     },
     onSuccess: (p) => {
       toast(`Risk profile: ${p.label}`)
-      for (const k of ['settings', 'admin-settings', 'signals', 'positions']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['admin-settings', 'signals', 'positions']) qc.invalidateQueries({ queryKey: [k] })
     },
     onError: (e) => toast(`Error: ${e.message}`, 'error'),
   })
-  if (!settings.data || !admin.data) return null
+  if (!admin.data) return null
   return (
     <Card>
       <CardHeader title="Risk profile"
-        sub={current ? 'Sets risk per trade, the total open-risk limit and the number of positions together.'
-          : `Custom: ${risk}% per trade, ${open}% open risk, up to ${positions} positions (set in Admin → Advanced settings).`} />
+        sub={current ? 'Sets each signal strategy’s risk per trade, open-risk limit and number of positions (per strategy; they never share a budget).'
+          : 'Custom: your signal strategies have their own risk numbers (Admin → Strategies). Pick a profile to set all three at once.'} />
       <div role="radiogroup" aria-label="Risk profile" className="grid gap-2 p-4 sm:grid-cols-3">
         {PROFILES.map((p) => {
           const on = current?.id === p.id
@@ -52,7 +59,7 @@ export function RiskProfile() {
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
               <span className="relative block text-sm font-semibold text-zinc-100">{p.label}</span>
               <span className="num relative mt-0.5 block text-xs text-zinc-300">{p.risk}% per trade · {p.open}% open · {p.positions} positions</span>
-              <span className="relative mt-1 block text-xs text-zinc-500">{p.text}</span>
+              <span className="relative mt-1 block text-xs text-zinc-500">{p.text} Per strategy.</span>
             </button>
           )
         })}

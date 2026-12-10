@@ -1,4 +1,4 @@
-import type { AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, CoreTrend, PortfolioRisk, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -49,7 +49,7 @@ export const createProBot = (b: { name: string; preset: string; copy_from?: stri
 export const patchProBot = (bot: string, p: { name?: string; enabled?: boolean }) =>
   req<ProBot>(proBot(bot), { method: 'PATCH', body: JSON.stringify(p) })
 export const deleteProBot = (bot: string) => req<{ deleted: string }>(proBot(bot), { method: 'DELETE' })
-export const getCoreTrend = () => req<CoreTrend>('/core-trend')
+export const getPortfolios = () => req<Portfolios>('/portfolios')
 export const getRegime = () => req<Record<'stocks' | 'crypto', Regime | null>>('/regime')
 export const getSignals = (p: { market?: string; status?: string; date?: string } = {}) =>
   req<Signal[]>(`/signals${qs(p)}`)
@@ -70,7 +70,8 @@ export const getAdminSettings = () => req<AdminField[]>('/admin/settings')
 export const putAdminSettings = (patch: Record<string, unknown>) =>
   req<AdminField[]>('/admin/settings', { method: 'PUT', body: JSON.stringify(patch) })
 export const resetAdminSetting = (key: string) => req<AdminField[]>(`/admin/settings/${encodeURIComponent(key)}`, { method: 'DELETE' })
-export const resetAllAdminSettings = () => req<AdminField[]>('/admin/settings', { method: 'DELETE' })
+/** General settings back to defaults; every strategy keeps its own (Admin → Strategies has a reset per strategy). */
+export const resetAllAdminSettings = () => req<AdminField[]>('/admin/settings?keep_strategies=true', { method: 'DELETE' })
 export const getSystem = () => req<SystemInfo>('/admin/system')
 export const recomputeSetupStats = (market: string) =>
   req<{ started: boolean }>(`/admin/setup-stats/recompute?market=${market}`, { method: 'POST' })

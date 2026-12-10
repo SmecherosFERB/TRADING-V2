@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getCoreTrend, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
+import { getPortfolios, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
 import { TodayPlan } from '../components/TodayPlan'
 import { ActionNeededCard } from '../components/ActionNeededCard'
 import { actionOf } from '../components/ActionBadge'
@@ -8,7 +8,7 @@ import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
 import { RegimeCard } from '../components/RegimeCard'
-import { CoreTrendCard } from '../components/CoreTrendCard'
+import { MomentumPortfolioCard, TrendPortfolioCard } from '../components/PortfolioCards'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { groupBySymbol } from '../lib/group'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
@@ -54,7 +54,7 @@ export default function Today() {
   const runs = useQuery({ queryKey: ['runs'], queryFn: getRuns })
   const [market, setMarket] = useState<MarketFilter>('all')
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
-  const core = useQuery({ queryKey: ['core-trend'], queryFn: getCoreTrend })
+  const portfolios = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios })
   const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
   const rows = useMemo(
@@ -78,17 +78,23 @@ export default function Today() {
   return (
     <div className="space-y-6">
       {signals.data && positions.data && (
-        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} core={core.data} />
+        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} />
       )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
       <div className="grid items-start gap-4 md:grid-cols-2">
         {(['stocks', 'crypto'] as const).map((m) => {
           const p = paused.find((x) => x.market === m)
           const notice = p && <PausedNotice {...p} onShow={() => { setMarket(m); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
-          const extra = m === 'crypto' ? <>{notice}<CoreTrendCard bare /></> : notice
+          const extra = notice
           return <RegimeCard key={m} market={m} regime={regime.data?.[m]} loading={regime.isLoading} extra={extra} attention={Boolean(p)} />
         })}
       </div>
+      {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.trend.enabled) && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <MomentumPortfolioCard data={portfolios.data} />
+          <TrendPortfolioCard data={portfolios.data} />
+        </div>
+      )}
       <Card>
         <CardHeader
           title={`Signals (${rows.length})`}

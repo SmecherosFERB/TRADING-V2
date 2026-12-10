@@ -184,3 +184,11 @@ def test_only_settings_that_change_simulated_trades_mark_stats_stale(setup, monk
     assert r.status_code == 200 and marked == []
     client.put("/api/admin/settings", json={"odds.max_bars": 25})
     assert marked == [1]
+
+
+def test_reset_all_general_settings_keeps_the_strategies_own(setup):
+    client, conn, _ = setup
+    client.put("/api/admin/settings", json={"odds.max_bars": 30, "strategies.high52.risk.max_positions": 2})
+    client.delete("/api/admin/settings?keep_strategies=true")
+    ov = db.get_overrides(conn)
+    assert "odds.max_bars" not in ov and ov["strategies.high52.risk.max_positions"] == 2

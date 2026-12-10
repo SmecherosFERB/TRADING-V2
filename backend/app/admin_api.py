@@ -92,11 +92,12 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
             c.close()
 
     @r.delete("/settings")
-    def reset_all():
+    def reset_all(keep_strategies: bool = False):
+        """All settings back to their defaults — or, with keep_strategies, only the general ones."""
         c = conn()
         try:
-            changed = list(db.get_overrides(c))
-            db.delete_overrides(c, None)
+            changed = [k for k in db.get_overrides(c) if not (keep_strategies and k.startswith("strategies."))]
+            db.delete_overrides(c, changed if keep_strategies else None)
             return apply(c, changed)
         finally:
             c.close()

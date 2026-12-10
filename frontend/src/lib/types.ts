@@ -153,6 +153,8 @@ export interface LogRow {
 export interface AdminField {
   key: string
   group: string
+  strategy?: string   // set: this field belongs to one strategy and is shown only in its drawer
+  section?: string    // the drawer section (Strategy, Entry rules, Risk & size, Exits, Portfolio…)
   label: string
   help: string
   type: 'int' | 'float' | 'bool' | 'time' | 'choice' | 'text'
@@ -243,14 +245,21 @@ export interface NewsCheck {
   fetched_at: string; cached: boolean
 }
 
-export interface CoreTrendCoin {
-  symbol: string; as_of: string; close: number; votes: (boolean | null)[]; horizons: number[]; vol: number | null
-  weight: number | null; prev_weight: number | null; amount: number; qty: number
+export interface MomentumHolding { symbol: string; score: number; weight: number; amount: number; close: number; qty: number }
+export interface MomentumMarket {
+  available: boolean; enabled: boolean; budget?: number; as_of?: string; rebalanced_on?: string; next_rebalance?: string
+  market_ok?: boolean | null; market_ok_today?: boolean | null; cash?: boolean
+  holdings?: MomentumHolding[]; preview?: { symbol: string; score: number; new: boolean }[]
+  settings?: { capital_pct: number; holdings: number; lookback_days: number; skip_days: number; rebalance: string; market_filter: boolean }
 }
-export interface CoreTrend {
-  available: boolean; budget_pct: number; budget: number; band: number; coins: CoreTrendCoin[]
-  research: { robust?: boolean; pass_share?: number; boot_share?: number; cagr_trend: number; cagr_hold: number; max_dd_trend: number; max_dd_hold: number; sharpe_trend: number
-    sharpe_hold: number; recent_cagr_trend: number; recent_cagr_hold: number }
+export interface TrendAsset { symbol: string; close: number; sma: number; above_now: boolean; held: boolean; weight: number; amount: number; qty: number; as_of: string }
+export interface Portfolios {
+  momentum: { stocks: MomentumMarket; crypto: MomentumMarket
+    stocks_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
+    crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number } }
+  trend: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
+    assets: TrendAsset[]; capital_pct: number; sma_days: number
+    research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number } }
 }
 
 export interface PortfolioRisk {

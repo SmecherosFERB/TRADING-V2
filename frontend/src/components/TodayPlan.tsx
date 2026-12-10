@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { CoreTrend, Market, Position, Regime, Signal } from '../lib/types'
+import type { Market, Portfolios, Position, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { actionOf } from './ActionBadge'
 import { Card } from './ui'
@@ -18,9 +18,9 @@ function names(items: { key: string | number; label: string; to: string; note?: 
   ))
 }
 
-/** What to do today in a few lines, from data the page already has: sells, buys/shorts, paused markets, core trend. */
-export function TodayPlan({ positions, signals, regime, core }: {
-  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; core: CoreTrend | undefined
+/** What to do today in a few lines, from data the page already has: sells, buys/shorts, paused markets, portfolios. */
+export function TodayPlan({ positions, signals, regime, portfolios }: {
+  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios
 }) {
   const sells = positions.flatMap((p) => p.alerts.filter((a) => a.level === 'sell' && !a.dismissed)
     .map((a) => ({ key: a.id, label: p.symbol, to: '/positions', note: `— ${a.text.replace(/^(SELL|COVER)( HALF)? — /, '').split(' (')[0]}` })))
@@ -28,18 +28,26 @@ export function TodayPlan({ positions, signals, regime, core }: {
   const buys = signals.filter((s) => BUY.has(actionOf(s))).map((s) => ({ key: s.id, label: s.symbol, to: `/signal/${s.id}`, note: half(s) }))
   const shorts = signals.filter((s) => SHORT.has(actionOf(s))).map((s) => ({ key: s.id, label: s.symbol, to: `/signal/${s.id}`, note: half(s) }))
   const paused = (['stocks', 'crypto'] as const).filter((m) => regime?.[m]?.entries === 'no')
-  const coins = core?.available ? core.coins : []
-  const held = coins.filter((c) => c.weight)
-  const cash = coins.filter((c) => !c.weight)
+  const [now] = useState(() => Date.now())  // the moment the page opened: "due in 2 days" stays stable while it's open
+  const short = (d?: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : '')
+  const due = (d?: string) => !!d && (new Date(`${d}T23:59:59`).getTime() - now) / 86400000 <= 2
   const lines: ReactNode[] = []
   if (sells.length) lines.push(<>Sell: {names(sells)}</>)
   if (buys.length) lines.push(<>Buy: {names(buys)}</>)
   if (shorts.length) lines.push(<>Short: {names(shorts)}</>)
   for (const m of paused) lines.push(<>{MARKET_LABEL[m]}: no new buys — market {regime?.[m]?.zone}</>)
-  if (coins.length) {
-    const parts = [...held.map((c) => `${c.symbol} ${Math.round((c.weight ?? 0) * 100)}% of the core budget`),
-      ...(cash.length ? [`${cash.map((c) => c.symbol).join(' and ')} in cash`] : [])]
-    lines.push(<>Core trend: {parts.join(', ')}</>)
+  for (const [m, label] of [['stocks', 'stocks'], ['crypto', 'crypto']] as const) {
+    const mo = portfolios?.momentum[m]
+    if (mo?.enabled && mo.available) {
+      lines.push(<>Momentum ({label}): {mo.cash ? 'in cash (market filter)' : `${mo.holdings?.length ?? 0} holdings`}
+        {due(mo.next_rebalance) ? <> — <b className="text-zinc-100">rebalance {short(mo.next_rebalance)}</b></> : `, next rebalance ${short(mo.next_rebalance)}`}</>)
+    }
+  }
+  const tr = portfolios?.trend
+  if (tr?.enabled && tr.available) {
+    const held = tr.assets.filter((a) => a.held)
+    lines.push(<>Multi-asset trend: {held.length} of {tr.assets.length} assets held ({held.map((a) => a.symbol).join(', ') || 'all cash'})
+      {due(tr.next_rebalance) ? <> — <b className="text-zinc-100">check {short(tr.next_rebalance)}</b></> : `, next check ${short(tr.next_rebalance)}`}</>)
   }
   const quiet = !sells.length && !buys.length && !shorts.length
   return (
