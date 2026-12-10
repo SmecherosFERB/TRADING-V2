@@ -118,6 +118,22 @@ strategies:
     plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
     crypto:
       plan: {exit_mode: trail_ema20}
+  momentum_portfolio:      # hold the strongest symbols of the last months, rebalance on a schedule
+    enabled: true
+    markets: {stocks: true, crypto: true}
+    stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10}
+    crypto: {capital_pct: 10, holdings: 5, lookback_days: 28, skip_days: 0, rebalance: weekly, market_filter: true, min_price: 0}
+    research:              # scripts/portfolios_lab.py 2026-12-10 (pre-registered; recent = since 2023-12-10)
+      stocks: {supported: false, older_cagr: 0.138, recent_cagr: 0.571, universe_older_cagr: 0.162, universe_recent_cagr: 0.279, max_dd: -0.51}
+      crypto: {supported: true, older_cagr: 1.193, recent_cagr: 0.071, universe_older_cagr: 0.640, universe_recent_cagr: -0.111, max_dd: -0.768}
+  trend_portfolio:         # every asset held only while above its 200-day average, equal shares, checked monthly
+    enabled: true
+    capital_pct: 30
+    sma_days: 200
+    assets_stocks: {SPY: true, EFA: true, EEM: true, TLT: true, IEF: true, GLD: true, DBC: true, VNQ: true}
+    assets_crypto: {BTC: true, ETH: true}
+    research: {supported: false, older_sharpe: 0.81, recent_sharpe: 0.60, bh_older_sharpe: 0.68, bh_recent_sharpe: 0.86,
+               max_dd: -0.164, bh_max_dd: -0.375, cagr: 0.074, bh_cagr: 0.102}   # scripts/portfolios_lab.py 2026-12-10
 
 alpaca:               # Alpaca PAPER trading (Admin → Advanced settings); paper-api.alpaca.markets only
   enabled: false
@@ -127,13 +143,6 @@ alpaca:               # Alpaca PAPER trading (Admin → Advanced settings); pape
 
 crypto_pro:
   enabled: true        # off: Crypto Pro hidden and not trading (Admin → Advanced settings)
-
-core_trend:            # BTC/ETH held while their own trend is up, cash otherwise (research 2026-12-04)
-  budget_pct: 30       # % of capital for the core trend, separate from the setups' risk budget
-  # backtest 2017-12 → 2026-12 (costs included), shown in the app next to the targets
-  research: {robust: false, pass_share: 0.78, boot_share: 0.699,   # robustness check 2026-12-05 (vectorbt): fragile
-             cagr_trend: 0.291, cagr_hold: 0.174, max_dd_trend: -0.434, max_dd_hold: -0.873, sharpe_trend: 0.98,
-             sharpe_hold: 0.59, recent_cagr_trend: 0.110, recent_cagr_hold: 0.002}
 
 validation:
   recent_years: 3      # Stats: compare older years with the last N years

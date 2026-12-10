@@ -393,30 +393,47 @@ def test_older_signal_page_respects_budget_given_to_todays_buys(setup):
     assert d["action_now"]["action"] == "wait" and d["action_now"]["reasons"] == ["8 of 8 positions open"]
 
 
-def test_core_trend_endpoint_gives_targets_in_money(setup):
-    import numpy as np
+def _save(store, market, sym, close, freq="B"):
     import pandas as pd
+
+    idx = pd.date_range("2025-01-01", periods=len(close), freq=freq, name="date")
+    store.save(market, sym, pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1e7},
+                                         index=idx))
+
+
+def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
+    import numpy as np
 
     client, conn, _runner, tmp = setup
     store = BarStore(tmp / "bars")
-    idx = pd.date_range("2026-01-01", periods=300, freq="D", name="date")
+    n = 320
+    _save(store, "stocks", "SPY", np.linspace(400, 600, n))                 # market above its average: invested
+    for k, sym in enumerate(["AAA", "BBB", "CCC"]):
+        _save(store, "stocks", sym, np.linspace(50, 50 + 40 * (k + 1), n))  # CCC rose most
+    for sym in ("TLT", "GLD"):
+        _save(store, "stocks", sym, np.linspace(100, 80, n))                # falling: not held
     for sym, top in (("BTC", 90000.0), ("ETH", 3000.0)):
-        close = np.linspace(top / 2, top, 300)
-        store.save("crypto", sym, pd.DataFrame({"open": close, "high": close, "low": close, "close": close,
-                                                "volume": 1e9}, index=idx))
-    db.put_settings(conn, {"capital": 20000})
-    d = client.get("/api/core-trend").json()
-    assert d["budget_pct"] == 30 and d["budget"] == 6000
-    btc = next(c for c in d["coins"] if c["symbol"] == "BTC")
-    assert btc["votes"] == [True, True, True] and 0 < btc["weight"] <= 0.5
-    assert btc["amount"] == round(btc["weight"] * 6000, 2) and btc["qty"] == pytest.approx(btc["amount"] / 90000, rel=1e-6)
-    assert d["research"]["cagr_trend"] and d["research"]["max_dd_hold"] < d["research"]["max_dd_trend"]
+        _save(store, "crypto", sym, np.linspace(top / 2, top, n), freq="D")
+    db.put_settings(conn, {"capital": 100000})
+    client.put("/api/admin/settings", json={"strategies.momentum_portfolio.stocks.holdings": 2})
+    d = client.get("/api/portfolios").json()
+    ms = d["momentum"]["stocks"]
+    assert ms["budget"] == 25000 and [h["symbol"] for h in ms["holdings"]] == ["CCC", "BBB"]
+    assert ms["holdings"][0]["amount"] == 12500 and "TLT" not in [h["symbol"] for h in ms["holdings"]]
+    assert d["momentum"]["stocks_research"]["supported"] is False and d["momentum"]["crypto_research"]["supported"] is True
+    tr = d["trend"]
+    held = {a["symbol"]: a for a in tr["assets"]}
+    assert tr["budget"] == 30000 and held["SPY"]["held"] and not held["TLT"]["held"] and held["BTC"]["held"]
+    assert held["SPY"]["amount"] == 6000                                      # 5 assets with data: equal shares of 30,000
+    assert d["trend"]["research"]["max_dd"] > d["trend"]["research"]["bh_max_dd"]
 
 
-def test_core_trend_endpoint_without_data(setup):
+def test_portfolios_endpoint_without_data_or_switched_off(setup):
     client, *_ = setup
-    d = client.get("/api/core-trend").json()
-    assert d["coins"] == [] and d["available"] is False
+    d = client.get("/api/portfolios").json()
+    assert d["momentum"]["stocks"]["available"] is False and d["trend"]["available"] is False
+    client.put("/api/admin/settings", json={"strategies.trend_portfolio.enabled": False})
+    assert client.get("/api/portfolios").json()["trend"]["enabled"] is False
 
 
 def test_scheduler_can_be_switched_off_for_tests(tmp_path, monkeypatch):

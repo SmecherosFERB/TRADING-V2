@@ -370,27 +370,57 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                     prices[item["symbol"]] = clean(bars)["close"]
         return portfolio_risk(held, buys, prices, float(settings["capital"]))
 
-    @app.get("/api/core-trend")
-    def core_trend(conn=Depends(get_conn)):
-        from app.engine.core_trend import BAND, current_targets
+    _portfolio_cache: dict = {}
+
+    @app.get("/api/portfolios")
+    def portfolios(conn=Depends(get_conn)):
+        """The two portfolio strategies today: momentum (stocks, crypto) and the multi-asset trend, in money."""
+        import time as _time
+
+        from app.engine.portfolios import momentum_now, trend_now
         from app.engine.setups.base import clean
 
-        cfg = get_param("core_trend")
         capital = float(db.get_settings(conn)["capital"])
-        budget = round(capital * cfg["budget_pct"] / 100, 2)
-        closes = {}
-        for sym in ("BTC", "ETH"):
-            b = store.load("crypto", sym)
-            if b is None or len(b) < 130:
-                return {"available": False, "coins": [], "budget_pct": cfg["budget_pct"], "budget": budget,
-                        "band": BAND, "research": cfg["research"]}
-            closes[sym] = clean(b)["close"]
-        coins = []
-        for sym, t in current_targets(closes).items():
-            amount = round((t["weight"] or 0.0) * budget, 2)
-            coins.append({"symbol": sym, **t, "amount": amount, "qty": amount / t["close"] if t["close"] else 0.0})
-        return {"available": True, "coins": coins, "budget_pct": cfg["budget_pct"], "budget": budget, "band": BAND,
-                "research": cfg["research"]}
+        mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
+        key = (capital, repr(mp), repr(tp), store.root.stat().st_mtime if store.root.exists() else 0)
+        hit = _portfolio_cache.get("v")
+        if hit and hit[0] == key and _time.time() - hit[1] < 600:
+            return hit[2]
+
+        def closes(market: str, syms=None, min_len: int = 30) -> dict:
+            d = store.root / market
+            names = syms if syms is not None else ([p.stem for p in d.glob("*.parquet")] if d.exists() else [])
+            out = {}
+            for sym in names:
+                b = store.load(market, sym)
+                if b is not None and len(b) >= min_len:
+                    out[sym] = clean(b)["close"]
+            return out
+
+        trend_syms = {m: [s for s, on in tp[f"assets_{m}"].items() if on] for m in ("stocks", "crypto")}
+        not_stocks = set(trend_syms["stocks"]) | set(get_param("universe.benchmarks.stocks")) | {"BIL"}
+        momentum = {}
+        for m, bench_sym in (("stocks", "SPY"), ("crypto", "BTC")):
+            p = mp[m]
+            on = bool(mp["enabled"] and mp["markets"].get(m, True))
+            bench = closes(m, [bench_sym], 1).get(bench_sym)
+            if not on:
+                res = {"available": False, "enabled": False}
+            elif bench is None:
+                res = {"available": False, "enabled": True, "budget": round(capital * p["capital_pct"] / 100, 2)}
+            else:
+                universe = {k: v for k, v in closes(m, min_len=p["lookback_days"] + 1).items()
+                            if not (m == "stocks" and k in not_stocks)}
+                res = {**momentum_now(universe, bench, p, capital), "enabled": True}
+            momentum[m] = {**res, "settings": p}
+            momentum[f"{m}_research"] = mp["research"][m]
+        trend_closes = {**closes("stocks", trend_syms["stocks"], 1), **closes("crypto", trend_syms["crypto"], 1)}
+        trend = ({**trend_now(trend_closes, tp, capital), "enabled": True} if tp["enabled"]
+                 else {"available": False, "enabled": False, "assets": []})
+        trend.update(research=tp["research"], capital_pct=tp["capital_pct"], sma_days=tp["sma_days"])
+        out = {"momentum": momentum, "trend": trend}
+        _portfolio_cache["v"] = (key, _time.time(), out)
+        return out
 
     @app.get("/api/events")
     def events_list(symbol: str | None = None, market: Literal["stocks", "crypto"] | None = None,

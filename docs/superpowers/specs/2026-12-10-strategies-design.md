@@ -84,3 +84,27 @@ Taken from the literature and our earlier labs, not fitted to history.
   risk reduction, not higher return.
 - **The result:** shown on each strategy's card. A strategy that isn't supported stays available (the user asked
   for it), labelled "not supported by our check", with its numbers.
+
+## Results of the pre-registered checks (added after the run; rules above unchanged)
+`scripts/portfolios_lab.py`; recent period from 2023-12-10; costs 0.001 (stocks, ETFs) / 0.002 (crypto) per traded
+value.
+
+| Strategy | Older | Recent | Rule |
+|---|---|---|---|
+| **Momentum, stocks** (320 stocks, 2017-12 → 2026-12) | CAGR +13.8%, Sharpe 0.61, max DD −36% | CAGR +57.1%, Sharpe 1.16, max DD −51% | ❌ |
+| Equal-weight universe | CAGR +16.2%, Sharpe 0.81 | CAGR +27.9%, Sharpe 1.77 | benchmark |
+| **Momentum, crypto** (100 coins, 2017-10 → 2026-12) | CAGR +119%, Sharpe 1.42, max DD −58% | CAGR +7.1%, Sharpe 0.47, max DD −77% | ✅ |
+| Equal-weight universe | CAGR +64%, Sharpe 1.01, max DD −87% | CAGR −11.1%, Sharpe 0.20 | benchmark |
+| **Multi-asset trend** (10 assets, 2005-10 → 2026-12) | CAGR +7.6%, Sharpe 0.81, max DD −16% | CAGR +6.2%, Sharpe 0.60, max DD −12.5% | ❌ |
+| Equal-weight buy & hold | CAGR +9.8%, Sharpe 0.68, max DD −37.5% | CAGR +12.6%, Sharpe 0.86, max DD −15.4% | benchmark |
+
+- **Momentum, stocks: not supported.** It lagged the equal-weight universe in the older period. It beat it in the
+  recent one, but with far larger swings (max drawdown −51%). The one jump above 40% among its holdings is a real
+  event (AppLovin's earnings, Nov 2024), not a data error.
+- **Momentum, crypto: supported.** It beat the equal-weight universe in both periods, but with drawdowns of up to
+  −77%: size it small.
+- **Multi-asset trend: not supported by the rule.** It had a higher Sharpe in the older period and cut the worst
+  drawdown from −37.5% to −16%, but its recent Sharpe (0.60) was below buy-and-hold (0.86) in a strong bull market.
+  This is the known trade-off of trend following: it gives up return in long bull markets to avoid the deep falls.
+
+All three stay available, as the user asked. Each card shows its result; "not supported" is labelled as such.

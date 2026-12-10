@@ -29,6 +29,9 @@ SERIES = {
     "AAA": _end_at_session(make_bars([200 * 0.999**i for i in range(300)])),
     "BBB": _end_at_session(make_bars([150 * 0.9985**i for i in range(300)])),
     "CCC": _end_at_session(make_bars([80 * 0.998**i for i in range(300)])),
+    # the multi-asset trend's ETFs: downloaded with the stocks run, never scanned
+    **{sym: _end_at_session(make_bars([50 * (1.0005 + k / 10000) ** i for i in range(300)]))
+       for k, sym in enumerate(("EFA", "EEM", "TLT", "IEF", "GLD", "DBC", "VNQ"))},
 }
 
 
@@ -78,6 +81,8 @@ def test_pipeline_end_to_end_offline(tmp_path):
     summary = run_market("stocks", c)
     assert summary["session_date"] == "2026-12-01"
     assert summary["universe"] == 4 and summary["failed_symbols"] == []
+    assert c.store.load("stocks", "TLT") is not None                                  # trend asset downloaded
+    assert not any(x["symbol"] == "TLT" for x in db.list_signals(c.conn))             # …but never scanned
     stored = db.list_signals(c.conn)
     assert any(s["symbol"] == "BRK" and s["setup"] == "high52" for s in stored)
     s = db.get_signal(c.conn, stored[0]["id"])
@@ -574,8 +579,10 @@ def test_failed_symbols_get_a_retry_pass_and_the_summary_explains_skips(tmp_path
 
 
 def test_retry_pass_waits_for_an_open_breaker_and_stale_bars_are_retried(tmp_path, monkeypatch):
+    from app.config import set_overrides
     from app.engine import pipeline as pl
 
+    set_overrides({"strategies.trend_portfolio.enabled": False})  # 6 symbols, as the counts below assume (reset after)
     waits = []
     monkeypatch.setattr(pl.time, "sleep", lambda s: waits.append(s))
     monkeypatch.setattr(pl, "seconds_until_a_source_reopens", lambda: 37.0)

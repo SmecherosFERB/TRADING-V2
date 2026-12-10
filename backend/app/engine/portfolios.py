@@ -1,0 +1,191 @@
+"""Portfolio strategies (design: docs/superpowers/specs/2026-12-10-strategies-design.md). Pure functions on close
+series; the app and the lab use the same code.
+
+- Momentum portfolio: at each rebalance day, hold the N symbols with the best return over `lookback` days, skipping
+  the last `skip` days (Jegadeesh & Titman: 12 months minus the last one; crypto: about 4 weeks), equal weight;
+  cash while the market benchmark is below its 200-day average (a guard against momentum crashes).
+- Multi-asset trend: at each month end, every asset with enough history gets an equal share; it is held only while
+  its close is above its `sma_days` average (≈ the 10-month average of Faber 2007), otherwise that share is cash.
+A decision made at a close is traded at the next close.
+"""
+from __future__ import annotations
+
+import math
+
+import pandas as pd
+
+
+def rebalance_days(index: pd.DatetimeIndex, every: str) -> list[pd.Timestamp]:
+    """The last day present in `index` of each calendar month ("monthly") or ISO week ("weekly")."""
+    idx = pd.DatetimeIndex(index).sort_values()
+    if not len(idx):
+        return []
+    key = idx.to_period("M") if every == "monthly" else idx.to_period("W-SUN")
+    s = pd.Series(idx, index=idx)
+    return list(s.groupby(key).max())
+
+
+def _upto(c: pd.Series, day: pd.Timestamp) -> pd.Series:
+    return c.loc[:day].dropna()
+
+
+def momentum_picks(closes: dict[str, pd.Series], day: pd.Timestamp, lookback: int, skip: int, holdings: int,
+                   min_price: float = 0.0) -> list[tuple[str, float]]:
+    """The `holdings` best (symbol, return) at `day`: close `skip` days ago over close `lookback` days ago."""
+    scores = []
+    for sym, c in closes.items():
+        h = _upto(c, day)
+        if len(h) <= lookback or h.index[-1] != day or h.iloc[-1] < min_price:
+            continue
+        past, recent = h.iloc[-1 - lookback], h.iloc[-1 - skip]
+        if past > 0:
+            scores.append((sym, float(recent / past - 1)))
+    scores.sort(key=lambda x: -x[1])
+    return scores[:holdings]
+
+
+def market_ok(bench: pd.Series | None, day: pd.Timestamp, sma_days: int = 200) -> bool | None:
+    """Benchmark close above its average at `day` (None: not enough history — the filter then lets trades through)."""
+    if bench is None:
+        return None
+    h = _upto(bench, day)
+    if len(h) < sma_days:
+        return None
+    return bool(h.iloc[-1] > h.iloc[-sma_days:].mean())
+
+
+def momentum_schedule(closes: dict[str, pd.Series], bench: pd.Series | None, days: list[pd.Timestamp],
+                      lookback: int, skip: int, holdings: int, market_filter: bool = True,
+                      min_price: float = 0.0) -> dict[pd.Timestamp, dict[str, float]]:
+    out = {}
+    for d in days:
+        if market_filter and market_ok(bench, d) is False:
+            out[d] = {}
+            continue
+        picks = momentum_picks(closes, d, lookback, skip, holdings, min_price)
+        out[d] = {s: 1.0 / holdings for s, _ in picks}
+    return out
+
+
+def trend_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp], sma_days: int = 200
+                   ) -> dict[pd.Timestamp, dict[str, float]]:
+    out = {}
+    for d in days:
+        ready = {s: _upto(c, d) for s, c in closes.items()}
+        ready = {s: h for s, h in ready.items() if len(h) >= sma_days}
+        n = len(ready)
+        out[d] = {s: 1.0 / n for s, h in ready.items() if h.iloc[-1] > h.iloc[-sma_days:].mean()} if n else {}
+    return out
+
+
+def equal_weight_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp], min_history: int
+                          ) -> dict[pd.Timestamp, dict[str, float]]:
+    """Every symbol with `min_history` days of data, equal weight: the fair benchmark for a picker on this universe."""
+    out = {}
+    for d in days:
+        ready = [s for s, c in closes.items() if len(_upto(c, d)) >= min_history and _upto(c, d).index[-1] == d]
+        out[d] = {s: 1.0 / len(ready) for s in ready} if ready else {}
+    return out
+
+
+def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict[str, float]], cost: float
+                 ) -> tuple[pd.Series, float]:
+    """Equity (start 1.0) following the schedule: a decision at a day's close is traded at the next day's close, with
+    `cost` per unit of traded value. Returns the equity and the total turnover (in units of equity)."""
+    px = pd.DataFrame(closes).sort_index().ffill()
+    units: dict[str, float] = {}
+    cash, turnover, pending = 1.0, 0.0, None
+    equity = []
+    for day in px.index:
+        prices = px.loc[day]
+        value = cash + sum(q * prices[s] for s, q in units.items())
+        if pending is not None and value > 0:
+            target = {s: w for s, w in pending.items() if not math.isnan(prices.get(s, math.nan))}
+            now = {s: q * prices[s] / value for s, q in units.items()}
+            traded = sum(abs(target.get(s, 0.0) - now.get(s, 0.0)) for s in set(target) | set(now)) * value
+            value -= traded * cost
+            turnover += traded / (value + traded * cost)
+            units = {s: w * value / prices[s] for s, w in target.items()}
+            cash = value - sum(q * prices[s] for s, q in units.items())
+            pending = None
+        equity.append(value)
+        if day in schedule:
+            pending = schedule[day]
+    return pd.Series(equity, index=px.index), turnover
+
+
+def perf(equity: pd.Series) -> dict:
+    eq = equity.dropna()
+    if len(eq) < 2 or eq.iloc[0] <= 0:
+        return {"cagr": None, "sharpe": None, "max_drawdown": None, "days": len(eq)}
+    years = (eq.index[-1] - eq.index[0]).days / 365.25
+    per_year = len(eq) / years if years > 0 else 252
+    ret = eq.pct_change().dropna()
+    sd = ret.std()
+    return {"cagr": (eq.iloc[-1] / eq.iloc[0]) ** (1 / years) - 1 if years > 0 else None,
+            "sharpe": float(ret.mean() / sd * math.sqrt(per_year)) if sd > 0 else None,
+            "max_drawdown": float((eq / eq.cummax() - 1).min()), "days": len(eq)}
+
+
+def split_stats(equity: pd.Series, cut: pd.Timestamp) -> dict[str, dict]:
+    return {"all": perf(equity), "older": perf(equity[equity.index < cut]), "recent": perf(equity[equity.index >= cut])}
+
+
+def next_rebalance(last_day: pd.Timestamp, every: str) -> pd.Timestamp:
+    """The calendar date the next rebalance is due on (month end / week end after `last_day`)."""
+    if every == "monthly":
+        return (last_day + pd.offsets.MonthEnd(1)).normalize()
+    return (last_day + pd.offsets.Week(weekday=6)).normalize()
+
+
+# ---- today, for the app ---------------------------------------------------------------------------------------
+def momentum_now(closes: dict[str, pd.Series], bench: pd.Series, p: dict, capital: float) -> dict:
+    """What the momentum portfolio holds since its last rebalance, and what it would pick at today's close."""
+    budget = round(capital * float(p["capital_pct"]) / 100, 2)
+    idx = bench.dropna().index
+    days = rebalance_days(idx, p["rebalance"])
+    if not days:
+        return {"available": False, "budget": budget}
+    last = days[-1] if days[-1] < idx[-1] or p["rebalance"] == "weekly" else days[-1]
+    ok = market_ok(bench, last) if p["market_filter"] else None
+    picks = [] if ok is False else momentum_picks(closes, last, p["lookback_days"], p["skip_days"], p["holdings"],
+                                                  p.get("min_price", 0))
+    today_ok = market_ok(bench, idx[-1]) if p["market_filter"] else None
+    preview = [] if today_ok is False else momentum_picks(closes, idx[-1], p["lookback_days"], p["skip_days"],
+                                                          p["holdings"], p.get("min_price", 0))
+    amount = budget / int(p["holdings"])
+
+    def row(sym, score):
+        c = closes[sym].dropna()
+        px = float(c.iloc[-1])
+        return {"symbol": sym, "score": score, "weight": 1 / int(p["holdings"]), "amount": round(amount, 2),
+                "close": px, "qty": amount / px if px else 0.0}
+    held = {s for s, _ in picks}
+    return {"available": True, "budget": budget, "as_of": idx[-1].date().isoformat(),
+            "rebalanced_on": last.date().isoformat(), "next_rebalance": next_rebalance(last, p["rebalance"]).date().isoformat(),
+            "market_ok": ok, "market_ok_today": today_ok, "cash": ok is False,
+            "holdings": [row(s, sc) for s, sc in picks],
+            "preview": [{"symbol": s, "score": sc, "new": s not in held} for s, sc in preview]}
+
+
+def trend_now(closes: dict[str, pd.Series], p: dict, capital: float) -> dict:
+    """Each asset's state at the last month end (what is held) and today (what the next check would see)."""
+    budget = round(capital * float(p["capital_pct"]) / 100, 2)
+    sma_days = int(p["sma_days"])
+    ready = {s: c.dropna() for s, c in closes.items() if len(c.dropna()) >= sma_days}
+    if not ready:
+        return {"available": False, "budget": budget, "assets": []}
+    union = pd.DatetimeIndex(sorted(set().union(*[c.index for c in ready.values()])))
+    last = rebalance_days(union[union < union[-1]] if len(union) > 1 else union, "monthly")[-1]
+    held = trend_schedule(ready, [last], sma_days)[last]
+    assets = []
+    for s, c in ready.items():
+        sma_now = float(c.iloc[-sma_days:].mean())
+        w = held.get(s, 0.0)
+        px = float(c.iloc[-1])
+        assets.append({"symbol": s, "close": px, "sma": sma_now, "above_now": bool(px > sma_now),
+                       "held": s in held, "weight": w, "amount": round(w * budget, 2),
+                       "qty": w * budget / px if px else 0.0, "as_of": c.index[-1].date().isoformat()})
+    return {"available": True, "budget": budget, "rebalanced_on": last.date().isoformat(),
+            "next_rebalance": next_rebalance(last, "monthly").date().isoformat(), "assets": assets,
+            "invested": round(sum(a["amount"] for a in assets), 2)}
