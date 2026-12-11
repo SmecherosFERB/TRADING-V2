@@ -86,3 +86,56 @@ def test_trend_today_uses_the_last_completed_month_too():
               "COIN": series(np.linspace(10, 30, 340), start="2024-01-01", freq="D")}          # ends 2024-12-05
     now = pf.trend_now(closes, {"capital_pct": 30, "sma_days": 200}, 10000)
     assert now["rebalanced_on"] == "2024-11-30" and now["next_rebalance"] == "2024-12-31"
+
+
+# --- volatility brake and fast crypto trend (design 2026-12-11) --------------------------------------------------
+def wiggle(n, daily_sd, seed, drift=0.001, start="2020-01-01", freq="B"):
+    r = np.random.default_rng(seed).normal(drift, daily_sd, n)
+    return series(100 * np.cumprod(1 + r), start=start, freq=freq)
+
+
+def test_vol_scale_cuts_exposure_only_when_the_basket_is_wilder_than_the_target():
+    calm, wild = wiggle(300, 0.005, 1), wiggle(300, 0.04, 2)          # ≈ 8% and ≈ 63% a year
+    day = calm.index[-1]
+    assert pf.vol_scale({"C": calm}, ["C"], day, lookback=126, per_year=252, target=0.16) == 1.0
+    s = pf.vol_scale({"W": wild}, ["W"], day, lookback=126, per_year=252, target=0.16)
+    vol = wild.pct_change().iloc[-126:].std() * np.sqrt(252)
+    assert s == pytest.approx(0.16 / vol, rel=1e-6) and 0.15 < s < 0.4
+    assert pf.vol_scale({"W": wild}, ["W"], day, 126, 252, target=0) == 1.0        # 0 = brake off
+    assert pf.vol_scale({"W": wild}, [], day, 126, 252, target=0.16) == 1.0        # nothing held
+    assert pf.vol_scale({"N": wild.iloc[:50]}, ["N"], wild.index[49], 126, 252, 0.16) == 1.0   # too little history
+
+
+def test_momentum_schedule_with_the_brake_scales_every_pick_by_the_same_factor():
+    n = 400
+    closes = {"A": wiggle(n, 0.04, 3, drift=0.004), "B": wiggle(n, 0.04, 4, drift=0.003)}
+    days = pf.rebalance_days(closes["A"].index, "monthly")[-3:]
+    off = pf.momentum_schedule(closes, None, days, 252, 21, 2, market_filter=False)
+    on = pf.momentum_schedule(closes, None, days, 252, 21, 2, market_filter=False, vol_target=0.16,
+                              vol_lookback=126, per_year=252)
+    d = days[-1]
+    assert set(on[d]) == set(off[d]) and sum(off[d].values()) == pytest.approx(1.0)
+    k = sum(on[d].values())
+    assert 0 < k < 1 and all(on[d][s] == pytest.approx(off[d][s] * k) for s in on[d])
+
+
+def test_crypto_trend_holds_each_coin_only_while_its_lookback_return_is_positive():
+    n = 120
+    up = series(np.linspace(100, 200, n), freq="D")
+    down = series(np.linspace(200, 100, n), freq="D")
+    days = pf.rebalance_days(up.index, "weekly")
+    sched = pf.crypto_trend_schedule({"BTC": up, "ETH": down}, days, lookback=28)
+    assert sched[days[-1]] == {"BTC": 0.5}                               # ETH's share is cash
+    assert sched[days[0]] == {}                                          # not 28 days of history yet
+
+
+def test_crypto_trend_today_lists_each_coin_and_uses_the_last_completed_week():
+    n = 100
+    up = series(np.linspace(100, 200, n), start="2026-09-01", freq="D")   # ends Wed Dec 9, mid-week
+    down = series(np.linspace(200, 100, n), start="2026-09-01", freq="D")
+    now = pf.crypto_trend_now({"BTC": up, "ETH": down}, {"capital_pct": 10, "lookback_days": 28}, capital=20000)
+    assert now["available"] and now["budget"] == 2000
+    assert now["rebalanced_on"] == "2026-12-06" and now["next_rebalance"] == "2026-12-13"
+    by = {a["symbol"]: a for a in now["assets"]}
+    assert by["BTC"]["held"] and by["BTC"]["amount"] == 1000 and not by["ETH"]["held"] and by["ETH"]["amount"] == 0
+    assert by["BTC"]["return_now"] > 0 > by["ETH"]["return_now"]

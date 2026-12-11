@@ -6,6 +6,10 @@ series; the app and the lab use the same code.
   cash while the market benchmark is below its 200-day average (a guard against momentum crashes).
 - Multi-asset trend: at each month end, every asset with enough history gets an equal share; it is held only while
   its close is above its `sma_days` average (≈ the 10-month average of Faber 2007), otherwise that share is cash.
+- Volatility brake (Barroso & Santa-Clara 2015; design 2026-12-11): the momentum picks are scaled so the basket's
+  recent volatility doesn't exceed a target; the rest is cash, never above 100%.
+- Fast crypto trend (Liu & Tsyvinski 2021): BTC and ETH, each held while its return over the last `lookback` days is
+  positive, checked weekly, equal shares.
 A decision made at a close is traded at the next close.
 """
 from __future__ import annotations
@@ -54,16 +58,47 @@ def market_ok(bench: pd.Series | None, day: pd.Timestamp, sma_days: int = 200) -
     return bool(h.iloc[-1] > h.iloc[-sma_days:].mean())
 
 
+def vol_scale(closes: dict[str, pd.Series], picks: list[str], day: pd.Timestamp, lookback: int, per_year: int,
+              target: float) -> float:
+    """min(1, target ÷ annualised volatility of the equal-weight basket of `picks` over the last `lookback` rows up to
+    `day`). 1.0 when the brake is off (target 0), nothing is held, or there is too little history."""
+    if not target or not picks:
+        return 1.0
+    rets = pd.DataFrame({s: _upto(closes[s], day).pct_change() for s in picks}).iloc[-lookback:]
+    if len(rets) < lookback or rets.isna().all(axis=None):
+        return 1.0
+    basket = rets.mean(axis=1, skipna=True).dropna()
+    vol = float(basket.std() * math.sqrt(per_year)) if len(basket) > 1 else 0.0
+    return 1.0 if vol <= 0 else min(1.0, target / vol)
+
+
 def momentum_schedule(closes: dict[str, pd.Series], bench: pd.Series | None, days: list[pd.Timestamp],
                       lookback: int, skip: int, holdings: int, market_filter: bool = True,
-                      min_price: float = 0.0) -> dict[pd.Timestamp, dict[str, float]]:
+                      min_price: float = 0.0, vol_target: float = 0.0, vol_lookback: int = 126,
+                      per_year: int = 252) -> dict[pd.Timestamp, dict[str, float]]:
     out = {}
     for d in days:
         if market_filter and market_ok(bench, d) is False:
             out[d] = {}
             continue
         picks = momentum_picks(closes, d, lookback, skip, holdings, min_price)
-        out[d] = {s: 1.0 / holdings for s, _ in picks}
+        k = vol_scale(closes, [s for s, _ in picks], d, vol_lookback, per_year, vol_target)
+        out[d] = {s: k / holdings for s, _ in picks}
+    return out
+
+
+def crypto_trend_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp], lookback: int = 28
+                          ) -> dict[pd.Timestamp, dict[str, float]]:
+    """Equal shares of the assets; each held only while its `lookback`-day return is positive."""
+    n = len(closes)
+    out = {}
+    for d in days:
+        held = {}
+        for s, c in closes.items():
+            h = _upto(c, d)
+            if len(h) > lookback and h.index[-1] == d and h.iloc[-1 - lookback] > 0 and h.iloc[-1] > h.iloc[-1 - lookback]:
+                held[s] = 1.0 / n
+        out[d] = held
     return out
 
 
@@ -150,22 +185,61 @@ def momentum_now(closes: dict[str, pd.Series], bench: pd.Series, p: dict, capita
     ok = market_ok(bench, last) if p["market_filter"] else None
     picks = [] if ok is False else momentum_picks(closes, last, p["lookback_days"], p["skip_days"], p["holdings"],
                                                   p.get("min_price", 0))
+    per_year = int(p.get("per_year", 252))
+    target = float(p.get("vol_target_pct", 0) or 0) / 100
+    exposure = vol_scale(closes, [s for s, _ in picks], last, int(p.get("vol_lookback_days", 126)), per_year, target)
+    basket_vol = _basket_vol(closes, [s for s, _ in picks], last, int(p.get("vol_lookback_days", 126)), per_year)
     today_ok = market_ok(bench, idx[-1]) if p["market_filter"] else None
     preview = [] if today_ok is False else momentum_picks(closes, idx[-1], p["lookback_days"], p["skip_days"],
                                                           p["holdings"], p.get("min_price", 0))
-    amount = budget / int(p["holdings"])
+    amount = budget * exposure / int(p["holdings"])
 
     def row(sym, score):
         c = closes[sym].dropna()
         px = float(c.iloc[-1])
-        return {"symbol": sym, "score": score, "weight": 1 / int(p["holdings"]), "amount": round(amount, 2),
+        return {"symbol": sym, "score": score, "weight": exposure / int(p["holdings"]), "amount": round(amount, 2),
                 "close": px, "qty": amount / px if px else 0.0}
     held = {s for s, _ in picks}
     return {"available": True, "budget": budget, "as_of": idx[-1].date().isoformat(),
             "rebalanced_on": last.date().isoformat(), "next_rebalance": next_rebalance(last, p["rebalance"]).date().isoformat(),
             "market_ok": ok, "market_ok_today": today_ok, "cash": ok is False,
+            "exposure": round(exposure, 4), "vol_target": target or None,
+            "basket_vol": None if basket_vol is None else round(basket_vol, 4),
             "holdings": [row(s, sc) for s, sc in picks],
             "preview": [{"symbol": s, "score": sc, "new": s not in held} for s, sc in preview]}
+
+
+def _basket_vol(closes, picks, day, lookback, per_year) -> float | None:
+    if not picks:
+        return None
+    rets = pd.DataFrame({s: _upto(closes[s], day).pct_change() for s in picks}).iloc[-lookback:]
+    basket = rets.mean(axis=1, skipna=True).dropna()
+    return float(basket.std() * math.sqrt(per_year)) if len(basket) > 1 else None
+
+
+def crypto_trend_now(closes: dict[str, pd.Series], p: dict, capital: float) -> dict:
+    """Each coin's state at the last completed week (what is held) and its return now (what the next check sees)."""
+    budget = round(capital * float(p["capital_pct"]) / 100, 2)
+    lb = int(p["lookback_days"])
+    ready = {s: c.dropna() for s, c in closes.items() if len(c.dropna()) > lb}
+    if not ready:
+        return {"available": False, "budget": budget, "assets": []}
+    union = pd.DatetimeIndex(sorted(set().union(*[c.index for c in ready.values()])))
+    days = rebalance_days(union, "weekly")
+    last = days[-2] if days[-1] == union[-1] and len(days) > 1 else days[-1]  # the last COMPLETED week
+    held = crypto_trend_schedule(ready, [last], lb)[last]
+    assets = []
+    for s, c in ready.items():
+        w = held.get(s, 0.0)
+        px = float(c.iloc[-1])
+        h = c.loc[:last]
+        assets.append({"symbol": s, "close": px, "held": s in held, "weight": w, "amount": round(w * budget, 2),
+                       "qty": w * budget / px if px else 0.0,
+                       "return_then": float(h.iloc[-1] / h.iloc[-1 - lb] - 1) if len(h) > lb else None,
+                       "return_now": float(c.iloc[-1] / c.iloc[-1 - lb] - 1), "as_of": c.index[-1].date().isoformat()})
+    return {"available": True, "budget": budget, "rebalanced_on": last.date().isoformat(),
+            "next_rebalance": next_rebalance(last, "weekly").date().isoformat(), "assets": assets,
+            "invested": round(sum(a["amount"] for a in assets), 2)}
 
 
 def trend_now(closes: dict[str, pd.Series], p: dict, capital: float) -> dict:
