@@ -66,8 +66,19 @@ def momentum_portfolio() -> list[Field]:
                 F(f"{p}.{m}.skip_days", name, "Skip the last", "Leave out the most recent days of the return (stocks: the last month, a known reversal effect).", "int", 0, 63, "days", strategy=sid, section=sec),
                 F(f"{p}.{m}.rebalance", name, "Rebalance", "When the holdings are refreshed.", "choice", choices=("monthly", "weekly"), strategy=sid, section=sec),
                 F(f"{p}.{m}.market_filter", name, "Market filter", f"Hold cash while {'SPY' if m == 'stocks' else 'BTC'} is below its 200-day average (guards against momentum crashes).", "bool", strategy=sid, section=sec),
-                F(f"{p}.{m}.min_price", name, "Minimum price", "Skip symbols priced below this.", "float", 0, 1000, "$", strategy=sid, section=sec)]
+                F(f"{p}.{m}.min_price", name, "Minimum price", "Skip symbols priced below this.", "float", 0, 1000, "$", strategy=sid, section=sec),
+                F(f"{p}.{m}.vol_target_pct", name, "Volatility brake", f"Hold less (the rest in cash) when the basket's recent volatility is above this, a year. 0 = off. Our check: {'16% did not pass (lower Sharpe in the older years), so off' if m == 'stocks' else '60% passed (worst fall −77% → −60%), so on'}.", "float", 0, 200, "%", strategy=sid, section=sec),
+                F(f"{p}.{m}.vol_lookback_days", name, "Volatility measured over", "Days of the basket's daily returns used for the brake (126 ≈ 6 months).", "int", 20, 252, "days", strategy=sid, section=sec)]
     return out
+
+
+def crypto_trend() -> list[Field]:
+    sid, name, p = "crypto_trend", "Fast crypto trend", "strategies.crypto_trend"
+    return [F(f"{p}.enabled", name, "On", "Show what the fast crypto trend holds and when it is checked.", "bool", strategy=sid, section="Strategy"),
+            F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses, split equally over the coins (separate from the other strategies).", "float", 0, 100, "%", strategy=sid, section="Portfolio"),
+            F(f"{p}.lookback_days", name, "Trend lookback", "A coin is held while its return over this many days is positive (tested: 28 passed; 56 also beat buy-and-hold; 14 lost money recently).", "int", 7, 120, "days", strategy=sid, section="Portfolio"),
+            F(f"{p}.assets.BTC", name, "Bitcoin", "Include BTC.", "bool", strategy=sid, section="Coins"),
+            F(f"{p}.assets.ETH", name, "Ethereum", "Include ETH.", "bool", strategy=sid, section="Coins")]
 
 
 def trend_portfolio() -> list[Field]:
@@ -155,6 +166,7 @@ SCHEMA: list[Field] = [
     ]),
     *momentum_portfolio(),
     *trend_portfolio(),
+    *crypto_trend(),
 ]
 BY_KEY = {f.key: f for f in SCHEMA}
 # Settings that change simulated trades or the validation records: changing one recomputes universe statistics.

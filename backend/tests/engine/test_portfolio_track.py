@@ -67,3 +67,36 @@ def test_nothing_tracked_yet(world):
     store, conn = world
     t = pt.track(conn, store)["trend_portfolio"]
     assert t["started_on"] is None and t["points"] == []
+
+
+def test_the_fast_crypto_trend_is_tracked_from_the_crypto_run_against_buy_and_hold(tmp_path):
+    store, conn = BarStore(tmp_path / "bars"), db.connect(tmp_path / "t.db")
+    save(store, "crypto", "BTC", np.linspace(20000, 40000, 120), freq="D")
+    save(store, "crypto", "ETH", np.linspace(3000, 1500, 120), freq="D")
+    set_overrides({"strategies.momentum_portfolio.markets.crypto": False})
+    try:
+        added = pt.record_decisions(conn, store, "crypto", date(2024, 12, 4))
+        assert [r["key"] for r in added] == ["crypto_trend"]
+        row = db.portfolio_decisions(conn, "crypto_trend")[0]
+        assert row["weights"] == {"BTC": 0.5} and row["period_end"] == "2024-12-01"   # last completed week (Sun)
+        assert row["settings"]["lookback_days"] == 28
+        live = pt.track(conn, store)["crypto_trend"]
+        assert live["benchmark"] == "equal-weight buy & hold" and live["decisions"] == 1
+        set_overrides({"strategies.momentum_portfolio.markets.crypto": False, "strategies.crypto_trend.enabled": False})
+        assert pt.decision(store, "crypto_trend") is None
+    finally:
+        set_overrides({})
+
+
+def test_the_momentum_decision_applies_the_volatility_brake(tmp_path):
+    store = BarStore(tmp_path / "bars")
+    rng = np.random.default_rng(5)
+    save(store, "stocks", "SPY", np.linspace(400, 600, 320))
+    save(store, "stocks", "WILD", 100 * np.cumprod(1 + rng.normal(0.003, 0.05, 320)))
+    set_overrides({"strategies.momentum_portfolio.stocks.holdings": 1, "strategies.momentum_portfolio.stocks.vol_target_pct": 16,
+                   "strategies.momentum_portfolio.markets.crypto": False})
+    try:
+        _, w, settings = pt.decision(store, "momentum_portfolio:stocks")
+        assert list(w) == ["WILD"] and 0 < w["WILD"] < 0.5 and settings["vol_target_pct"] == 16
+    finally:
+        set_overrides({})

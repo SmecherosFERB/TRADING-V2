@@ -24,4 +24,11 @@ export const PORTFOLIOS: Portfolios = {
       { symbol: 'TLT', close: 85, sma: 90, above_now: false, held: false, weight: 0, amount: 0, qty: 0, as_of: '2026-12-09' },
       { symbol: 'GLD', close: 300, sma: 290, above_now: true, held: false, weight: 0, amount: 0, qty: 0, as_of: '2026-12-09' }],
     research: { supported: false, older_sharpe: 0.81, recent_sharpe: 0.6, bh_older_sharpe: 0.68, bh_recent_sharpe: 0.86, max_dd: -0.164, bh_max_dd: -0.375, cagr: 0.074, bh_cagr: 0.102 } },
+  crypto_trend: { available: true, enabled: true, budget: 10000, rebalanced_on: '2026-12-06', next_rebalance: '2099-12-13', invested: 5000,
+    capital_pct: 10, lookback_days: 28,
+    live: { started_on: null, decisions: 0, days: 0, verdict: 'not_started', total_return: null, benchmark_return: null,
+      max_drawdown: null, benchmark: 'equal-weight buy & hold', points: [], benchmark_points: [], holdings: {} },
+    assets: [{ symbol: 'BTC', close: 95000, held: true, weight: 0.5, amount: 5000, qty: 0.0526, return_then: 0.08, return_now: 0.05, as_of: '2026-12-09' },
+      { symbol: 'ETH', close: 3000, held: false, weight: 0, amount: 0, qty: 0, return_then: -0.04, return_now: 0.02, as_of: '2026-12-09' }],
+    research: { supported: true, older_sharpe: 1.35, recent_sharpe: 0.95, bh_older_sharpe: 0.88, bh_recent_sharpe: 0.28, max_dd: -0.745, bh_max_dd: -0.878, cagr: 0.615, bh_cagr: 0.281 } },
 }

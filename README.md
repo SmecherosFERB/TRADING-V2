@@ -169,13 +169,14 @@ stay on your server (the secret is never shown again in the page) and are used o
 
 ## Strategies
 
-Five strategies, each with **its own settings** in **Admin → Strategies**: a card per strategy with its switch, what it
+Six strategies, each with **its own settings** in **Admin → Strategies**: a card per strategy with its switch, what it
 does, our test result and a **Settings** drawer holding only its settings, plus "Reset to defaults" for it.
 - **How settings stay separate:** while the engine works on a strategy, it reads that strategy's own settings first
   (`strategies.<id>` in `defaults.yaml`). Nothing one strategy sets reaches another.
 - **Limits per strategy:** a strategy's BUY limits count only its own positions and BUYs. A stock is still never bought
   twice.
-- **Design and checks:** [docs/superpowers/specs/2026-12-10-strategies-design.md](docs/superpowers/specs/2026-12-10-strategies-design.md).
+- **Design and checks:** [docs/superpowers/specs/2026-12-10-strategies-design.md](docs/superpowers/specs/2026-12-10-strategies-design.md)
+  and [2026-12-11-vol-brake-crypto-trend-design.md](docs/superpowers/specs/2026-12-11-vol-brake-crypto-trend-design.md).
 
 | Strategy | Kind | Default | Our check (after costs) |
 |---|---|---|---|
@@ -184,12 +185,18 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 | **Momentum burst** | daily signals | stocks + crypto, same risk | stocks +0.23R / +0.16R; crypto +0.55R / +0.34R |
 | **Momentum portfolio** | portfolio | stocks: 25% of capital, 10 holdings, 12-month return skipping the last month, monthly. Crypto: 10%, 5 holdings, 4-week return, weekly. Cash while SPY / BTC is below its 200-day average | crypto **supported** (beat the equal-weight universe in both periods, but fell up to −77%); stocks **not supported** (behind the universe in the older years) |
 | **Multi-asset trend** | portfolio | 30% of capital, equal shares of SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC and ETH, each held only above its 200-day average, checked monthly | **not supported** by its rule: it cut the worst fall from −37.5% to −16%, but its recent Sharpe was below buy & hold |
+| **Fast crypto trend** | portfolio | 10% of capital, equal shares of BTC and ETH, each held only while its 28-day return is positive, checked weekly | **supported**: Sharpe 1.35 / 0.95 vs 0.88 / 0.28 for buy & hold (older / recent), worst fall −74.5% vs −87.8% — still deep, so it's small |
 
+- **Volatility brake on the momentum portfolio** (Barroso & Santa-Clara 2015): at each rebalance the picks are scaled
+  so the basket's last-6-months volatility stays under a target; the rest is cash, never above 100%. Crypto: **on**,
+  target 60% a year (our check: worst fall −77% → −60%, Sharpe slightly higher in both periods). Stocks: **off** (at
+  16% it halved the worst fall, −51% → −26%, but gave up too much return in the older years). When it acts, the
+  momentum card says "Volatility brake: holding X% of the budget". Set per market in the momentum portfolio's drawer.
 - **Live tracking (the honest record):**
   - After each run, every portfolio's decision for its last completed rebalance period is saved once, dated the day
     the app made it, and **never rewritten**, not even after a settings change.
   - It's marked to market as if bought at the next close after that day, so no past price goes in, next to its
-    benchmark (SPY, BTC, or equal-weight buy & hold for the trend).
+    benchmark (SPY, BTC, or equal-weight buy & hold for the two trend portfolios).
   - Each portfolio card shows "Live since …: +x% vs SPY +y%".
 - **Stats → Strategies — live results:** every strategy side by side.
   - Daily signals: their automatically tracked trades in R (closed/open, win rate, R per trade, total R, worst run)
@@ -197,7 +204,7 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
   - Portfolios: their live return next to the benchmark, with a small chart.
   - Each gets a verdict only once there is enough to judge: 20 closed trades, or 3 months for a portfolio. Until then
     it says "Too early to judge".
-- **On Today:** the momentum and trend cards show what to hold, in money and units, with the next rebalance date.
+- **On Today:** the momentum, multi-asset trend and fast crypto trend cards show what to hold, in money and units, with the next rebalance date.
   "Your plan for today" says when a rebalance is due.
 - **Daily downloads:** the trend ETFs are downloaded with the daily stocks run, but never scanned for signals.
 - **Removed:** VCP, the news gap, the shorts, break & retest, the oversold bounce and the crypto core trend (BTC/ETH are

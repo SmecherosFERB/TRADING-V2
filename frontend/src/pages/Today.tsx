@@ -8,7 +8,7 @@ import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
 import { RegimeCard } from '../components/RegimeCard'
-import { MomentumPortfolioCard, TrendPortfolioCard } from '../components/PortfolioCards'
+import { CryptoTrendCard, MomentumPortfolioCard, TrendPortfolioCard } from '../components/PortfolioCards'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { groupBySymbol } from '../lib/group'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
@@ -89,10 +89,11 @@ export default function Today() {
           return <RegimeCard key={m} market={m} regime={regime.data?.[m]} loading={regime.isLoading} extra={extra} attention={Boolean(p)} />
         })}
       </div>
-      {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.trend.enabled) && (
+      {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.trend.enabled || portfolios.data.crypto_trend?.enabled) && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <MomentumPortfolioCard data={portfolios.data} />
           <TrendPortfolioCard data={portfolios.data} />
+          <CryptoTrendCard data={portfolios.data} />
         </div>
       )}
       <Card>

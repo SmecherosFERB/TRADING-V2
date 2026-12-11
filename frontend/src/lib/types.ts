@@ -250,8 +250,13 @@ export interface MomentumMarket {
   available: boolean; enabled: boolean; budget?: number; as_of?: string; rebalanced_on?: string; next_rebalance?: string
   market_ok?: boolean | null; market_ok_today?: boolean | null; cash?: boolean
   holdings?: MomentumHolding[]; preview?: { symbol: string; score: number; new: boolean }[]
+  exposure?: number; vol_target?: number | null; basket_vol?: number | null   // volatility brake (design 2026-12-11)
   settings?: { capital_pct: number; holdings: number; lookback_days: number; skip_days: number; rebalance: string; market_filter: boolean }
 }
+export interface CryptoTrendAsset { symbol: string; close: number; held: boolean; weight: number; amount: number; qty: number
+  return_then: number | null; return_now: number; as_of: string }
+type BrakeResearch = { supported: boolean; target: number; max_dd: number; off_max_dd: number; older_sharpe: number; off_older_sharpe: number
+  recent_sharpe: number; off_recent_sharpe: number }
 export interface TrendAsset { symbol: string; close: number; sma: number; above_now: boolean; held: boolean; weight: number; amount: number; qty: number; as_of: string }
 export interface LivePortfolio {
   started_on: string | null; decisions: number; days: number; verdict: 'not_started' | 'too_early' | 'ahead' | 'behind'
@@ -270,9 +275,13 @@ export interface StrategyPerf {
 export interface Portfolios {
   momentum: { stocks: MomentumMarket & { live?: LivePortfolio }; crypto: MomentumMarket & { live?: LivePortfolio }
     stocks_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
-    crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number } }
+    crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
+    stocks_brake_research?: BrakeResearch; crypto_brake_research?: BrakeResearch }
   trend: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
     assets: TrendAsset[]; capital_pct: number; sma_days: number; live?: LivePortfolio
+    research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number } }
+  crypto_trend?: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
+    assets: CryptoTrendAsset[]; capital_pct: number; lookback_days: number; live?: LivePortfolio
     research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number } }
 }
 

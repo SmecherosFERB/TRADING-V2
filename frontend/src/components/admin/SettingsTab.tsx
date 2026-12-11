@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, RotateCcw } from 'lucide-react'
 import clsx from 'clsx'
@@ -34,21 +34,24 @@ export function SettingsTab({ strategy, only, exclude }: { strategy?: string; on
   const [query, setQuery] = useState('')
   const [changedOnly, setChangedOnly] = useState(false)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
-  const inScope = (f: AdminField) => (strategy ? f.strategy === strategy : !f.strategy)
-    && (!only || only.includes(f.group)) && !(exclude ?? []).includes(f.group)
-  const folding = !strategy && !only
+  // the group lists arrive as new arrays on every render: compare them by content
+  const onlyKey = only?.join('|') ?? null, excludeKey = (exclude ?? []).join('|')
+  const inScope = useCallback((f: AdminField) => (strategy ? f.strategy === strategy : !f.strategy)
+    && (onlyKey == null || onlyKey.split('|').includes(f.group)) && !(excludeKey ? excludeKey.split('|') : []).includes(f.group),
+  [strategy, onlyKey, excludeKey])
+  const folding = !strategy && onlyKey == null
   useEffect(() => { if (q.data) setDraft(toDraft(q.data)) }, [q.data])
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
     return (q.data ?? []).filter((f) => inScope(f) && (!changedOnly || f.overridden)
       && words.every((w) => `${f.label} ${f.help} ${f.group} ${f.key}`.toLowerCase().includes(w)))
-  }, [q.data, query, changedOnly, strategy, only, exclude])
-  const own = useMemo(() => (q.data ?? []).filter(inScope), [q.data, strategy, only, exclude])
+  }, [q.data, query, changedOnly, inScope])
+  const own = useMemo(() => (q.data ?? []).filter(inScope), [q.data, inScope])
   const groups = useMemo(() => {
     const g: Record<string, AdminField[]> = {}
-    for (const f of visible) (g[((strategy || only) && f.section) || f.group] ??= []).push(f)
+    for (const f of visible) (g[(!folding && f.section) || f.group] ??= []).push(f)
     return g
-  }, [visible, strategy])
+  }, [visible, folding])
 
   const onSaved = (data: AdminField[], msg: string) => {
     qc.setQueryData(['admin-settings'], data)

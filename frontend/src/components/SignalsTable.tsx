@@ -49,7 +49,7 @@ export function SignalsTable({ signals }: { signals: (Signal | SignalRow)[] }) {
   const nav = useNavigate()
   return (
     <div className="hidden overflow-x-auto sm:block">
-      <table className="w-full text-sm">
+      <table aria-label="Signals" className="w-full text-sm">
         <thead>
           <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
             <th className="px-4 py-2 font-medium">Symbol</th>

@@ -40,6 +40,12 @@ function useItems(): Item[] {
       label: `${a.symbol} trend ${a.held ? 'held' : 'cash'} ${a.above_now ? '▲' : '▼'}`,
       parts: [a.symbol, a.held ? 'trend held' : 'trend cash', a.above_now ? '▲' : '▼'] })
   }
+  const fast = portfolios.data?.crypto_trend
+  for (const a of fast?.enabled && fast.available ? fast.assets : []) {
+    items.push({ key: `fast-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
+      label: `${a.symbol} fast trend ${a.held ? 'held' : 'cash'} ${a.return_now > 0 ? '▲' : '▼'}`,
+      parts: [a.symbol, a.held ? 'fast trend held' : 'fast trend cash', a.return_now > 0 ? '▲' : '▼'] })
+  }
   return items
 }
 

@@ -396,19 +396,26 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/portfolios")
     def portfolios(conn=Depends(get_conn)):
-        """The two portfolio strategies today: momentum (stocks, crypto) and the multi-asset trend, in money."""
+        """The portfolio strategies today: momentum (stocks, crypto), the multi-asset trend and the fast crypto trend."""
         import time as _time
 
-        from app.engine.portfolios import momentum_now, trend_now
+        from app.engine.portfolios import crypto_trend_now, momentum_now, trend_now
 
         capital = float(db.get_settings(conn)["capital"])
         mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
-        key = (capital, repr(mp), repr(tp), store.root.stat().st_mtime if store.root.exists() else 0)
+        ct = get_param("strategies.crypto_trend")
+        key = (capital, repr(mp), repr(tp), repr(ct), store.root.stat().st_mtime if store.root.exists() else 0)
         hit = _portfolio_cache.get("v")
         if hit and hit[0] == key and _time.time() - hit[1] < 600:
             return hit[2]
 
-        from app.engine.portfolio_track import momentum_inputs, track, trend_inputs
+        from app.engine.portfolio_track import (
+            PER_YEAR,
+            crypto_trend_inputs,
+            momentum_inputs,
+            track,
+            trend_inputs,
+        )
 
         live = track(conn, store)
         momentum = {}
@@ -421,13 +428,18 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             elif bench is None:
                 res = {"available": False, "enabled": True, "budget": round(capital * p["capital_pct"] / 100, 2)}
             else:
-                res = {**momentum_now(universe, bench, p, capital), "enabled": True}
+                res = {**momentum_now(universe, bench, {**p, "per_year": PER_YEAR[m]}, capital), "enabled": True}
             momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
+            momentum[f"{m}_brake_research"] = mp["brake_research"][m]
         trend = ({**trend_now(trend_inputs(store), tp, capital), "enabled": True} if tp["enabled"]
                  else {"available": False, "enabled": False, "assets": []})
         trend.update(research=tp["research"], capital_pct=tp["capital_pct"], sma_days=tp["sma_days"], live=live["trend_portfolio"])
-        out = {"momentum": momentum, "trend": trend}
+        fast = ({**crypto_trend_now(crypto_trend_inputs(store), ct, capital), "enabled": True} if ct["enabled"]
+                else {"available": False, "enabled": False, "assets": []})
+        fast.update(research=ct["research"], capital_pct=ct["capital_pct"], lookback_days=ct["lookback_days"],
+                    live=live["crypto_trend"])
+        out = {"momentum": momentum, "trend": trend, "crypto_trend": fast}
         _portfolio_cache["v"] = (key, _time.time(), out)
         return out
 
@@ -629,7 +641,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
         for key, name, on in (("momentum_portfolio:stocks", "Momentum portfolio — stocks", mp["enabled"] and mp["markets"]["stocks"]),
                               ("momentum_portfolio:crypto", "Momentum portfolio — crypto", mp["enabled"] and mp["markets"]["crypto"]),
-                              ("trend_portfolio", "Multi-asset trend", tp["enabled"])):
+                              ("trend_portfolio", "Multi-asset trend", tp["enabled"]),
+                              ("crypto_trend", "Fast crypto trend", get_param("strategies.crypto_trend.enabled"))):
             out.append({"id": key, "name": name, "kind": "portfolio", "enabled": bool(on), "live": live[key],
                         "verdict": live[key]["verdict"]})
         return {"strategies": out, "min_trades": min_trades, "min_days": TOO_EARLY_DAYS}

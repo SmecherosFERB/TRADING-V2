@@ -427,14 +427,22 @@ def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
     assert tr["budget"] == 30000 and held["SPY"]["held"] and not held["TLT"]["held"] and held["BTC"]["held"]
     assert held["SPY"]["amount"] == 6000                                      # 5 assets with data: equal shares of 30,000
     assert d["trend"]["research"]["max_dd"] > d["trend"]["research"]["bh_max_dd"]
+    fast = {a["symbol"]: a for a in d["crypto_trend"]["assets"]}
+    assert d["crypto_trend"]["budget"] == 10000 and fast["BTC"]["held"] and fast["ETH"]["held"]   # both rising
+    assert fast["BTC"]["amount"] == 5000 and d["crypto_trend"]["research"]["supported"] is True
+    mc = d["momentum"]["crypto"]
+    assert mc["vol_target"] == 0.6 and 0 < mc["exposure"] <= 1                       # the brake is on for crypto
+    assert d["momentum"]["stocks"]["vol_target"] is None and d["momentum"]["stocks"]["exposure"] == 1.0
+    assert d["momentum"]["crypto_brake_research"]["supported"] is True
 
 
 def test_portfolios_endpoint_without_data_or_switched_off(setup):
     client, *_ = setup
     d = client.get("/api/portfolios").json()
     assert d["momentum"]["stocks"]["available"] is False and d["trend"]["available"] is False
-    client.put("/api/admin/settings", json={"strategies.trend_portfolio.enabled": False})
-    assert client.get("/api/portfolios").json()["trend"]["enabled"] is False
+    client.put("/api/admin/settings", json={"strategies.trend_portfolio.enabled": False, "strategies.crypto_trend.enabled": False})
+    d = client.get("/api/portfolios").json()
+    assert d["trend"]["enabled"] is False and d["crypto_trend"]["enabled"] is False
 
 
 def test_scheduler_can_be_switched_off_for_tests(tmp_path, monkeypatch):
@@ -461,7 +469,7 @@ def test_strategy_performance_puts_every_strategy_side_by_side(setup):
     db.update_outcome(conn, old, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 5), 95, -1.0, 0, -1, 3))
     d = {s["id"]: s for s in client.get("/api/strategies/performance").json()["strategies"]}
     assert list(d) == ["pullback", "high52", "momentum_burst", "momentum_portfolio:stocks", "momentum_portfolio:crypto",
-                       "trend_portfolio"]
+                       "trend_portfolio", "crypto_trend"]
     h = d["high52"]
     assert h["kind"] == "signals" and h["live"]["n"] == 2 and h["live"]["total_r"] == pytest.approx(1.0)
     assert h["live"]["max_drawdown_r"] == pytest.approx(-1.0) and h["verdict"] == "too_early"   # 2 of 20 trades

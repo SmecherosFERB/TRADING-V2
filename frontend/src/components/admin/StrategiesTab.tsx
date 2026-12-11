@@ -28,6 +28,8 @@ const STRATEGIES: Info[] = [
     what: 'Holds the strongest stocks (12-month return, skipping the last month; monthly) and coins (4-week return; weekly), equal weight, cash while the market is below its 200-day average.' },
   { id: 'trend_portfolio', name: 'Multi-asset trend', kind: 'Portfolio',
     what: 'US, international and emerging stocks, bonds, gold, commodities, real estate, Bitcoin and Ethereum — each held only while above its 200-day average, equal shares, checked monthly.' },
+  { id: 'crypto_trend', name: 'Fast crypto trend', kind: 'Portfolio',
+    what: 'Bitcoin and Ethereum, each held only while its 28-day return is positive, equal shares, checked weekly (Liu & Tsyvinski 2021). Reacts faster than the 200-day rule.' },
 ]
 
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`
@@ -61,6 +63,7 @@ export function StrategiesTab() {
     on('momentum_portfolio') && v(`${mp}.markets.stocks`) ? Number(v(`${mp}.stocks.capital_pct`)) : 0,
     on('momentum_portfolio') && v(`${mp}.markets.crypto`) ? Number(v(`${mp}.crypto.capital_pct`)) : 0,
     on('trend_portfolio') ? Number(v('strategies.trend_portfolio.capital_pct')) : 0,
+    on('crypto_trend') ? Number(v('strategies.crypto_trend.capital_pct')) : 0,
   ]
   const portfolioShare = shares.reduce((a, b) => a + b, 0)
   const signalRisk = STRATEGIES.filter((s) => s.kind === 'Daily signals' && on(s.id))
@@ -70,14 +73,21 @@ export function StrategiesTab() {
     if (s.evidence) return s.evidence
     const r = pf.data
     if (!r) return undefined
+    if (s.id === 'crypto_trend') {
+      if (!r.crypto_trend) return undefined
+      const t = r.crypto_trend.research
+      return { supported: t.supported, text: `Sharpe ${t.older_sharpe.toFixed(2)} / ${t.recent_sharpe.toFixed(2)} vs ${t.bh_older_sharpe.toFixed(2)} / ${t.bh_recent_sharpe.toFixed(2)} for buy & hold of BTC + ETH (older / recent); worst fall ${pct(t.max_dd)} vs ${pct(t.bh_max_dd)} — still deep, size it small.` }
+    }
     if (s.id === 'trend_portfolio') {
       const t = r.trend.research
       return { supported: t.supported, text: `Worst fall ${pct(t.max_dd)} vs ${pct(t.bh_max_dd)} for buy & hold; Sharpe ${t.older_sharpe.toFixed(2)} / ${t.recent_sharpe.toFixed(2)} vs ${t.bh_older_sharpe.toFixed(2)} / ${t.bh_recent_sharpe.toFixed(2)} (older / recent).` }
     }
     const st = r.momentum.stocks_research, cr = r.momentum.crypto_research
+    const bs = r.momentum.stocks_brake_research, bc = r.momentum.crypto_brake_research
+    const brake = bs && bc ? ` Volatility brake: crypto ${bc.supported ? 'supported, on' : 'not supported'} (worst fall ${pct(bc.off_max_dd)} → ${pct(bc.max_dd)}); stocks ${bs.supported ? 'supported' : 'not supported, off'} (worst fall ${pct(bs.off_max_dd)} → ${pct(bs.max_dd)} but older Sharpe ${bs.older_sharpe.toFixed(2)} vs ${bs.off_older_sharpe.toFixed(2)}).` : ''
     return { supported: st.supported && cr.supported,
       label: st.supported !== cr.supported ? `${st.supported ? 'Stocks' : 'Crypto'} supported · ${st.supported ? 'crypto' : 'stocks'} not` : undefined,
-      text: `Stocks ${st.supported ? 'supported' : 'not supported'} (${pct(st.older_cagr)} / ${pct(st.recent_cagr)} a year vs ${pct(st.universe_older_cagr)} / ${pct(st.universe_recent_cagr)} for the universe); crypto ${cr.supported ? 'supported' : 'not supported'} (${pct(cr.older_cagr)} / ${pct(cr.recent_cagr)} vs ${pct(cr.universe_older_cagr)} / ${pct(cr.universe_recent_cagr)}, worst fall ${pct(cr.max_dd)}).` }
+      text: `Stocks ${st.supported ? 'supported' : 'not supported'} (${pct(st.older_cagr)} / ${pct(st.recent_cagr)} a year vs ${pct(st.universe_older_cagr)} / ${pct(st.universe_recent_cagr)} for the universe); crypto ${cr.supported ? 'supported' : 'not supported'} (${pct(cr.older_cagr)} / ${pct(cr.recent_cagr)} vs ${pct(cr.universe_older_cagr)} / ${pct(cr.universe_recent_cagr)}, worst fall ${pct(cr.max_dd)}).${brake}` }
   }
 
   const numbers = (s: Info) => {
@@ -87,8 +97,12 @@ export function StrategiesTab() {
       return `${markets} · ${v(`${p}.risk.per_trade_pct`)}% per trade · max ${v(`${p}.risk.max_open_risk_pct`)}% open · ${v(`${p}.risk.max_positions`)} positions · exit ${v(`${p}.plan.exit_mode`)} (stocks) / ${v(`${p}.crypto.plan.exit_mode`)} (crypto)`
     }
     if (s.id === 'momentum_portfolio') {
-      const part = (m: string) => v(`${p}.markets.${m}`) ? `${m} ${v(`${p}.${m}.capital_pct`)}% · ${v(`${p}.${m}.holdings`)} holdings · ${v(`${p}.${m}.rebalance`)}` : null
+      const part = (m: string) => v(`${p}.markets.${m}`) ? `${m} ${v(`${p}.${m}.capital_pct`)}% · ${v(`${p}.${m}.holdings`)} holdings · ${v(`${p}.${m}.rebalance`)}${Number(v(`${p}.${m}.vol_target_pct`)) > 0 ? ` · brake ${v(`${p}.${m}.vol_target_pct`)}%` : ''}` : null
       return [part('stocks'), part('crypto')].filter(Boolean).join('  |  ') || 'no market'
+    }
+    if (s.id === 'crypto_trend') {
+      const coins = ['BTC', 'ETH'].filter((c) => v(`${p}.assets.${c}`) === true).join(' + ') || 'no coin'
+      return `${v(`${p}.capital_pct`)}% of capital · ${coins} · ${v(`${p}.lookback_days`)}-day return · weekly`
     }
     const assets = q.data!.filter((f) => f.key.startsWith(`${p}.assets_`) && f.value === true).length
     return `${v(`${p}.capital_pct`)}% of capital · ${assets} assets · ${v(`${p}.sma_days`)}-day average · monthly`
@@ -102,7 +116,7 @@ export function StrategiesTab() {
         <div className="grid gap-4 p-4 sm:grid-cols-3">
           <div><div className="text-xs text-zinc-400">Portfolios</div>
             <div className={clsx('num text-lg font-semibold', portfolioShare > 100 ? 'text-rose-300' : 'text-zinc-100')}>{portfolioShare}% of capital</div>
-            <div className="text-xs text-zinc-500">momentum stocks {shares[0]}% · crypto {shares[1]}% · trend {shares[2]}%</div></div>
+            <div className="text-xs text-zinc-500">momentum stocks {shares[0]}% · crypto {shares[1]}% · trend {shares[2]}% · fast crypto {shares[3]}%</div></div>
           <div><div className="text-xs text-zinc-400">Daily signals</div>
             <div className="num text-lg font-semibold text-zinc-100">≤ {Math.round(signalRisk * 10) / 10}% at risk</div>
             <div className="text-xs text-zinc-500">their max open risk added up (money lost if every stop hit)</div></div>

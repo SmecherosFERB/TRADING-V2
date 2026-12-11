@@ -124,11 +124,24 @@ strategies:
   momentum_portfolio:      # hold the strongest symbols of the last months, rebalance on a schedule
     enabled: true
     markets: {stocks: true, crypto: true}
-    stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10}
-    crypto: {capital_pct: 10, holdings: 5, lookback_days: 28, skip_days: 0, rebalance: weekly, market_filter: true, min_price: 0}
+    # vol_target_pct: volatility brake (design 2026-12-11; 0 = off): stocks tested at 16 → not supported, off; crypto 60 → supported
+    stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10,
+             vol_target_pct: 0, vol_lookback_days: 126}
+    crypto: {capital_pct: 10, holdings: 5, lookback_days: 28, skip_days: 0, rebalance: weekly, market_filter: true, min_price: 0,
+             vol_target_pct: 60, vol_lookback_days: 126}
     research:              # scripts/portfolios_lab.py 2026-12-10 (pre-registered; recent = since 2023-12-10)
       stocks: {supported: false, older_cagr: 0.138, recent_cagr: 0.571, universe_older_cagr: 0.162, universe_recent_cagr: 0.279, max_dd: -0.51}
       crypto: {supported: true, older_cagr: 1.193, recent_cagr: 0.071, universe_older_cagr: 0.640, universe_recent_cagr: -0.111, max_dd: -0.768}
+    brake_research:        # scripts/portfolios_lab.py 2026-12-11: braked vs unbraked (pre-registered)
+      stocks: {supported: false, target: 16, max_dd: -0.262, off_max_dd: -0.510, older_sharpe: 0.46, off_older_sharpe: 0.61, recent_sharpe: 1.37, off_recent_sharpe: 1.16}
+      crypto: {supported: true, target: 60, max_dd: -0.600, off_max_dd: -0.768, older_sharpe: 1.43, off_older_sharpe: 1.42, recent_sharpe: 0.54, off_recent_sharpe: 0.49}
+  crypto_trend:            # BTC/ETH each held while its 28-day return is positive, checked weekly (design 2026-12-11)
+    enabled: true
+    capital_pct: 10
+    lookback_days: 28
+    assets: {BTC: true, ETH: true}
+    research: {supported: true, older_sharpe: 1.35, recent_sharpe: 0.95, bh_older_sharpe: 0.88, bh_recent_sharpe: 0.28,
+               max_dd: -0.745, bh_max_dd: -0.878, cagr: 0.615, bh_cagr: 0.281}   # scripts/portfolios_lab.py 2026-12-11
   trend_portfolio:         # every asset held only while above its 200-day average, equal shares, checked monthly
     enabled: true
     capital_pct: 30

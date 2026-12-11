@@ -49,6 +49,12 @@ export function TodayPlan({ positions, signals, regime, portfolios }: {
     lines.push(<>Multi-asset trend: {held.length} of {tr.assets.length} assets held ({held.map((a) => a.symbol).join(', ') || 'all cash'})
       {due(tr.next_rebalance) ? <> — <b className="text-zinc-100">check {short(tr.next_rebalance)}</b></> : `, next check ${short(tr.next_rebalance)}`}</>)
   }
+  const ct = portfolios?.crypto_trend
+  if (ct?.enabled && ct.available) {
+    const held = ct.assets.filter((a) => a.held)
+    lines.push(<>Fast crypto trend: {held.map((a) => a.symbol).join(', ') || 'all cash'}
+      {due(ct.next_rebalance) ? <> — <b className="text-zinc-100">check {short(ct.next_rebalance)}</b></> : `, next check ${short(ct.next_rebalance)}`}</>)
+  }
   const quiet = !sells.length && !buys.length && !shorts.length
   return (
     <Card className="p-4">

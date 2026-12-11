@@ -21,7 +21,9 @@ from app.store import BarStore
 log = logging.getLogger(__name__)
 
 BENCH = {"stocks": "SPY", "crypto": "BTC"}
-KEYS = ("momentum_portfolio:stocks", "momentum_portfolio:crypto", "trend_portfolio")
+KEYS = ("momentum_portfolio:stocks", "momentum_portfolio:crypto", "trend_portfolio", "crypto_trend")
+PER_YEAR = {"stocks": 252, "crypto": 365}
+EQUAL_WEIGHT_BENCH = ("trend_portfolio", "crypto_trend")
 TOO_EARLY_DAYS = 90  # under three months of live results: too early to judge
 
 
@@ -55,6 +57,11 @@ def trend_inputs(store: BarStore) -> dict[str, pd.Series]:
     return {**load_closes(store, "stocks", syms["stocks"]), **load_closes(store, "crypto", syms["crypto"])}
 
 
+def crypto_trend_inputs(store: BarStore) -> dict[str, pd.Series]:
+    ct = get_param("strategies.crypto_trend")
+    return load_closes(store, "crypto", [s for s, on in ct["assets"].items() if on])
+
+
 def _last_completed(days: list[pd.Timestamp], last_index: pd.Timestamp) -> pd.Timestamp | None:
     if not days:
         return None
@@ -73,6 +80,16 @@ def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | 
         last = _last_completed(pf.rebalance_days(union, "monthly"), union[-1])
         w = pf.trend_schedule(ready, [last], tp["sma_days"])[last]
         return last.date().isoformat(), w, {"capital_pct": tp["capital_pct"], "sma_days": tp["sma_days"], "assets": sorted(ready)}
+    if key == "crypto_trend":
+        ct = get_param("strategies.crypto_trend")
+        lb = int(ct["lookback_days"])
+        ready = {s: c.dropna() for s, c in crypto_trend_inputs(store).items() if len(c.dropna()) > lb}
+        if not ct["enabled"] or not ready:
+            return None
+        union = pd.DatetimeIndex(sorted(set().union(*[c.index for c in ready.values()])))
+        last = _last_completed(pf.rebalance_days(union, "weekly"), union[-1])
+        w = pf.crypto_trend_schedule(ready, [last], lb)[last]
+        return last.date().isoformat(), w, {"capital_pct": ct["capital_pct"], "lookback_days": lb, "assets": sorted(ready)}
     market = key.split(":")[1]
     mp = get_param("strategies.momentum_portfolio")
     p = mp[market]
@@ -84,13 +101,14 @@ def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | 
     idx = bench.dropna().index
     last = _last_completed(pf.rebalance_days(idx, p["rebalance"]), idx[-1])
     w = pf.momentum_schedule(universe, bench, [last], p["lookback_days"], p["skip_days"], p["holdings"],
-                             p["market_filter"], p.get("min_price", 0))[last]
+                             p["market_filter"], p.get("min_price", 0), vol_target=float(p.get("vol_target_pct", 0) or 0) / 100,
+                             vol_lookback=int(p.get("vol_lookback_days", 126)), per_year=PER_YEAR[market])[last]
     return last.date().isoformat(), w, dict(p)
 
 
 def record_decisions(conn, store: BarStore, market: str, session: date) -> list[dict]:
     """After a run: save the decisions of the last completed periods that aren't saved yet. Returns the added ones."""
-    keys = ["momentum_portfolio:stocks", "trend_portfolio"] if market == "stocks" else ["momentum_portfolio:crypto"]
+    keys = ["momentum_portfolio:stocks", "trend_portfolio"] if market == "stocks" else ["momentum_portfolio:crypto", "crypto_trend"]
     added = []
     for key in keys:
         d = decision(store, key)
@@ -116,8 +134,8 @@ def track(conn, store: BarStore) -> dict[str, dict]:
     out = {}
     for key in KEYS:
         rows = db.portfolio_decisions(conn, key)
-        market = "stocks" if key == "trend_portfolio" else key.split(":")[1]
-        bench_name = "equal-weight buy & hold" if key == "trend_portfolio" else BENCH[market]
+        market = "stocks" if key == "trend_portfolio" else "crypto" if key == "crypto_trend" else key.split(":")[1]
+        bench_name = "equal-weight buy & hold" if key in EQUAL_WEIGHT_BENCH else BENCH[market]
         empty = {"started_on": None, "decisions": 0, "points": [], "benchmark_points": [], "total_return": None,
                  "benchmark_return": None, "max_drawdown": None, "days": 0, "verdict": "not_started",
                  "benchmark": bench_name, "holdings": {}}
@@ -126,10 +144,10 @@ def track(conn, store: BarStore) -> dict[str, dict]:
             continue
         schedule = {pd.Timestamp(r["decided_on"]): r["weights"] for r in rows}
         syms = set().union(*[set(r["weights"]) for r in rows])
-        if key == "trend_portfolio":
-            all_assets = trend_inputs(store)
+        if key in EQUAL_WEIGHT_BENCH:
+            all_assets = trend_inputs(store) if key == "trend_portfolio" else crypto_trend_inputs(store)
             closes = {s: c for s, c in all_assets.items() if s in syms or s in rows[0]["settings"].get("assets", [])}
-            cost = float(get_param("costs.stocks"))
+            cost = float(get_param("costs.stocks" if key == "trend_portfolio" else "costs.crypto"))
         else:
             closes = load_closes(store, market, sorted(syms | {BENCH[market]}))
             cost = float(get_param(f"costs.{market}"))
@@ -139,7 +157,7 @@ def track(conn, store: BarStore) -> dict[str, dict]:
             held = {BENCH[market]: closes[BENCH[market]]} if BENCH[market] in closes else {}
         eq, _ = pf.run_schedule(held, schedule, cost) if held else (pd.Series(dtype=float), 0.0)
         eq = eq[eq.index >= start]
-        if key == "trend_portfolio":
+        if key in EQUAL_WEIGHT_BENCH:
             assets = {s: c for s, c in closes.items() if s in rows[0]["settings"].get("assets", [])}
             first = [s for s, c in assets.items() if not c.loc[:start].dropna().empty]
             beq, _ = pf.run_schedule(assets, {start: {s: 1 / len(first) for s in first}}, cost) if first else (pd.Series(dtype=float), 0)

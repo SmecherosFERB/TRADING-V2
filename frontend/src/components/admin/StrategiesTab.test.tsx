@@ -32,6 +32,12 @@ function fields(trendShare = 30): AdminField[] {
     f('strategies.trend_portfolio.capital_pct', trendShare, 'trend_portfolio', 'Portfolio'),
     f('strategies.trend_portfolio.sma_days', 200, 'trend_portfolio', 'Portfolio', 'int'),
     f('strategies.trend_portfolio.assets_stocks.SPY', true, 'trend_portfolio', 'Assets', 'bool'),
+    f(`${mp}.crypto.vol_target_pct`, 60, 'momentum_portfolio', 'Portfolio — crypto'),
+    f('strategies.crypto_trend.enabled', true, 'crypto_trend', 'Strategy', 'bool'),
+    f('strategies.crypto_trend.capital_pct', 10, 'crypto_trend', 'Portfolio'),
+    f('strategies.crypto_trend.lookback_days', 28, 'crypto_trend', 'Portfolio', 'int'),
+    f('strategies.crypto_trend.assets.BTC', true, 'crypto_trend', 'Coins', 'bool'),
+    f('strategies.crypto_trend.assets.ETH', true, 'crypto_trend', 'Coins', 'bool'),
   ]
 }
 
@@ -45,14 +51,16 @@ function setup(trendShare = 30) {
 
 test('every strategy has its own card with its switch, numbers and our test result', async () => {
   setup()
-  for (const name of ['Trend pullback', '52-week high breakout', 'Momentum burst', 'Momentum portfolio', 'Multi-asset trend'])
+  for (const name of ['Trend pullback', '52-week high breakout', 'Momentum burst', 'Momentum portfolio', 'Multi-asset trend', 'Fast crypto trend'])
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
   expect(screen.getByText(/^stocks · 0.5% per trade · max 2.5% open · 4 positions/)).toBeInTheDocument()   // pullback: stocks only
-  expect(screen.getByText(/stocks 25% · 10 holdings · monthly \| crypto 10% · 5 holdings · weekly/)).toBeInTheDocument()
-  expect(screen.getByText('65% of capital')).toBeInTheDocument()                          // 25 + 10 + 30
+  expect(screen.getByText(/stocks 25% · 10 holdings · monthly \| crypto 10% · 5 holdings · weekly · brake 60%/)).toBeInTheDocument()
+  expect(screen.getByText('10% of capital · BTC + ETH · 28-day return · weekly')).toBeInTheDocument()
+  expect(screen.getByText('75% of capital')).toBeInTheDocument()                          // 25 + 10 + 30 + 10 (fast crypto)
   expect(screen.getByText('≤ 7.5% at risk')).toBeInTheDocument()                          // 3 × 2.5%
   expect(screen.getByText('Crypto supported · stocks not')).toBeInTheDocument()            // momentum: half passed
   expect(screen.getAllByText('Not supported by our check')).toHaveLength(1)                 // the trend
+  expect(screen.getAllByText('Supported by our check')).toHaveLength(4)                     // 3 signal strategies + the fast crypto trend
 })
 
 test('a strategy can be switched off on its own', async () => {
@@ -78,4 +86,12 @@ test('the drawer holds only that strategy’s settings, grouped by section', asy
 test('warns when the portfolios want more than all of the capital', async () => {
   setup(80)
   expect(await screen.findByRole('alert')).toHaveTextContent('more than 100% of your capital')
+})
+
+test('the fast crypto trend card shows its own check, not the momentum one', async () => {
+  setup()
+  const card = (await screen.findByRole('heading', { name: 'Fast crypto trend' })).closest('div.surface') as HTMLElement
+  expect(within(card).getByText('Supported by our check')).toBeInTheDocument()
+  expect(within(card).getByText(/Sharpe 1.35 \/ 0.95 vs 0.88 \/ 0.28/)).toBeInTheDocument()
+  expect(within(card).queryByText(/Crypto supported · stocks not/)).not.toBeInTheDocument()
 })

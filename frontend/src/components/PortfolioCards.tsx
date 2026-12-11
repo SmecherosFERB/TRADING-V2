@@ -48,6 +48,13 @@ function MomentumMarketBlock({ label, m, research }: { label: string; m: Momentu
         <Evidence supported={research.supported} title={ev} />
       </div>
       <LiveLine live={m.live} />
+      {m.available && !m.cash && m.vol_target != null && (m.exposure ?? 1) < 0.999 && (
+        <p className="text-xs text-amber-300">Volatility brake: holding {Math.round((m.exposure ?? 1) * 100)}% of the budget, the rest in cash
+          (the basket swung {Math.round((m.basket_vol ?? 0) * 100)}% a year over the last 6 months; target {Math.round(m.vol_target * 100)}%).</p>
+      )}
+      {m.available && !m.cash && m.vol_target != null && (m.exposure ?? 1) >= 0.999 && (
+        <p className="text-xs text-zinc-500">Volatility brake on (target {Math.round(m.vol_target * 100)}% a year): not needed now, fully invested.</p>
+      )}
       {!m.available ? <p className="text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p>
         : m.cash ? <p className="text-sm text-amber-300">In cash: the market is below its 200-day average (market filter).</p>
         : (
@@ -120,6 +127,45 @@ export function TrendPortfolioCard({ data }: { data?: Portfolios }) {
             ))}</tbody>
           </table>
           {changes.length > 0 && <p className="text-xs text-zinc-500">Since the last check: {changes.map((a) => `${a.symbol} is now ${a.above_now ? 'above' : 'below'} its average`).join(', ')} — that changes at the next check.</p>}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+export function CryptoTrendCard({ data }: { data?: Portfolios }) {
+  const q = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios, enabled: !data })
+  const d = data ?? q.data
+  if (!d) return <Skeleton className="h-48" />
+  const t = d.crypto_trend
+  if (!t?.enabled) return null
+  const r = t.research
+  const ev = `Sharpe ${r.older_sharpe.toFixed(2)} vs ${r.bh_older_sharpe.toFixed(2)} (older) and ${r.recent_sharpe.toFixed(2)} vs ${r.bh_recent_sharpe.toFixed(2)} (recent) for buy & hold of BTC + ETH; worst fall ${pct(r.max_dd)} vs ${pct(r.bh_max_dd)}.`
+  const changes = t.assets.filter((a) => (a.return_now > 0) !== a.held)
+  return (
+    <Card>
+      <CardHeader title="Fast crypto trend"
+        sub={`Bitcoin and Ethereum, each held only while its ${t.lookback_days}-day return is positive; checked weekly. ${t.capital_pct}% of capital (${money(t.budget)}).`}
+        right={<Evidence supported={r.supported} title={ev} />} />
+      {!t.available ? <p className="p-4 text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p> : (
+        <div className="space-y-2 p-4">
+          <p className="text-xs text-zinc-500">Held since {day(t.rebalanced_on)} · next check {day(t.next_rebalance)} · invested {money(t.invested)} of {money(t.budget)}</p>
+          <LiveLine live={t.live} />
+          <table aria-label="Fast crypto trend coins" className="w-full text-sm">
+            <tbody className="divide-y divide-zinc-800/60">{t.assets.map((a) => (
+              <tr key={a.symbol}>
+                <td className="py-1"><span className="font-medium text-zinc-100">{a.symbol}</span>
+                  <span className="ml-1.5 text-xs text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}</span></td>
+                <td className="py-1">{a.held ? <Badge tone="green">Held</Badge> : <Badge tone="neutral">Cash</Badge>}</td>
+                <td className={clsx('num py-1 text-right text-xs', a.return_now > 0 ? 'text-emerald-300' : 'text-rose-300')}>
+                  {pct(a.return_now)} in {t.lookback_days} days</td>
+                <td className="num py-1 text-right">{a.held ? money(a.amount) : '—'}</td>
+                <td className="num py-1 text-right text-xs text-zinc-500">{fmtPrice(a.close)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {changes.length > 0 && <p className="text-xs text-zinc-500">Since the last check: {changes.map((a) => `${a.symbol}'s ${t.lookback_days}-day return turned ${a.return_now > 0 ? 'positive' : 'negative'}`).join(', ')}. That changes at the next check.</p>}
+          <p className="text-xs text-zinc-500">Its own budget, separate from the multi-asset trend (which may hold BTC/ETH too, on its 200-day rule).</p>
         </div>
       )}
     </Card>
