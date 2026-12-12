@@ -103,6 +103,7 @@ export interface Signal {
     warnings: { code: string; text: string }[]
   }
   plan_now?: { qty: number; risk_amount: number; position_value: number; effective_risk_pct: number; capital: number; risk_pct: number }
+  costs_now?: { fees_usd: number; fx_usd: number; trading_usd: number; total_usd: number; total_pct: number | null }   // U5
 }
 
 export interface Bar { time: string; open: number; high: number; low: number; close: number; volume: number }
@@ -335,6 +336,7 @@ export interface AccountEquity {
   open_pnl: number; realized_pnl: number; total_pnl: number; total_pct: number
   since: string | null; points: { d: string; v: number }[]
   positions_open: number; open_risk_pct: number
+  tax_pct?: number; after_tax_value?: number | null   // after-tax estimate on realised profit (U5)
   contributions?: { id: number; symbol: string; market: string; status: "open" | "closed"; day_change: number; total: number }[]
 }
 

@@ -48,3 +48,8 @@ test('a skipped signal says why instead of an order; shorts put the stop on top'
   expect(rungs[0]).toHaveTextContent(/^Stop53\.00\+6\.0%, risk 3\.00 \/ unit$/)
   expect(rungs[1]).toHaveTextContent('fills if price falls to it')
 })
+
+test('shows the round-trip costs of this position and flags them when they eat more than 0.5%', () => {
+  show({ ...base, costs_now: { fees_usd: 4, fx_usd: 0.56, trading_usd: 0.11, total_usd: 4.67, total_pct: 4.17 } } as Signal)
+  expect(screen.getByText(/Round-trip costs ≈ \$4\.67 \(4\.17% of the position: fees \$4\.00, currency \$0\.56\) — high for this size\./)).toBeInTheDocument()
+})

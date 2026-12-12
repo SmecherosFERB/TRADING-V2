@@ -123,6 +123,9 @@ function WhatMoved({ d }: { d: AccountEquity }) {
                 <span>profit from positions you sold <span className={tone(d.realized_pnl)}>{signedMoney(d.realized_pnl)}</span></span>+
                 <span>open profit at the last close <span className={tone(d.open_pnl)}>{signedMoney(d.open_pnl)}</span></span>
               </p>
+              {d.after_tax_value != null && (
+                <p className="num mt-2 text-xs text-zinc-400">After {d.tax_pct}% tax on the realised profit (your setting): about <span className="text-zinc-200">{money(d.after_tax_value)}</span>. An estimate, not tax advice.</p>
+              )}
               <table className="mt-3 w-full text-sm">
                 <caption className="sr-only">What each position added</caption>
                 <thead><tr className="text-left text-xs text-zinc-500">

@@ -17,6 +17,7 @@ import pandas as pd
 from app import db
 from app.config import get_param, strategy_scope
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
+from app.engine.costs import cost_of
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
 from app.engine.positions import news_alerts, price_alerts
@@ -598,7 +599,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 counts[status] += 1
         summary["signals"] = counts
         _save_names(market, ctx, sorted({item["cand"].symbol for item in shortlist}))
-        costs = {"stocks": get_param("costs.stocks"), "crypto": get_param("costs.crypto")}
+        costs = {"stocks": cost_of("stocks"), "crypto": cost_of("crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
         summary["position_alerts"] = _check_positions(market, ctx, session)
         summary["earnings_refreshed"] = _refresh_waiting_earnings(market, ctx, session)

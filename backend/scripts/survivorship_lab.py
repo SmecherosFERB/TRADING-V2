@@ -21,6 +21,7 @@ import pandas as pd  # noqa: E402
 
 from app.config import get_param  # noqa: E402
 from app.engine import portfolios as pf  # noqa: E402
+from app.engine.costs import cost_of  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.account_lab import Members, load, masked  # noqa: E402
@@ -64,7 +65,7 @@ def main() -> None:
                                  p.get("min_price", 0))
     ew = pf.equal_weight_schedule(closes, days, min_history=p["lookback_days"] + 1)
     filled = {k: v.ffill() for k, v in closes.items()}
-    cost = float(get_param("costs.stocks"))
+    cost = cost_of("stocks")
     eq_m, _ = pf.run_schedule(filled, sched, cost)
     eq_e, _ = pf.run_schedule(filled, ew, cost)
     eq_m, eq_e = eq_m[eq_m.index >= days[0]], eq_e[eq_e.index >= days[0]]

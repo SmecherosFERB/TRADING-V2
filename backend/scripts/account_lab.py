@@ -27,6 +27,7 @@ from app.config import get_param  # noqa: E402
 from app.engine import perfstats as ps  # noqa: E402
 from app.engine import portfolios as pf  # noqa: E402
 from app.engine.account_sim import simulate_account  # noqa: E402
+from app.engine.costs import cost_of  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
@@ -109,7 +110,7 @@ def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members
         sched = pf.momentum_schedule(closes, bench, days, p["lookback_days"], p["skip_days"], p["holdings"],
                                      p["market_filter"], p.get("min_price", 0), vol_target=float(p.get("vol_target_pct", 0)) / 100,
                                      vol_lookback=int(p.get("vol_lookback_days", 126)), per_year=per_year)
-        eq, _ = pf.run_schedule({k: v.ffill() for k, v in closes.items()}, sched, float(get_param(f"costs.{m}")))
+        eq, _ = pf.run_schedule({k: v.ffill() for k, v in closes.items()}, sched, cost_of(m))
         out[f"Momentum {m}"] = (eq, float(p["capital_pct"]) / 100)
         starts.append(next((d for d in days if sched[d]), days[0]))   # the first rebalance that holds something
     tp = get_param("strategies.trend_portfolio")
@@ -117,13 +118,13 @@ def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members
         closes = {**load(etfs, "stocks", [s for s, on in tp["assets_stocks"].items() if on]),
                   **load(crypto, "crypto", [s for s, on in tp["assets_crypto"].items() if on])}
         days = [d for d in pf.rebalance_days(spy.index, "monthly") if d >= spy.index[0] + pd.Timedelta(days=int(tp["sma_days"] * 1.5))]
-        eq, _ = pf.run_schedule(closes, pf.trend_schedule(closes, days, tp["sma_days"]), float(get_param("costs.stocks")))
+        eq, _ = pf.run_schedule(closes, pf.trend_schedule(closes, days, tp["sma_days"]), cost_of("stocks"))
         out["Multi-asset trend"] = (eq, float(tp["capital_pct"]) / 100)
     ct = get_param("strategies.crypto_trend")
     if ct["enabled"]:
         closes = load(crypto, "crypto", [s for s, on in ct["assets"].items() if on])
         days = [d for d in pf.rebalance_days(btc.index, "weekly") if d >= btc.index[0] + pd.Timedelta(days=int(ct["lookback_days"]) + 7)]
-        eq, _ = pf.run_schedule(closes, pf.crypto_trend_schedule(closes, days, int(ct["lookback_days"])), float(get_param("costs.crypto")))
+        eq, _ = pf.run_schedule(closes, pf.crypto_trend_schedule(closes, days, int(ct["lookback_days"])), cost_of("crypto"))
         out["Fast crypto trend"] = (eq, float(ct["capital_pct"]) / 100)
     return out, max(starts) if starts else spy.index[0]
 
@@ -187,7 +188,7 @@ def main() -> None:
     if ief is not None:
         days = pf.rebalance_days(index, "monthly")
         e, _ = pf.run_schedule({"SPY": spy, "IEF": ief}, {d: {"SPY": 0.6, "IEF": 0.4} for d in [index[0], *days]},
-                               float(get_param("costs.stocks")))
+                               cost_of("stocks"))
         sixty = equity_on(e, index)
         sixty = sixty / sixty.iloc[0]
     res = {"Whole account (as configured)": periods(acct, cut), "SPY buy & hold": periods(spy_eq, cut)}

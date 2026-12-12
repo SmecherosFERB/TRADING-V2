@@ -26,6 +26,7 @@ import pandas as pd  # noqa: E402
 
 from app.config import get_param  # noqa: E402
 from app.engine import portfolios as pf  # noqa: E402
+from app.engine.costs import cost_of  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
 
@@ -64,7 +65,7 @@ def momentum(store: BarStore, market: str, cut: pd.Timestamp) -> tuple[dict, lis
     bench_sym = BENCH[market]
     closes = closes_of(store, market, skip=("SPY", "QQQ") if market == "stocks" else ())
     bench = clean(store.load(market, bench_sym))["close"]
-    cost = float(get_param(f"costs.{market}"))
+    cost = cost_of(market)
     idx = bench.index
     days = [d for d in pf.rebalance_days(idx, p["rebalance"]) if d >= idx[0] + pd.Timedelta(days=int(p["lookback_days"] * 1.5))]
     sched = pf.momentum_schedule(closes, bench, days, p["lookback_days"], p["skip_days"], p["holdings"],
@@ -93,7 +94,7 @@ def brake(store: BarStore, market: str, cut: pd.Timestamp) -> tuple[dict, list[s
     p = get_param("strategies.momentum_portfolio")[market]
     closes = closes_of(store, market, skip=("SPY", "QQQ") if market == "stocks" else ())
     bench = clean(store.load(market, BENCH[market]))["close"]
-    cost = float(get_param(f"costs.{market}"))
+    cost = cost_of(market)
     idx = bench.index
     days = [d for d in pf.rebalance_days(idx, p["rebalance"]) if d >= idx[0] + pd.Timedelta(days=int(p["lookback_days"] * 1.5))]
     args = (closes, bench, days, p["lookback_days"], p["skip_days"], p["holdings"], p["market_filter"], p.get("min_price", 0))
@@ -119,7 +120,7 @@ def brake(store: BarStore, market: str, cut: pd.Timestamp) -> tuple[dict, list[s
 
 def fast_crypto(store: BarStore, cut: pd.Timestamp) -> tuple[dict, list[str]]:
     closes = {s: clean(store.load("crypto", s))["close"] for s in ("BTC", "ETH")}
-    cost = float(get_param("costs.crypto"))
+    cost = cost_of("crypto")
     idx = closes["BTC"].index
     days = [d for d in pf.rebalance_days(idx, "weekly") if d >= idx[0] + pd.Timedelta(days=max(FAST_INFO) + 7)]
     bh = pf.equal_weight_schedule(closes, days, min_history=1)
@@ -155,7 +156,7 @@ def trend(stores: dict[str, BarStore], cut: pd.Timestamp) -> tuple[dict, list[st
                 closes[sym] = clean(b)["close"]
     idx = closes["SPY"].index
     days = [d for d in pf.rebalance_days(idx, "monthly") if d >= idx[0] + pd.Timedelta(days=int(p["sma_days"] * 1.5))]
-    cost = float(get_param("costs.stocks"))
+    cost = cost_of("stocks")
     sched = pf.trend_schedule(closes, days, p["sma_days"])
     bh = pf.equal_weight_schedule(closes, days, min_history=p["sma_days"])
     eq_t, turn = pf.run_schedule(closes, sched, cost)

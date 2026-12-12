@@ -92,6 +92,11 @@ export function PlanBlock({ s }: { s: Signal }) {
         {s.plan_now && s.plan_now.qty !== s.qty && (
           <p>With your current settings: {fmtQty(s.plan_now.qty, s.market)} {unit}, risk {fmtMoney(s.plan_now.risk_amount)}, value {fmtMoney(s.plan_now.position_value)}.</p>
         )}
+        {s.costs_now && s.costs_now.total_usd > 0 && (
+          <p className={clsx((s.costs_now.total_pct ?? 0) > 0.5 && 'text-amber-300')}>
+            Round-trip costs ≈ ${s.costs_now.total_usd.toFixed(2)} ({(s.costs_now.total_pct ?? 0).toFixed(2)}% of the position{s.costs_now.fees_usd ? `: fees $${s.costs_now.fees_usd.toFixed(2)}` : ''}{s.costs_now.fx_usd ? `, currency $${s.costs_now.fx_usd.toFixed(2)}` : ''}){(s.costs_now.total_pct ?? 0) > 0.5 ? ' — high for this size' : ''}.
+          </p>
+        )}
         <p>The decision to enter is yours.</p>
       </div>
 

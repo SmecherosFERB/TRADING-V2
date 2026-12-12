@@ -166,3 +166,17 @@ def test_account_value_history_from_recorded_positions(setup, tmp_path):
     assert [p["v"] for p in d["points"]] == [10000, 10040, 10100]
     assert d["value"] == 10100 and d["change_day"] == 60 and d["open_pnl"] == 100 and d["positions_open"] == 1
     assert d["open_risk_pct"] == pytest.approx((100 - 94.9) * 10 / 10000 * 100, abs=0.01)
+
+
+def test_after_tax_estimate_and_each_buys_real_costs(setup):
+    client, conn, (a, _b) = setup
+    db.put_settings(conn, {"capital": 10000})
+    client.put("/api/admin/settings", json={"account.tax_pct": 10, "costs.fx_pct": 0.25, "costs.per_order_usd": 2})
+    pid = client.post("/api/positions", json={"signal_id": a, "entry": 100.0, "qty": 10, "opened_at": "2026-12-02"}).json()["id"]
+    client.post(f"/api/positions/{pid}/close", json={"exit_price": 120.0, "closed_at": "2026-12-04"})
+    d = client.get("/api/account/equity").json()
+    assert d["realized_pnl"] == 200 and d["tax_pct"] == 10 and d["after_tax_value"] == 10200 - 20
+    s = client.get(f"/api/signals/{a}").json()
+    c = s["costs_now"]
+    value = s["plan_now"]["qty"] * s["entry"]
+    assert c["fees_usd"] == 4 and c["fx_usd"] == pytest.approx(round(value * 0.005, 2), abs=0.01)

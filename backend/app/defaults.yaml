@@ -5,11 +5,14 @@ account:
   # = capital − the shares of the portfolios that are on (if reserve_portfolios) − open positions − today's BUYs
   cash_check: true
   reserve_portfolios: true
+  tax_pct: 0           # tax on realised profit, for the after-tax estimate of the account value (U5)
   risk_pct: 1.0
 
 costs:
   stocks: 0.001
   crypto: 0.002
+  fx_pct: 0            # currency conversion per stock trade, each way (design 2026-12-12, U5)
+  per_order_usd: 0     # fixed broker fee per stock order
   short_daily: 0.0003   # borrow (stocks) / funding (crypto) per day held, for shorts
 
 schedule:

@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import get_param, strategy_scope
+from app.engine.costs import cost_of
 from app.engine.plan import compute_stop
 from app.engine.setups import SETUPS
 from app.engine.setups.base import clean
@@ -120,7 +121,7 @@ def simulate_from_levels(
 def _params(market: Market) -> dict:
     p = get_param("odds")
     return {"target_r": p["target_r"], "max_bars": p["max_bars"], "trigger_bars": p["trigger_bars"],
-            "cost": get_param(f"costs.{market}")}
+            "cost": cost_of(market)}
 
 
 def trade_rules(setup_name: str, market: Market) -> dict:

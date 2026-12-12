@@ -15,6 +15,7 @@ import pandas as pd
 from app import db
 from app.config import get_param
 from app.engine import portfolios as pf
+from app.engine.costs import cost_of
 from app.engine.setups.base import clean
 from app.store import BarStore
 
@@ -147,10 +148,10 @@ def track(conn, store: BarStore) -> dict[str, dict]:
         if key in EQUAL_WEIGHT_BENCH:
             all_assets = trend_inputs(store) if key == "trend_portfolio" else crypto_trend_inputs(store)
             closes = {s: c for s, c in all_assets.items() if s in syms or s in rows[0]["settings"].get("assets", [])}
-            cost = float(get_param("costs.stocks" if key == "trend_portfolio" else "costs.crypto"))
+            cost = cost_of("stocks" if key == "trend_portfolio" else "crypto")
         else:
             closes = load_closes(store, market, sorted(syms | {BENCH[market]}))
-            cost = float(get_param(f"costs.{market}"))
+            cost = cost_of(market)
         start = pd.Timestamp(rows[0]["decided_on"])
         held = {s: c for s, c in closes.items() if s in syms}
         if not held:  # every decision so far was cash

@@ -276,6 +276,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         out = account_curve(positions, closes, capital, today=datetime.now(UTC).date())
         open_ = [p for p in positions if p["status"] == "open"]
         out["positions_open"] = len(open_)
+        tax = float(get_param("account.tax_pct") or 0) / 100   # after-tax estimate on realised profit (U5)
+        out["tax_pct"] = tax * 100
+        out["after_tax_value"] = round(out["value"] - tax * max(0.0, out["realized_pnl"]), 2) if tax else None
         out["open_risk_pct"] = round(open_risk(open_) / capital * 100, 2) if capital else 0.0
         return out
 
@@ -365,6 +368,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             raise HTTPException(404, "Signal not found")
         with strategy_scope(strategy_of(s["setup"])):  # the strategy's own risk, as its BUY action uses
             s["plan_now"] = resize(s, db.get_settings(conn))
+        from app.engine.costs import order_costs
+        s["costs_now"] = order_costs(s["market"], float(s["plan_now"]["qty"]) * float(s["entry"]))  # your real costs (U5)
         s = _with_actions(conn, [s])[0]
         s["position"] = next((p for p in db.list_positions(conn) if p["signal_id"] == s["id"]), None)
         s["insights"] = insights(s, store.load(s["market"], s["symbol"]))
