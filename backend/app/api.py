@@ -626,10 +626,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def strategies_performance(conn=Depends(get_conn)):
         """Every strategy's live results side by side: the daily signals' tracked trades (in R) and your own closed
         positions per strategy, and the portfolios' live record since their first saved decision."""
+        from app.engine.health import portfolio_warning, signal_health
         from app.engine.portfolio_track import TOO_EARLY_DAYS, track
         from app.engine.positions import positions_summary
-
-        from app.engine.health import portfolio_warning, signal_health
 
         min_trades = 20
         names = {"pullback": "Trend pullback", "high52": "52-week high breakout", "momentum_burst": "Momentum burst"}
