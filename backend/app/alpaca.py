@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import requests
@@ -66,6 +66,10 @@ class Alpaca:
 
     def orders(self, limit: int = 50) -> list[dict]:
         return self._req("GET", "orders", params={"status": "all", "limit": limit, "direction": "desc"})
+
+    def orders_nested(self, limit: int = 500) -> list[dict]:
+        """All recent orders with their bracket legs (stop loss, take profit)."""
+        return self._req("GET", "orders", params={"status": "all", "limit": limit, "direction": "desc", "nested": "true"})
 
     def submit(self, order: dict) -> dict:
         return self._req("POST", "orders", body=order)
@@ -170,17 +174,97 @@ def send_todays_buys(conn, client: Alpaca) -> list[dict]:
     return results
 
 
+# ---- automatic paper fills and slippage (design 2026-12-12, U6) -----------------------------------------------
+FILL_NOTE = "Alpaca paper fill (synced automatically)"
+
+
+def _day(ts: str) -> date:
+    return date.fromisoformat(str(ts)[:10])
+
+
+def _record_fill(conn, sid: int, symbol: str, fill: dict) -> None:
+    row = conn.execute("SELECT json FROM alpaca_orders WHERE signal_id=?", (sid,)).fetchone()
+    data = json.loads(row[0]) if row else {"signal_id": sid, "symbol": symbol, "status": "sent"}
+    data["fill"] = fill
+    conn.execute("INSERT OR REPLACE INTO alpaca_orders(signal_id, symbol, status, json, updated_at) VALUES (?,?,?,?,?)",
+                 (sid, symbol, data.get("status", "sent"), json.dumps(data), datetime.now(UTC).isoformat()))
+    conn.commit()
+
+
+def sync_fills(conn, client: Alpaca) -> dict:
+    """Read back the app's orders (client_order_id "tv2-<signal id>"): a filled entry becomes a recorded position at
+    its real fill price, quantity and date; a filled stop or target closes the position it opened. Positions you
+    recorded yourself are never changed. Each entry's slippage vs the plan is kept."""
+    opened = closed = 0
+    for o in client.orders_nested():
+        cid = str(o.get("client_order_id") or "")
+        if not cid.startswith("tv2-"):
+            continue
+        try:
+            sid = int(cid[4:])
+        except ValueError:
+            continue
+        sig = db.get_signal(conn, sid)
+        if sig is None:
+            continue
+        pos = next((p for p in db.list_positions(conn) if p["signal_id"] == sid), None)
+        if pos is None and o.get("status") == "filled" and float(o.get("filled_qty") or 0) > 0:
+            fill, qty = float(o["filled_avg_price"]), float(o["filled_qty"])
+            pid = db.add_position(conn, sig, fill, qty, _day(o["filled_at"]), (sig.get("context") or {}).get("sector"), FILL_NOTE)
+            pos = db.get_position(conn, pid)
+            one_r = abs(float(sig["entry"]) - float(sig["stop"]))
+            _record_fill(conn, sid, sig["symbol"], {
+                "planned": float(sig["entry"]), "price": fill, "qty": qty, "filled_at": o["filled_at"],
+                "slippage_pct": (fill / float(sig["entry"]) - 1) * 100, "slippage_r": (fill - float(sig["entry"])) / one_r if one_r else None,
+                "entry_type": sig.get("entry_type")})
+            opened += 1
+            log.info("Alpaca fill recorded: %s %s @ %s", sig["symbol"], qty, fill)
+        if pos is not None and pos["status"] == "open" and (pos.get("note") or "").startswith(FILL_NOTE):
+            leg = next((leg for leg in o.get("legs") or [] if leg.get("status") == "filled"), None)
+            if leg is not None:
+                db.close_position(conn, pos["id"], float(leg["filled_avg_price"]), _day(leg["filled_at"]))
+                closed += 1
+                log.info("Alpaca exit recorded: %s @ %s", sig["symbol"], leg["filled_avg_price"])
+    return {"opened": opened, "closed": closed}
+
+
+def slippage_summary(conn) -> dict:
+    """Average entry slippage of the synced fills; after 30+ a suggested round-trip stock cost (slippage both ways)."""
+    fills = [f for f in (json.loads(r[0]).get("fill") for r in conn.execute("SELECT json FROM alpaca_orders")) if f]
+    n = len(fills)
+    if not n:
+        return {"n": 0, "avg_pct": None, "avg_r": None, "suggested_cost": None}
+    pct = sum(f["slippage_pct"] for f in fills) / n
+    rs = [f["slippage_r"] for f in fills if f.get("slippage_r") is not None]
+    return {"n": n, "avg_pct": round(pct, 4), "avg_r": round(sum(rs) / len(rs), 4) if rs else None,
+            "suggested_cost": round(max(0.0, 2 * pct / 100), 5) if n >= 30 else None}
+
+
 def after_stocks_run(conn) -> None:
-    """Called when a stocks run finishes: sends today's BUYs when Alpaca is on with "send automatically"."""
-    if not get_param("alpaca.auto"):
-        return
+    """Called when a stocks run finishes: records fills of earlier orders, then sends today's BUYs when Alpaca is on
+    with "send automatically"."""
     client = client_from_settings()
     if client is None:
+        return
+    try:
+        res = sync_fills(conn, client)
+        log.info("Alpaca fills: %s opened, %s closed", res["opened"], res["closed"])
+    except (AlpacaError, requests.RequestException) as e:
+        log.warning("Alpaca fills not read: %s", e)
+    if not get_param("alpaca.auto"):
         return
     results = send_todays_buys(conn, client)
     sent = [r["symbol"] for r in results if r["status"] == "sent"]
     errors = [f"{r['symbol']}: {r['reason']}" for r in results if r["status"] == "error"]
     log.info("Alpaca: sent %s; errors %s", sent or "none", errors or "none")
+
+
+def slippage_summary_from(db_path: Path) -> dict:
+    conn = db.connect(db_path)
+    try:
+        return slippage_summary(conn)
+    finally:
+        conn.close()
 
 
 def make_alpaca_router(db_path: Path) -> APIRouter:
@@ -196,7 +280,8 @@ def make_alpaca_router(db_path: Path) -> APIRouter:
         finally:
             conn.close()
         out = {"enabled": enabled, "configured": configured, "auto": bool(get_param("alpaca.auto")), "paper": True,
-               "account": None, "positions": [], "orders": [], "sent": sent, "error": None}
+               "account": None, "positions": [], "orders": [], "sent": sent, "error": None,
+               "slippage": slippage_summary_from(db_path)}
         client = client_from_settings()
         if client is None:
             return out
@@ -213,6 +298,19 @@ def make_alpaca_router(db_path: Path) -> APIRouter:
         except requests.RequestException:
             out["error"] = "Alpaca is not reachable right now"
         return out
+
+    @r.post("/sync")
+    def sync():
+        client = client_from_settings()
+        if client is None:
+            raise HTTPException(400, "Turn on Alpaca and add your paper keys in Admin → Connections first")
+        conn = db.connect(db_path)
+        try:
+            return sync_fills(conn, client) | {"slippage": slippage_summary(conn)}
+        except AlpacaError as e:
+            raise HTTPException(502, e.message) from e
+        finally:
+            conn.close()
 
     @r.post("/send")
     def send():

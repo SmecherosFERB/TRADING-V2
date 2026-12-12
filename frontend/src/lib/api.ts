@@ -1,4 +1,4 @@
-import type { AccountEquity, AccountTest, AdminField, AlpacaResult, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { AccountEquity, AccountTest, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -37,6 +37,7 @@ export const getHealth = () => req<Health>('/health')
 export const getPortfolioRisk = () => req<PortfolioRisk>('/portfolio/risk')
 export const getAlpacaStatus = () => req<AlpacaStatus>('/alpaca/status')
 export const sendAlpacaBuys = () => req<{ results: AlpacaResult[] }>('/alpaca/send', { method: 'POST' })
+export const syncAlpacaFills = () => req<{ opened: number; closed: number; slippage: AlpacaSlippage }>('/alpaca/sync', { method: 'POST' })
 const proBot = (bot: string) => `/pro/bots/${encodeURIComponent(bot)}`
 export const getProBrain = (bot: string) => req<ProBrain>(`${proBot(bot)}/brain`)
 export const getProEnabled = () => req<{ enabled: boolean }>('/pro/enabled')

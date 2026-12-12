@@ -318,7 +318,10 @@ export interface AlpacaStatus {
   positions: { symbol: string; qty: number; avg_entry_price: number; market_value: number; unrealized_pl: number }[]
   orders: { id: string; client_order_id: string; symbol: string; qty: string; side: string; type: string; status: string; stop_price: string | null; filled_avg_price: string | null; submitted_at: string }[]
   sent: AlpacaResult[]
+  slippage?: AlpacaSlippage
 }
+/** Synced paper fills vs the plan's entry (design 2026-12-12, U6). */
+export interface AlpacaSlippage { n: number; avg_pct: number | null; avg_r: number | null; suggested_cost: number | null }
 export interface ProBrain { alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }
 export interface ProPreset { id: string; label: string; description: string; coin: string; tf: string; start_balance: number }
 export interface ProBot {

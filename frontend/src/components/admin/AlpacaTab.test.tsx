@@ -37,3 +37,11 @@ test('says when Alpaca refuses the keys', async () => {
   wrap()
   expect(await screen.findByText(/Alpaca refused the keys/)).toBeInTheDocument()
 })
+
+test('fills and slippage: measured fills, and a suggested cost only after 30', async () => {
+  vi.spyOn(api, 'getAlpacaStatus').mockResolvedValue({ ...base, slippage: { n: 12, avg_pct: 0.18, avg_r: 0.04, suggested_cost: null } })
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><AlpacaTab /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(await screen.findByText('+0.18%')).toBeInTheDocument()
+  expect(screen.getByText('after 30 fills (12 so far)')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Read fills now' })).toBeInTheDocument()
+})

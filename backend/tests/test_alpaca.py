@@ -142,3 +142,60 @@ def test_after_a_stocks_run_buys_are_sent_only_when_auto_is_on(app_conn):
     configure(client, auto=True)
     alpaca.after_stocks_run(conn)
     assert len(fake.orders) == 1
+
+
+# --- automatic paper fills and slippage (design 2026-12-12, U6) -------------------------------------------------
+class FilledAlpaca:
+    """Alpaca's GET orders (nested) with one filled bracket: entry filled, then later its stop leg."""
+
+    def __init__(self, sid, entry_fill="100.50", exit_leg=None):
+        legs = [{"id": "tp", "type": "limit", "status": "new", "side": "sell"},
+                {"id": "sl", "type": "stop", "status": "new", "side": "sell"}]
+        if exit_leg:
+            legs[1 if exit_leg[0] == "stop" else 0].update(status="filled", filled_avg_price=exit_leg[1],
+                                                          filled_qty="10", filled_at="2026-12-08T15:00:00Z")
+        self.data = [{"id": "o1", "client_order_id": f"tv2-{sid}", "symbol": "AAA", "side": "buy", "status": "filled",
+                      "filled_avg_price": entry_fill, "filled_qty": "10", "filled_at": "2026-12-02T14:31:00Z", "legs": legs},
+                     {"id": "o2", "client_order_id": "manual-1", "symbol": "ZZZ", "status": "filled",
+                      "filled_avg_price": "5", "filled_qty": "1", "filled_at": "2026-12-02T14:31:00Z", "legs": []}]
+        self.params = None
+
+    def request(self, method, url, json=None, headers=None, timeout=None, params=None):
+        assert url.startswith("https://paper-api.alpaca.markets/v2/")
+        self.params = params
+        return Resp(200, self.data)
+
+
+def make_db(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    conn = db.connect(tmp_path / "t.db")
+    run = db.start_run(conn, "stocks", date(2026, 12, 1))
+    sid = db.upsert_signal(conn, run, make_signal("AAA"))          # entry 100, stop 94.9, target 110.2
+    return conn, sid
+
+
+def test_a_filled_entry_becomes_a_position_at_its_real_price_with_its_slippage(tmp_path):
+    conn, sid = make_db(tmp_path)
+    fake = FilledAlpaca(sid)
+    res = alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=fake))
+    assert fake.params["nested"] == "true" and res["opened"] == 1 and res["closed"] == 0
+    p = db.list_positions(conn, "open")[0]
+    assert p["symbol"] == "AAA" and p["entry"] == 100.5 and p["qty"] == 10 and p["opened_at"] == "2026-12-02"
+    assert p["note"].startswith("Alpaca paper fill")
+    s = alpaca.slippage_summary(conn)
+    assert s["n"] == 1 and s["avg_pct"] == pytest.approx(0.5) and s["avg_r"] == pytest.approx(0.5 / 5.1, abs=1e-3)
+    assert alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=fake))["opened"] == 0   # only once
+    assert all(x["symbol"] != "ZZZ" for x in db.list_positions(conn))                           # not the app's order
+
+
+def test_a_filled_stop_or_target_closes_the_position_it_opened_and_hand_entries_are_left_alone(tmp_path):
+    conn, sid = make_db(tmp_path)
+    alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=FilledAlpaca(sid)))
+    res = alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=FilledAlpaca(sid, exit_leg=("stop", "94.70"))))
+    assert res["closed"] == 1
+    c = db.list_positions(conn, "closed")[0]
+    assert c["exit_price"] == 94.7 and c["closed_at"] == "2026-12-08"
+    conn2, sid2 = make_db(tmp_path / "b")
+    db.add_position(conn2, db.get_signal(conn2, sid2), 101.0, 5, date(2026, 12, 2), "Tech", "bought by hand")
+    res = alpaca.sync_fills(conn2, alpaca.Alpaca("KEY", "SECRET", session=FilledAlpaca(sid2, exit_leg=("stop", "94.70"))))
+    assert res["opened"] == 0 and res["closed"] == 0 and db.list_positions(conn2, "open")[0]["entry"] == 101.0

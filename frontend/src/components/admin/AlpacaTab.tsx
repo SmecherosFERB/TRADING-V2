@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import clsx from 'clsx'
-import { getAlpacaStatus, sendAlpacaBuys } from '../../lib/api'
+import { getAlpacaStatus, sendAlpacaBuys, syncAlpacaFills } from '../../lib/api'
 import type { AlpacaResult } from '../../lib/types'
 import { fmtPrice } from '../../lib/format'
 import { Badge, Button, Card, CardHeader, EmptyState, Skeleton, Stat } from '../ui'
@@ -22,6 +22,14 @@ export function AlpacaTab() {
       const n = d.results.filter((r) => r.status === 'sent').length
       const errs = d.results.filter((r) => r.status === 'error')
       toast(d.results.length ? `${n} order${n === 1 ? '' : 's'} sent to Alpaca${errs.length ? `, ${errs.length} refused` : ''}` : 'No stock BUYs today', errs.length ? 'error' : 'ok')
+    },
+    onError: (e) => toast((e as Error).message, 'error'),
+  })
+  const sync = useMutation({
+    mutationFn: syncAlpacaFills,
+    onSuccess: (d) => {
+      for (const k of ['alpaca', 'positions']) qc.invalidateQueries({ queryKey: [k] })
+      toast(d.opened || d.closed ? `Fills read: ${d.opened} position${d.opened === 1 ? '' : 's'} opened, ${d.closed} closed` : 'No new fills')
     },
     onError: (e) => toast((e as Error).message, 'error'),
   })
@@ -50,6 +58,20 @@ export function AlpacaTab() {
             <Stat label="Cash" value={usd(st.account?.cash)} />
             <Stat label="Buying power" value={usd(st.account?.buying_power)} />
             <Stat label="Account" value={st.account?.status ?? '—'} hint="paper money" />
+          </div>
+        )}
+      </Card>
+      <Card>
+        <CardHeader title="Fills and slippage"
+          sub="After each stocks run the app reads its orders back: a filled entry becomes a position on the Positions page at its real price; a filled stop or target closes it. Positions you record yourself are never changed."
+          right={<Button size="sm" variant="secondary" onClick={() => sync.mutate()} disabled={sync.isPending}>Read fills now</Button>} />
+        {!st.slippage?.n ? <p className="p-4 text-sm text-zinc-500">No fills yet. Slippage is measured from the first filled order.</p> : (
+          <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3">
+            <Stat label="Fills measured" value={st.slippage.n} />
+            <Stat label="Average entry slippage" value={`${(st.slippage.avg_pct ?? 0) >= 0 ? '+' : '−'}${Math.abs(st.slippage.avg_pct ?? 0).toFixed(2)}%`}
+              hint={st.slippage.avg_r == null ? undefined : `${st.slippage.avg_r >= 0 ? '+' : '−'}${Math.abs(st.slippage.avg_r).toFixed(2)}R vs the plan’s entry`} />
+            <Stat label="Suggested stock cost" value={st.slippage.suggested_cost == null ? '—' : st.slippage.suggested_cost.toFixed(4)}
+              hint={st.slippage.suggested_cost == null ? `after 30 fills (${st.slippage.n} so far)` : 'slippage both ways; set it in Settings → Costs'} />
           </div>
         )}
       </Card>
