@@ -616,7 +616,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     @app.get("/api/account/test")
     def account_test():
         """The whole-account backtest (scripts/account_lab.py, point-in-time S&P 500 members; design 2026-12-12 U2)."""
-        f = Path(__file__).resolve().parent / "data" / "account_test.json"
+        f = Path(__file__).resolve().parent / "research" / "account_test.json"
         if not f.exists():
             raise HTTPException(404, "No whole-account test yet")
         return json.loads(f.read_text(encoding="utf-8"))

@@ -1,7 +1,7 @@
 """The whole-account test (design: docs/superpowers/specs/2026-12-12-upgrade-program-design.md, U2).
 
 Usage:  uv run python scripts/account_lab.py --stocks <bars dir> --crypto <bars dir> --etfs <bars dir>
-            [--members <historical S&P 500 csv>] [--out report.md] [--json app/data/account_test.json]
+            [--members <historical S&P 500 csv>] [--out report.md] [--json app/research/account_test.json]
 
 Replays the app as configured: the four portfolio sleeves at their capital shares (re-set monthly) and the three
 signal strategies' trades (stocks + crypto, their limits, the cash budget), next to SPY buy-and-hold and 60/40
