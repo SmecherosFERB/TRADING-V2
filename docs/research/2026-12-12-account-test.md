@@ -1,4 +1,4 @@
-# Whole-account test and survivorship (U2, U3)
+# Whole-account test, survivorship and factor lab (U2, U3, U7)
 
 Date: 2026-12-12 · Rules: [design](../superpowers/specs/2026-12-12-upgrade-program-design.md) (fixed before the runs).
 
@@ -82,3 +82,38 @@ Momentum portfolio (stocks): -0.8% / +11.7% a year vs the equal-weight member un
   stay "supported" by their rule; the 52-week high is close to zero in the older years.
 - **Most of the account's extra return comes from the two crypto portfolios**, whose own history (2017–2021) was
   exceptional and, for crypto momentum, is still survivorship-biased.
+
+## U7 — factor lab (does any number rank trades?)
+
+# Factor lab — stocks (point-in-time S&P 500 members)
+17646 trades · recent period from 2023-12-12 · rule: mean monthly IC > 0 with t ≥ 2 in both periods, and top quintile R > bottom quintile R in both
+
+| Number | Older: IC (t) · top/bottom R | Recent: IC (t) · top/bottom R | Predicts |
+|---|---|---|---|
+| Setup quality | +0.080 (5.7) · +0.072 / +0.086R | +0.089 (5.6) · +0.013 / +0.025R | ❌ |
+| Relative strength | +0.037 (2.2) · +0.014 / +0.070R | +0.033 (1.8) · -0.007 / +0.145R | ❌ |
+| History (walk-forward) | -0.055 (-3.8) · -0.118 / +0.215R | -0.009 (-0.6) · -0.022 / +0.010R | ❌ |
+| Liquidity | +0.014 (1.1) · +0.013 / -0.022R | +0.028 (1.6) · -0.155 / +0.222R | ❌ |
+| Market (benchmark trend proxy) | -0.153 (-5.5) · -0.023 / +0.065R | -0.086 (-2.4) · -0.077 / +0.231R | ❌ |
+| Total score | +0.022 (1.5) · -0.059 / +0.122R | +0.045 (2.4) · +0.000 / +0.117R | ❌ |
+| stop distance | +0.244 (9.7) · +0.062 / +0.040R | +0.253 (8.1) · -0.017 / +0.082R | ❌ |
+
+# Factor lab — crypto
+2280 trades · recent period from 2023-12-12 · rule: mean monthly IC > 0 with t ≥ 2 in both periods, and top quintile R > bottom quintile R in both
+
+| Number | Older: IC (t) · top/bottom R | Recent: IC (t) · top/bottom R | Predicts |
+|---|---|---|---|
+| Setup quality | +0.026 (0.6) · +0.270 / +0.851R | +0.008 (0.2) · +0.575 / +0.325R | ❌ |
+| Relative strength | +0.083 (1.7) · +0.545 / +0.453R | -0.046 (-1.3) · +0.233 / +1.223R | ❌ |
+| History (walk-forward) | -0.007 (-0.1) · +0.115 / +0.750R | +0.039 (1.1) · +0.211 / +0.911R | ❌ |
+| Liquidity | -0.046 (-1.1) · +0.701 / +0.890R | +0.001 (0.0) · +0.010 / +0.773R | ❌ |
+| Market (benchmark trend proxy) | -0.083 (-1.1) · +0.293 / +0.361R | -0.165 (-2.6) · +0.343 / +0.403R | ❌ |
+| Total score | +0.006 (0.1) · +0.481 / +0.861R | -0.028 (-0.7) · +0.466 / +1.035R | ❌ |
+| stop distance | +0.165 (3.1) · +0.622 / +0.843R | +0.204 (4.5) · +0.149 / +1.551R | ❌ |
+
+**Result: nothing passes the pre-registered rule**, on stocks (point-in-time members) or crypto. Setup quality and
+the stop distance have positive monthly rank correlations with R on stocks (t ≈ 5–10), but their top quintile did not
+earn more than their bottom quintile, so the correlation doesn't turn into money; the market-trend part predicts
+*backwards* on stocks (t −5.5 / −2.4). The score therefore stays what the 2026-12-04 score lab found: a filter, not a
+ranking. Ranking BUYs by score (used to share the budget when several BUYs compete) has no measured benefit; a new
+predictor must pass this lab before it may rank anything.
