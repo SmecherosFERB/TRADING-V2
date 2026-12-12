@@ -134,7 +134,8 @@ strategies:
     crypto: {capital_pct: 10, holdings: 5, lookback_days: 28, skip_days: 0, rebalance: weekly, market_filter: true, min_price: 0,
              vol_target_pct: 60, vol_lookback_days: 126}
     research:              # scripts/portfolios_lab.py 2026-12-10 (pre-registered; recent = since 2023-12-10)
-      stocks: {supported: false, older_cagr: 0.138, recent_cagr: 0.571, universe_older_cagr: 0.162, universe_recent_cagr: 0.279, max_dd: -0.51}
+      # stocks: point-in-time S&P 500 members (scripts/survivorship_lab.py 2026-12-12); on today's list it was 0.138 / 0.571
+      stocks: {supported: false, older_cagr: -0.008, recent_cagr: 0.117, universe_older_cagr: 0.096, universe_recent_cagr: 0.135, max_dd: -0.476, point_in_time: true}
       crypto: {supported: true, older_cagr: 1.193, recent_cagr: 0.071, universe_older_cagr: 0.640, universe_recent_cagr: -0.111, max_dd: -0.768}
     brake_research:        # scripts/portfolios_lab.py 2026-12-11: braked vs unbraked (pre-registered)
       stocks: {supported: false, target: 16, max_dd: -0.262, off_max_dd: -0.510, older_sharpe: 0.46, off_older_sharpe: 0.61, recent_sharpe: 1.37, off_recent_sharpe: 1.16}

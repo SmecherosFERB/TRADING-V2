@@ -1,0 +1,52 @@
+"""The whole-account simulator (design 2026-12-12, U2): portfolio sleeves + signal trades with limits and cash."""
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from app.engine.account_sim import simulate_account
+
+IDX = pd.bdate_range("2024-01-01", "2024-03-29")
+
+
+def flat(v=0.0):
+    return pd.Series(v, index=IDX)
+
+
+def trade(sym, setup, d0, d1, r, risk_frac=0.05):
+    return {"symbol": sym, "setup": setup, "signal_date": date.fromisoformat(d0), "exit_date": date.fromisoformat(d1),
+            "r": r, "risk_frac": risk_frac}
+
+
+def test_a_sleeve_grows_with_its_returns_and_is_reset_to_its_share_each_month():
+    up = flat(0.001)                                               # +0.1% a day
+    res = simulate_account({"A": (up, 0.5)}, [], IDX)
+    eq = res["equity"]
+    jan_end = eq.loc[:"2024-01-31"].iloc[-1]
+    assert jan_end == pytest.approx(0.5 + 0.5 * 1.001 ** 23, rel=1e-9)   # half in cash, half compounding (23 days)
+    assert res["sleeves"]["A"].loc["2024-02-01"] == pytest.approx(jan_end * 0.5 * 1.001, rel=1e-9)  # reset, then grows
+
+
+def test_signal_trades_book_r_times_the_risk_at_exit_and_respect_the_limits():
+    trades = [trade("X", "pullback", "2024-01-02", "2024-01-10", 2.0),
+              trade("X", "high52", "2024-01-03", "2024-01-11", 1.0),          # same symbol open: skipped
+              *[trade(f"S{i}", "pullback", "2024-01-04", "2024-01-20", -1.0) for i in range(5)]]   # only 3 more fit (4 max)
+    res = simulate_account({}, trades, IDX, risk_pct=0.005, max_positions=4)
+    taken = res["taken"]
+    assert [t["symbol"] for t in taken] == ["X", "S0", "S1", "S2"]
+    eq = res["equity"]
+    assert eq.loc["2024-01-10"] == pytest.approx(1 + 2.0 * 0.005, rel=1e-9)
+    assert eq.iloc[-1] == pytest.approx(1 + 0.01 - 3 * 0.005 * eq.loc["2024-01-04"], rel=1e-6)
+
+
+def test_the_cash_budget_cuts_signal_positions_when_the_portfolios_use_the_money():
+    # 90% in a sleeve: 10% free cash; a 0.5%-risk trade with a 2% stop is worth 25% of the account → cut to 10%
+    trades = [trade("X", "pullback", "2024-01-02", "2024-01-10", 1.0, risk_frac=0.02)]
+    res = simulate_account({"A": (flat(), 0.9)}, trades, IDX, risk_pct=0.005)
+    t = res["taken"][0]
+    assert t["size"] == pytest.approx(0.10 / 0.25, rel=1e-6)
+    assert res["equity"].loc["2024-01-10"] == pytest.approx(1 + 0.005 * 0.4, rel=1e-9)
+    tiny = simulate_account({"A": (flat(), 0.98)}, trades, IDX, risk_pct=0.005)   # 2% free: under a quarter → skipped
+    assert tiny["taken"] == [] and tiny["skipped_cash"] == 1
+    free = simulate_account({"A": (flat(), 0.98)}, trades, IDX, risk_pct=0.005, cash_check=False)
+    assert len(free["taken"]) == 1

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import logging
 import os
 import re
@@ -611,6 +612,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             equity.append({"date": r["exit_date"], "cum_r": round(cum, 4)})
         return {"overall": overall, **{k: {g: _agg(v) for g, v in d.items()} for k, d in groups.items()},
                 "by_veto": {k: _agg(v) for k, v in veto_groups.items()}, "equity": equity}
+
+    @app.get("/api/account/test")
+    def account_test():
+        """The whole-account backtest (scripts/account_lab.py, point-in-time S&P 500 members; design 2026-12-12 U2)."""
+        f = Path(__file__).resolve().parent / "data" / "account_test.json"
+        if not f.exists():
+            raise HTTPException(404, "No whole-account test yet")
+        return json.loads(f.read_text(encoding="utf-8"))
 
     @app.get("/api/strategies/performance")
     def strategies_performance(conn=Depends(get_conn)):

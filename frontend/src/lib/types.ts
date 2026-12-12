@@ -333,3 +333,14 @@ export interface AccountEquity {
   positions_open: number; open_risk_pct: number
   contributions?: { id: number; symbol: string; market: string; status: "open" | "closed"; day_change: number; total: number }[]
 }
+
+/** GET /api/account/test: the whole-account backtest (scripts/account_lab.py; design 2026-12-12, U2). */
+export interface PeriodStats { cagr: number | null; vol: number | null; sharpe: number | null; sortino: number | null
+  max_drawdown: number | null; worst_year: number | null; best_year: number | null; days: number }
+export interface AccountTest {
+  generated: string; point_in_time: boolean; start: string; end: string; recent_from: string; beats_spy: boolean
+  deflated_sharpe: number; psr: number; trials: number; skipped_cash: number; taken: number
+  rows: Record<string, { older: PeriodStats; recent: PeriodStats; all: PeriodStats }>
+  monthly: Record<string, Record<string, number | null>>
+  curve: { d: string; v: number }[]; spy_curve: { d: string; v: number }[]
+}

@@ -199,7 +199,9 @@ def _trades_in_scope(bars: pd.DataFrame, setup_name: str, market: Market, max_ye
         busy_until = int(b.index.get_loc(pd.Timestamp(out.exit_date))) + 1
         trades.append({"signal_date": b.index[i].date(), "exit_date": pd.Timestamp(out.exit_date).date(),
                        "state": out.state, "r": out.r, "quality": cand.quality,
-                       "dollar_volume": cand.dollar_volume})
+                       "dollar_volume": cand.dollar_volume,
+                       # stop distance as a share of the entry: how much cash a 1R position ties up (account lab)
+                       "risk_frac": abs(cand.entry_ref - stop) / cand.entry_ref if cand.entry_ref else None})
     return trades, not_triggered
 
 
@@ -281,7 +283,7 @@ def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, 
             if collect is not None:
                 collect.append({"symbol": _sym, "signal_date": t["signal_date"], "exit_date": t["exit_date"],
                                 "r": t["r"], "bucket": k, "quality": t["quality"],
-                                "dollar_volume": t["dollar_volume"]})
+                                "dollar_volume": t["dollar_volume"], "risk_frac": t.get("risk_frac")})
         for day in nt:
             if (k := bucket_of(day)) is not None:
                 nts[k] += 1

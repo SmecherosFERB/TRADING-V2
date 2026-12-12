@@ -488,3 +488,11 @@ def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup
     d = client.get(f"/api/signals/{sid}").json()
     assert d["plan_now"]["risk_pct"] == 0.5                               # Trend pullback's own risk per trade
     assert d["plan_now"]["qty"] == d["action_now"]["qty"] or d["action_now"]["action"] != "buy"
+
+
+def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
+    client, *_ = setup
+    d = client.get("/api/account/test").json()
+    assert d["point_in_time"] is True and d["beats_spy"] is False and d["trials"] == 60
+    assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
+    assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50
