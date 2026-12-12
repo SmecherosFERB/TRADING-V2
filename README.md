@@ -167,6 +167,44 @@ stay on your server (the secret is never shown again in the page) and are used o
 - **Out-of-sample check**: each setup's history split into older years vs the last 3 years vs live tracked signals. The rules were written in 2026, so live tracked signals are the true out-of-sample test.
 - **Calibration**: "when the app says X% win rate, does X% win?" Every past trade is scored with only the trades that had already finished (no look-ahead), bucketed, and compared with what happened. Measured on 317 large/mid caps, the setups' universe-wide win rates hold up, but a single symbol's own win rate (e.g. "78% on 9 cases") does **not** predict its next trade — high claims win much less often. Treat small-sample symbol history as noise.
 
+## Does the whole app beat holding SPY? (whole-account test)
+
+The honest bottom line, on **Stats → Whole-account test** ([results](docs/research/2026-12-12-account-test.md),
+[rules fixed in advance](docs/superpowers/specs/2026-12-12-upgrade-program-design.md)):
+
+| 2017-12 → 2026-12 | A year | Sharpe | Sharpe, last 3 years | Worst drop |
+|---|---|---|---|---|
+| **Whole account, as configured** | +14.4% | 0.95 | 0.94 | −23.4% |
+| SPY, buy and hold | +13.8% | 0.77 | 1.14 | −33.7% |
+| 60% SPY / 40% bonds | +8.7% | 0.80 | 1.19 | −21.2% |
+
+- **Verdict: it does not beat SPY by our rule** (it needs a higher Sharpe in both periods and a smaller drop). About
+  the same return with a smaller worst drop, but a lower risk-adjusted return in the last 3 years. Deflated Sharpe
+  0.68 after allowing for the ~60 variants tested — not convincing.
+- **Survivorship was flattering the stock tests:** on today's stock list the same account showed +23.9% a year. Every
+  stock test now uses the stocks that really were in the S&P 500 on each day
+  ([hanshof/sp500_constituents](https://github.com/hanshof/sp500_constituents)); free data covers 89% of member-weeks.
+  Stock momentum fell from +26.7% to +4.6% a year; the signal strategies keep small edges (+0.04R to +0.12R a trade).
+- **Most of the extra return comes from the two crypto portfolios**, whose crypto-momentum history still uses today's
+  coin list.
+- **No number ranks trades** (factor lab): not the score, its parts or the stop distance. The score is a filter.
+
+What the app now does about it:
+- **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open
+  positions − higher-ranked BUYs today); it is cut, or waits. Free cash is on the Positions page.
+- **Health check / kill switch:** after 30 closed live trades, a signal strategy whose live average is below 0 and more
+  than 2 standard errors under its backtest pauses its BUYs (per market) until it recovers; portfolios get a warning
+  after 6 months behind with a deeper drop than ever tested.
+- **Your real costs:** currency conversion and a fixed fee per order (Settings → Costs) — in every simulation, and on
+  each BUY's plan in money; an after-tax estimate of the account value.
+- **Paper fills:** filled Alpaca paper orders become positions automatically (and close on their stop/target), with
+  the slippage measured against the plan.
+- Re-run everything on your own data:
+
+```bash
+cd backend && uv run python scripts/account_lab.py --stocks <member bars> --crypto <bars> --etfs <etf bars> --members sp_500_historical_components.csv --json app/research/account_test.json
+```
+
 ## Strategies
 
 Six strategies, each with **its own settings** in **Admin → Strategies**: a card per strategy with its switch, what it
