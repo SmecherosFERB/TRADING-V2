@@ -1,3 +1,6 @@
+import pytest
+
+from app.config import set_overrides
 from app.engine.actions import apply_limits, open_risk
 
 SETTINGS = {"capital": 10000, "risk_pct": 1.0}
@@ -15,6 +18,14 @@ def pos(symbol, entry=50.0, stop=45.0, qty=10.0, sector="Energy", market="stocks
             "status": "open"}
 
 
+@pytest.fixture
+def no_cash_check():
+    """For the risk-limit tests: their made-up positions are larger than the free cash, which is tested separately."""
+    set_overrides({"account.cash_check": False})
+    yield
+    set_overrides({})
+
+
 def act(rows, sid):
     return next(r for r in rows if r["id"] == sid)["action_now"]
 
@@ -30,6 +41,7 @@ def test_already_holding_becomes_wait():
     assert act(out, 1)["action"] == "wait" and act(out, 1)["reasons"] == ["Already holding ABSI"]
 
 
+@pytest.mark.usefixtures("no_cash_check")
 def test_two_buys_budget_for_one():
     held = [pos("XOM", entry=50, stop=45, qty=110)]  # 550 open risk = 5.5% of 10,000
     out = apply_limits([sig(1, "LOW", 70), sig(2, "HIGH", 80)], held, SETTINGS)
@@ -113,6 +125,7 @@ def test_buy_that_rounds_to_zero_shares_waits_and_uses_no_slot():
     assert act(out, 2)["action"] == "buy"                              # the last slot went to B, not to A's 0 shares
 
 
+@pytest.mark.usefixtures("no_cash_check")
 def test_limit_message_separates_open_and_reserved_risk():
     # budget 600; 310 open; A reserves 12 × 20 = 240 → 50 left = 2 of B's 12 shares (< 25%) → B waits
     held = [pos("H", entry=50.0, stop=45.0, qty=62, sector="Energy")]
@@ -147,6 +160,7 @@ def test_each_strategy_counts_only_its_own_positions_and_uses_its_own_risk():
     assert b["action"] == "buy" and b["risk_amount"] == 100.0 and b["qty"] == 20   # high52: 1% of 10,000 / $5 risk
 
 
+@pytest.mark.usefixtures("no_cash_check")
 def test_a_strategys_open_risk_does_not_use_another_strategys_budget():
     from app.config import get_overrides, set_overrides
     base = get_overrides()
@@ -172,10 +186,10 @@ from datetime import date  # noqa: E402
 MON = date(2026, 12, 7)   # Mon Dec 7 2026; Fri Dec 11; Mon Dec 14 … Fri Dec 18; Mon Dec 21
 
 
-def esig(id_, symbol, earnings, action="buy", setup="pullback", market="stocks", score=80):
+def esig(id_, symbol, earnings, action="buy", setup="pullback", market="stocks", score=80, sector="Technology"):
     s = sig(id_, symbol, score, action=action, market=market)
     s["setup"] = setup
-    s["context"] = {"sector": "Technology", "earnings_date": earnings}
+    s["context"] = {"sector": sector, "earnings_date": earnings}
     return s
 
 
@@ -228,3 +242,49 @@ def test_reduced_regime_and_earnings_halve_twice_and_a_skipped_buy_takes_no_budg
                        [{**pos(f"P{i}", qty=1, sector=f"S{i}"), "setup": "pullback"} for i in range(3)], SETTINGS,
                        today=MON)
     assert act(out, 1)["action"] == "skip" and act(out, 2)["action"] == "buy"   # the last slot goes to B
+
+
+# --- one cash budget across all strategies (design 2026-12-12, U1) ---------------------------------------------
+
+PF_OFF = {"strategies.momentum_portfolio.enabled": False, "strategies.trend_portfolio.enabled": False,
+          "strategies.crypto_trend.enabled": False}
+
+
+def test_portfolios_reserve_their_share_and_a_buy_is_cut_to_the_free_cash():
+    from app.engine.actions import free_cash, portfolio_reserve_pct
+    assert portfolio_reserve_pct() == 75.0                         # momentum 25 + 10, trend 30, fast crypto 10
+    set_overrides(PF_OFF)
+    try:
+        assert portfolio_reserve_pct() == 0.0
+    finally:
+        set_overrides({})
+    held = [pos("XOM", entry=50, stop=45, qty=10)]                 # $500 of open position value
+    assert free_cash(held, 10000) == 10000 - 7500 - 500
+    # entry 100, stop 95, 0.5% risk of 10,000 → 10 shares = $1,000 each; free cash $2,000 → the third BUY is cut to 0
+    out = apply_limits([esig(1, "A", None, score=90, sector="S1"), esig(2, "B", None, score=80, sector="S2"),
+                        esig(3, "C", None, score=70, sector="S3")],
+                       held, SETTINGS, today=MON)
+    a, b, c = act(out, 1), act(out, 2), act(out, 3)
+    assert a["action"] == "buy" and b["action"] == "buy" and c["action"] == "wait"
+    assert c["reasons"][0].startswith("Not enough free cash: $0 left of $10,000")
+
+
+def test_a_buy_bigger_than_the_free_cash_is_resized_and_the_check_can_be_switched_off():
+    set_overrides({"strategies.trend_portfolio.capital_pct": 70})  # 25 + 10 + 70 + 10 = 115%: nothing left
+    try:
+        assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "wait"
+        set_overrides({"strategies.trend_portfolio.capital_pct": 70, "account.reserve_portfolios": False})
+        assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "buy"
+    finally:
+        set_overrides({})
+    set_overrides({"strategies.trend_portfolio.capital_pct": 49.5})   # 94.5% reserved → $550 free: 10 shares → 5
+    try:
+        out = act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)
+    finally:
+        set_overrides({})
+    assert out["action"] == "buy" and out["qty"] == 5 and out["reasons"][-1].startswith("Size cut to the free cash")
+    set_overrides({"account.cash_check": False, "strategies.trend_portfolio.capital_pct": 95})
+    try:
+        assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "buy"
+    finally:
+        set_overrides({})

@@ -120,6 +120,8 @@ SCHEMA: list[Field] = [
     F("crypto_overrides.scoring.weights.history", "Signals: scoring & history", "Crypto weight: history", "Points for history on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
     F("crypto_overrides.scoring.weights.liquidity", "Signals: scoring & history", "Crypto weight: liquidity", "Points for liquidity on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
     F("crypto_overrides.scoring.weights.regime", "Signals: scoring & history", "Crypto weight: market regime", "Points for market regime on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
+    F("account.cash_check", "Trade plan", "Cash check", "A BUY is never worth more than your free cash: capital minus the portfolios' shares, open positions and today's higher-ranked BUYs. It is resized, or waits.", "bool"),
+    F("account.reserve_portfolios", "Trade plan", "Portfolios use their share", "Count the capital shares of the portfolios that are on as spent. Turn off if you only follow the daily signals.", "bool"),
     F("plan.reduced_risk_mult", "Trade plan", "Risk in a reduced regime", "Multiplier on your risk per trade when the regime allows only reduced (or no) entries.", "float", 0, 1, "×"),
     F("plan.min_atr_mult", "Trade plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
     F("plan.max_atr_mult", "Trade plan", "Maximum stop distance", "Stop at most this many ATRs below entry.", "float", 1, 10, "ATR"),

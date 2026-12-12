@@ -223,6 +223,7 @@ export interface PositionsResp {
   open: Position[]; closed: Position[]
   summary: { n: number; win_rate: number | null; avg_r: number | null; total_pnl: number }
   risk: { open_risk: number; open_risk_pct: number; max_pct: number; positions: number; max_positions: number }
+  cash?: { free: number; portfolio_pct: number; check: boolean }   // one cash budget (design 2026-12-12, U1)
 }
 
 export interface TrackedTrade {

@@ -141,7 +141,13 @@ export default function Positions() {
           </div>
           <p className="mt-1.5 text-xs text-zinc-500">New BUYs are resized or wait when this limit, the position count or the per-sector limit is reached.</p>
         </div>
-        <Stat label="Open positions" value={`${d.risk.positions} / ${d.risk.max_positions}`} />
+        <div className="space-y-3">
+          <Stat label="Open positions" value={`${d.risk.positions} / ${d.risk.max_positions}`} />
+          {d.cash?.check && (
+            <Stat label="Free cash for new BUYs" value={<span className={d.cash.free <= 0 ? 'text-rose-400' : undefined}>${fmtMoney(Math.max(0, d.cash.free))}</span>}
+              hint={d.cash.portfolio_pct ? `after the portfolios (${d.cash.portfolio_pct}% of capital) and open positions` : 'after open positions'} />
+          )}
+        </div>
       </Card>
       <PortfolioRiskCard />
       <Card>

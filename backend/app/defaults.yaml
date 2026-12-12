@@ -1,6 +1,10 @@
 # All tunable numbers. Crypto-specific values go under crypto_overrides with the same path.
 account:
   capital: 10000
+  # one cash budget across all strategies (design 2026-12-12, U1): a long BUY never needs more than the free cash
+  # = capital − the shares of the portfolios that are on (if reserve_portfolios) − open positions − today's BUYs
+  cash_check: true
+  reserve_portfolios: true
   risk_pct: 1.0
 
 costs:

@@ -49,6 +49,25 @@ def strategy_of(setup: str | None) -> str | None:
     return setup if setup in STRATEGY_NAMES else None
 
 
+def portfolio_reserve_pct() -> float:
+    """The capital shares (%) of the portfolio strategies that are on: their money is not free for signal BUYs."""
+    mp = get_param("strategies.momentum_portfolio")
+    pct = 0.0
+    if mp["enabled"]:
+        pct += sum(float(mp[m]["capital_pct"]) for m in ("stocks", "crypto") if mp["markets"].get(m, True))
+    for sid in ("trend_portfolio", "crypto_trend"):
+        if get_param(f"strategies.{sid}.enabled"):
+            pct += float(get_param(f"strategies.{sid}.capital_pct"))
+    return pct
+
+
+def free_cash(positions: list[dict], capital: float) -> float:
+    """Capital − the portfolios' shares (if they count) − the value of open long positions (design 2026-12-12, U1)."""
+    reserve = capital * portfolio_reserve_pct() / 100 if get_param("account.reserve_portfolios") else 0.0
+    held = sum(float(p["entry"]) * float(p["qty"]) for p in positions if p.get("direction") != "short")
+    return capital - reserve - held
+
+
 class _Book:
     """One strategy's own budget: only its own open positions and today's BUYs count."""
 
@@ -77,6 +96,10 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
     never bought twice, whichever strategy holds it."""
     capital = float(settings["capital"])
     today = today or datetime.now(ZoneInfo("America/New_York")).date()
+    cash_on = bool(get_param("account.cash_check"))
+    cash = free_cash(positions, capital) if cash_on else float("inf")
+    reserve_pct = portfolio_reserve_pct() if get_param("account.reserve_portfolios") else 0.0
+    held_value = sum(float(p["entry"]) * float(p["qty"]) for p in positions if p.get("direction") != "short")
     books: dict[str | None, _Book] = {}
     held = {(p["market"], p["symbol"]) for p in positions}
     buying: set[tuple[str, str]] = set()
@@ -132,9 +155,23 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                         res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
                                    reasons=note + [f"Size resized to fit the {bk.name('risk limit') if bk.label else 'portfolio risk limit'} "
                                             f"({lim['max_open_risk_pct']:g}% of capital)"])
+            long_ = base in ("buy", "buy_half")
+            if not wait and long_ and cash_on and res["qty"] * float(s["entry"]) > cash:
+                per_unit = abs(float(s["entry"]) - float(s["stop"]))
+                qty = _floor_qty(max(0.0, cash) / float(s["entry"]), s["market"])
+                if qty < MIN_FRACTION * now["qty"] or qty <= 0:
+                    wait = (f"Not enough free cash: ${max(0.0, cash):,.0f} left of ${capital:,.0f} "
+                            f"(portfolios {reserve_pct:g}% of capital, open positions ${held_value:,.0f}, "
+                            f"higher-ranked BUYs today)")
+                else:
+                    res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
+                               reasons=res["reasons"] + [f"Size cut to the free cash (${cash:,.0f} left after the "
+                                                         f"portfolios and open positions)"])
             if wait:
                 res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [wait]}
             else:
+                if long_:
+                    cash -= res["qty"] * float(s["entry"])
                 bk.used += res["risk_amount"]
                 bk.count += 1
                 buying.add((s["market"], s["symbol"]))

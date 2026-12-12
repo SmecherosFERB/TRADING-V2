@@ -248,10 +248,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         lim = {"max_open_risk_pct": round(sum(x["max_open_risk_pct"] for x in lims), 2),
                "max_positions": sum(int(x["max_positions"]) for x in lims)} if lims else get_param("risk")
         open_, closed = _with_names(conn, open_), _with_names(conn, closed)
+        from app.engine.actions import free_cash, portfolio_reserve_pct
+        reserve = portfolio_reserve_pct() if get_param("account.reserve_portfolios") else 0.0
         return {"open": open_, "closed": closed, "summary": summary,
                 "risk": {"open_risk": risk, "open_risk_pct": round(risk / float(settings["capital"]) * 100, 2),
                          "max_pct": lim["max_open_risk_pct"], "positions": len(open_),
-                         "max_positions": lim["max_positions"]}}
+                         "max_positions": lim["max_positions"]},
+                "cash": {"free": round(free_cash(open_, float(settings["capital"])), 2), "portfolio_pct": reserve,
+                         "check": bool(get_param("account.cash_check"))}}
 
     @app.get("/api/account/equity")
     def account_equity(conn=Depends(get_conn)):
