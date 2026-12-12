@@ -16,6 +16,19 @@ NOW = datetime(2026, 12, 1, 18, 0, tzinfo=ZoneInfo("America/New_York"))
 SESSION = date(2026, 12, 1)
 
 
+
+# These tests use a fake stock (BRK) that makes a 52-week high; that setup is off for stocks by default since
+# 2026-12-13 (double-cost check), so the pipeline tests switch it on to keep testing the machinery.
+BASE = {"strategies.high52.markets.stocks": True, "strategies.momentum_portfolio.markets.stocks": True}   # both off by default since 2026-12-13
+
+
+@pytest.fixture(autouse=True)
+def _high52_on_for_stocks():
+    from app.config import set_overrides
+    set_overrides(BASE)
+    yield
+    set_overrides({})
+
 def _end_at_session(df):
     df = df.copy()
     df.index = pd.bdate_range(end=SESSION, periods=len(df), name="date")
@@ -170,7 +183,7 @@ def test_pipeline_run_logs_are_tagged(tmp_path):
 def test_disabled_strategy_is_skipped(tmp_path):
     from app.config import set_overrides
 
-    set_overrides({"strategies.high52.enabled": False})
+    set_overrides({**BASE, "strategies.high52.enabled": False})
     c = ctx(tmp_path)
     run_market("stocks", c)
     assert not any(s["setup"] == "high52" for s in db.list_signals(c.conn))
@@ -180,7 +193,7 @@ def test_strategy_off_for_one_market_only(tmp_path):
     from app.config import set_overrides
     from app.engine.pipeline import enabled_setups
 
-    set_overrides({"strategies.high52.markets.crypto": False})
+    set_overrides({**BASE, "strategies.high52.markets.crypto": False})
     assert "high52" in enabled_setups("stocks") and "high52" not in enabled_setups("crypto")
     set_overrides({})
     assert "pullback" in enabled_setups("stocks") and "pullback" not in enabled_setups("crypto")  # the default
@@ -520,7 +533,7 @@ def test_stats_recompute_when_rules_change(tmp_path):
     first = db.setup_stats_updated(c.conn, "stocks")
     summary = run_market("stocks", c)
     assert summary["setup_stats_refreshed"] is False and db.setup_stats_updated(c.conn, "stocks") == first
-    set_overrides({"plan.exit_mode": "chandelier"})  # e.g. a new default after an app update
+    set_overrides({**BASE, "plan.exit_mode": "chandelier"})  # e.g. a new default after an app update
     summary = run_market("stocks", c)
     assert summary["setup_stats_refreshed"] is True
 
@@ -540,11 +553,11 @@ def test_rules_fingerprint_ignores_settings_that_do_not_change_simulated_trades(
     base = _rules_fingerprint("stocks")
     for key, val in (("plan.reduced_risk_mult", 0.3), ("plan.wide_stop_pct", 12), ("odds.mc_paths", 500),
                      ("odds.require_positive_bucket", True), ("plan.max_position_pct", 30)):
-        set_overrides({key: val})
+        set_overrides({**BASE, key: val})
         assert _rules_fingerprint("stocks") == base, key
     for key, val in (("plan.exit_mode", "fixed"), ("odds.max_bars", 30), ("validation.recent_years", 2),
                      ("plan.trigger_buffer", 0.002), ("costs.stocks", 0.002)):
-        set_overrides({key: val})
+        set_overrides({**BASE, key: val})
         assert _rules_fingerprint("stocks") != base, key
     set_overrides({})
 
@@ -584,7 +597,7 @@ def test_retry_pass_waits_for_an_open_breaker_and_stale_bars_are_retried(tmp_pat
     from app.config import set_overrides
     from app.engine import pipeline as pl
 
-    set_overrides({"strategies.trend_portfolio.enabled": False})  # 6 symbols, as the counts below assume (reset after)
+    set_overrides({**BASE, "strategies.trend_portfolio.enabled": False})  # 6 symbols, as the counts below assume (reset after)
     waits = []
     monkeypatch.setattr(pl.time, "sleep", lambda s: waits.append(s))
     monkeypatch.setattr(pl, "seconds_until_a_source_reopens", lambda: 37.0)

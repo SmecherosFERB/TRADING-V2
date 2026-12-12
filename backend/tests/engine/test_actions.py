@@ -252,12 +252,15 @@ PF_OFF = {"strategies.momentum_portfolio.enabled": False, "strategies.trend_port
 
 def test_portfolios_reserve_their_share_and_a_buy_is_cut_to_the_free_cash():
     from app.engine.actions import free_cash, portfolio_reserve_pct
+    assert portfolio_reserve_pct() == 50.0                         # stock momentum is off by default (2026-12-13)
+    set_overrides({"strategies.momentum_portfolio.markets.stocks": True})
     assert portfolio_reserve_pct() == 75.0                         # momentum 25 + 10, trend 30, fast crypto 10
     set_overrides(PF_OFF)
     try:
         assert portfolio_reserve_pct() == 0.0
     finally:
-        set_overrides({})
+        set_overrides({"strategies.momentum_portfolio.markets.stocks": True, })
+    set_overrides({"strategies.momentum_portfolio.markets.stocks": True})
     held = [pos("XOM", entry=50, stop=45, qty=10)]                 # $500 of open position value
     assert free_cash(held, 10000) == 10000 - 7500 - 500
     # entry 100, stop 95, 0.5% risk of 10,000 → 10 shares = $1,000 each; free cash $2,000 → the third BUY is cut to 0
@@ -270,24 +273,24 @@ def test_portfolios_reserve_their_share_and_a_buy_is_cut_to_the_free_cash():
 
 
 def test_a_buy_bigger_than_the_free_cash_is_resized_and_the_check_can_be_switched_off():
-    set_overrides({"strategies.trend_portfolio.capital_pct": 70})  # 25 + 10 + 70 + 10 = 115%: nothing left
+    set_overrides({"strategies.momentum_portfolio.markets.stocks": True, "strategies.trend_portfolio.capital_pct": 70})  # 25 + 10 + 70 + 10 = 115%: nothing left
     try:
         assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "wait"
-        set_overrides({"strategies.trend_portfolio.capital_pct": 70, "account.reserve_portfolios": False})
+        set_overrides({"strategies.momentum_portfolio.markets.stocks": True, "strategies.trend_portfolio.capital_pct": 70, "account.reserve_portfolios": False})
         assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "buy"
     finally:
-        set_overrides({})
-    set_overrides({"strategies.trend_portfolio.capital_pct": 49.5})   # 94.5% reserved → $550 free: 10 shares → 5
+        set_overrides({"strategies.momentum_portfolio.markets.stocks": True, })
+    set_overrides({"strategies.momentum_portfolio.markets.stocks": True, "strategies.trend_portfolio.capital_pct": 49.5})   # 94.5% reserved → $550 free: 10 shares → 5
     try:
         out = act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)
     finally:
-        set_overrides({})
+        set_overrides({"strategies.momentum_portfolio.markets.stocks": True, })
     assert out["action"] == "buy" and out["qty"] == 5 and out["reasons"][-1].startswith("Size cut to the free cash")
-    set_overrides({"account.cash_check": False, "strategies.trend_portfolio.capital_pct": 95})
+    set_overrides({"strategies.momentum_portfolio.markets.stocks": True, "account.cash_check": False, "strategies.trend_portfolio.capital_pct": 95})
     try:
         assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "buy"
     finally:
-        set_overrides({})
+        set_overrides({"strategies.momentum_portfolio.markets.stocks": True, })
 
 
 def test_a_paused_strategy_waits_with_the_health_reason_and_others_still_buy():

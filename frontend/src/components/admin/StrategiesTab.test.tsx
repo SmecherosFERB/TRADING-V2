@@ -60,7 +60,8 @@ test('every strategy has its own card with its switch, numbers and our test resu
   expect(screen.getByText('≤ 7.5% at risk')).toBeInTheDocument()                          // 3 × 2.5%
   expect(screen.getByText('Crypto supported · stocks not')).toBeInTheDocument()            // momentum: half passed
   expect(screen.getAllByText('Not supported by our check')).toHaveLength(1)                 // the trend
-  expect(screen.getAllByText('Supported by our check')).toHaveLength(4)                     // 3 signal strategies + the fast crypto trend
+  expect(screen.getAllByText('Supported by our check')).toHaveLength(3)                     // pullback, momentum burst, fast crypto trend
+  expect(screen.getByText('Crypto supported · stocks off')).toBeInTheDocument()            // 52-week high (double-cost check)
 })
 
 test('a strategy can be switched off on its own', async () => {

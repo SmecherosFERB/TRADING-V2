@@ -174,20 +174,22 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
 
 | 2017-12 → 2026-12 | A year | Sharpe | Sharpe, last 3 years | Worst drop |
 |---|---|---|---|---|
-| **Whole account, as configured** | +14.4% | 0.95 | 0.94 | −23.4% |
+| **Whole account, as configured (since 2026-12-13)** | +21.6% | 1.44 | 1.16 | −21.9% |
+| Before the 2026-12-13 changes | +14.4% | 0.95 | 0.94 | −23.4% |
 | SPY, buy and hold | +13.8% | 0.77 | 1.14 | −33.7% |
 | 60% SPY / 40% bonds | +8.7% | 0.80 | 1.19 | −21.2% |
 
-- **Verdict: it does not beat SPY by our rule** (it needs a higher Sharpe in both periods and a smaller drop). About
-  the same return with a smaller worst drop, but a lower risk-adjusted return in the last 3 years. Deflated Sharpe
-  0.68 after allowing for the ~60 variants tested — not convincing.
-- **Survivorship was flattering the stock tests:** on today's stock list the same account showed +23.9% a year. Every
-  stock test now uses the stocks that really were in the S&P 500 on each day
-  ([hanshof/sp500_constituents](https://github.com/hanshof/sp500_constituents)); free data covers 89% of member-weeks.
-  Stock momentum fell from +26.7% to +4.6% a year; the signal strategies keep small edges (+0.04R to +0.12R a trade).
-- **Most of the extra return comes from the two crypto portfolios**, whose crypto-momentum history still uses today's
-  coin list.
+- **The 2026-12-13 changes** ([rules and results](docs/superpowers/specs/2026-12-13-strategy-improvements-design.md)),
+  two pre-registered decisions only: the 52-week high is off for stocks (its edge was negative with double costs),
+  and stock momentum is off, its 25% kept as free cash for the daily signals (whole-account Sharpe 1.09 → 1.44).
+- **Verdict now: beats SPY by our rule** (higher Sharpe in both periods, smaller worst drop) — but only just in the
+  last 3 years (Sharpe 1.16 vs 1.14, return +16.4% vs +18.4%). Deflated Sharpe 0.99 after 70 variants. Without crypto
+  momentum, whose coin list is still today's, it would have been +17.2% a year.
+- **Survivorship was flattering the stock tests:** every stock test uses the stocks that really were in the S&P 500 on
+  each day ([hanshof/sp500_constituents](https://github.com/hanshof/sp500_constituents)); free data covers 89% of
+  member-weeks.
 - **No number ranks trades** (factor lab): not the score, its parts or the stop distance. The score is a filter.
+- **A backtest is not a forecast.** The decisions above were made on the same history; paper-trade before real money.
 
 What the app now does about it:
 - **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open

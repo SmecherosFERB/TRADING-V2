@@ -26,7 +26,7 @@ def world(tmp_path):
     save(store, "stocks", "AAA", np.linspace(50, 150, n))
     save(store, "stocks", "BBB", np.linspace(50, 60, n))
     save(store, "stocks", "TLT", np.linspace(100, 120, n))
-    set_overrides({"strategies.momentum_portfolio.stocks.holdings": 1, "strategies.momentum_portfolio.markets.crypto": False})
+    set_overrides({"strategies.momentum_portfolio.stocks.holdings": 1, "strategies.momentum_portfolio.markets.stocks": True, "strategies.momentum_portfolio.markets.crypto": False})
     return store, conn
 
 
@@ -43,7 +43,7 @@ def test_the_decision_of_the_last_completed_period_is_saved_once(world):
 def test_a_saved_decision_is_never_rewritten_when_settings_change(world):
     store, conn = world
     pt.record_decisions(conn, store, "stocks", date(2024, 12, 4))
-    set_overrides({"strategies.momentum_portfolio.stocks.holdings": 2, "strategies.momentum_portfolio.markets.crypto": False})
+    set_overrides({"strategies.momentum_portfolio.stocks.holdings": 2, "strategies.momentum_portfolio.markets.stocks": True, "strategies.momentum_portfolio.markets.crypto": False})
     pt.record_decisions(conn, store, "stocks", date(2024, 12, 5))
     assert db.portfolio_decisions(conn, "momentum_portfolio:stocks")[0]["weights"] == {"AAA": 1.0}
 
@@ -73,7 +73,7 @@ def test_the_fast_crypto_trend_is_tracked_from_the_crypto_run_against_buy_and_ho
     store, conn = BarStore(tmp_path / "bars"), db.connect(tmp_path / "t.db")
     save(store, "crypto", "BTC", np.linspace(20000, 40000, 120), freq="D")
     save(store, "crypto", "ETH", np.linspace(3000, 1500, 120), freq="D")
-    set_overrides({"strategies.momentum_portfolio.markets.crypto": False})
+    set_overrides({"strategies.momentum_portfolio.markets.stocks": True, "strategies.momentum_portfolio.markets.crypto": False})
     try:
         added = pt.record_decisions(conn, store, "crypto", date(2024, 12, 4))
         assert [r["key"] for r in added] == ["crypto_trend"]
@@ -82,7 +82,7 @@ def test_the_fast_crypto_trend_is_tracked_from_the_crypto_run_against_buy_and_ho
         assert row["settings"]["lookback_days"] == 28
         live = pt.track(conn, store)["crypto_trend"]
         assert live["benchmark"] == "equal-weight buy & hold" and live["decisions"] == 1
-        set_overrides({"strategies.momentum_portfolio.markets.crypto": False, "strategies.crypto_trend.enabled": False})
+        set_overrides({"strategies.momentum_portfolio.markets.stocks": True, "strategies.momentum_portfolio.markets.crypto": False, "strategies.crypto_trend.enabled": False})
         assert pt.decision(store, "crypto_trend") is None
     finally:
         set_overrides({})
@@ -94,7 +94,7 @@ def test_the_momentum_decision_applies_the_volatility_brake(tmp_path):
     save(store, "stocks", "SPY", np.linspace(400, 600, 320))
     save(store, "stocks", "WILD", 100 * np.cumprod(1 + rng.normal(0.003, 0.05, 320)))
     set_overrides({"strategies.momentum_portfolio.stocks.holdings": 1, "strategies.momentum_portfolio.stocks.vol_target_pct": 16,
-                   "strategies.momentum_portfolio.markets.crypto": False})
+                   "strategies.momentum_portfolio.markets.stocks": True, "strategies.momentum_portfolio.markets.crypto": False})
     try:
         _, w, settings = pt.decision(store, "momentum_portfolio:stocks")
         assert list(w) == ["WILD"] and 0 < w["WILD"] < 0.5 and settings["vol_target_pct"] == 16

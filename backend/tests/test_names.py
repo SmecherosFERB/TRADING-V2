@@ -37,8 +37,11 @@ def test_signals_and_detail_carry_the_name_and_a_missing_one_is_looked_up_once(t
 
 
 def test_pipeline_saves_names_for_the_day_signals(tmp_path, monkeypatch):
+    from app.config import set_overrides
     from app.engine.pipeline import run_market
-    from tests.engine.test_pipeline import ctx
+    from tests.engine.test_pipeline import BASE, ctx
+
+    set_overrides(BASE)   # the fake BRK 52-week-high signal (that setup is off for stocks by default)
 
     monkeypatch.setattr("app.engine.pipeline.lookup_name", lambda s, m: f"{s} Company")
     c = ctx(tmp_path)

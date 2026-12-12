@@ -416,7 +416,8 @@ def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
     for sym, top in (("BTC", 90000.0), ("ETH", 3000.0)):
         _save(store, "crypto", sym, np.linspace(top / 2, top, n), freq="D")
     db.put_settings(conn, {"capital": 100000})
-    client.put("/api/admin/settings", json={"strategies.momentum_portfolio.stocks.holdings": 2})
+    client.put("/api/admin/settings", json={"strategies.momentum_portfolio.stocks.holdings": 2,
+                                            "strategies.momentum_portfolio.markets.stocks": True})
     d = client.get("/api/portfolios").json()
     ms = d["momentum"]["stocks"]
     assert ms["budget"] == 25000 and [h["symbol"] for h in ms["holdings"]] == ["CCC", "BBB"]
@@ -493,7 +494,8 @@ def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup
 def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     client, *_ = setup
     d = client.get("/api/account/test").json()
-    assert d["point_in_time"] is True and d["beats_spy"] is False and d["trials"] == 60
+    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 70   # after the 2026-12-13 decisions
+    assert d["start"] == "2017-12-29"
     assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
     assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50
 

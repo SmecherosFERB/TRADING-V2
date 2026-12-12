@@ -35,3 +35,32 @@ Sharpe is adopted. The adopted allocation becomes the default; the others stay p
 - After the decisions, the whole-account test is re-run as configured and the Stats page card is updated, whatever the
   verdict.
 - Nothing else changes in this round: no new indicators, thresholds, lookbacks or exits.
+
+## Results (added after the runs; rules above unchanged)
+`scripts/cost_lab.py` and `scripts/account_lab.py`, 2026-12-13; stocks on point-in-time S&P 500 members; whole-account
+window fixed at 2017-12-29 → 2026-12-03; recent period from 2023-12-12.
+
+**D1 — double costs:**
+
+| Strategy | Market | Older (2× costs) | Recent (2× costs) | Stays on |
+|---|---|---|---|---|
+| Pullback | stocks | +0.048R × 7,711 | +0.032R × 4,702 | ✅ |
+| 52-week high | stocks | −0.016R × 1,370 | +0.018R × 959 | ❌ → off by default |
+| Momentum burst | stocks | +0.096R × 4,705 | +0.017R × 2,805 | ✅ |
+| 52-week high | crypto | +0.736R × 94 | +0.339R × 99 | ✅ |
+| Momentum burst | crypto | +0.537R × 1,269 | +0.317R × 1,825 | ✅ |
+
+**D2 — capital allocation (after D1):**
+
+| Variant | Sharpe older | Sharpe recent | Max DD | Whole test | Passes |
+|---|---|---|---|---|---|
+| A as configured | 1.07 | 1.12 | −21.3% | +17.2% a year, Sharpe 1.09 | benchmark |
+| **B** stock momentum off, 25% as cash | 1.58 | 1.16 | −21.9% | +21.6% a year, Sharpe 1.44 | ✅ adopted |
+| C stock momentum off, 25% in SPY | 1.33 | 1.25 | −22.8% | +19.6% a year, Sharpe 1.31 | ✅ (lower Sharpe than B) |
+
+**Whole account as configured now:** +21.6% a year, Sharpe 1.44, max drawdown −21.9%, vs SPY +13.8%, 0.77, −33.7%.
+It **beats SPY by the 2026-12-12 rule**, but only just in the last 3 years (Sharpe 1.16 vs 1.14; return +16.4% vs
++18.4%). Deflated Sharpe 0.99 with 70 trials. Without crypto momentum (whose coin list is still today's) the account
+would have made +17.2% a year, Sharpe 1.36. Caveats: these two decisions were made on the same history they are
+judged on; signal trades are booked at exit; free data covers 89% of S&P 500 member-weeks. Paper trading comes before
+real money.

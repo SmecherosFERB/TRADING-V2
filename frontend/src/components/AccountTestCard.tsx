@@ -33,7 +33,7 @@ export function AccountTestCard() {
           <MiniLine values={d.curve.map((p) => p.v)} bench={d.spy_curve.map((p) => p.v)} label="Whole account vs SPY (dashed)" />
           <p className="max-w-2xl text-sm text-zinc-300">
             {d.beats_spy
-              ? 'Higher Sharpe than SPY in both periods and a smaller worst drop.'
+              ? `Higher Sharpe than SPY in both periods (last 3 years only just: ${num(d.rows['Whole account (as configured)']?.recent.sharpe)} vs ${num(d.rows['SPY buy & hold']?.recent.sharpe)}) and a smaller worst drop. A backtest is not a forecast: paper-trade it before real money.`
               : 'Over the whole test it earned about as much as SPY with a smaller worst drop, but in the last 3 years its risk-adjusted return was lower — so, by the rule we fixed in advance, the app as a whole has not shown it beats holding SPY.'}
           </p>
         </div>

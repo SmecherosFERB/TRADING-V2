@@ -32,7 +32,8 @@ from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
 
-TRIALS = 60
+TEST_START = "2017-12-29"   # fixed window (the first rebalance of the stock momentum sleeve) so every run compares
+TRIALS = 70   # 60 until 2026-12-12; +10 for the 2026-12-13 round (D1, D2)
 SIGNALS = ("pullback", "high52", "momentum_burst")
 
 
@@ -164,6 +165,9 @@ def main() -> None:
     ap.add_argument("--members", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument("--json", default=None)
+    ap.add_argument("--variant", default="A", choices=["A", "B", "C"],
+                    help="D2 (2026-12-13): A as configured · B stock momentum off, its share kept as cash · "
+                         "C stock momentum off, its share held in SPY")
     a = ap.parse_args()
     stocks, crypto, etfs = BarStore(Path(a.stocks)), BarStore(Path(a.crypto)), BarStore(Path(a.etfs))
     members = Members(Path(a.members)) if a.members else None
@@ -171,6 +175,11 @@ def main() -> None:
     cut = pd.Timestamp(cutoff_for(today, int(get_param("validation.recent_years"))))
     sl, start = sleeves(stocks, crypto, etfs, members)
     spy = spy_close(etfs, stocks)
+    if a.variant in ("B", "C") and "Momentum stocks" in sl:
+        _, w = sl.pop("Momentum stocks")
+        if a.variant == "C":
+            sl["SPY core"] = (spy / spy.iloc[0], w)
+    start = max(start, pd.Timestamp(TEST_START))
     end = min(min(eq.index[-1] for eq, _ in sl.values()), spy.index[-1])
     index = spy.index[(spy.index >= start) & (spy.index <= end)]
     rets = {k: equity_on(eq, index).pct_change().fillna(0.0) for k, (eq, _) in sl.items()}
@@ -216,7 +225,7 @@ def main() -> None:
     cash_note = f"{run['skipped_cash']} signal trades skipped for lack of free cash, {len(run['taken'])} taken"
     lines = [f"# Whole-account test — {'point-in-time S&P 500 members' if members else 'today’s stock list (survivorship)'}",
              f"{index[0].date()} → {index[-1].date()} · recent period from {cut.date()} · {cash_note}",
-             f"**Beats SPY by the pre-registered rule: {beats}** · Deflated Sharpe (60 trials): {dsr:.2f} · "
+             f"**Beats SPY by the pre-registered rule: {beats}** · Deflated Sharpe ({TRIALS} trials): {dsr:.2f} · "
              f"probabilistic Sharpe > 0: {psr:.2f}", "",
              "| | Older | Recent | Whole test |", "|---|---|---|---|",
              *[f"| {k} | {fmt(v['older'])} | {fmt(v['recent'])} | {fmt(v['all'])} |" for k, v in res.items()], "",

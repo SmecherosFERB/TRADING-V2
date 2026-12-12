@@ -20,7 +20,7 @@ const STRATEGIES: Info[] = [
     evidence: { supported: true, text: 'Stocks +0.07R / +0.06R per trade on the stocks that were really in the S&P 500 at the time (+0.10R / +0.17R on today’s list: survivorship); crypto +0.39R / +0.00R (so crypto is off by default).' } },
   { id: 'high52', name: '52-week high breakout', kind: 'Daily signals',
     what: 'Buys a close above the 52-week high on 1.5× volume, closing near the day’s high. Enters at the next open.',
-    evidence: { supported: true, text: 'Stocks +0.00R / +0.04R per trade on point-in-time S&P 500 members — barely above zero (+0.06R / +0.19R on today’s list); crypto +0.74R / +0.36R.' } },
+    evidence: { supported: true, label: 'Crypto supported · stocks off', text: 'Stocks: off by default — on point-in-time S&P 500 members its edge was about zero (+0.00R / +0.04R a trade) and negative with double costs (−0.02R in the older years). Crypto +0.74R / +0.34R a trade even with double costs.' } },
   { id: 'momentum_burst', name: 'Momentum burst', kind: 'Daily signals',
     what: 'Buys a big up day on volume out of a tight 10-day base. Enters at the next open.',
     evidence: { supported: true, text: 'Stocks +0.12R / +0.04R per trade on point-in-time S&P 500 members (+0.23R / +0.16R on today’s list); crypto +0.55R / +0.34R.' } },
@@ -87,7 +87,7 @@ export function StrategiesTab() {
     const brake = bs && bc ? ` Volatility brake: crypto ${bc.supported ? 'supported, on' : 'not supported'} (worst fall ${pct(bc.off_max_dd)} → ${pct(bc.max_dd)}); stocks ${bs.supported ? 'supported' : 'not supported, off'} (worst fall ${pct(bs.off_max_dd)} → ${pct(bs.max_dd)} but older Sharpe ${bs.older_sharpe.toFixed(2)} vs ${bs.off_older_sharpe.toFixed(2)}).` : ''
     return { supported: st.supported && cr.supported,
       label: st.supported !== cr.supported ? `${st.supported ? 'Stocks' : 'Crypto'} supported · ${st.supported ? 'crypto' : 'stocks'} not` : undefined,
-      text: `Stocks ${st.supported ? 'supported' : 'not supported'} (${pct(st.older_cagr)} / ${pct(st.recent_cagr)} a year vs ${pct(st.universe_older_cagr)} / ${pct(st.universe_recent_cagr)} for the universe); crypto ${cr.supported ? 'supported' : 'not supported'} (${pct(cr.older_cagr)} / ${pct(cr.recent_cagr)} vs ${pct(cr.universe_older_cagr)} / ${pct(cr.universe_recent_cagr)}, worst fall ${pct(cr.max_dd)}).${brake}` }
+      text: `Stocks ${st.supported ? 'supported' : 'not supported'} (${pct(st.older_cagr)} / ${pct(st.recent_cagr)} a year vs ${pct(st.universe_older_cagr)} / ${pct(st.universe_recent_cagr)} for the universe); crypto ${cr.supported ? 'supported' : 'not supported'} (${pct(cr.older_cagr)} / ${pct(cr.recent_cagr)} vs ${pct(cr.universe_older_cagr)} / ${pct(cr.universe_recent_cagr)}, worst fall ${pct(cr.max_dd)}).${brake} Stocks are off by default since 2026-12-13: in the whole-account test its 25% did more as free cash for the daily signals (Sharpe 1.44 vs 1.09).` }
   }
 
   const numbers = (s: Info) => {

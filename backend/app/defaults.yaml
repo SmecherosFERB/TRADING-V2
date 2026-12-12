@@ -116,7 +116,7 @@ strategies:
       plan: {exit_mode: trail_ema20}
   high52:
     enabled: true
-    markets: {stocks: true, crypto: true}
+    markets: {stocks: false, crypto: true}   # stocks off: its edge did not survive double costs (D1, 2026-12-13)
     risk: {per_trade_pct: 0.5, max_open_risk_pct: 2.5, max_positions: 4, max_per_sector: 2}
     earnings: {skip_days: 5, half_days: 10}
     # health check (design 2026-12-12, U4): backtest expectancy per trade, recent period (stocks: point-in-time members)
@@ -136,7 +136,9 @@ strategies:
       plan: {exit_mode: trail_ema20}
   momentum_portfolio:      # hold the strongest symbols of the last months, rebalance on a schedule
     enabled: true
-    markets: {stocks: true, crypto: true}
+    # stocks off by default (D2, 2026-12-13): its 25% kept as cash for the signal strategies raised the whole account's
+    # Sharpe in both periods (1.07 → 1.58 older, 1.12 → 1.16 recent); stock momentum lost money on point-in-time data
+    markets: {stocks: false, crypto: true}
     # vol_target_pct: volatility brake (design 2026-12-11; 0 = off): stocks tested at 16 → not supported, off; crypto 60 → supported
     stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10,
              vol_target_pct: 0, vol_lookback_days: 126}
