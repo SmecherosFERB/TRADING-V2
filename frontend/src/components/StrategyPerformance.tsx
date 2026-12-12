@@ -43,7 +43,8 @@ function Row({ s }: { s: StrategyPerf }) {
         <td className="num px-3 py-2 text-right text-zinc-300">{pct(l.max_drawdown)}</td>
         <td className="px-3 py-2 text-xs text-zinc-600">—</td>
         <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={l.points.map((p) => p.value)} bench={l.benchmark_points.map((p) => p.value)} /></td>
-        <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge></td>
+        <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge>
+          {s.warning && <div className="mt-1 max-w-56 text-xs text-amber-300">{s.warning}</div>}</td>
       </tr>
     )
   }
@@ -62,9 +63,24 @@ function Row({ s }: { s: StrategyPerf }) {
       </>)}
       <td className="num px-3 py-2 text-xs text-zinc-400">{s.positions?.n ? <>{s.positions.n} · <span className={s.positions.total_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{s.positions.total_pnl >= 0 ? '+' : '−'}${Math.abs(s.positions.total_pnl).toFixed(0)}</span></> : '—'}</td>
       <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={[0, ...l.points.map((p) => p.cum_r)]} /></td>
-      <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge></td>
+      <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge>
+        <HealthLine s={s} /></td>
     </tr>
   )
+}
+
+/** The health check of a signal strategy: paused (with why), or how far it is from being judged. */
+function HealthLine({ s }: { s: StrategyPerf }) {
+  if (!s.health) return null
+  const paused = (['stocks', 'crypto'] as const).filter((m) => s.health![m].status === 'paused')
+  if (paused.length) {
+    return <div className="mt-1 space-y-0.5">{paused.map((m) => (
+      <div key={m} title={s.health![m].reason ?? ''} className="text-xs text-rose-300">
+        {s.health![m].pause_on ? 'Paused' : 'Would be paused (switch off)'} on {m}: live {r(s.health![m].live_r)} vs {r(s.health![m].backtest_r)} backtest</div>
+    ))}</div>
+  }
+  const n = Math.max(s.health.stocks.n, s.health.crypto.n)
+  return <div className="mt-1 text-xs text-zinc-500">{n >= 30 ? 'Health check: OK' : `Health check after 30 closed trades (${n} so far)`}</div>
 }
 
 /** Which strategy makes money live: every strategy side by side, judged only once it has enough results. */

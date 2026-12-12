@@ -90,7 +90,8 @@ class _Book:
 
 
 def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
-                 after: list[dict] | None = None, today: date | None = None) -> list[dict]:
+                 after: list[dict] | None = None, today: date | None = None,
+                 paused: dict[tuple[str, str], str] | None = None) -> list[dict]:
     """`after`: signals allocated only once `signals` have been (e.g. an older signal opened on its own page must
     not take budget from today's BUYs). Every signal strategy has its own limits (design 2026-12-10); a stock is
     never bought twice, whichever strategy holds it."""
@@ -127,6 +128,8 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                    "reasons": ["The buy order is no longer valid (triggered or expired)"]}
         elif guard and guard[0] == "skip":
             res = {"action": "skip", "qty": 0, "risk_amount": 0.0, "reasons": [guard[1]]}
+        elif paused and (key, s["market"]) in paused and base in ("buy", "buy_half", "short", "short_half"):
+            res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [paused[(key, s["market"])]]}
         elif base in ("buy", "buy_half", "short", "short_half"):
             sec = sector_of(s["market"], (s.get("context") or {}).get("sector"))
             wait = None

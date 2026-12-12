@@ -202,7 +202,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         latest = _latest_all(conn)
         ids = {r["id"] for r in latest}
         missing = [r for r in rows if r["id"] not in ids]  # older signals: allocated after today's
-        alloc = {r["id"]: r["action_now"] for r in apply_limits(latest, positions, settings, after=missing)}
+        from app.engine.health import paused
+        alloc = {r["id"]: r["action_now"] for r in apply_limits(latest, positions, settings, after=missing, paused=paused(conn))}
         return [{**r, "action_now": alloc[r["id"]]} for r in rows]
 
     def _with_names(conn, rows: list[dict]) -> list[dict]:
@@ -628,8 +629,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         from app.engine.portfolio_track import TOO_EARLY_DAYS, track
         from app.engine.positions import positions_summary
 
+        from app.engine.health import portfolio_warning, signal_health
+
         min_trades = 20
         names = {"pullback": "Trend pullback", "high52": "52-week high breakout", "momentum_burst": "Momentum burst"}
+        health = signal_health(conn)
         closed_positions = db.list_positions(conn, "closed")
         out = []
         for sid, name in names.items():
@@ -649,15 +653,20 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                        else "making_money" if (agg["expectancy"] or 0) > 0 else "losing")
             out.append({"id": sid, "name": name, "kind": "signals", "enabled": bool(get_param(f"strategies.{sid}.enabled")),
                         "live": live, "verdict": verdict,
+                        "health": {m: health[(sid, m)] for m in ("stocks", "crypto")},
                         "positions": positions_summary([p for p in closed_positions if p.get("setup") == sid])})
         live = track(conn, store)
         mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
+        mr, ct = mp["research"], get_param("strategies.crypto_trend")
+        worst = {"momentum_portfolio:stocks": mr["stocks"]["max_dd"],
+                 "momentum_portfolio:crypto": mp["brake_research"]["crypto"]["max_dd"] if mp["crypto"].get("vol_target_pct") else mr["crypto"]["max_dd"],
+                 "trend_portfolio": tp["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
         for key, name, on in (("momentum_portfolio:stocks", "Momentum portfolio — stocks", mp["enabled"] and mp["markets"]["stocks"]),
                               ("momentum_portfolio:crypto", "Momentum portfolio — crypto", mp["enabled"] and mp["markets"]["crypto"]),
                               ("trend_portfolio", "Multi-asset trend", tp["enabled"]),
                               ("crypto_trend", "Fast crypto trend", get_param("strategies.crypto_trend.enabled"))):
             out.append({"id": key, "name": name, "kind": "portfolio", "enabled": bool(on), "live": live[key],
-                        "verdict": live[key]["verdict"]})
+                        "verdict": live[key]["verdict"], "warning": portfolio_warning(live[key], worst.get(key))})
         return {"strategies": out, "min_trades": min_trades, "min_days": TOO_EARLY_DAYS}
 
     @app.get("/api/runs")

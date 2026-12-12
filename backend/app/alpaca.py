@@ -144,7 +144,8 @@ def todays_buys(conn) -> list[dict]:
     for m in ("stocks", "crypto"):
         if (d := db.latest_signal_date(conn, m)) is not None:
             latest += db.list_signals(conn, market=m, signal_date=d)
-    rows = apply_limits(latest, db.list_positions(conn, "open"), db.get_settings(conn))
+    from app.engine.health import paused
+    rows = apply_limits(latest, db.list_positions(conn, "open"), db.get_settings(conn), paused=paused(conn))
     return [r for r in rows if r["market"] == "stocks" and r["action_now"]["action"] in BUY_ACTIONS]
 
 

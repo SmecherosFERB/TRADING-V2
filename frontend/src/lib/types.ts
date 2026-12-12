@@ -272,6 +272,10 @@ export interface StrategyPerf {
     max_drawdown_r: number; open: number; first_signal: string | null; points: { date: string; cum_r: number }[]
   }
   positions?: { n: number; win_rate: number | null; avg_r: number | null; total_pnl: number }
+  /** health check (design 2026-12-12, U4): signal strategies per market; portfolios get a warning */
+  health?: Record<'stocks' | 'crypto', { status: 'ok' | 'paused' | 'too_early'; n: number; live_r: number | null
+    backtest_r: number | null; reason: string | null; pause_on: boolean }>
+  warning?: string | null
 }
 export interface Portfolios {
   momentum: { stocks: MomentumMarket & { live?: LivePortfolio }; crypto: MomentumMarket & { live?: LivePortfolio }

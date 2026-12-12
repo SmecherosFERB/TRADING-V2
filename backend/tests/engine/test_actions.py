@@ -288,3 +288,11 @@ def test_a_buy_bigger_than_the_free_cash_is_resized_and_the_check_can_be_switche
         assert act(apply_limits([esig(1, "A", None)], [], SETTINGS, today=MON), 1)["action"] == "buy"
     finally:
         set_overrides({})
+
+
+def test_a_paused_strategy_waits_with_the_health_reason_and_others_still_buy():
+    reason = "Paused by the health check: live −0.40R per trade over 40 trades vs +0.05R in the backtest"
+    out = apply_limits([esig(1, "A", None, sector="S1"), esig(2, "B", None, setup="high52", sector="S2")], [], SETTINGS,
+                       today=MON, paused={("pullback", "stocks"): reason})
+    assert act(out, 1) == {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [reason]}
+    assert act(out, 2)["action"] == "buy"

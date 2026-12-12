@@ -496,3 +496,26 @@ def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     assert d["point_in_time"] is True and d["beats_spy"] is False and d["trials"] == 60
     assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
     assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50
+
+
+def test_a_strategy_losing_clearly_in_live_trading_is_paused_by_the_health_check(setup):
+    client, conn, *_ = setup
+    run = db.start_run(conn, "stocks", date(2026, 11, 2))
+    for i in range(40):                                             # 40 closed live trades at −0.6R … −0.4R
+        s = make_signal(f"L{i}", d=date(2026, 11, 2))
+        s.candidate = dataclasses.replace(s.candidate, setup="pullback")
+        sid = db.upsert_signal(conn, run, s)
+        conn.execute("UPDATE outcomes SET state='stop', r=?, exit_date='2026-11-20' WHERE signal_id=?", (-0.4 - (i % 3) * 0.1, sid))
+    conn.commit()
+    run2 = db.start_run(conn, "stocks", date(2026, 12, 1))
+    new = make_signal("NEWP")
+    new.candidate = dataclasses.replace(new.candidate, setup="pullback")
+    nid = db.upsert_signal(conn, run2, new)
+    d = client.get(f"/api/signals/{nid}").json()
+    assert d["action_now"]["action"] == "wait"
+    assert d["action_now"]["reasons"][0].startswith("Paused by the health check: live −0.50R per trade over 40 trades")
+    perf = {s["id"]: s for s in client.get("/api/strategies/performance").json()["strategies"]}
+    assert perf["pullback"]["health"]["stocks"]["status"] == "paused" and perf["high52"]["health"]["stocks"]["status"] == "too_early"
+    client.put("/api/admin/settings", json={"strategies.pullback.health.pause": False})   # the switch lifts it
+    assert client.get(f"/api/signals/{nid}").json()["action_now"]["action"] != "wait" or \
+        "health check" not in client.get(f"/api/signals/{nid}").json()["action_now"]["reasons"][0]

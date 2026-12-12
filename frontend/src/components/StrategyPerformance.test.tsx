@@ -40,3 +40,18 @@ test('every strategy side by side, judged only with enough live results', async 
   expect(within(p).getByText('Behind its benchmark')).toBeInTheDocument()
   expect(within(p).getByRole('img', { name: 'Momentum portfolio — stocks live results' })).toBeInTheDocument()
 })
+
+test('a strategy paused by the health check says so, with its live and backtest numbers', async () => {
+  const h = (status: 'ok' | 'paused' | 'too_early', live: number | null, n: number) => ({ status, n, live_r: live, backtest_r: 0.056,
+    reason: status === 'paused' ? 'Paused by the health check: …' : null, pause_on: true })
+  vi.spyOn(api, 'getStrategyPerformance').mockResolvedValue({ min_trades: 20, min_days: 90, strategies: [
+    { id: 'pullback', name: 'Trend pullback', kind: 'signals', enabled: true, verdict: 'losing',
+      live: { n: 40, wins: 5, win_rate: 0.125, expectancy: -0.5, avg_r: 1, total_r: -20, max_drawdown_r: -20, open: 0, first_signal: '2026-11-02', points: [] },
+      health: { stocks: h('paused', -0.5, 40), crypto: h('too_early', null, 0) } },
+    { id: 'trend_portfolio', name: 'Multi-asset trend', kind: 'portfolio', enabled: true, verdict: 'behind', warning: 'Warning: behind its benchmark …',
+      live: { started_on: '2026-01-02', decisions: 11, days: 340, verdict: 'behind', total_return: -0.2, benchmark_return: 0.1, max_drawdown: -0.25,
+        benchmark: 'equal-weight buy & hold', points: [], benchmark_points: [], holdings: {} } }] })
+  render(<QueryClientProvider client={new QueryClient()}><StrategyPerformance /></QueryClientProvider>)
+  expect(await screen.findByText('Paused on stocks: live −0.50R vs +0.06R backtest')).toBeInTheDocument()
+  expect(screen.getByText('Warning: behind its benchmark …')).toBeInTheDocument()
+})
