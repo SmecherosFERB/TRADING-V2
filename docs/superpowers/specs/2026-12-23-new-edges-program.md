@@ -283,7 +283,7 @@ The signal strategies keep scanning and keep their live record, but get **no mon
 on it", off by default. A live scoreboard compares every closed signal with random stocks bought the same day. If a
 strategy beats chance with t ≥ 2 over at least 100 closed live signals, the app says so; the switch stays the user's.
 
-## Round 5: who is forced to trade? (written 20:40 UTC, before any run)
+## Round 5: who is forced to trade? (written 20:33 UTC, before any run)
 The first four rounds looked for patterns in prices. This one looks for people who must trade whatever the price, because
 that is the one kind of edge with a reason to last. Read first, and not tested: the industry trend strategy of Zarattini &
 Antonacci (2024), because on real ETFs the paper itself reports a Sharpe of 0.61 against SPY's 0.59; front-running
@@ -322,7 +322,7 @@ higher in both periods at ×1 and ×2 costs, the worst drop at most 1 point deep
 account has the higher Sharpe in at least 90%. If O1 and O2 both pass, O2 wins: it needs no margin.
 Trials: 101 + M1, V1, U1, O1, O2 = **106**.
 
-## Results 9: round 5 (20:46 UTC; Sharpe above T-bills)
+## Results 9: round 5 (20:34 UTC; Sharpe above T-bills)
 | | From | Older | Recent | t | After the paper | A year (recent) | Worst drop | Rule 1 |
 |---|---|---|---|---|---|---|---|---|
 | M1 rebalancing flows | 2002 | 0.84 | **0.24** | **3.8** | 0.38 | +8.2% (+5.5%) | −11.9% | fail (recent) |
@@ -334,7 +334,7 @@ M1 is the first candidate whose published result could be reproduced here from s
 record is real (t 3.8, no stock-market exposure); since 2023 it has made less than half of that. By the rule: not adopted.
 The account tests O1 and O2 are therefore not run.
 
-## Round 6: all of them instead of the best of them (written 20:50 UTC, before any run)
+## Round 6: all of them instead of the best of them (written 20:35 UTC, before any run)
 Every candidate so far was judged alone, and three years are too short to judge one: a true Sharpe of 0.8 shows less than
 0.3 over three years about one time in five. Choosing the one that did well recently is how people fool themselves;
 holding *all* that were good before, without looking at the recent years, is not.
@@ -355,7 +355,7 @@ holding *all* that were good before, without looking at the recent years, is not
   Alpaca paper or tracked in the app, and compared with this backtest. Only live months can finish the proof.
 Trials: 104 (O1 and O2 not run) + 2 = **106**.
 
-## Results 10: round 6 (20:58 UTC, 2018-01 → 2026-03, Sharpe above T-bills)
+## Results 10: round 6 (20:36 UTC, 2018-01 → 2026-03, Sharpe above T-bills)
 | | Older | Recent | A year (recent) | Worst drop | ×2 costs | Bootstrap |
 |---|---|---|---|---|---|---|
 | Account today (Core 90, crypto trend 10) | 0.90 | 1.06 | +13.8% (+16.8%) | −21.3% | 0.84 / 1.01 | |
@@ -375,7 +375,36 @@ In plain return the recent years are a little *lower* than today's account; what
 3. **Triple costs:** the account keeps an excess Sharpe above SPY's in both parts.
 4. **Its ten best days removed**, the bundle alone keeps ≥ 0.5 over all years and ≥ 0.3 recently.
 5. **Timing of M1:** signal from prices at 15:45 New York, filled at the close: ≥ 80% of the Sharpe of the close-to-close
-   version on the same days (SPY and IEF minutes, 2007 → 2026-03).
+   version on the same days (SPY and TLT minutes, 2007 → 2026-03; there are no
+   IEF minutes in the files, so TLT stands in for it on both sides of the comparison).
 6. **Cash that earns nothing:** I2 and M1 are paid on top of T-bill interest, which needs a margin account (the cash stays
    in BIL, the trades use buying power). Without that interest the account must still be higher in the older part and at
    most 0.10 lower in the recent part. If only this fails, the app says that a margin account is required.
+
+## Results 11: five of six attacks survived, so the bundle is not adopted (20:42 UTC)
+Account with the bundle at 40%, Sharpe above T-bills older / recent (today's account: 0.90 / 1.06):
+
+| Check | Result | |
+|---|---|---|
+| 1 Leave one out | 1.23–1.39 / 0.98–1.19 | pass |
+| 2 Volatility over 63 / 252 days | 1.31 / 1.18, 1.36 / 1.08 | ok |
+| **2 Equal shares** | 1.25 / **0.89** (needed 0.96) | **fail** |
+| 3 Triple costs | 1.13 / 0.90 (SPY 0.57 / 0.75) | pass |
+| 4 Ten best days removed (bundle alone) | 1.33 / 0.85 | pass |
+| 5 M1 decided at 15:45 | 0.81 against 0.85 | pass |
+| 6 No interest on the cash of I2 and M1 | 1.30 / 0.98 | pass |
+
+Equal shares give the crash insurance (V1, four times as jumpy as the others) far too much weight, so the failure has an
+explanation. Explanations after the fact are cheap; the rule was fixed first and the bundle gets **no money**.
+
+## The live trial (fixed 20:42 UTC, before its first trade)
+It is still the best thing found today, and the only proof left is one nobody can fit: the future. So the app trades it
+**live on paper**, at real prices, at the minutes the rules ask for, and shows every trade:
+- **Members and rules exactly as tested:** I2 every half hour 10:00–15:30 New York, flat before the close; M1 and V1 ten
+  minutes before the close (V1 through SVXY, which *is* −0.5× the VIX futures since 2018); C2 after the UTC day ends.
+- Fills at the live price of that moment plus the tested costs. A decision missed (app off, no price) is not filled in
+  later: the position simply stays as it was, and the day is marked.
+- Starting shares: those of the backtest's last month. From 126 live days on, the members' own live volatility.
+- **Judged after 12 months, not before:** the trial may be offered as a real part of the account only if its live excess
+  Sharpe is ≥ 0.5 **and** higher than the Core book's over the same days, with a worst drop under 15%. Until then the
+  page says "on trial: no money".
