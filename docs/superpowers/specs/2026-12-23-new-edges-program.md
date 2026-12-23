@@ -490,3 +490,20 @@ the US funds, only what is bought changes.
   at most 0.2 points a year, which still passes.
 - Setting `account.funds` (Admin → Settings → Trade plan). Prices are kept apart from the US stocks. A change takes effect at the next weekly check.
   Reproduce with `scripts/european_funds_lab.py`.
+
+## Round 10: the Core book before 2007 (written 22:12 UTC, before any run)
+The Core book would hold 90% of the money and has never been tested on prices from before the ETFs it trades. Funds on the same markets
+go back further, so the same code, unchanged, runs on twenty more years: the crash of 1987, the bond crash of 1994, 1998, 2000–2002.
+
+- **Stand-ins** (Yahoo, with distributions): SPY = VFINX; EFA = VWIGX from 1988 (a distribution is missing in 1987), then VGTSX from
+  1996-05; EEM = VEIEX (1994); TLT = VUSTX (1986); IEF = VFITX (1991); VNQ = FRESX, then VGSIX from 1996-06; GLD = gold future (2000-09);
+  DBC = S&P GSCI spot index (no roll yield or interest, so only roughly what a fund would have earned); T-bills = the 13-week rate (^IRX).
+  No coins. I looked at these funds' yearly returns to check the data, not at any result of the book.
+- **Period:** from the first day with a year of prices for stocks and long bonds (about 1987-05) to 2007-05-31, the day before the old test starts.
+  Also split at 1997-12-31. A market joins when it has a year of prices. 0.05% a side; again at 0.10%.
+- **Compared with** VFINX, and with the plainest rival there is: **60% stocks, 40% medium/long bonds, set back once a year** (VUSTX until VFITX
+  has a year of prices), same costs. The rival is also run on the known years 2007-06 → 2026-12 (SPY / IEF), which no spec here has done.
+- **Rule (Sharpe above T-bills).** The Core book keeps the label "supported" only if, over 1987–2007, it is ≥ 0.4, at most 0.1 below the *better* of the two
+  rivals, and its worst drop is at most half of VFINX's. If it fails, the label goes, and the app's pages and README say which plain portfolio did as
+  well or better. The money split is not changed by this round either way (nothing was tested to take its place), but the result is the first thing
+  the README says about it. No new trial: nothing is chosen.
