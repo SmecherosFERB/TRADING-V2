@@ -5,12 +5,14 @@ records them at your prices; that makes the next list exact, and your account's 
 """
 from __future__ import annotations
 
+import math
 from datetime import UTC, date, datetime
 
 import pandas as pd
 
 from app import db
 from app.alpaca_portfolios import current_targets, plan_orders
+from app.config import get_param
 from app.engine.funds import EUROPEAN, believable, stands_for, to_buy
 from app.store import BarStore, is_split
 
@@ -81,12 +83,31 @@ def _targets(conn, store: BarStore, capital: float) -> list[dict]:
     return to_buy(current_targets(conn, store, capital), store)
 
 
+def _whole(targets: list[dict]) -> list[dict]:
+    """With "whole shares only": the nearest number of whole shares of each fund, and T-bills with what is left, so the list never
+    costs more than the portfolio has. Coins stay in fractions."""
+    if not get_param("account.whole_shares"):
+        return targets
+    out, bills = [], {"BIL", EUROPEAN["BIL"].symbol}
+    for key in dict.fromkeys(t["key"] for t in targets):
+        mine = [t for t in targets if t["key"] == key]
+        left = sum(t["amount"] for t in mine)
+        for t in sorted(mine, key=lambda t: t["symbol"] in bills):
+            amount = t["amount"]
+            if t["market"] != "crypto" and t["close"]:
+                units = left // t["close"] if t["symbol"] in bills else math.floor(amount / t["close"] + 0.5)
+                amount = max(0.0, units) * t["close"]
+            left -= amount
+            out.append(t | {"amount": amount})
+    return out
+
+
 def decide(conn, store: BarStore) -> None:
     """After a run: write down which trades each new check asks for, at the closing prices it was made with. Without this a
     price move in the middle of the week could add a trade to the list, or take one away, although the check is weekly."""
     capital, setting = capital_now(conn, store), float(db.get_settings(conn)["capital"])
     targets, rows = _targets(conn, store, capital), trades(conn)
-    planned, new = plan_orders(targets, holdings(rows), _done(rows))
+    planned, new = plan_orders(_whole(targets), holdings(rows), _done(rows))
     for key, on in new.items():
         parts = _parts(targets, key, capital)
         if _saved_check(conn, key, on, parts, setting) is None:
@@ -116,7 +137,7 @@ def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = Non
     priced = [t | {"close": live.get((t["market"], t["symbol"]), {}).get("price") or t["close"]}
               | ({"band_usd": 0.0} if t["symbol"] in decided.get(t["key"], ()) else {}) for t in targets]
     out = []
-    for o in plan_orders(priced, holdings(rows), _done(rows))[0]:
+    for o in plan_orders(_whole(priced), holdings(rows), _done(rows))[0]:
         if o["key"] in decided and o["symbol"] not in decided[o["key"]]:
             continue
         k = (where.get((o["key"], o["symbol"]), o["market"]), o["symbol"])

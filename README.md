@@ -83,6 +83,9 @@ the amount. Place them with your broker, correct quantity or price if yours diff
 account value, open profit and the next trades then follow what you really hold ("Take back" undoes the last list).
 Portfolios are checked weekly, and most weeks there is little or nothing to do.
 
+If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
+and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
+
 **In the EU or the UK?** Brokers there [don't sell US-listed ETFs](https://www.interactivebrokers.com/support/faq/content/priips-overview-1117389637)
 (SPY, IEF, BIL…) to private clients. Set *Admin → Settings → Trade plan → Funds you can buy* to **european** and the list names funds they
 do sell, with the ISIN code: the same decisions and the same money per market, in US dollar lines from London. In a 2019–2026 replay the Core

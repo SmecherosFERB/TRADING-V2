@@ -148,3 +148,21 @@ def test_a_trade_that_was_asked_for_stays_on_the_list_until_the_next_check(world
     assert {(o["side"], o["symbol"]) for o in mybook.orders(conn, store, cheaper)} == {("sell", "SPY"), ("buy", "BIL")}
     db.put_settings(conn, {"capital": 20000})                               # a new amount to invest: a new list
     assert {(o["side"], o["symbol"]) for o in mybook.orders(conn, store)} == {("buy", "SPY"), ("buy", "BIL")}
+
+
+def test_whole_shares_only_with_t_bills_taking_the_rest(world):
+    from app.config import set_overrides
+    conn, store, plan = world
+    plan["weights"] = {"SPY": 0.17, "BIL": 0.83}                             # 2.83 shares of SPY
+    try:
+        set_overrides({"account.whole_shares": True})
+        todo = {o["symbol"]: o["qty"] for o in mybook.orders(conn, store)}
+        assert todo == {"SPY": 3, "BIL": 90}                                 # 10,000 − 1,800 = 8,200 → 90 units at 91
+        assert 3 * 600 + 90 * 91 <= 10000
+        mybook.record(conn, store, [fill("SPY", "buy", 3, 600), fill("BIL", "buy", 90, 91)], date(2026, 12, 21))
+        plan.update(weights={"SPY": 0.16, "BIL": 0.84}, on="2026-12-24")
+        assert mybook.orders(conn, store) == []                              # 2.67 is still nearest to 3
+        plan.update(weights={"SPY": 0.05, "BIL": 0.95}, on="2026-12-31")
+        assert {(o["side"], o["symbol"], o["qty"]) for o in mybook.orders(conn, store)} == {("sell", "SPY", 2), ("buy", "BIL", 13)}   # 0.83 → 1
+    finally:
+        set_overrides({})
