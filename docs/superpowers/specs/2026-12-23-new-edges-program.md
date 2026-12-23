@@ -208,3 +208,38 @@ stock* include the rise before the signal, which nobody could have known. **Amen
 the twins are 20 random *other* stocks or coins that were in the list on the *same day*, entered at the same next open,
 with the same stop in multiples of their own average daily range (ATR), the same exit rule and costs. Same day also means
 same market state. This change can only help the signals compared with the void run.
+
+## Results 7: round 3, signals against chance (19:45 UTC)
+One more correction in the signals' favour before the final run: pullback buys on a breakout days later, so its twins now
+start the morning after that fill (their earlier start had caught the rise that triggered it).
+
+| | Trades | Signal | Random other stock, same day | Difference | t (weeks) | Recent | Verdict |
+|---|---|---|---|---|---|---|---|
+| Stocks pullback | 22,377 | +0.075 R | +0.102 R | −0.027 | −3.7 | −0.017 | **off** |
+| Stocks momentum burst | 14,106 | +0.079 R | +0.099 R | −0.020 | −2.2 | −0.017 | **off** |
+| Crypto 52-week high | 323 | +0.594 R | +0.337 R | +0.257 | 0.8 | −0.054 | **off** |
+| Crypto momentum burst | 4,883 | +0.309 R | +0.195 R | +0.115 | 0.7 | +0.029 | **off** |
+
+In the unseen years 2008–2016 the stock signals lose to chance too (−0.029 and −0.011). They made money because the market
+rose, and any stock bought that day did better on average. With the signals off, their share goes to the Core book:
+**Core 90%, fast crypto trend 10%.**
+
+## Round 4: what could take their place (written before any run)
+**Stock factors.** Data: every US stock from 2007-04 to 2026-03, dead ones included, raw prices with splits repaired, no
+dividends (the comparison has none either). List: each month end the 500 stocks with the highest median 50-day dollar
+volume, price ≥ $5, a full year of history, ordinary stocks only (funds are recognised by a daily move that follows
+another fund or index too closely, or by a known list of fund tickers). A stock with a daily move above +100% or below
+−60% in the look-back is left out (possible data error; uses the past only).
+Each holds the best 50 in equal parts, re-chosen monthly, traded at the next close, 0.10% a side; it is compared with all
+500 in equal parts, same trading rules.
+- S1 momentum: return over 12 months without the last. S2 smooth momentum: the same ÷ its volatility.
+- S3 low volatility: lowest 12-month daily volatility. S4 nearness to the 52-week high.
+- S5 reversal: worst last month among stocks with positive 12-month momentum. S6 S2 and S3 ranks averaged.
+
+Passes if: the return above the 500 has t ≥ 3 over the whole test, is positive in both parts at ×1 and ×2 costs; and the
+whole account (20% of it from the Core book) passes the amended variant rule on excess Sharpe. Six trials → 100.
+
+**L1, more risk on what works.** The whole new account (Core 90, crypto trend 10) at 1.5×, borrowing at T-bills + 1.5% a
+year, reset monthly. It earns no better Sharpe by construction; it is a choice of risk. It may become the "Bold" profile
+(never the default) only if it returns more than SPY in both periods with a shallower worst drop, at ×1 and ×2 costs.
+Trial 101.
