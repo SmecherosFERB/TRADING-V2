@@ -353,3 +353,6 @@ export interface AccountTest {
   monthly: Record<string, Record<string, number | null>>
   curve: { d: string; v: number }[]; spy_curve: { d: string; v: number }[]
 }
+
+/** GET /api/journal/verify: the tamper-proof signal journal (design 2026-12-23, G1). */
+export interface JournalCheck { ok: boolean; n: number; first: string | null; broken_at: number | null; last: string | null; last_hash: string | null }

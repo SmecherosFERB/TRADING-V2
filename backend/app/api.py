@@ -14,7 +14,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from app import db
@@ -618,6 +618,27 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             equity.append({"date": r["exit_date"], "cum_r": round(cum, 4)})
         return {"overall": overall, **{k: {g: _agg(v) for g, v in d.items()} for k, d in groups.items()},
                 "by_veto": {k: _agg(v) for k, v in veto_groups.items()}, "equity": equity}
+
+    @app.get("/api/journal/verify")
+    def journal_verify(conn=Depends(get_conn)):
+        """The tamper-proof signal journal: every entry's SHA-256 chain recomputed (design 2026-12-23, G1)."""
+        v = db.verify_journal(conn)
+        last = conn.execute("SELECT ts, hash FROM journal ORDER BY id DESC LIMIT 1").fetchone()
+        return {**v, "last": last["ts"] if last else None, "last_hash": last["hash"] if last else None}
+
+    @app.get("/api/journal.csv", response_class=PlainTextResponse)
+    def journal_csv(conn=Depends(get_conn)):
+        import csv
+        import io
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "time_utc", "kind", "signal_id", "symbol", "market", "setup", "signal_date", "details",
+                    "prev_hash", "hash"])
+        for r in db.journal(conn):
+            p = r["payload"]
+            w.writerow([r["id"], r["ts"], r["kind"], r["signal_id"], p.get("symbol"), p.get("market"), p.get("setup"),
+                        p.get("signal_date"), json.dumps(p, sort_keys=True), r["prev_hash"], r["hash"]])
+        return PlainTextResponse(buf.getvalue(), headers={"Content-Disposition": 'attachment; filename="signal-journal.csv"'})
 
     @app.get("/api/account/test")
     def account_test():

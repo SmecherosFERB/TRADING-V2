@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS data_issues(
 CREATE INDEX IF NOT EXISTS data_issues_run ON data_issues(market, run_id);
 CREATE INDEX IF NOT EXISTS logs_ts ON logs(ts);
 CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id);
+CREATE TABLE IF NOT EXISTS journal(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, kind TEXT NOT NULL, signal_id INTEGER,
+  payload TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS journal_no_update BEFORE UPDATE ON journal
+  BEGIN SELECT RAISE(ABORT, 'the signal journal is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS journal_no_delete BEFORE DELETE ON journal
+  BEGIN SELECT RAISE(ABORT, 'the signal journal is append-only'); END;
 """
 LEVELS = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40, "CRITICAL": 50}
 
@@ -219,8 +226,54 @@ def upsert_signal(conn, run_id: int, s: Signal) -> int:
     if s.status in TRACKED or s.vetoed:
         conn.execute("INSERT OR IGNORE INTO outcomes(signal_id, state, bars_held, updated_at) "
                      "VALUES (?, 'pending', 0, ?)", (sid, _now()))
+    _journal_once(conn, "signal", int(sid), {
+        "market": c.market, "symbol": c.symbol, "setup": c.setup, "signal_date": vals["signal_date"],
+        "status": s.status, "action": s.action, "entry_type": c.entry_type, "entry": p.entry, "stop": p.stop,
+        "target_2r": p.target_2r, "score": s.score, "vetoed": bool(s.vetoed)})
     conn.commit()
     return int(sid)
+
+
+# ---- tamper-proof signal journal (design 2026-12-23, G1) --------------------------------------------------------
+GENESIS = "0" * 64
+JOURNAL_CLOSED = ("target", "stop", "expired", "trail", "not_triggered")
+
+
+def _entry_hash(prev: str, ts: str, kind: str, signal_id, payload: str) -> str:
+    import hashlib
+    return hashlib.sha256(f"{prev}|{ts}|{kind}|{signal_id}|{payload}".encode()).hexdigest()
+
+
+def _journal_once(conn, kind: str, signal_id: int, payload: dict) -> None:
+    """Append unless the last entry of this kind for this signal says exactly the same (a re-run, not news)."""
+    body = json.dumps(payload, sort_keys=True, default=str)
+    last = conn.execute("SELECT payload FROM journal WHERE kind=? AND signal_id=? ORDER BY id DESC LIMIT 1",
+                        (kind, signal_id)).fetchone()
+    if last is not None and last[0] == body:
+        return
+    prev = conn.execute("SELECT hash FROM journal ORDER BY id DESC LIMIT 1").fetchone()
+    prev_hash = prev[0] if prev else GENESIS
+    ts = _now()
+    conn.execute("INSERT INTO journal(ts, kind, signal_id, payload, prev_hash, hash) VALUES (?,?,?,?,?,?)",
+                 (ts, kind, signal_id, body, prev_hash, _entry_hash(prev_hash, ts, kind, signal_id, body)))
+
+
+def journal(conn, limit: int | None = None) -> list[dict]:
+    sql = "SELECT id, ts, kind, signal_id, payload, prev_hash, hash FROM journal ORDER BY id"
+    rows = conn.execute(sql + (f" LIMIT {int(limit)}" if limit else "")).fetchall()
+    return [{**dict(r), "payload": json.loads(r["payload"])} for r in rows]
+
+
+def verify_journal(conn) -> dict:
+    """Recompute the chain: every entry's hash from the previous hash and its own content."""
+    prev, n, first = GENESIS, 0, None
+    for r in conn.execute("SELECT id, ts, kind, signal_id, payload, prev_hash, hash FROM journal ORDER BY id"):
+        n += 1
+        first = first or r["ts"]
+        if r["prev_hash"] != prev or _entry_hash(prev, r["ts"], r["kind"], r["signal_id"], r["payload"]) != r["hash"]:
+            return {"ok": False, "n": n, "first": first, "broken_at": r["id"]}
+        prev = r["hash"]
+    return {"ok": True, "n": n, "first": first, "broken_at": None}
 
 
 def _signal_row(r: sqlite3.Row) -> dict:
@@ -289,6 +342,14 @@ def set_signal_earnings(conn, signal_id: int, day: str) -> None:
 
 
 def update_outcome(conn, signal_id: int, o: TradeOutcome) -> None:
+    if o.state in JOURNAL_CLOSED:
+        sig = conn.execute("SELECT symbol, market, setup, signal_date FROM signals WHERE id=?", (signal_id,)).fetchone()
+        if sig is not None:
+            _journal_once(conn, "outcome", signal_id, {
+                **dict(sig), "state": o.state, "entry_date": o.entry_date.isoformat() if o.entry_date else None,
+                "entry_price": o.entry_price, "exit_date": o.exit_date.isoformat() if o.exit_date else None,
+                "exit_price": o.exit_price, "r": o.r})
+
     def iso(d):
         return d.isoformat() if d else None
 
