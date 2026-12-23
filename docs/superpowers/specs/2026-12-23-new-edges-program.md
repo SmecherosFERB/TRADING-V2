@@ -282,3 +282,42 @@ days of every year, so the choice itself is not hindsight; that crypto survived 
 The signal strategies keep scanning and keep their live record, but get **no money**: a new switch per strategy, "Put money
 on it", off by default. A live scoreboard compares every closed signal with random stocks bought the same day. If a
 strategy beats chance with t ≥ 2 over at least 100 closed live signals, the app says so; the switch stays the user's.
+
+## Round 5: who is forced to trade? (written 20:40 UTC, before any run)
+The first four rounds looked for patterns in prices. This one looks for people who must trade whatever the price, because
+that is the one kind of edge with a reason to last. Read first, and not tested: the industry trend strategy of Zarattini &
+Antonacci (2024), because on real ETFs the paper itself reports a Sharpe of 0.61 against SPY's 0.59; front-running
+leveraged ETFs at the close (needs minute data of thousands of stocks; reported before costs only).
+
+- **M1, front-running the rebalancers** (Harvey, Mazzoleni & Melone, "The Unintended Consequences of Rebalancing", NBER
+  33554, version of 2025-12). Pension and balanced funds keep about 60% stocks / 40% bonds. After stocks beat bonds they
+  must sell stocks and buy bonds, on known days. The paper's rule, unchanged: simulate 60/40 funds in SPY / IEF.
+  *Threshold* = the average drift from 60% over funds that rebalance at 0, 0.1, … 2.5 points of drift. *Calendar* = the
+  drift of a fund that rebalances on the last trading day of the month. Position each close, held for one day, long SPY
+  and short IEF (or the reverse): the average of −Threshold ÷ 1.5% and of the calendar part, which is −sign(Calendar) in
+  the last five trading days, +sign(Calendar four trading days before month end) on the first day of a new month, else 0.
+  Capped at ±1 here. Money not used earns T-bills. Costs 0.01% per side on each leg, 0.3% a year to borrow the short leg.
+  The paper's data end on 2023-03-17: everything after is unseen.
+- **V1, the fear premium** (Simon & Campasano 2014; Avellaneda & Papanicolaou 2019). Insurance against crashes is sold
+  above its fair price. Short VIX futures at half size (−0.5× the daily return of VIXY; it includes the crash of
+  2018-02-05) while VIX closed below VIX3M, else T-bills. Costs 0.05% per side.
+- **U1, turn of the month** (Lakonishok & Smidt 1988; McConnell & Xu 2008). SPY on the last trading day and the first
+  three of the next month, else T-bills. Costs 0.01% per side. Everything after 2008 is unseen by the paper.
+
+**Rule 1** as before (excess Sharpe ≥ 0.5 older and recent, ≥ 0.3 in both at ×2 costs, t ≥ 3), and Sharpe ≥ 0.5 after the
+paper's own sample.
+
+**Extra checks for whatever passes; they can only take the pass away:**
+1. Without its ten best days: Sharpe ≥ 0.3.
+2. Nearby settings: at least 3 of 4 keep ≥ 0.5 in both periods (M1: TLT for IEF; last 4 days; drift 0–2 points; a
+   70/30 fund. V1: −0.25×; VIX below 0.95 × VIX3M; one day later; VIX below 20. U1: days −1…+2, −2…+3, −1…+4, QQQ).
+3. Timing you can really trade: the signal computed from prices at 15:45 New York and filled at the close (minute data)
+   keeps ≥ 80% of the Sharpe. The next open is reported too: if that works as well, no live engine is needed.
+
+**Rule 2, the whole account** (Core 90 / crypto trend 10; there are no signal orders to shuffle any more). Two ways to use
+M1: *O1*, on top of the account at up to 50% of it, long and short (needs a margin account); *O2*, no borrowing and no
+shorts: the account's own SPY and IEF weights are shifted by half the M1 position, never below zero and never above
+100% in total, T-bills absorb the rest. V1 or U1 would take 10% / 20% from the Core book. Adopted if the excess Sharpe is
+higher in both periods at ×1 and ×2 costs, the worst drop at most 1 point deeper, and in 2,000 block bootstraps the new
+account has the higher Sharpe in at least 90%. If O1 and O2 both pass, O2 wins: it needs no margin.
+Trials: 101 + M1, V1, U1, O1, O2 = **106**.
