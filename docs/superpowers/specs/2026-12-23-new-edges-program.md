@@ -568,3 +568,16 @@ Trend following over a century works better the more markets it holds (Hurst, Oo
   most 1 point deeper in each. Eighteen funds are a burden for a small account, so a gain under 0.05 over the 40 years counts as none. Trials 109 → 110.
 - **T1, the day of the check** (information, nothing is chosen): the current book decided on each of the five days of the week. If the last day of the week beats the average of the five
   by more than 0.10 in Sharpe over 40 years, every number shown for the book is too good and gets replaced by that average.
+
+## Results 17: round 12: W1 fails, and Friday was not lucky
+| Sharpe above T-bills (worst drop), 0.05% a side | Today's book | W1, eighteen funds |
+|---|---|---|
+| 1987–2007 | 0.71 (−16.7%) | 0.76 (−17.5%) |
+| 2007–2017 | **0.75** (−11.8%) | 0.62 (−12.1%) |
+| 2018–2026 | **0.47** (−15.7%) | 0.43 (−14.4%) |
+
+- **W1 is not adopted:** better on the old years, worse on both newer ones, the same at double costs. Most of what was added are bonds and slow currencies:
+  they take room from stocks and gold without adding calm the book lacked.
+- **T1:** decided on Monday to Friday, 40 years: 0.71, 0.72, 0.70, 0.68, **0.66**. The app's day (the last of the week) is the worst of the five, so its numbers are
+  not flattered. The differences are noise; moving to Tuesday because it came out first would be fitting, so the day stays.
+- Reproduce with `scripts/corebook_wider_lab.py`. Trials: 110.

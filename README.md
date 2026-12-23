@@ -189,7 +189,7 @@ stay on your server (the secret is never shown again in the page) and are used o
 ## Does the whole app beat holding SPY? (whole-account test)
 
 On **Stats → Whole-account test**. Rules were written down before each run; everything, failures included, is in
-[the new-edges program](docs/superpowers/specs/2026-12-23-new-edges-program.md) (109 strategies and variants tried so far).
+[the new-edges program](docs/superpowers/specs/2026-12-23-new-edges-program.md) (110 strategies and variants tried so far).
 
 | 2017-12 → 2026-11, after costs | A year | Last 3 years | Sharpe above T-bills, older / recent | Worst drop |
 |---|---|---|---|---|
