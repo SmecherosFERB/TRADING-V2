@@ -38,6 +38,14 @@ def _fmt_qty(q: float, market: str) -> str:
     return f"{q:.6f}".rstrip("0").rstrip(".") if market == "crypto" else f"{q:.4f}".rstrip("0").rstrip(".")
 
 
+def ready_targets(conn, store) -> list[dict]:
+    """The targets of the portfolios whose prices are all there (see `waiting`)."""
+    from app.engine.portfolio_track import waiting
+
+    late = waiting(store)
+    return [t for t in current_targets(conn, store) if t["key"] not in late]
+
+
 def plan_orders(targets: list[dict], ledger: dict[tuple[str, str], float], last_sent: dict[str, str]
                 ) -> tuple[list[dict], dict[str, str]]:
     """Orders that bring each newly rebalanced portfolio from its ledger to its targets, and the rebalance date

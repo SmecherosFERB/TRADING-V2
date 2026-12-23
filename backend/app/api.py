@@ -439,12 +439,15 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
         from app.engine.corebook.live import core_now
         from app.engine.mybook import capital_now
+        from app.engine.portfolio_track import missing_prices
         from app.engine.portfolios import crypto_trend_now, momentum_now
 
         capital = capital_now(conn, store)
         mp, cb = get_param("strategies.momentum_portfolio"), get_param("strategies.core_book")
         ct = get_param("strategies.crypto_trend")
-        key = (capital, repr(mp), repr(cb), repr(ct), store.root.stat().st_mtime if store.root.exists() else 0)
+        gone = missing_prices(store, "core_book")
+        spy = store.path("stocks", "SPY")                        # written by every stocks run
+        key = (capital, repr(mp), repr(cb), repr(ct), tuple(gone), spy.stat().st_mtime if spy.exists() else 0)
         hit = _portfolio_cache.get("v")
         if hit and hit[0] == key and _time.time() - hit[1] < 600:
             return hit[2]
@@ -472,7 +475,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
             momentum[f"{m}_brake_research"] = mp["brake_research"][m]
-        core = ({**core_now(core_inputs(store), cb["capital_pct"], capital), "enabled": True} if cb["enabled"]
+        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital),
+                 "enabled": True} if cb["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
         core.update(research=cb["research"], capital_pct=cb["capital_pct"], live=live["core_book"])
         fast = ({**crypto_trend_now(crypto_trend_inputs(store), ct, capital), "enabled": True} if ct["enabled"]
@@ -487,16 +491,18 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def portfolio_trades(live: bool = True, conn=Depends(get_conn)):
         """The trades the portfolios ask for now, priced live, and what you confirmed you hold."""
         from app.engine import funds, mybook
+        from app.engine.portfolio_track import waiting
         from app.providers.live import last_prices
 
         if funds.european():
             funds.fill_missing(store)
+        late = waiting(store)
         try:
             prices = last_prices(mybook.wanted_symbols(conn, store)) if live else {}
-            orders, waiting = mybook.orders(conn, store, prices), None
+            orders = [o for o in mybook.orders(conn, store, prices) if o["key"] not in late]
         except funds.NoFundPrice as e:
-            orders, waiting = [], str(e)
-        return {"orders": orders, "waiting": waiting, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
+            orders, late = [], {**late, "funds": str(e)}
+        return {"orders": orders, "waiting": "; ".join(late.values()) or None, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
                 "capital": round(mybook.capital_now(conn, store), 2)}
 
     @app.post("/api/portfolios/trades")

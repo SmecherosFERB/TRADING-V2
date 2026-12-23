@@ -402,7 +402,7 @@ def _save(store, market, sym, close, freq="B"):
                                          index=idx))
 
 
-def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
+def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup, monkeypatch):
     import numpy as np
 
     client, conn, _runner, tmp = setup
@@ -418,6 +418,8 @@ def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
     db.put_settings(conn, {"capital": 100000})
     client.put("/api/admin/settings", json={"strategies.momentum_portfolio.stocks.holdings": 2,
                                             "strategies.momentum_portfolio.markets.stocks": True})
+    assert client.get("/api/portfolios").json()["core"]["available"] is False                  # EFA, DBC, ... not downloaded yet
+    monkeypatch.setattr("app.engine.portfolio_track.missing_prices", lambda *a: [])      # these worlds have only a few symbols
     d = client.get("/api/portfolios").json()
     ms = d["momentum"]["stocks"]
     assert ms["budget"] == 25000 and [h["symbol"] for h in ms["holdings"]] == ["CCC", "BBB"]

@@ -23,6 +23,7 @@ from app.config import get_param  # noqa: E402
 from app.engine.context import build_context  # noqa: E402
 from app.engine.odds import monte_carlo, setup_stats, symbol_history  # noqa: E402
 from app.engine.plan import build_plan  # noqa: E402
+from app.engine.portfolio_track import core_symbols  # noqa: E402
 from app.engine.regime_crypto import compute_crypto_regime  # noqa: E402
 from app.engine.regime_stocks import compute_stock_regime  # noqa: E402
 from app.engine.scoring import decide_status, pick_odds, score_signal  # noqa: E402
@@ -89,6 +90,10 @@ def seed(data_dir: Path, today: date | None = None, rng_seed: int = 42) -> dict:
         bench_names = ["SPY", "QQQ"] if market == "stocks" else ["BTC"]
         for b in bench_names:
             bars[b] = walk(900, session, freq, rng, drift=0.0008, vol=0.01, start=400.0)
+        more = np.random.default_rng(rng_seed + 1)               # the portfolios' funds; their own numbers, the signals stay the same
+        for s in core_symbols()[market]:
+            if s not in bars:
+                store.save(market, s, walk(900, session, freq, more, drift=0.0004, vol=0.0002 if s == "BIL" else 0.008))
         for s, df in bars.items():
             store.save(market, s, df)
         if market == "stocks":

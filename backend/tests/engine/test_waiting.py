@@ -1,0 +1,55 @@
+"""No list of trades from half-downloaded or old prices (a first start, or an update after weeks)."""
+from datetime import UTC, date, datetime
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app.config import set_overrides
+from app.engine import portfolio_track as pt
+from app.store import BarStore
+
+
+def bars(n, end, freq="B"):
+    c = np.linspace(100, 120, n)
+    return pd.DataFrame({k: c for k in ("open", "high", "low", "close")} | {"volume": 1e6}, pd.date_range(end=end, periods=n, freq=freq, name="date"))
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = BarStore(tmp_path)
+    for x in pt.core_symbols()["stocks"]:
+        s.save("stocks", x, bars(300, "2026-12-22"))
+    for x in ("BTC", "ETH"):
+        s.save("crypto", x, bars(400, "2026-12-21", "D"))
+    yield s
+    set_overrides({})
+
+
+def test_the_last_check_is_the_end_of_the_last_full_week():
+    at = lambda *x: datetime(*x, tzinfo=UTC)  # noqa: E731
+    assert pt._last_check("core_book", at(2026, 12, 23, 15)) == date(2026, 12, 18)
+    assert pt._last_check("core_book", at(2026, 12, 24, 17)) == date(2026, 12, 18)
+    assert pt._last_check("core_book", at(2026, 12, 24, 19)) == date(2026, 12, 24)      # half day before Christmas: the week is over
+    assert pt._last_check("core_book", at(2026, 12, 28, 12)) == date(2026, 12, 24)
+    assert pt._last_check("crypto_trend", at(2026, 12, 27, 23)) == date(2026, 12, 20)
+    assert pt._last_check("crypto_trend", at(2026, 12, 28, 1)) == date(2026, 12, 27)
+
+
+def test_nothing_waits_when_every_price_is_there(store):
+    assert pt.waiting(store, datetime(2026, 12, 23, 15, tzinfo=UTC)) == {}
+
+
+def test_waits_for_a_symbol_that_was_never_downloaded(store):
+    store.path("stocks", "DBC").unlink()
+    store.path("crypto", "ETH").unlink()
+    late = pt.waiting(store, datetime(2026, 12, 23, 15, tzinfo=UTC))
+    assert late == {"core_book": "Core book: no prices yet for DBC, ETH", "crypto_trend": "Fast crypto trend: no prices yet for ETH"}
+    assert pt.decision(store, "core_book") is None and pt.decision(store, "crypto_trend") is None    # nothing wrong is written down either
+    set_overrides({"strategies.crypto_trend.assets.ETH": False})
+    assert "crypto_trend" not in pt.waiting(store, datetime(2026, 12, 23, 15, tzinfo=UTC))
+
+
+def test_waits_when_a_weekly_check_was_missed(store):
+    late = pt.waiting(store, datetime(2026, 12, 28, 12, tzinfo=UTC))
+    assert "2026-12-22" in late["core_book"] and "2026-12-21" in late["crypto_trend"]

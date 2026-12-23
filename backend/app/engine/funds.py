@@ -124,7 +124,7 @@ def to_buy(targets: list[dict], store: BarStore) -> list[dict]:
             continue
         b = store.load(MARKET, f.symbol)
         if b is None or b.empty:
-            raise NoFundPrice(f"{f.symbol} has no price yet; it comes with the next stocks run")
+            raise NoFundPrice(f"{f.symbol} has no price yet")
         price = float(b["close"].iloc[-1])
         if b.index[-1].date() < date.today() - timedelta(days=10):
             raise NoFundPrice(f"{f.symbol}'s newest price is from {b.index[-1].date()}")

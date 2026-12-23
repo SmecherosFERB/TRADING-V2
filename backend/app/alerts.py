@@ -75,7 +75,9 @@ def new_trades(conn, store) -> str | None:
     """The portfolio trades to place, told once per weekly check: "sell GLD; buy SPY, BIL". Symbols only, no amounts."""
     from app import db
     from app.engine.mybook import orders
-    todo = orders(conn, store)
+    from app.engine.portfolio_track import waiting
+    late = waiting(store)
+    todo = [o for o in orders(conn, store) if o["key"] not in late]
     told = db.get_meta(conn, "alerts.trades") or {}
     fresh = [o for o in todo if told.get(o["key"]) != o["rebalance"]]
     if not fresh:

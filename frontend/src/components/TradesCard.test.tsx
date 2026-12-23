@@ -41,7 +41,7 @@ test('tells a European reader where to switch, and waits instead of listing wron
 
 test('shows why the list is not there yet', async () => {
   setup({ waiting: 'VUAA has no price yet; it comes with the next stocks run' })
-  expect(await screen.findByText(/waiting for prices: VUAA has no price yet/)).toBeInTheDocument()
+  expect(await screen.findByText(/not ready\. VUAA has no price yet/)).toBeInTheDocument()
 })
 
 test('confirms only the ticked trades, at your own price', async () => {

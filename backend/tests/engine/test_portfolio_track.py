@@ -19,7 +19,8 @@ def save(store, market, sym, close, end="2024-12-04", freq="B"):
 
 
 @pytest.fixture
-def world(tmp_path):
+def world(tmp_path, monkeypatch):
+    monkeypatch.setattr(pt, "missing_prices", lambda *a: [])      # these worlds have only a few symbols
     store, conn = BarStore(tmp_path / "bars"), db.connect(tmp_path / "t.db")
     n = 320
     save(store, "stocks", "SPY", np.linspace(400, 600, n))

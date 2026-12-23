@@ -97,6 +97,8 @@ def test_the_account_value_holds_the_portfolios_and_lists_each_holding_once(tmp_
         {"key": k, "symbol": s, "market": m, "amount": 5000, "close": c, "rebalanced_on": "2026-12-18"}
         for k, s, m, c in (("core_book", "SPY", "stocks", 600), ("crypto_trend", "BTC", "crypto", 100))])
     monkeypatch.setattr("app.providers.live.last_prices", lambda symbols: {})
+    assert "no prices yet for" in client.get("/api/portfolios/trades").json()["waiting"]
+    monkeypatch.setattr("app.engine.portfolio_track.waiting", lambda *a: {})      # these worlds have only a few symbols
     assert len(client.get("/api/portfolios/trades").json()["orders"]) == 2
     body = {"traded_on": "2026-12-18", "fills": [fill("SPY", "buy", 5, 600), fill("BTC", "buy", 2, 90, "crypto_trend")]}
     assert client.post("/api/portfolios/trades", json=body).json() == {"recorded": 2}
@@ -109,8 +111,10 @@ def test_the_account_value_holds_the_portfolios_and_lists_each_holding_once(tmp_
     assert client.get("/api/account/equity").json()["value"] == 10000
 
 
-def test_the_phone_alert_names_new_trades_once_per_check(world):
+def test_the_phone_alert_names_new_trades_once_per_check(world, monkeypatch):
     from app.alerts import new_trades, run_message
+    assert new_trades(*world[:2]) is None                                   # most funds have no price yet
+    monkeypatch.setattr("app.engine.portfolio_track.waiting", lambda *a: {})      # these worlds have only a few symbols
     conn, store, plan = world
     assert new_trades(conn, store) == "buy BIL, SPY"
     assert new_trades(conn, store) is None                                  # told once

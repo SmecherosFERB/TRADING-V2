@@ -8,7 +8,7 @@ went live (design: docs/superpowers/specs/2026-12-10-strategies-design.md)."""
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 
 import pandas as pd
 
@@ -16,12 +16,12 @@ from app import db
 from app.config import get_param
 from app.engine import portfolios as pf
 from app.engine.corebook import book
-from app.engine.corebook.live import weights_now
+from app.engine.corebook.live import week_is_over, weights_now
 from app.engine.corebook.simulate import BAND
 from app.engine.corebook.sleeves import COINS
 from app.engine.costs import cost_of
 from app.engine.setups.base import clean
-from app.store import BarStore
+from app.store import BarStore, last_completed_session
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +70,46 @@ def crypto_trend_inputs(store: BarStore) -> dict[str, pd.Series]:
     return load_closes(store, "crypto", [s for s, on in ct["assets"].items() if on])
 
 
+def missing_prices(store: BarStore, key: str) -> list[str]:
+    """Symbols a portfolio chooses from that have no price history yet (first download, or right after an update that
+    added some). Decided without them, its weights would be wrong."""
+    if key == "core_book":
+        wanted = [(m, s) for m, syms in core_symbols().items() for s in syms]
+    elif key == "crypto_trend":
+        wanted = [("crypto", s) for s, on in get_param("strategies.crypto_trend")["assets"].items() if on]
+    else:
+        return []
+    return [s for m, s in wanted if not store.path(m, s).exists()]
+
+
+def _last_check(key: str, now: datetime) -> date:
+    """The last day of the last week that is over, for which prices can already be there."""
+    if key == "crypto_trend":
+        day = last_completed_session("crypto", now)
+        return day - timedelta(days=(day.weekday() + 1) % 7)
+    day = pd.Timestamp(last_completed_session("stocks", now))
+    if week_is_over(day):
+        return day.date()
+    return last_completed_session("stocks", datetime.combine(day.date() - timedelta(days=day.weekday()), time(0), UTC))
+
+
+def waiting(store: BarStore, now: datetime | None = None) -> dict[str, str]:
+    """Weekly portfolio → why its trades can't be listed yet. Until a run has fetched every price, up to and including the last
+    weekly check, the list would be wrong or out of date."""
+    now, out = now or datetime.now(UTC), {}
+    coin = next((s for s, on in get_param("strategies.crypto_trend")["assets"].items() if on), None)
+    for key, name, market, lead in (("core_book", "Core book", "stocks", "SPY"), ("crypto_trend", "Fast crypto trend", "crypto", coin)):
+        if not is_on(key):
+            continue
+        if gone := missing_prices(store, key):
+            out[key] = f"{name}: no prices yet for {', '.join(gone)}"
+            continue
+        bars = store.load(market, lead) if lead else None
+        if bars is not None and bars.index[-1].date() < _last_check(key, now):
+            out[key] = f"{name}: the newest prices are from {bars.index[-1].date()}, before the last weekly check"
+    return out
+
+
 def _last_completed(days: list[pd.Timestamp], last_index: pd.Timestamp) -> pd.Timestamp | None:
     if not days:
         return None
@@ -78,6 +118,8 @@ def _last_completed(days: list[pd.Timestamp], last_index: pd.Timestamp) -> pd.Ti
 
 def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | None:
     """(period end, target weights, settings used) of the last completed rebalance period, or None (no data / off)."""
+    if missing_prices(store, key):
+        return None
     if key == "core_book":
         cb = get_param("strategies.core_book")
         d = weights_now(core_inputs(store)) if cb["enabled"] else None

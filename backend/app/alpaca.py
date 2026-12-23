@@ -291,12 +291,12 @@ def after_run_portfolios(conn, store) -> list[dict]:
     client = client_from_settings()
     if client is None:
         return []
-    from app.alpaca_portfolios import current_targets, send_rebalances, sync_orders
+    from app.alpaca_portfolios import ready_targets, send_rebalances, sync_orders
     try:
         sync_orders(conn, client, store)
     except requests.RequestException as e:
         log.warning("Alpaca portfolio fills not read: %s", e.__class__.__name__)
-    res = send_rebalances(conn, client, current_targets(conn, store))
+    res = send_rebalances(conn, client, ready_targets(conn, store))
     if res:
         log.info("Alpaca portfolios: %s", ", ".join(f"{r['side']} {r['qty']} {r['symbol']} ({r['status']})" for r in res))
     return res
@@ -354,10 +354,10 @@ def make_alpaca_router(db_path: Path, store=None) -> APIRouter:
         client = client_from_settings()
         if client is None:
             raise HTTPException(400, "Turn on Alpaca and add your paper keys in Admin → Connections first")
-        from app.alpaca_portfolios import current_targets, send_rebalances
+        from app.alpaca_portfolios import ready_targets, send_rebalances
         conn = db.connect(db_path)
         try:
-            return {"results": send_rebalances(conn, client, current_targets(conn, store))}
+            return {"results": send_rebalances(conn, client, ready_targets(conn, store))}
         finally:
             conn.close()
 

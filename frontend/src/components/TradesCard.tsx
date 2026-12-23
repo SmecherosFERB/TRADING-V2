@@ -33,7 +33,7 @@ export function TradesCard() {
     onError: (e) => toast((e as Error).message, 'error'),
   })
   const d = q.data
-  if (d?.waiting) return <Card className="px-4 py-3 text-sm text-zinc-300">The list of trades is waiting for prices: {d.waiting}.</Card>
+  if (d?.waiting && !d.orders.length) return <Card className="px-4 py-3 text-sm text-zinc-300">The list of trades is not ready. {d.waiting}. It appears here once a run has fetched them.</Card>
   if (!d || (!d.orders.length && !d.holdings.length)) return null
   const orders = draft?.orders ?? d.orders        // the list stays still while you type
   const start = () => setDraft({ orders: d.orders, day: todayLocal(), on: Object.fromEntries(d.orders.map((o) => [id(o), true])),
