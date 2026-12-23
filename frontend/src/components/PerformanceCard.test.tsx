@@ -14,7 +14,7 @@ test('shows metrics, the assumption and the report link', async () => {
   wrap(<PerformanceCard market="stocks" />)
   expect(await screen.findByText('+3.4%')).toBeInTheDocument()
   expect(screen.getByText('-2.1%')).toBeInTheDocument()
-  expect(screen.getByText(/every signal was taken at its stored risk/)).toBeInTheDocument()
+  expect(screen.getByText(/random stocks bought on the same days did about as well/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Download full report/ })).toHaveAttribute('href', '/api/stats/report.html?market=stocks')
   expect(screen.getByText('2026-11')).toBeInTheDocument()
 })
