@@ -144,3 +144,8 @@ lower end is above zero = "the edge is unlikely to be luck"; a range that includ
   above zero in 96% of runs. By the reading fixed above: **the edge is unlikely to be luck** — within this history.
   Caveats that remain: crypto momentum uses today's coin list (survivorship; without it the account still had Sharpe
   1.36 vs SPY 0.77), and a backtest is not a forecast.
+
+## G12. Does the edge survive higher costs? (added 2026-12-23, information only, fixed before any run)
+The whole-account test with trading costs doubled (stocks 0.2%, crypto 0.4% a round trip) and tripled (0.3% / 0.6%).
+Reading fixed in advance: "survives realistic costs" if the doubled-cost run still beats SPY by the full rule (higher
+Sharpe in both periods and a smaller worst drop); the tripled run is reported as a stress figure. No setting changes.
