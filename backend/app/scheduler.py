@@ -39,7 +39,7 @@ class Runner:
                 try:
                     from app.alerts import after_run
 
-                    after_run(ctx.conn, market, summary, error)   # phone alert, when a topic is set (never fails the run)
+                    after_run(ctx.conn, market, summary, error, ctx.store)   # phone alert, when a topic is set (never fails the run)
                 except Exception:  # noqa: BLE001
                     log.exception("alert failed")
             try:

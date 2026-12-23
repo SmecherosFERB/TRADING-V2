@@ -1,4 +1,4 @@
-import type { AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -52,7 +52,10 @@ export const patchProBot = (bot: string, p: { name?: string; enabled?: boolean }
   req<ProBot>(proBot(bot), { method: 'PATCH', body: JSON.stringify(p) })
 export const deleteProBot = (bot: string) => req<{ deleted: string }>(proBot(bot), { method: 'DELETE' })
 export const getPortfolios = () => req<Portfolios>('/portfolios')
-export const getStrategyPerformance = () => req<{ strategies: StrategyPerf[]; min_trades: number; min_days: number }>('/strategies/performance')
+export const getPortfolioTrades = () => req<PortfolioTrades>('/portfolios/trades')
+export const placePortfolioTrades = (b: PortfolioFills) => req<{ recorded: number }>('/portfolios/trades', { method: 'POST', body: JSON.stringify(b) })
+export const undoPortfolioTrades = () => req<{ removed: number }>('/portfolios/trades/last', { method: 'DELETE' })
+export const getStrategyPerformance = () => req<{ strategies: StrategyPerf[]; account?: LivePortfolio; min_trades: number; min_days: number }>('/strategies/performance')
 export const getRegime = () => req<Record<'stocks' | 'crypto', Regime | null>>('/regime')
 export const getSignals = (p: { market?: string; status?: string; date?: string } = {}) =>
   req<Signal[]>(`/signals${qs(p)}`)

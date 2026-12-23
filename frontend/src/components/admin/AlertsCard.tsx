@@ -15,7 +15,7 @@ export function AlertsCard() {
   return (
     <Card>
       <CardHeader title="Phone alerts"
-        sub="One push after each run when there is news: new BUYs, SELL alerts on your positions, a failed run or frozen price data."
+        sub="One push after each run when there is news: portfolio trades to place, new BUYs, SELL alerts on your positions, a failed run or frozen price data."
         right={<Button size="sm" variant="secondary" onClick={() => test.mutate()} disabled={test.isPending}><BellRing className="size-4" />Send a test alert</Button>} />
       <ol className="list-decimal space-y-1 p-4 pl-8 text-sm text-zinc-300">
         <li>Install the free <b>ntfy</b> app on your phone.</li>

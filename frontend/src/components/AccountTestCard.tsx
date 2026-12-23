@@ -10,7 +10,7 @@ const num = (x: number | null | undefined) => (x == null ? '—' : x.toFixed(2))
 const year = (d: string) => d.slice(0, 4)
 const SHOWN = ['Whole account (as configured)', 'SPY buy & hold', '60/40 SPY/IEF', 'Core book sleeve alone']
 const LABEL: Record<string, string> = {
-  'Whole account (as configured)': 'Your whole account, as configured', 'SPY buy & hold': 'SPY, buy and hold',
+  'Whole account (as configured)': 'The whole account, standard settings', 'SPY buy & hold': 'SPY, buy and hold',
   '60/40 SPY/IEF': '60% SPY / 40% bonds', 'Core book sleeve alone': 'The Core book alone (info)',
 }
 
@@ -57,12 +57,15 @@ export function AccountTestCard() {
           </table>
         </div>
         <ul className="space-y-1 text-xs text-zinc-500">
-          {d.orders && (
+          {d.above_bills && (
+            <li>Counting only what is above T-bill interest, its Sharpe was {num(d.above_bills.account.older)} in the older years and {num(d.above_bills.account.recent)} in the last three, SPY’s {num(d.above_bills.spy.older)} and {num(d.above_bills.spy.recent)}. {d.above_bills.core.recent < d.above_bills.spy.recent && `The lead comes from the small part in Bitcoin and Ethereum: the Core book alone had ${num(d.above_bills.core.older)} and ${num(d.above_bills.core.recent)}, no better than SPY.`}</li>
+          )}
+          {d.orders && d.orders.n > 1 && (
             <li>Most signals find no free cash, so luck decides which ones get in. Each number is the middle of {d.orders.n} replays with a random order: the Sharpe of the last 3 years ran from {num(d.orders.recent.low)} to {num(d.orders.recent.high)}. It was above SPY’s in {Math.round(d.orders.beat_spy_recent * 100)}% of them, the return in {Math.round(d.orders.recent_return_above_spy * 100)}%.</li>
           )}
           <li>Deflated Sharpe {d.deflated_sharpe.toFixed(2)}: the chance its true Sharpe is above zero after allowing for the {d.trials} variants we tried ({d.psr.toFixed(2)} before).</li>
-          <li>Stocks: only the stocks that were really in the S&P 500 on each day{d.point_in_time ? '' : ' (not yet: today’s list)'}; free data covers about 89% of them, so some survivorship remains. Crypto momentum still uses today’s coin list.</li>
-          {d.signals && (
+          <li>Stocks: only the stocks that were really in the S&P 500 on each day{d.point_in_time ? '' : ' (not yet: today’s list)'}; free data covers about 89% of them, so some survivorship remains. Coins: every coin Binance listed at the time, the dead ones included.</li>
+          {d.signals && d.taken > 0 && (
             <li>Signal trades: profit factor {d.signals.profit_factor?.toFixed(2) ?? '—'} (gross profit ÷ gross loss). Their worst drop was {pct(d.signals.monte_carlo.history)} of the account; shuffled into {d.signals.monte_carlo.runs.toLocaleString('en-US')} random orders it would typically be {pct(d.signals.monte_carlo.median)}, and {pct(d.signals.monte_carlo.worst_5pct)} in the worst 5%. {d.signals.monte_carlo.history < d.signals.monte_carlo.worst_5pct ? 'History was worse than that: losses come in clusters. Plan for the deeper one.' : 'Plan for that, not for the one history.'}</li>
           )}
           {d.edge && (
@@ -76,7 +79,7 @@ export function AccountTestCard() {
           {d.robustness && (
             <li>Nearby settings: {d.robustness.beat} of {d.robustness.runs} still beat SPY ({d.robustness.robust ? 'robust' : 'fragile — the result depends on the exact settings'}); across them Sharpe was at least {d.robustness.worst_sharpe.toFixed(2)} and the worst drop at most {pct(d.robustness.worst_dd)}.</li>
           )}
-          <li>{d.taken} signal trades taken; {d.skipped_cash.toLocaleString('en-US')} skipped for lack of free cash (the portfolios hold most of the money). Signal trades are booked when they exit.</li>
+          {d.taken > 0 && <li>{d.taken} signal trades taken; {d.skipped_cash.toLocaleString('en-US')} skipped for lack of free cash (the portfolios hold most of the money).</li>}
           <li>Test run {d.generated}. A backtest is not a forecast.</li>
         </ul>
       </div>

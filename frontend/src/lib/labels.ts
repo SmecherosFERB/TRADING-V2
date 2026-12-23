@@ -103,3 +103,9 @@ export const CHECK_LABEL: Record<string, string> = {
   big_move: 'Big one-day gain',
   tight_base: 'Tight base beforehand',
 }
+
+/** The assets the portfolios trade. */
+export const ASSET_NAME: Record<string, string> = {
+  SPY: 'US stocks', EFA: 'International stocks', EEM: 'Emerging markets', TLT: 'Long bonds', IEF: 'Medium bonds',
+  GLD: 'Gold', DBC: 'Commodities', VNQ: 'Real estate', BIL: 'T-bills (interest)', BTC: 'Bitcoin', ETH: 'Ethereum',
+}

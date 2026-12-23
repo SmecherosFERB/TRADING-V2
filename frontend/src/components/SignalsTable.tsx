@@ -5,7 +5,7 @@ import type { Signal } from '../lib/types'
 import type { SignalRow } from '../lib/group'
 import { SETUP_LABEL } from '../lib/labels'
 import { fmtDate, fmtPrice, fmtR, todayLocal } from '../lib/format'
-import { ActionBadge, actionOf, isOrder, orderLine } from './ActionBadge'
+import { ActionBadge, actionOf, isOrder, isWatchOnly, orderLine } from './ActionBadge'
 import { Sparkline } from './Sparkline'
 import { OddsSummary, bestOdds } from './OddsSummary'
 import { scoreColor } from './ScoreRing'
@@ -21,7 +21,7 @@ function earningsSoon(day: string | null | undefined): boolean {
 export function ActionDetail({ s, className }: { s: Signal; className?: string }) {
   const a = actionOf(s)
   const text = isOrder(a) ? orderLine(s) : s.action_now?.reasons[0]
-  if (!text) return null
+  if (!text || isWatchOnly(s)) return null        // the list says it once, above
   const tone = a === 'short' || a === 'short_half' ? 'text-violet-200/80' : isOrder(a) ? 'text-emerald-200/80' : 'text-zinc-400'
   return <div className={`text-xs ${tone} ${className ?? ''}`}>{text}</div>
 }
@@ -42,7 +42,7 @@ function OtherSetups({ others, className }: { others?: Signal[]; className?: str
 }
 
 function ActionCell({ s }: { s: Signal }) {
-  return <div className="space-y-1"><ActionBadge action={actionOf(s)} /><ActionDetail s={s} className="max-w-56" /></div>
+  return <div className="space-y-1"><ActionBadge action={actionOf(s)} watchOnly={isWatchOnly(s)} /><ActionDetail s={s} className="max-w-56" /></div>
 }
 
 export function SignalsTable({ signals }: { signals: (Signal | SignalRow)[] }) {
@@ -116,7 +116,7 @@ export function SignalCards({ signals }: { signals: (Signal | SignalRow)[] }) {
                 <span className="text-base font-semibold text-zinc-100">{s.symbol}</span>
                 {s.name && <span className="min-w-0 truncate text-xs text-zinc-500">({s.name})</span>}
                 {s.vetoed && <ShieldAlert className="size-3.5 text-rose-400" aria-label="Vetoed" />}
-                <ActionBadge action={actionOf(s)} />
+                <ActionBadge action={actionOf(s)} watchOnly={isWatchOnly(s)} />
                 <span className="num ml-auto text-lg font-semibold" style={{ color: scoreColor(s.score) }}>{Math.round(s.score)}</span>
               </div>
               <div className="mt-0.5 text-xs text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup} · {s.market === 'stocks' ? 'Stock' : 'Crypto'}</div>

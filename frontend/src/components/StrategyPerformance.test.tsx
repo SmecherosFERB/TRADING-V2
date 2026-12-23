@@ -55,3 +55,19 @@ test('a strategy paused by the health check says so, with its live and backtest 
   expect(await screen.findByText('Paused on stocks: live −0.50R vs +0.06R backtest')).toBeInTheDocument()
   expect(screen.getByText('Warning: behind its benchmark …')).toBeInTheDocument()
 })
+
+test('signals next to random picks, and all portfolios together next to SPY', async () => {
+  const bt = { n: 14106, signal_r: 0.079, random_r: 0.099, t: -2.2 }
+  const early = { live: { n: 12, signal_r: 0.1, random_r: 0.2, t: -0.3, verdict: 'too_early' as const }, backtest: bt, money: false, needed: 100 }
+  const beats = { live: { n: 140, signal_r: 0.31, random_r: 0.05, t: 2.4, verdict: 'beats_chance' as const }, backtest: bt, money: false, needed: 100 }
+  const core = portfolio('core_book', 'Core book', 'ahead', 0.04, 0.02)
+  vi.spyOn(api, 'getStrategyPerformance').mockResolvedValue({ min_trades: 20, min_days: 90,
+    account: { ...(core.live as object), total_return: 0.061, benchmark_return: 0.045, verdict: 'ahead' } as never,
+    strategies: [{ ...signals('momentum_burst', 'Momentum burst', 24, 6.5, 'making_money'), money: false, chance: { stocks: early, crypto: beats } }] })
+  render(<QueryClientProvider client={new QueryClient()}><StrategyPerformance /></QueryClientProvider>)
+  expect(await screen.findByText('Stocks, backtest: +0.08R a trade, random picks +0.10R (live: 12 of 100 trades)')).toBeInTheDocument()
+  expect(screen.getByText(/Crypto, live: \+0\.31R a trade, random picks \+0\.05R: it beats chance\. You could put money on it/)).toBeInTheDocument()
+  expect(screen.getByText('Watch only')).toBeInTheDocument()
+  expect(screen.getByText('+6.1%')).toBeInTheDocument()
+  expect(screen.getByText('SPY +4.5%')).toBeInTheDocument()
+})

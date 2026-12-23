@@ -4,12 +4,9 @@ import clsx from 'clsx'
 import { getPortfolios } from '../lib/api'
 import type { LivePortfolio, MomentumMarket, Portfolios } from '../lib/types'
 import { fmtPrice } from '../lib/format'
+import { ASSET_NAME } from '../lib/labels'
 import { Badge, Card, CardHeader, Skeleton } from './ui'
 
-const ASSET_NAME: Record<string, string> = {
-  SPY: 'US stocks', EFA: 'International stocks', EEM: 'Emerging markets', TLT: 'Long bonds', IEF: 'Medium bonds',
-  GLD: 'Gold', DBC: 'Commodities', VNQ: 'Real estate', BIL: 'T-bills (interest)', BTC: 'Bitcoin', ETH: 'Ethereum',
-}
 const money = (x?: number) => (x == null ? '—' : `$${x.toLocaleString('en-US', { maximumFractionDigits: 0 })}`)
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`
 const day = (d?: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : '—')
@@ -32,14 +29,15 @@ function LiveLine({ live }: { live?: LivePortfolio }) {
 export function Evidence({ supported, title, label }: { supported: boolean; title: string; label?: string }) {
   return (
     <span title={title}>
-      <Badge tone={label ? 'blue' : supported ? 'green' : 'amber'}>{label ?? (supported ? 'Supported by our check' : 'Not supported by our check')}</Badge>
+      <Badge tone={supported ? (label ? 'blue' : 'green') : label?.includes('supported') ? 'blue' : 'amber'}>{label ?? (supported ? 'Supported by our check' : 'Not supported by our check')}</Badge>
     </span>
   )
 }
 
 function MomentumMarketBlock({ label, m, research }: { label: string; m: MomentumMarket & { live?: LivePortfolio }; research: Portfolios['momentum']['stocks_research'] }) {
   if (!m.enabled) return null
-  const ev = `Older years ${pct(research.older_cagr)} a year vs ${pct(research.universe_older_cagr)} for the whole universe; recent ${pct(research.recent_cagr)} vs ${pct(research.universe_recent_cagr)}. Worst fall ${pct(research.max_dd)}.`
+  const rival = label === 'Crypto' ? 'Bitcoin, just held' : 'the whole universe'
+  const ev = `Older years ${pct(research.older_cagr)} a year vs ${pct(research.universe_older_cagr)} for ${rival}; recent ${pct(research.recent_cagr)} vs ${pct(research.universe_recent_cagr)}. Worst fall ${pct(research.max_dd)}.`
   return (
     <section aria-label={`Momentum ${label}`} className="space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">

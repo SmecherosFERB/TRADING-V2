@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { getStrategyPerformance } from '../lib/api'
-import type { LivePortfolio, StrategyPerf } from '../lib/types'
+import type { Chance, LivePortfolio, StrategyPerf } from '../lib/types'
 import { Badge, Card, CardHeader, Skeleton } from './ui'
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`)
@@ -64,8 +64,43 @@ function Row({ s }: { s: StrategyPerf }) {
       <td className="num px-3 py-2 text-xs text-zinc-400">{s.positions?.n ? <>{s.positions.n} · <span className={s.positions.total_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{s.positions.total_pnl >= 0 ? '+' : '−'}${Math.abs(s.positions.total_pnl).toFixed(0)}</span></> : '—'}</td>
       <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={[0, ...l.points.map((p) => p.cum_r)]} /></td>
       <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge>
+        {s.money === false && <Badge tone="neutral" className="ml-1.5">Watch only</Badge>}
+        <ChanceLines s={s} />
         <HealthLine s={s} /></td>
     </tr>
+  )
+}
+
+/** Signals next to random stocks or coins bought the same day: live once there are enough, else our backtest. */
+function ChanceLines({ s }: { s: StrategyPerf }) {
+  const line = (m: 'stocks' | 'crypto', c: Chance) => {
+    if (c.live.verdict === 'too_early' && !c.backtest) return null
+    const live = c.live.verdict !== 'too_early'
+    const x = live ? c.live : c.backtest!
+    const beats = c.live.verdict === 'beats_chance'
+    return (
+      <div key={m} className={clsx('mt-1 max-w-72 text-xs', beats ? 'text-emerald-300' : 'text-zinc-400')}>
+        {m === 'stocks' ? 'Stocks' : 'Crypto'}, {live ? 'live' : 'backtest'}: {r(x.signal_r)} a trade, random picks {r(x.random_r)}
+        {live ? (beats ? ': it beats chance' : ': no better than chance') : ` (live: ${c.live.n} of ${c.needed} trades)`}
+        {beats && !c.money && '. You could put money on it (Admin → Strategies).'}
+      </div>
+    )
+  }
+  return s.chance ? <>{(['stocks', 'crypto'] as const).map((m) => line(m, s.chance![m]))}</> : null
+}
+
+/** All portfolios together, at the share of the capital each had: the record that shows if the app makes money. */
+function AccountLine({ l }: { l: LivePortfolio }) {
+  if (!l.started_on || l.total_return == null) return <p className="px-4 pb-3 text-sm text-zinc-400">The record of the whole account starts with the first saved portfolio decision.</p>
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-zinc-800/80 px-4 pb-4">
+      <div><div className="text-xs text-zinc-400">All portfolios together, live since {day(l.started_on)}</div>
+        <div className="num mt-0.5 text-2xl font-light text-zinc-50"><span className={clsx(l.total_return >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{pct(l.total_return)}</span>
+          <span className="ml-3 text-sm text-zinc-400">SPY {pct(l.benchmark_return)}</span></div></div>
+      <MiniLine label="Whole account live results" values={l.points.map((p) => p.value)} bench={l.benchmark_points.map((p) => p.value)} />
+      <div className="text-xs text-zinc-400">Worst drop <span className="num text-zinc-200">{pct(l.max_drawdown)}</span><br />
+        {l.verdict === 'too_early' ? `${l.days} days: too early to judge` : l.verdict === 'ahead' ? 'Ahead of SPY' : 'Behind SPY'}</div>
+    </div>
   )
 }
 
@@ -92,6 +127,7 @@ export function StrategyPerformance() {
     <Card>
       <CardHeader title="Strategies — live results"
         sub={`Real results since each strategy went live (not backtests). Daily signals in R per trade (R = the amount risked), judged after ${q.data.min_trades} closed trades; portfolios as a return next to their benchmark, judged after ${q.data.min_days} days.`} />
+      {q.data.account && <AccountLine l={q.data.account} />}
       <div className="overflow-x-auto px-1 pb-2">
         <table aria-label="Strategies live results" className="w-full min-w-[900px] text-left text-sm">
           <thead className="text-xs text-zinc-400"><tr>

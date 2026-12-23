@@ -210,7 +210,7 @@ export interface Validation { setups: Record<string, SetupValidation>; live_cali
 
 export type ActionKind = 'buy' | 'buy_half' | 'short' | 'short_half' | 'wait' | 'skip' | 'expired'
 export type Direction = 'long' | 'short'
-export interface ActionNow { action: ActionKind; qty: number; risk_amount: number; reasons: string[] }
+export interface ActionNow { action: ActionKind; qty: number; risk_amount: number; reasons: string[]; watch_only?: boolean }
 export interface PositionAlert { id: number; kind: string; key: string; level: 'sell' | 'review'; text: string; created_at: string; dismissed: boolean }
 export interface Position {
   name?: string | null   // full company / coin name
@@ -279,7 +279,18 @@ export interface StrategyPerf {
   health?: Record<'stocks' | 'crypto', { status: 'ok' | 'paused' | 'too_early'; n: number; live_r: number | null
     backtest_r: number | null; reason: string | null; pause_on: boolean }>
   warning?: string | null
+  /** signal strategies: does the app put money on it, and do its signals beat random picks of the same day? */
+  money?: boolean
+  chance?: Record<'stocks' | 'crypto', Chance>
 }
+export interface ChanceResult { n: number; signal_r: number | null; random_r: number | null; t: number | null }
+export interface Chance { live: ChanceResult & { verdict: 'too_early' | 'beats_chance' | 'no_better' }; backtest: ChanceResult | null; money: boolean; needed: number }
+/** GET /api/portfolios/trades: what each rebalance asks you to trade, and what you confirmed. */
+export interface PortfolioOrder { key: string; portfolio: string; symbol: string; market: Market; side: 'buy' | 'sell'; qty: number
+  price: number | null; amount: number | null; rebalance: string; live_at: string | null }
+export interface PortfolioTrades { orders: PortfolioOrder[]; capital: number
+  holdings: { key: string; portfolio: string; symbol: string; market: Market; qty: number; value: number | null }[] }
+export interface PortfolioFills { traded_on: string; fills: { key: string; symbol: string; side: 'buy' | 'sell'; qty: number; price: number }[] }
 export interface Portfolios {
   momentum: { stocks: MomentumMarket & { live?: LivePortfolio }; crypto: MomentumMarket & { live?: LivePortfolio }
     stocks_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
@@ -322,8 +333,11 @@ export interface AlpacaStatus {
   sent: AlpacaResult[]
   slippage?: AlpacaSlippage
   trade_portfolios?: boolean
-  portfolios?: { holdings: { key: string; symbol: string; qty: number }[]; last_sent: Record<string, string> }   // G7
+  portfolios?: { holdings: { key: string; symbol: string; qty: number }[]; last_sent: Record<string, string>
+    fills?: PortfolioFillRow[]; costs?: Record<'stocks' | 'crypto', { n: number; avg_pct: number | null }> }   // G7
 }
+export interface PortfolioFillRow { client_order_id: string; key: string; symbol: string; side: string; filled_qty: number; price: number | null
+  filled_at: string | null; cost_pct: number | null }
 /** Synced paper fills vs the plan's entry (design 2026-12-12, U6). */
 export interface AlpacaSlippage { n: number; avg_pct: number | null; avg_r: number | null; suggested_cost: number | null }
 export interface ProBrain { alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }
@@ -345,7 +359,7 @@ export interface AccountEquity {
   positions_open: number; open_risk_pct: number
   tax_pct?: number | null; after_tax_value?: number | null   // after-tax estimate on realised profit (U5)
   tax?: { stocks_pct: number; crypto_pct: number; amount: number }   // per market (2026-12-23, G3)
-  contributions?: { id: number; symbol: string; market: string; status: "open" | "closed"; day_change: number; total: number }[]
+  contributions?: { id: number; symbol: string; market: string; status: "open" | "closed"; day_change: number; total: number; portfolio?: string }[]
 }
 
 /** GET /api/account/test: the whole-account backtest (scripts/account_lab.py; design 2026-12-12, U2). */
@@ -365,6 +379,7 @@ export interface AccountTest {
     variants: { name: string; sharpe: number; max_dd: number; cagr: number; beats: boolean }[] }   // G9
   edge?: { rolling: { windows: number; sharpe_share: number; return_share: number; years: number }
     bootstrap: { runs: number; p5: number; median: number; p95: number; share_above_zero: number } }   // G11
+  above_bills?: Record<'account' | 'spy' | 'core', { older: number; recent: number; all: number }>   // Sharpe above T-bill interest
   cost_stress?: { multiple: number; beats_spy: boolean; sharpe_all: number; sharpe_recent: number; cagr: number }[]   // G12
 }
 

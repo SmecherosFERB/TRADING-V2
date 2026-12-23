@@ -135,7 +135,8 @@ function WhatMoved({ d }: { d: AccountEquity }) {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id} className="border-t border-zinc-800/60">
-                      <td className="py-2 font-medium text-zinc-100"><a href={`#position-${r.id}`} className="hover:underline">{r.symbol}</a></td>
+                      <td className="py-2 font-medium text-zinc-100">{r.portfolio ? <>{r.symbol} <span className="font-normal text-zinc-500">{r.portfolio}</span></>
+                        : <a href={`#position-${r.id}`} className="hover:underline">{r.symbol}</a>}</td>
                       <td className="py-2 text-zinc-400">{r.status === 'open' ? 'Holding' : 'Sold'}</td>
                       <td className={clsx('num py-2 text-right', tone(r.day_change))}>{r.status === 'open' || r.day_change ? signedMoney(r.day_change) : '—'}</td>
                       <td className={clsx('num py-2 text-right', tone(r.total))}>{signedMoney(r.total)}</td>
@@ -196,7 +197,7 @@ export function AccountHero() {
           </>
         ) : (
           <p className="max-w-prose pb-2 text-sm text-zinc-400">
-            {has ? 'Your curve appears after the next day’s prices.' : 'This is your starting capital. The curve starts with your first recorded buy: open a signal and press “I bought this”.'}
+            {has ? 'Your curve appears after the next day’s prices.' : 'This is your starting capital. The curve starts when you confirm your first trades on the Today page.'}
           </p>
         )}
       </div>

@@ -23,7 +23,7 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
   render(<QueryClientProvider client={new QueryClient()}><AccountTestCard /></QueryClientProvider>)
   expect(await screen.findByText('Does not beat SPY by our rule')).toBeInTheDocument()
   const rows = within(screen.getByRole('table', { name: 'Whole-account test' })).getAllByRole('row')
-  expect(rows[1]).toHaveTextContent(/Your whole account, as configured\s*\+14\.4%\s*0\.95\s*0\.94\s*−23\.4%/)
+  expect(rows[1]).toHaveTextContent(/The whole account, standard settings\s*\+14\.4%\s*0\.95\s*0\.94\s*−23\.4%/)
   expect(rows[2]).toHaveTextContent(/SPY, buy and hold\s*\+13\.8%\s*0\.77\s*1\.14\s*−33\.7%/)
   expect(screen.getByText(/Deflated Sharpe 0\.68/)).toBeInTheDocument()
   expect(screen.getByText(/21,561 skipped for lack of free cash/)).toBeInTheDocument()
@@ -32,4 +32,17 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
   expect(screen.getByText(/middle of 40 replays.*from 0\.74 to 1\.70.*in 93% of them, the return in 13%/)).toBeInTheDocument()
   expect(screen.getByText(/With trading costs ×2: \+19\.8% a year, Sharpe 1\.34, last 3 years 0\.98 — no longer beats SPY/)).toBeInTheDocument()
   expect(screen.getByText(/Nearby settings: 5 of 8 still beat SPY \(fragile/)).toBeInTheDocument()
+})
+
+test('without money on signals it leaves out the luck of the order and says where the lead comes from', async () => {
+  const same = { n: 1, older: { low: 1, median: 1, high: 1 }, recent: { low: 1, median: 1, high: 1 }, beat_spy_older: 1, beat_spy_recent: 1, recent_return_above_spy: 0 }
+  const d = { generated: '2026-12-23', point_in_time: true, start: '2017-12-29', end: '2026-11-30', recent_from: '2023-12-23', beats_spy: true,
+    deflated_sharpe: 0.76, psr: 1, trials: 101, skipped_cash: 0, taken: 0, monthly: {}, orders: same,
+    rows: { 'Whole account (as configured)': row(st(0.13, 1.1, -0.213), st(0.14, 1.25, -0.11)), 'SPY buy & hold': row(st(0.137, 0.77, -0.337), st(0.172, 1.07, -0.188)) },
+    curve: [], spy_curve: [], signals: { profit_factor: null, monte_carlo: { runs: 2000, median: 0, worst_5pct: 0, history: 0 } },
+    above_bills: { account: { older: 0.91, recent: 0.89, all: 0.9 }, spy: { older: 0.58, recent: 0.84, all: 0.65 }, core: { older: 0.57, recent: 0.74, all: 0.63 } } } as unknown as AccountTest
+  vi.spyOn(api, 'getAccountTest').mockResolvedValue(d)
+  render(<QueryClientProvider client={new QueryClient()}><AccountTestCard /></QueryClientProvider>)
+  expect(await screen.findByText(/lead comes from the small part in Bitcoin and Ethereum: the Core book alone had 0\.57 and 0\.74/)).toBeInTheDocument()
+  for (const gone of [/luck decides/, /profit factor/, /skipped for lack/]) expect(screen.queryByText(gone)).not.toBeInTheDocument()
 })

@@ -15,7 +15,7 @@ test('without keys it explains how to set up a free paper account', async () => 
   vi.spyOn(api, 'getAlpacaStatus').mockResolvedValue({ ...base, enabled: false, configured: false })
   wrap()
   expect(await screen.findByText(/Create a free account at alpaca.markets/)).toBeInTheDocument()
-  expect(screen.getByText('Paste both in the Alpaca fields below and switch it on.')).toBeInTheDocument()
+  expect(screen.getByText('Paste both in the Alpaca fields below, switch it on, and switch on “Trade the portfolios too”.')).toBeInTheDocument()
 })
 
 test('shows the paper account and sends today’s BUYs', async () => {

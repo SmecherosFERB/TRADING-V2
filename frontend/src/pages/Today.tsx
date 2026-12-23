@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getPortfolios, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
+import { getPortfolios, getPortfolioTrades, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
 import { TodayPlan } from '../components/TodayPlan'
 import { ActionNeededCard } from '../components/ActionNeededCard'
-import { actionOf } from '../components/ActionBadge'
+import { actionOf, isWatchOnly } from '../components/ActionBadge'
+import { TradesCard } from '../components/TradesCard'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
@@ -55,6 +56,7 @@ export default function Today() {
   const [market, setMarket] = useState<MarketFilter>('all')
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
   const portfolios = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios })
+  const trades = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades })
   const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
   const rows = useMemo(
@@ -66,6 +68,7 @@ export default function Today() {
     for (const s of signals.data ?? []) if (market === 'all' || s.market === market) (sets[chipOf(actionOf(s))] ??= new Set()).add(`${s.market}|${s.symbol}`)
     return Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v.size]))
   }, [signals.data, market])
+  const watching = (signals.data ?? []).filter(isWatchOnly).length
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
   const toggle = (s: Chip) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
   const paused = (['stocks', 'crypto'] as const).flatMap((m) => {
@@ -78,17 +81,10 @@ export default function Today() {
   return (
     <div className="space-y-6">
       {signals.data && positions.data && (
-        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} />
+        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} />
       )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        {(['stocks', 'crypto'] as const).map((m) => {
-          const p = paused.find((x) => x.market === m)
-          const notice = p && <PausedNotice {...p} onShow={() => { setMarket(m); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
-          const extra = notice
-          return <RegimeCard key={m} market={m} regime={regime.data?.[m]} loading={regime.isLoading} extra={extra} attention={Boolean(p)} />
-        })}
-      </div>
+      <TradesCard />
       {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.core.enabled || portfolios.data.crypto_trend?.enabled) && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <CoreBookCard data={portfolios.data} />
@@ -98,6 +94,14 @@ export default function Today() {
           </div>
         </div>
       )}
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        {(['stocks', 'crypto'] as const).map((m) => {
+          const p = paused.find((x) => x.market === m)
+          const notice = p && <PausedNotice {...p} onShow={() => { setMarket(m); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />
+          const extra = notice
+          return <RegimeCard key={m} market={m} regime={regime.data?.[m]} loading={regime.isLoading} extra={extra} attention={Boolean(p)} />
+        })}
+      </div>
       <Card>
         <CardHeader
           title={`Signals (${rows.length})`}
@@ -117,6 +121,13 @@ export default function Today() {
             </div>
           }
         />
+        {watching > 0 && (
+          <p role="note" className="border-b border-zinc-800/80 px-4 py-3 text-xs leading-relaxed text-zinc-400">
+            <span className="font-semibold text-zinc-200">Watch only.</span> In our tests these signals did no better than random stocks or coins bought
+            on the same day, so the app puts no money on them. It keeps tracking every one against such random picks; the live score is on
+            the <Link to="/stats" className="text-zinc-200 underline underline-offset-2">Stats page</Link>.
+          </p>
+        )}
         {signals.isLoading ? (
           <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
         ) : rows.length ? (

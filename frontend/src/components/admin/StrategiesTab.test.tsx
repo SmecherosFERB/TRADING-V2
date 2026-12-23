@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -15,7 +15,7 @@ const f = (key: string, value: unknown, strategy?: string, section?: string, typ
 
 function fields(coreShare = 30): AdminField[] {
   const sig = (s: string, crypto: boolean) => [
-    f(`strategies.${s}.enabled`, true, s, 'Strategy', 'bool'), f(`strategies.${s}.markets.stocks`, true, s, 'Strategy', 'bool'),
+    f(`strategies.${s}.enabled`, true, s, 'Strategy', 'bool'), f(`strategies.${s}.money`, s === 'pullback', s, 'Strategy', 'bool'), f(`strategies.${s}.markets.stocks`, true, s, 'Strategy', 'bool'),
     f(`strategies.${s}.markets.crypto`, crypto, s, 'Strategy', 'bool'), f(`strategies.${s}.risk.per_trade_pct`, 0.5, s, 'Risk & size'),
     f(`strategies.${s}.risk.max_open_risk_pct`, 2.5, s, 'Risk & size'), f(`strategies.${s}.risk.max_positions`, 4, s, 'Risk & size', 'int'),
     f(`strategies.${s}.plan.exit_mode`, 'partial_trail', s, 'Exits', 'choice'), f(`strategies.${s}.crypto.plan.exit_mode`, 'trail_ema20', s, 'Exits', 'choice')]
@@ -55,17 +55,42 @@ test('every strategy has its own card with its switch, numbers and our test resu
   expect(screen.getByText(/stocks 25% · 10 holdings · monthly \| crypto 10% · 5 holdings · weekly · brake 60%/)).toBeInTheDocument()
   expect(screen.getByText('10% of capital · BTC + ETH · 28-day return · weekly')).toBeInTheDocument()
   expect(screen.getByText('75% of capital')).toBeInTheDocument()                          // 25 + 10 + 30 + 10 (fast crypto)
-  expect(screen.getByText('≤ 7.5% at risk')).toBeInTheDocument()                          // 3 × 2.5%
+  expect(screen.getByText('≤ 2.5% at risk')).toBeInTheDocument()                          // only the one with money
   expect(screen.getByText('Crypto supported · stocks not')).toBeInTheDocument()            // momentum: half passed
   expect(screen.getByText('30% of capital · 10 markets + T-bills · weekly')).toBeInTheDocument()
-  expect(screen.getAllByText('Supported by our check')).toHaveLength(4)                     // pullback, momentum burst, Core book, fast crypto trend
-  expect(screen.getByText('Crypto supported · stocks off')).toBeInTheDocument()            // 52-week high (double-cost check)
+  expect(screen.getAllByText('Supported by our check')).toHaveLength(2)                     // Core book, fast crypto trend
+  expect(screen.getAllByText('No better than chance')).toHaveLength(3)                     // the daily signals
 })
 
 test('a strategy can be switched off on its own', async () => {
   const put = setup()
   await userEvent.click(await screen.findByRole('switch', { name: 'Momentum burst on' }))
   expect(put).toHaveBeenCalledWith({ 'strategies.momentum_burst.enabled': false })
+})
+
+test('money goes on or off a signal strategy with its own switch', async () => {
+  const put = setup()
+  const on = await screen.findByRole('switch', { name: 'Put money on Trend pullback' })
+  expect(on).toBeChecked()
+  await userEvent.click(screen.getByRole('switch', { name: 'Put money on Momentum burst' }))
+  expect(put).toHaveBeenCalledWith({ 'strategies.momentum_burst.money': true })
+  expect(screen.queryByRole('switch', { name: 'Put money on Core book' })).not.toBeInTheDocument()
+})
+
+test('says so when signals get money but the portfolios leave them no cash', async () => {
+  setup(55)
+  expect(await screen.findByText(/signals find almost no free cash/)).toBeInTheDocument()
+})
+
+test('says when the split is not the tested one, and puts it back in one click', async () => {
+  const all = fields().map((x) => (x.key === 'strategies.core_book.capital_pct' ? { ...x, default: 90 } : x))
+  vi.spyOn(api, 'getAdminSettings').mockResolvedValue(all)
+  vi.spyOn(api, 'getPortfolios').mockResolvedValue(PORTFOLIOS)
+  const reset = vi.spyOn(api, 'resetAdminSetting').mockResolvedValue(all)
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StrategiesTab /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(await screen.findByText(/is 30%, tested 90%/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Use the tested split' }))
+  await waitFor(() => expect(reset).toHaveBeenCalledWith('strategies.core_book.capital_pct'))
 })
 
 test('the drawer holds only that strategy’s settings, grouped by section', async () => {

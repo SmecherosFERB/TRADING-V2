@@ -1,8 +1,8 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { Market, Portfolios, Position, Regime, Signal } from '../lib/types'
+import type { Market, PortfolioOrder, Portfolios, Position, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
-import { actionOf } from './ActionBadge'
+import { actionOf, isWatchOnly } from './ActionBadge'
 import { Card } from './ui'
 
 const BUY = new Set(['buy', 'buy_half'])
@@ -19,8 +19,8 @@ function names(items: { key: string | number; label: string; to: string; note?: 
 }
 
 /** What to do today in a few lines, from data the page already has: sells, buys/shorts, paused markets, portfolios. */
-export function TodayPlan({ positions, signals, regime, portfolios }: {
-  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios
+export function TodayPlan({ positions, signals, regime, portfolios, orders = [] }: {
+  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios; orders?: PortfolioOrder[]
 }) {
   const sells = positions.flatMap((p) => p.alerts.filter((a) => a.level === 'sell' && !a.dismissed)
     .map((a) => ({ key: a.id, label: p.symbol, to: '/positions', note: `— ${a.text.replace(/^(SELL|COVER)( HALF)? — /, '').split(' (')[0]}` })))
@@ -33,9 +33,14 @@ export function TodayPlan({ positions, signals, regime, portfolios }: {
   const due = (d?: string) => !!d && (new Date(`${d}T23:59:59`).getTime() - now) / 86400000 <= 2
   const lines: ReactNode[] = []
   if (sells.length) lines.push(<>Sell: {names(sells)}</>)
+  if (orders.length) {
+    const list = (side: PortfolioOrder['side']) => [...new Set(orders.filter((o) => o.side === side).map((o) => o.symbol))].join(', ')
+    lines.push(<>Portfolio trades to place: {[list('sell') && `sell ${list('sell')}`, list('buy') && `buy ${list('buy')}`].filter(Boolean).join('; ')}</>)
+  }
   if (buys.length) lines.push(<>Buy: {names(buys)}</>)
   if (shorts.length) lines.push(<>Short: {names(shorts)}</>)
-  for (const m of paused) lines.push(<>{MARKET_LABEL[m]}: no new buys — market {regime?.[m]?.zone}</>)
+  // a market that pauses buys only matters while some signal could buy
+  if (signals.some((s) => !isWatchOnly(s))) for (const m of paused) lines.push(<>{MARKET_LABEL[m]}: no new buys — market {regime?.[m]?.zone}</>)
   for (const [m, label] of [['stocks', 'stocks'], ['crypto', 'crypto']] as const) {
     const mo = portfolios?.momentum[m]
     if (mo?.enabled && mo.available) {
@@ -55,7 +60,7 @@ export function TodayPlan({ positions, signals, regime, portfolios }: {
     lines.push(<>Fast crypto trend: {held.map((a) => a.symbol).join(', ') || 'all cash'}
       {due(ct.next_rebalance) ? <> — <b className="text-zinc-100">check {short(ct.next_rebalance)}</b></> : `, next check ${short(ct.next_rebalance)}`}</>)
   }
-  const quiet = !sells.length && !buys.length && !shorts.length
+  const quiet = !sells.length && !buys.length && !shorts.length && !orders.length
   return (
     <Card className="p-4">
       <section aria-label="Your plan for today" className="space-y-2">

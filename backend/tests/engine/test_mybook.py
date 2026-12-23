@@ -107,3 +107,14 @@ def test_the_account_value_holds_the_portfolios_and_lists_each_holding_once(tmp_
     assert client.get("/api/portfolios/trades").json()["holdings"][0]["value"] == 3100
     assert client.delete("/api/portfolios/trades/last").json() == {"removed": 2}
     assert client.get("/api/account/equity").json()["value"] == 10000
+
+
+def test_the_phone_alert_names_new_trades_once_per_check(world):
+    from app.alerts import new_trades, run_message
+    conn, store, plan = world
+    assert new_trades(conn, store) == "buy BIL, SPY"
+    assert new_trades(conn, store) is None                                  # told once
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 600), fill("BIL", "buy", 43, 91)], date(2026, 12, 21))
+    plan.update(weights={"BIL": 1.0}, on="2026-12-24")
+    text = run_message("stocks", [], 0, None, None, trades=new_trades(conn, store))
+    assert text == "US stocks run done. Portfolio trades to place: sell SPY; buy BIL. Open the app for the details."

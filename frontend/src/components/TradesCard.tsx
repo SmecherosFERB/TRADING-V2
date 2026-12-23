@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { Check } from 'lucide-react'
+import { getPortfolioTrades, placePortfolioTrades, undoPortfolioTrades } from '../lib/api'
+import type { PortfolioOrder } from '../lib/types'
+import { fmtPrice, todayLocal } from '../lib/format'
+import { ASSET_NAME } from '../lib/labels'
+import { useToast } from './Toast'
+import { Button, Card, CardHeader } from './ui'
+
+const usd = (x: number | null) => (x == null ? '—' : `$${x.toLocaleString('en-US', { maximumFractionDigits: 0 })}`)
+const units = (o: PortfolioOrder) => Number(o.qty.toFixed(o.market === 'crypto' ? 6 : 4))
+const input = 'num w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-right text-sm text-zinc-100 outline-none focus:border-accent'
+const id = (o: PortfolioOrder) => `${o.key}|${o.symbol}`
+
+/** The orders the portfolios ask for since their last check, at live prices; confirming them records what you really hold. */
+export function TradesCard() {
+  const q = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades, refetchInterval: 60_000 })
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [draft, setDraft] = useState<{ orders: PortfolioOrder[]; day: string; on: Record<string, boolean>; qty: Record<string, string>; price: Record<string, string> } | null>(null)
+  const refresh = () => { for (const k of ['portfolio-trades', 'positions', 'portfolios']) qc.invalidateQueries({ queryKey: [k] }) }
+  const place = useMutation({
+    mutationFn: placePortfolioTrades,
+    onSuccess: (r) => { setDraft(null); refresh(); toast(`${r.recorded} trade${r.recorded === 1 ? '' : 's'} recorded`) },
+    onError: (e) => toast((e as Error).message, 'error'),
+  })
+  const undo = useMutation({
+    mutationFn: undoPortfolioTrades,
+    onSuccess: (r) => { refresh(); toast(`${r.removed} recorded trade${r.removed === 1 ? '' : 's'} taken back`) },
+    onError: (e) => toast((e as Error).message, 'error'),
+  })
+  const d = q.data
+  if (!d || (!d.orders.length && !d.holdings.length)) return null
+  const orders = draft?.orders ?? d.orders        // the list stays still while you type
+  const start = () => setDraft({ orders: d.orders, day: todayLocal(), on: Object.fromEntries(d.orders.map((o) => [id(o), true])),
+    qty: Object.fromEntries(d.orders.map((o) => [id(o), String(units(o))])),
+    price: Object.fromEntries(d.orders.map((o) => [id(o), o.price == null ? '' : fmtPrice(o.price).replace(/,/g, '')])) })
+  const save = () => {
+    if (!draft) return
+    const fills = draft.orders.filter((o) => draft.on[id(o)]).map((o) => ({ key: o.key, symbol: o.symbol, side: o.side,
+      qty: Number(draft.qty[id(o)].replace(',', '.')), price: Number(draft.price[id(o)].replace(',', '.')) }))
+    if (!fills.length) return toast('Tick the trades you placed', 'error')
+    if (fills.some((f) => !(f.qty > 0) || !(f.price > 0))) return toast('Every ticked trade needs a quantity and a price above 0', 'error')
+    place.mutate({ traded_on: draft.day, fills })
+  }
+  const held = d.holdings.reduce((a, h) => a + (h.value ?? 0), 0)
+  const last = d.holdings.length > 0 && !draft && (
+    <Button size="sm" variant="ghost" onClick={() => undo.mutate()} disabled={undo.isPending}>Take back the last confirmation</Button>)
+  if (!orders.length) return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <p className="flex items-center gap-2 text-sm text-zinc-300"><Check className="size-4 text-emerald-400" />
+        <span>Your portfolios match their plan: {d.holdings.length} holding{d.holdings.length === 1 ? '' : 's'}, {usd(held)}. Nothing to trade until the next check.</span></p>
+      {last}
+    </Card>
+  )
+  return (
+    <Card>
+      <CardHeader title={`Trades to place (${orders.length})`}
+        sub={`What the portfolios ask for since their last weekly check, sized on ${usd(d.capital)} at ${orders.some((o) => o.live_at) ? 'live prices' : 'the last closing prices'}. Place them at your broker, sells first, then confirm them here.`}
+        right={draft ? undefined : <Button size="sm" onClick={start}>I placed these</Button>} />
+      <div className="overflow-x-auto">
+        <table aria-label="Trades to place" className="w-full text-sm">
+          <thead className="text-xs text-zinc-500"><tr>
+            {draft && <th className="w-8 px-2 py-1.5"><span className="sr-only">Placed</span></th>}
+            <th className="px-4 py-1.5 text-left font-medium">Trade</th><th className="hidden px-2 py-1.5 text-left font-medium sm:table-cell">For</th>
+            <th className="px-2 py-1.5 text-right font-medium">Units</th><th className="px-2 py-1.5 text-right font-medium">{draft ? 'Your price' : 'Price'}</th>
+            {!draft && <th className="px-4 py-1.5 text-right font-medium">Amount</th>}</tr></thead>
+          <tbody className="divide-y divide-zinc-800/60">{orders.map((o) => (
+            <tr key={id(o)} className={clsx(draft && !draft.on[id(o)] && 'opacity-40')}>
+              {draft && <td className="px-2 py-2 text-center"><input type="checkbox" aria-label={`Placed ${o.symbol} for ${o.portfolio}`} checked={draft.on[id(o)]}
+                className="size-4 accent-[var(--color-accent)]" onChange={(e) => setDraft({ ...draft, on: { ...draft.on, [id(o)]: e.target.checked } })} /></td>}
+              <td className="px-4 py-2"><span className={clsx('font-semibold', o.side === 'buy' ? 'text-emerald-300' : 'text-rose-300')}>{o.side === 'buy' ? 'Buy' : 'Sell'}</span>
+                {' '}<span className="font-semibold text-zinc-100">{o.symbol}</span>
+                <span className="ml-1.5 hidden text-xs text-zinc-500 sm:inline">{ASSET_NAME[o.symbol] ?? ''}</span></td>
+              <td className="hidden px-2 py-2 text-xs text-zinc-400 sm:table-cell">{o.portfolio}</td>
+              {draft ? (<>
+                <td className="px-2 py-1.5 text-right"><input aria-label={`Units of ${o.symbol} for ${o.portfolio}`} inputMode="decimal" className={input} value={draft.qty[id(o)]}
+                  onChange={(e) => setDraft({ ...draft, qty: { ...draft.qty, [id(o)]: e.target.value } })} /></td>
+                <td className="px-2 py-1.5 text-right"><input aria-label={`Price of ${o.symbol} for ${o.portfolio}`} inputMode="decimal" className={input} value={draft.price[id(o)]}
+                  onChange={(e) => setDraft({ ...draft, price: { ...draft.price, [id(o)]: e.target.value } })} /></td>
+              </>) : (<>
+                <td className="num px-2 py-2 text-right">{units(o)}</td>
+                <td className="num px-2 py-2 text-right text-zinc-300">{o.price == null ? '—' : fmtPrice(o.price)}</td>
+                <td className="num px-4 py-2 text-right text-zinc-100">{usd(o.amount)}</td>
+              </>)}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {draft ? (
+        <div className="flex flex-wrap items-center gap-3 border-t border-zinc-800/80 px-4 py-3">
+          <label className="flex items-center gap-2 text-xs text-zinc-400">Traded on
+            <input type="date" className={clsx(input, 'w-36')} value={draft.day} max={todayLocal()} onChange={(e) => setDraft({ ...draft, day: e.target.value })} /></label>
+          <Button size="sm" onClick={save} disabled={place.isPending}>Save these trades</Button>
+          <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
+          <p className="text-xs text-zinc-500">Unticked trades are left out until the next check.</p>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <p className="text-xs text-zinc-500">ETFs trade 9:30–16:00 New York time, coins any time. Nothing is sent to a broker from here.</p>{last}
+        </div>
+      )}
+    </Card>
+  )
+}

@@ -53,13 +53,13 @@ export function AlpacaTab() {
   const st = q.data
   if (!st.enabled || !st.configured) return (
     <Card>
-      <CardHeader title="Alpaca paper trading" sub="Send the stock BUYs as real orders to a free paper account: real fills and slippage, no real money." />
+      <CardHeader title="Alpaca paper trading" sub="The portfolios traded for you in a free paper account: real fills and real costs, no real money." />
       <ol className="list-decimal space-y-1.5 p-4 pl-9 text-sm text-zinc-300">
         <li>Create a free account at alpaca.markets and open <b>Paper Trading</b>.</li>
         <li>On the paper dashboard, generate an <b>API key</b> (key ID and secret key).</li>
-        <li>Paste both in the Alpaca fields below and switch it on.</li>
+        <li>Paste both in the Alpaca fields below, switch it on, and switch on “Trade the portfolios too”.</li>
       </ol>
-      <p className="px-4 pb-4 text-xs text-zinc-500">Only BUYs on stocks are sent, in whole shares, as bracket orders (entry, the plan’s stop, 2R target), valid for the next session. Shorts and crypto stay in the app. This app can only reach Alpaca’s paper address.</p>
+      <p className="px-4 pb-4 text-xs text-zinc-500">Portfolio trades go out after the run that asks for them: ETFs as fractional orders for the next open, coins at once. Signals you put money on go as bracket orders, whole shares only. This app can only reach Alpaca’s paper address.</p>
     </Card>
   )
   return (
@@ -91,6 +91,21 @@ export function AlpacaTab() {
             ))}</tbody>
           </table>
         )}
+        {!!st.portfolios?.fills?.length && (<>
+          <p className="border-t border-zinc-800/80 px-4 py-3 text-xs text-zinc-400">What trading really cost, next to the market’s price at that moment: {(['stocks', 'crypto'] as const).map((m) => {
+            const c = st.portfolios!.costs?.[m]
+            return c?.n ? `${m === 'stocks' ? 'ETFs' : 'coins'} ${(c.avg_pct ?? 0).toFixed(2)}% a trade (${c.n} fills)` : null
+          }).filter(Boolean).join(', ') || 'measured when the day’s prices arrive'}.</p>
+          <table aria-label="Portfolio fills at Alpaca" className="w-full text-sm">
+            <thead className="text-xs text-zinc-400"><tr><th className="px-4 py-1.5 text-left font-medium">Filled</th><th className="px-2 py-1.5 text-left font-medium">Trade</th>
+              <th className="px-2 py-1.5 text-right font-medium">Units</th><th className="px-2 py-1.5 text-right font-medium">Price</th><th className="px-4 py-1.5 text-right font-medium">Cost</th></tr></thead>
+            <tbody className="divide-y divide-zinc-800/70">{st.portfolios.fills.slice(0, 12).map((f) => (
+              <tr key={f.client_order_id}><td className="num px-4 py-1.5 text-xs text-zinc-400">{(f.filled_at ?? '').slice(0, 10)}</td>
+                <td className="px-2 py-1.5"><span className={f.side === 'buy' ? 'text-emerald-300' : 'text-rose-300'}>{f.side === 'buy' ? 'Buy' : 'Sell'}</span> <span className="font-medium text-zinc-100">{f.symbol}</span></td>
+                <td className="num px-2 py-1.5 text-right">{f.filled_qty}</td><td className="num px-2 py-1.5 text-right">{fmtPrice(f.price)}</td>
+                <td className="num px-4 py-1.5 text-right text-zinc-400">{f.cost_pct == null ? '—' : `${f.cost_pct.toFixed(2)}%`}</td></tr>
+            ))}</tbody>
+          </table></>)}
       </Card>
       <Card>
         <CardHeader title="Fills and slippage"

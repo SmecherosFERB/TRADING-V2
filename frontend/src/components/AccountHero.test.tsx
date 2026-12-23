@@ -25,7 +25,7 @@ test('without positions: the starting capital and where the curve comes from', a
   show(base)
   const hero = await screen.findByRole('region', { name: 'Account value' })
   expect(await within(hero).findByText('$10,000')).toBeInTheDocument()
-  expect(within(hero).getByText(/curve starts with your first recorded buy/)).toBeInTheDocument()
+  expect(within(hero).getByText(/curve starts when you confirm your first trades/)).toBeInTheDocument()
   expect(within(hero).queryByRole('img')).not.toBeInTheDocument()
   expect(within(hero).getByText('no positions yet')).toBeInTheDocument()
 })

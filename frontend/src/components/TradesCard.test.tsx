@@ -1,0 +1,48 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { vi } from 'vitest'
+import * as api from '../lib/api'
+import type { PortfolioOrder, PortfolioTrades } from '../lib/types'
+import { ToastProvider } from './Toast'
+import { TradesCard } from './TradesCard'
+
+const o = (symbol: string, side: 'buy' | 'sell', qty: number, price: number): PortfolioOrder => ({ key: 'core_book', portfolio: 'Core book', symbol, market: 'stocks',
+  side, qty, price, amount: qty * price, rebalance: '2026-12-18', live_at: '2026-12-23T18:00:00Z' })
+
+function setup(d: Partial<PortfolioTrades>) {
+  vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue({ orders: [], holdings: [], capital: 10000, ...d })
+  const place = vi.spyOn(api, 'placePortfolioTrades').mockResolvedValue({ recorded: 1 })
+  const undo = vi.spyOn(api, 'undoPortfolioTrades').mockResolvedValue({ removed: 2 })
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><TradesCard /></ToastProvider></QueryClientProvider>)
+  return { place, undo }
+}
+
+test('lists what to trade with units, live price and amount', async () => {
+  setup({ orders: [o('GLD', 'sell', 2, 400), o('SPY', 'buy', 4.5, 700)] })
+  const rows = within(await screen.findByRole('table', { name: 'Trades to place' })).getAllByRole('row')
+  expect(rows[1]).toHaveTextContent(/Sell GLD.*Core book.*2.*400.*\$800/)
+  expect(rows[2]).toHaveTextContent(/Buy SPY.*4\.5.*700.*\$3,150/)
+  expect(screen.getByText(/sized on \$10,000 at live prices/)).toBeInTheDocument()
+})
+
+test('confirms only the ticked trades, at your own price', async () => {
+  const { place } = setup({ orders: [o('GLD', 'sell', 2, 400), o('SPY', 'buy', 4.5, 700)] })
+  await userEvent.click(await screen.findByRole('button', { name: 'I placed these' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Placed GLD for Core book' }))
+  const price = screen.getByLabelText('Price of SPY for Core book')
+  await userEvent.clear(price)
+  await userEvent.click(screen.getByRole('button', { name: 'Save these trades' }))
+  expect(await screen.findByText(/needs a quantity and a price above 0/)).toBeInTheDocument()
+  await userEvent.type(price, '701,5')
+  await userEvent.click(screen.getByRole('button', { name: 'Save these trades' }))
+  await waitFor(() => expect(place).toHaveBeenCalled())
+  expect(place.mock.calls[0][0].fills).toEqual([{ key: 'core_book', symbol: 'SPY', side: 'buy', qty: 4.5, price: 701.5 }])
+})
+
+test('says when there is nothing to trade, and can take back the last confirmation', async () => {
+  const { undo } = setup({ holdings: [{ key: 'core_book', portfolio: 'Core book', symbol: 'SPY', market: 'stocks', qty: 4.5, value: 3150 }] })
+  expect(await screen.findByText(/match their plan: 1 holding, \$3,150/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Take back the last confirmation' }))
+  await waitFor(() => expect(undo).toHaveBeenCalled())
+})

@@ -25,8 +25,11 @@ export function orderLine(s: Signal): string {
   return `${how} · stop ${fmtPrice(s.stop)} · target ${fmtPrice(s.target_2r)} · ${fmtQty(qty, s.market)} ${unit}`
 }
 
-export function ActionBadge({ action, className }: { action: ActionKind; className?: string }) {
-  const st = STYLE[action]
+/** The app puts no money on this signal's strategy: it is shown and tracked, never an order. */
+export const isWatchOnly = (s: Signal): boolean => s.action_now?.watch_only === true
+
+export function ActionBadge({ action, watchOnly, className }: { action: ActionKind; watchOnly?: boolean; className?: string }) {
+  const st = watchOnly ? { label: 'WATCH', cls: 'bg-zinc-800/70 text-zinc-300 ring-zinc-700' } : STYLE[action]
   return (
     <span className={clsx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold tracking-wide ring-1 ring-inset', st.cls, className)}>
       {st.label}

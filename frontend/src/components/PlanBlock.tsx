@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { Link } from 'react-router'
 import type { Signal } from '../lib/types'
 import { fmtMoney, fmtPrice, fmtQty, todayLocal } from '../lib/format'
-import { ActionBadge, actionOf, isOrder } from './ActionBadge'
+import { ActionBadge, actionOf, isOrder, isWatchOnly } from './ActionBadge'
 import { BuyForm } from './BuyForm'
 
 const EXIT_TEXT: Record<string, string> = {
@@ -44,7 +44,7 @@ export function PlanBlock({ s }: { s: Signal }) {
     <section aria-labelledby="plan-title" className="surface overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-zinc-800/80 px-5 py-3.5">
         <div className="flex items-center gap-2.5">
-          <ActionBadge action={action} className="text-sm" />
+          <ActionBadge action={action} watchOnly={isWatchOnly(s)} className="text-sm" />
           <h2 id="plan-title" className="text-sm font-semibold text-zinc-100">Trade plan</h2>
         </div>
         <span className="rounded-md bg-zinc-800/70 px-2 py-0.5 text-xs text-zinc-300">{how}</span>
