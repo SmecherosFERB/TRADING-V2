@@ -243,3 +243,42 @@ whole account (20% of it from the Core book) passes the amended variant rule on 
 year, reset monthly. It earns no better Sharpe by construction; it is a choice of risk. It may become the "Bold" profile
 (never the default) only if it returns more than SPY in both periods with a shallower worst drop, at ×1 and ×2 costs.
 Trial 101.
+
+## Results 8: round 4, and what the app becomes (20:05 UTC)
+**Stock factors: all six fail** (2008-05 → 2026-03, 498 stocks on average, dead ones included; return above the same 500
+in equal parts):
+
+| | t | Older, a year | Recent, a year | Worst drop |
+|---|---|---|---|---|
+| S1 momentum | +1.26 | +2.4% | +28.3% | −69.4% |
+| S2 smooth momentum | +0.81 | +0.4% | +22.0% | −68.0% |
+| S3 low volatility | −0.51 | −1.6% | −3.0% | −34.5% |
+| S4 near the 52-week high | −0.68 | −2.7% | +1.5% | −48.4% |
+| S5 reversal in winners | −1.42 | −5.3% | −2.7% | −66.4% |
+| S6 smooth + calm | −0.52 | −1.9% | +0.3% | −42.3% |
+
+**L1 (1.5× with borrowed money) fails:** +16.9% / +17.6% a year at normal costs, but at double costs recently 16.4%
+against SPY's 17.4%; worst drop −31.5%.
+
+**Signals by quality** (looked at so that the verdict on raw signals is fair to the app, which only buys good scores): no
+quality band beats chance reliably in any of the four; the best is t +1.7 (crypto burst, middle third), the crypto burst's
+top 10% is at −2.5.
+
+**The account that is left** — Core book 90%, fast crypto trend 10%, 2017-12-29 → 2026-12 (Sharpe above T-bills):
+
+| | Older | Recent | A year | Recent, a year | Worst drop |
+|---|---|---|---|---|---|
+| **New account** | **0.90** | **0.85** | **+13.1%** | +13.9% | **−21.3%** |
+| at double costs | 0.84 | 0.79 | +12.2% | +13.1% | −22.0% |
+| Core book alone (100%) | 0.56 | 0.70 | +8.5% | +11.4% | −17.0% |
+| SPY | 0.57 | 0.81 | +13.7% | +17.4% | −33.7% |
+
+**Read this before trusting it:** the lead over SPY in Sharpe comes entirely from the tenth in Bitcoin and Ethereum;
+without it the account has SPY's Sharpe at half its risk and earns less. It earns less than SPY since 2023 either way.
+Coins rose far more in 2020–21 than they may ever again. BTC and ETH were the two most traded coins on 80–100% of the
+days of every year, so the choice itself is not hindsight; that crypto survived is.
+
+### How "switched off" is built
+The signal strategies keep scanning and keep their live record, but get **no money**: a new switch per strategy, "Put money
+on it", off by default. A live scoreboard compares every closed signal with random stocks bought the same day. If a
+strategy beats chance with t ≥ 2 over at least 100 closed live signals, the app says so; the switch stays the user's.

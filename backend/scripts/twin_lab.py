@@ -45,7 +45,7 @@ def signals_of(job: tuple) -> list[dict]:
     if len(b) < 220:
         return []
     trades, _ = _trades(b, setup, market, 50, b.index[-1] < last - pd.Timedelta(days=14))
-    return [{"symbol": sym, "day": d, "r": t["r"], "stop": t["risk_frac"],
+    return [{"symbol": sym, "day": d, "r": t["r"], "stop": t["risk_frac"], "quality": t["quality"],
              # a buy stop fills days later, usually after a rise: its twins must not start before that fill
              "from": d if setup != "pullback" else pd.Timestamp(t["marks"][0][0] if t["marks"] else t["exit_date"])} for t in trades
             if ok[b.index.get_loc(d := pd.Timestamp(t["signal_date"]))] and t["risk_frac"]]
@@ -132,8 +132,9 @@ def main() -> None:
     for x in ("stocks", "old", "crypto", "members"):
         ap.add_argument(f"--{x}", required=True)
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--rows", type=Path, help="every trade with its twins' average, for closer looks")
     a = ap.parse_args()
-    members, res = Members(Path(a.members)), {}
+    members, res, rows = Members(Path(a.members)), {}, {}
     before, since = Market(a.old, "stocks", members), Market(a.stocks, "stocks", members)
     coins = Market(a.crypto, "crypto", CoinMembers(BarStore(Path(a.crypto))))
     with ProcessPoolExecutor(4) as pool:
@@ -142,6 +143,7 @@ def main() -> None:
             old = before.test(setup, pool)
             old = old[(old["day"] >= UNSEEN[0]) & (old["day"] <= UNSEEN[1])]
             new = since.test(setup, pool)
+            rows[f"stocks {setup}"] = pd.concat([old, new])
             unseen, seen, whole = show("unseen 2008 → 2016-11", old), show("2016-12 → 2026", new), show("all", pd.concat([old, new]))
             show("  of which recent", new[new["day"] >= CUT])
             keep = whole["t"] >= 2 and whole["r"] > whole["twin"] and unseen["r"] > 0
@@ -149,11 +151,13 @@ def main() -> None:
             print("  →", "KEEP" if keep else "SWITCH OFF")
         for setup in ("high52", "momentum_burst"):
             print(f"crypto {setup}")
-            d = coins.test(setup, pool)
+            d = rows[f"crypto {setup}"] = coins.test(setup, pool)
             whole = show("all", d)
             show("  of which recent", d[d["day"] >= CUT])
             res[f"crypto {setup}"] = {"all": whole, "keep": whole["t"] >= 2 and whole["r"] > whole["twin"]}
             print("  →", "KEEP" if res[f"crypto {setup}"]["keep"] else "SWITCH OFF")
+    if a.rows:
+        pd.to_pickle(rows, a.rows)
     if a.json:
         a.json.write_text(json.dumps(res, indent=1))
 
