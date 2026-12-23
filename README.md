@@ -198,6 +198,9 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
   earned less.
 - **The lead in Sharpe comes entirely from the 10% in Bitcoin and Ethereum.** Without it the account has SPY's Sharpe or
   a little less, at half the risk. Coins may never again rise like in 2020–21, so treat that lead as possible luck.
+- **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the
+  same markets). Over all 40 years, without coins: +8.5% a year with a worst drop of −16.7%, against +8.9% and −30.0% for a plain 60% stocks /
+  40% bonds, and +10.7% and −55.2% for US stocks. It protects in bad years and lags in good ones: **since 2018 the 60/40 did better**.
 - **Correction (2026-12-23): earlier versions of this page were wrong.** They said +17.4% a year. The test used today's coin
   list (dead coins were missing), valued open trades only when they closed, and dropped trades in shares that were delisted.
   Corrected, the same settings made +11.1% a year and +4.0% in the last 3 years.

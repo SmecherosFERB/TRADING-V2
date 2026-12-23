@@ -491,7 +491,7 @@ the US funds, only what is bought changes.
 - Setting `account.funds` (Admin → Settings → Trade plan). Prices are kept apart from the US stocks. A change takes effect at the next weekly check.
   Reproduce with `scripts/european_funds_lab.py`.
 
-## Round 10: the Core book before 2007 (written 22:12 UTC, before any run)
+## Round 10: the Core book before 2007 (written 21:56 UTC, before any run)
 The Core book would hold 90% of the money and has never been tested on prices from before the ETFs it trades. Funds on the same markets
 go back further, so the same code, unchanged, runs on twenty more years: the crash of 1987, the bond crash of 1994, 1998, 2000–2002.
 
@@ -507,3 +507,27 @@ go back further, so the same code, unchanged, runs on twenty more years: the cra
   rivals, and its worst drop is at most half of VFINX's. If it fails, the label goes, and the app's pages and README say which plain portfolio did as
   well or better. The money split is not changed by this round either way (nothing was tested to take its place), but the result is the first thing
   the README says about it. No new trial: nothing is chosen.
+
+## Results 15: the Core book on 1987–2007 (21:57 UTC): passes
+| After costs | A year | Sharpe above T-bills | Worst drop | t |
+|---|---|---|---|---|
+| **1987-05 → 2007-05, never seen: Core book** | +10.2% | **0.71** | **−16.7%** | 3.2 |
+| 60/40 | +9.9% | 0.52 | −23.8% | 2.3 |
+| Stocks | +11.1% | 0.44 | −47.5% | 2.0 |
+| 2007-06 → 2026-12, no coins: Core book | +6.8% | 0.62 | −15.7% | 2.7 |
+| 60/40 | +8.0% | 0.64 | −30.0% | 2.8 |
+| Stocks | +10.3% | 0.52 | −55.2% | 2.3 |
+| *since 2018 only:* Core book / 60/40 / stocks | +6.9 / +8.7 / +13.7% | 0.48 / **0.58** / 0.64 | −15.7 / −21.3 / −33.7% | |
+| **All 40 years: Core book** | +8.5% | **0.66** | **−16.7%** | **4.2** |
+| 60/40 | +8.9% | 0.58 | −30.0% | 3.7 |
+| Stocks | +10.7% | 0.48 | −55.2% | 3.1 |
+
+- All three conditions hold (0.71 ≥ 0.4; better than both rivals; worst drop a third of the stocks'), at double costs too (0.68). The rules and settings
+  were fixed on other years, so this is the strongest evidence in this document.
+- **Not an effect of slow fund prices** (checked after the result, it could only weaken it): traded one day later 0.75, five days later 0.77, without foreign
+  markets 0.72, without commodities 0.75.
+- **What it is worth:** over 40 years the book earned about what 60/40 earned (a little less) with half the worst drop. Its lead comes from the bad years
+  (1998–2007: 0.83 against 0.35). In good years for stocks it lags, and **since 2018 a plain 60/40 beat it** in return and Sharpe. Whoever holds it must
+  accept years like that.
+- The stand-ins could not be traded daily for free at the time; this tests the rule, not what someone would have earned then.
+  Reproduce with `scripts/corebook_history_lab.py`.

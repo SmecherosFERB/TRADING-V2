@@ -186,7 +186,10 @@ strategies:
     # scripts/corebook_lab.py 2026-12-23. Sharpe above T-bills; bh = SPY; falls since 2007; a year since 2018. On its own
     # it earns less than SPY with a third of the fall; it is here because the whole account did better with it.
     research: {supported: true, older_sharpe: 0.46, recent_sharpe: 0.71, bh_older_sharpe: 0.56, bh_recent_sharpe: 0.82,
-               max_dd: -0.173, bh_max_dd: -0.552, cagr: 0.085, bh_cagr: 0.138}
+               max_dd: -0.173, bh_max_dd: -0.552, cagr: 0.085, bh_cagr: 0.138,
+               # scripts/corebook_history_lab.py: 40 years on funds of the same markets, no coins; 1987-2007 was never seen before
+               history: {years: 40, from: 1987, cagr: 0.085, sharpe: 0.66, max_dd: -0.167, balanced_cagr: 0.089, balanced_sharpe: 0.58,
+                         balanced_max_dd: -0.300, stocks_cagr: 0.107, stocks_sharpe: 0.48, stocks_max_dd: -0.552}}
 
 alerts:               # phone alerts through ntfy (design 2026-12-23, G6); nothing is sent until a topic is set
   ntfy_topic: ""

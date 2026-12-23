@@ -104,6 +104,26 @@ function WeightBar({ now, next }: { now: number; next: number }) {
   )
 }
 
+type History = NonNullable<Portfolios['core']['research']['history']>
+
+/** Forty years of the same rules next to the two plain portfolios anyone could hold instead. */
+function LongRecord({ h }: { h: History }) {
+  const rows = [['Core book', h.cagr, h.max_dd], ['60% stocks, 40% bonds', h.balanced_cagr, h.balanced_max_dd], ['US stocks', h.stocks_cagr, h.stocks_max_dd]] as const
+  return (
+    <details className="text-xs text-zinc-400">
+      <summary className="cursor-pointer select-none hover:text-zinc-200">How it did over {h.years} years</summary>
+      <table aria-label={`Since ${h.from}`} className="mt-2 w-full">
+        <thead className="text-zinc-500"><tr><th className="py-1 text-left font-medium">Since {h.from}, after costs</th>
+          <th className="py-1 text-right font-medium">A year</th><th className="py-1 text-right font-medium">Worst drop</th></tr></thead>
+        <tbody>{rows.map(([name, year, worst]) => (
+          <tr key={name}><td className="py-0.5">{name}</td><td className="num py-0.5 text-right">{pct(year)}</td>
+            <td className="num py-0.5 text-right">{pct(worst)}</td></tr>))}</tbody>
+      </table>
+      <p className="mt-1 text-zinc-500">A backtest without coins, on older funds of the same markets before 2007. It protects in bad years and lags in good ones: since 2018 the 60/40 portfolio did better.</p>
+    </details>
+  )
+}
+
 export function CoreBookCard({ data }: { data?: Portfolios }) {
   const q = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios, enabled: !data })
   const d = data ?? q.data
@@ -143,6 +163,7 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
               </tr>
             ))}</tbody>
           </table>
+          {r.history && <LongRecord h={r.history} />}
           {out.length > 0 && <p className="text-xs text-zinc-500">Not held, trend down: {out.map((a) => a.symbol).join(', ')}.</p>}
           {changes.length > 0 && <p className="text-xs text-zinc-500">At today’s close the next check would change {changes.map((a) => `${a.symbol} to ${share(a.weight_next)}`).join(', ')}.</p>}
         </div>
