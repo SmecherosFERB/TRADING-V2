@@ -191,6 +191,20 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
 - **No number ranks trades** (factor lab): not the score, its parts or the stop distance. The score is a filter.
 - **A backtest is not a forecast.** The decisions above were made on the same history; paper-trade before real money.
 
+**Real-world trading round (2026-12-23,
+[rules and results](docs/superpowers/specs/2026-12-23-real-world-trading-design.md)):**
+- **Tamper-proof signal journal:** every signal and every result is saved before it is shown, chained by SHA-256;
+  the database refuses edits and deletes. Stats → "Signal journal — intact", with a CSV download.
+- **Automatic look-ahead test:** every setup's signals and plans, and every portfolio rule, must be identical whether
+  the price history stops on the day or runs on (part of the test suite).
+- **Monte Carlo:** the signal trades shuffled 2,000 times — worst drop −13.0% in history, −15.9% in the worst 5% of
+  orders; profit factor 1.37. On the Stats card.
+- **Tax per market:** separate stock and crypto rates (Settings → Costs) for the after-tax estimate.
+- **Crypto cap** (all crypto ≤ a share of capital): tested, **not adopted** by its rule (the worst drop was 0.03
+  points larger), available in Settings → Trade plan.
+- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button) and a
+  **stale-data alarm**: a run whose newest benchmark bar is too old is flagged on Health and pushed to your phone.
+
 What the app now does about it:
 - **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open
   positions − higher-ranked BUYs today); it is cut, or waits. Free cash is on the Positions page.
