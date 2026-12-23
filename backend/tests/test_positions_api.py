@@ -171,11 +171,12 @@ def test_account_value_history_from_recorded_positions(setup, tmp_path):
 def test_after_tax_estimate_and_each_buys_real_costs(setup):
     client, conn, (a, _b) = setup
     db.put_settings(conn, {"capital": 10000})
-    client.put("/api/admin/settings", json={"account.tax_pct": 10, "costs.fx_pct": 0.25, "costs.per_order_usd": 2})
+    client.put("/api/admin/settings", json={"account.tax_pct_stocks": 10, "account.tax_pct_crypto": 16,
+                                            "costs.fx_pct": 0.25, "costs.per_order_usd": 2})
     pid = client.post("/api/positions", json={"signal_id": a, "entry": 100.0, "qty": 10, "opened_at": "2026-12-02"}).json()["id"]
     client.post(f"/api/positions/{pid}/close", json={"exit_price": 120.0, "closed_at": "2026-12-04"})
     d = client.get("/api/account/equity").json()
-    assert d["realized_pnl"] == 200 and d["tax_pct"] == 10 and d["after_tax_value"] == 10200 - 20
+    assert d["realized_pnl"] == 200 and d["tax"]["stocks_pct"] == 10 and d["after_tax_value"] == 10200 - 20   # a stock: 10%
     s = client.get(f"/api/signals/{a}").json()
     c = s["costs_now"]
     value = s["plan_now"]["qty"] * s["entry"]

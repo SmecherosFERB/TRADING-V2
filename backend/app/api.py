@@ -138,6 +138,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     db.migrate_market_overrides(boot)
     db.migrate_strategy_overrides(boot)  # after it: crypto exit copies are moved per strategy too
     db.migrate_earnings_overrides(boot)
+    db.migrate_tax_overrides(boot)
     set_overrides(db.get_overrides(boot))
     db.prune_logs(boot)
     boot.close()
@@ -276,9 +277,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         out = account_curve(positions, closes, capital, today=datetime.now(UTC).date())
         open_ = [p for p in positions if p["status"] == "open"]
         out["positions_open"] = len(open_)
-        tax = float(get_param("account.tax_pct") or 0) / 100   # after-tax estimate on realised profit (U5)
-        out["tax_pct"] = tax * 100
-        out["after_tax_value"] = round(out["value"] - tax * max(0.0, out["realized_pnl"]), 2) if tax else None
+        # after-tax estimate on realised profit, each market at its own rate (U5; per market 2026-12-23 G3)
+        rates = {m: float(get_param(f"account.tax_pct_{m}") or 0) / 100 for m in ("stocks", "crypto")}
+        realised = {m: sum(c["total"] for c in out["contributions"] if c["status"] == "closed" and c["market"] == m)
+                    for m in rates}
+        tax = sum(rates[m] * max(0.0, realised[m]) for m in rates)
+        out["tax"] = {"stocks_pct": rates["stocks"] * 100, "crypto_pct": rates["crypto"] * 100, "amount": round(tax, 2)}
+        out["tax_pct"] = rates["stocks"] * 100 if rates["stocks"] == rates["crypto"] else None
+        out["after_tax_value"] = round(out["value"] - tax, 2) if any(rates.values()) else None
         out["open_risk_pct"] = round(open_risk(open_) / capital * 100, 2) if capital else 0.0
         return out
 

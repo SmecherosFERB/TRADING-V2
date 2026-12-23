@@ -5,7 +5,9 @@ account:
   # = capital − the shares of the portfolios that are on (if reserve_portfolios) − open positions − today's BUYs
   cash_check: true
   reserve_portfolios: true
-  tax_pct: 0           # tax on realised profit, for the after-tax estimate of the account value (U5)
+  # tax on realised profit per market, for the after-tax estimate of the account value (U5, split 2026-12-23 G3)
+  tax_pct_stocks: 0
+  tax_pct_crypto: 0
   risk_pct: 1.0
 
 costs:

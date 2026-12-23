@@ -87,3 +87,13 @@ def test_old_earnings_veto_settings_become_every_strategys_skip_window(tmp_path)
     db.put_overrides(conn2, {"news.veto_enabled.earnings": False})
     db.migrate_earnings_overrides(conn2)
     assert db.get_overrides(conn2)["strategies.pullback.earnings.skip_days"] == 0   # the veto was switched off
+
+
+def test_a_single_saved_tax_rate_becomes_both_the_stock_and_the_crypto_rate(tmp_path):
+    from app import db
+
+    conn = db.connect(tmp_path / "t.db")
+    db.put_overrides(conn, {"account.tax_pct": 16})
+    db.migrate_tax_overrides(conn)
+    ov = db.get_overrides(conn)
+    assert "account.tax_pct" not in ov and ov["account.tax_pct_stocks"] == 16 and ov["account.tax_pct_crypto"] == 16

@@ -527,6 +527,18 @@ def migrate_earnings_overrides(conn) -> None:
     set_meta(conn, "migrated.earnings_overrides", True)
 
 
+def migrate_tax_overrides(conn) -> None:
+    """Once (2026-12-23, G3): a single saved tax rate becomes both the stock and the crypto rate."""
+    if get_meta(conn, "migrated.tax_overrides"):
+        return
+    ov = get_overrides(conn)
+    if (old := ov.pop("account.tax_pct", None)) is not None:
+        ov.setdefault("account.tax_pct_stocks", old)
+        ov.setdefault("account.tax_pct_crypto", old)
+    _save_overrides(conn, ov)
+    set_meta(conn, "migrated.tax_overrides", True)
+
+
 def put_overrides(conn, flat: dict) -> dict:
     return _save_overrides(conn, {**get_overrides(conn), **flat})
 
