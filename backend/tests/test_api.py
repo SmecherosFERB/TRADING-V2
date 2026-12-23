@@ -496,7 +496,7 @@ def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup
 def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     client, *_ = setup
     d = client.get("/api/account/test").json()
-    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 110   # after the new-edges program
+    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 115   # after the new-edges program
     assert d["taken"] == 0 and d["signals"]["profit_factor"] is None and d["orders"]["n"] == 1      # no signal has money
     assert d["robustness"]["runs"] == 9 and d["robustness"]["robust"] is True   # G9
     assert d["above_bills"]["account"]["recent"] > d["above_bills"]["spy"]["recent"]

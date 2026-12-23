@@ -87,7 +87,8 @@ def crypto_trend() -> list[Field]:
 def core_book() -> list[Field]:
     sid, name, p = "core_book", "Core book", "strategies.core_book"
     return [F(f"{p}.enabled", name, "On", "Show what the Core book holds and when it is checked.", "bool", strategy=sid, section="Strategy"),
-            F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses. What it does not invest sits in T-bills (BIL). Tested in the whole account: 80% beat 40% and 60%; the last 10% came from the signals when they lost their money.", "float", 0, 100, "%", strategy=sid, section="Portfolio")]
+            F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses. What it does not invest sits in T-bills (BIL). Tested in the whole account: 80% beat 40% and 60%; the last 10% came from the signals when they lost their money.", "float", 0, 100, "%", strategy=sid, section="Portfolio"),
+            F(f"{p}.band_pct", name, "Smallest change to trade", "A fund is only bought or sold when its share of the book has to change by at least this much (leaving a fund always happens). At 2.5 the book asks for about 214 orders a year, at 5 for 109, at 10 for 45. Over 40 years 10 did a little worse before fees, but with a minimum fee per order and a small account it leaves you more. Set your fee under Costs and the page Today says what it costs you.", "float", 1, 15, "%", strategy=sid, section="Portfolio")]
 
 
 SCHEMA: list[Field] = [
@@ -132,7 +133,7 @@ SCHEMA: list[Field] = [
     F("costs.stocks", "Costs", "Round-trip cost (stocks)", "Commissions + slippage, as a fraction (0.001 = 0.1%).", "float", 0, 0.02),
     F("costs.crypto", "Costs", "Round-trip cost (crypto)", "Commissions + slippage, as a fraction (0.002 = 0.2%).", "float", 0, 0.03),
     F("costs.fx_pct", "Costs", "Currency conversion (stocks)", "What your broker charges to convert your money to USD and back, per conversion. Paid twice per trade; added to every stock simulation and tracked trade.", "float", 0, 3, "%"),
-    F("costs.per_order_usd", "Costs", "Fixed fee per order (stocks)", "Your broker's fixed fee per order. Shown on each BUY's plan in money and as a share of that position (it can't go into R-based history).", "float", 0, 100, "$"),
+    F("costs.per_order_usd", "Costs", "Fixed fee per order (stocks)", "Your broker's fixed or minimum fee per order. Today, under Trades to place, says what it costs you a year. Also shown on each BUY's plan in money and as a share of that position (it can't go into R-based history).", "float", 0, 100, "$"),
     F("account.tax_pct_stocks", "Costs", "Tax on stock profit", "Your tax rate on realised stock profit, for the after-tax estimate of the account value. It can depend on your broker (local or foreign) and how long you held; check it with your tax office or accountant — the app gives no tax advice.", "float", 0, 60, "%"),
     F("account.tax_pct_crypto", "Costs", "Tax on crypto profit", "Your tax rate on realised crypto profit (plus any health-insurance contribution you owe), for the after-tax estimate. Check it with your tax office or accountant.", "float", 0, 60, "%"),
     F("validation.recent_years", "Data quality", "Out-of-sample split", "Stats compares older years with the last N years of history.", "int", 1, 8, "years"),

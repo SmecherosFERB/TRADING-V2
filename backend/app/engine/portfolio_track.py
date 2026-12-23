@@ -17,7 +17,6 @@ from app.config import get_param
 from app.engine import portfolios as pf
 from app.engine.corebook import book
 from app.engine.corebook.live import week_is_over, weights_now
-from app.engine.corebook.simulate import BAND
 from app.engine.corebook.sleeves import COINS
 from app.engine.costs import cost_of
 from app.engine.setups.base import clean
@@ -198,7 +197,7 @@ def _equities(store: BarStore, key: str, rows: list[dict]) -> tuple[pd.Series, p
         closes = load_closes(store, market, sorted(syms | {BENCH[market]}))
     start = pd.Timestamp(rows[0]["decided_on"])
     held = {s: c for s, c in closes.items() if s in syms}
-    bands = {"band_abs": BAND} if key == "core_book" else {"band": band()}
+    bands = {"band_abs": float(get_param("strategies.core_book.band_pct")) / 100} if key == "core_book" else {"band": band()}
     if not held:  # every decision so far was cash
         held = {BENCH[market]: closes[BENCH[market]]} if BENCH[market] in closes else {}
     eq, _ = pf.run_schedule(held, schedule, cost, **bands) if held else (pd.Series(dtype=float), 0.0)

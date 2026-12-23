@@ -25,7 +25,7 @@ export const PORTFOLIOS: Portfolios = {
       { symbol: 'TLT', market: 'stocks', close: 85, held: false, weight: 0, weight_next: 0, trend: 0, amount: 0, qty: 0, as_of: '2026-12-09' },
       { symbol: 'BIL', market: 'stocks', close: 91.5, held: true, weight: 0.5, weight_next: 0.44, trend: null, amount: 15000, qty: 163.9, as_of: '2026-12-09' }],
     research: { supported: true, older_sharpe: 0.46, recent_sharpe: 0.71, bh_older_sharpe: 0.56, bh_recent_sharpe: 0.82, max_dd: -0.173, bh_max_dd: -0.552, cagr: 0.085, bh_cagr: 0.138,
-      history: { years: 40, from: 1987, cagr: 0.085, sharpe: 0.66, max_dd: -0.167, balanced_cagr: 0.089, balanced_sharpe: 0.58, balanced_max_dd: -0.3, stocks_cagr: 0.107, stocks_sharpe: 0.48, stocks_max_dd: -0.552 } } },
+      history: { years: 40, from: 1987, cagr: 0.085, sharpe: 0.66, max_dd: -0.169, balanced_cagr: 0.089, balanced_sharpe: 0.58, balanced_max_dd: -0.3, stocks_cagr: 0.107, stocks_sharpe: 0.48, stocks_max_dd: -0.552 } } },
   crypto_trend: { available: true, enabled: true, budget: 10000, rebalanced_on: '2026-12-06', next_rebalance: '2099-12-13', invested: 5000,
     capital_pct: 10, lookback_days: 28,
     live: { started_on: null, decisions: 0, days: 0, verdict: 'not_started', total_return: null, benchmark_return: null,

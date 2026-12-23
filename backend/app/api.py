@@ -479,7 +479,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
             momentum[f"{m}_brake_research"] = mp["brake_research"][m]
-        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital),
+        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100),
                  "enabled": True} if cb["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
         core.update(research=cb["research"], capital_pct=cb["capital_pct"], live=live["core_book"])
@@ -495,6 +495,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def portfolio_trades(live: bool = True, conn=Depends(get_conn)):
         """The trades the portfolios ask for now, priced live, and what you confirmed you hold."""
         from app.engine import funds, mybook
+        from app.engine.corebook.fees import yearly
         from app.engine.portfolio_track import waiting
         from app.providers.live import last_prices
 
@@ -506,8 +507,11 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             orders = [o for o in mybook.orders(conn, store, prices) if o["key"] not in late]
         except funds.NoFundPrice as e:
             orders, late = [], {**late, "funds": str(e)}
-        return {"orders": orders, "waiting": "; ".join(late.values()) or None, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
-                "capital": round(mybook.capital_now(conn, store), 2)}
+        fee, cb = float(get_param("costs.per_order_usd") or 0), get_param("strategies.core_book")
+        capital = mybook.capital_now(conn, store)
+        fees = yearly(fee, cb["band_pct"], capital * cb["capital_pct"] / 100) if fee and cb["enabled"] else None
+        return {"fees": fees, "orders": orders, "waiting": "; ".join(late.values()) or None, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
+                "capital": round(capital, 2)}
 
     @app.post("/api/portfolios/trades")
     def portfolio_trades_placed(body: PortfolioFills, conn=Depends(get_conn)):

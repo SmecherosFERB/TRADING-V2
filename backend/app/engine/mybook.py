@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 
 from app import db
-from app.alpaca_portfolios import current_targets, plan_orders
+from app.alpaca_portfolios import BILLS, current_targets, plan_orders
 from app.config import get_param
 from app.engine.funds import EUROPEAN, believable, stands_for, to_buy
 from app.store import BarStore, is_split
@@ -88,7 +88,7 @@ def _whole(targets: list[dict]) -> list[dict]:
     costs more than the portfolio has. Coins stay in fractions."""
     if not get_param("account.whole_shares"):
         return targets
-    out, bills = [], {"BIL", EUROPEAN["BIL"].symbol}
+    out, bills = [], BILLS
     for key in dict.fromkeys(t["key"] for t in targets):
         mine = [t for t in targets if t["key"] == key]
         left = sum(t["amount"] for t in mine)
@@ -107,7 +107,7 @@ def decide(conn, store: BarStore) -> None:
     price move in the middle of the week could add a trade to the list, or take one away, although the check is weekly."""
     capital, setting = capital_now(conn, store), float(db.get_settings(conn)["capital"])
     targets, rows = _targets(conn, store, capital), trades(conn)
-    planned, new = plan_orders(_whole(targets), holdings(rows), _done(rows))
+    planned, new = plan_orders(_whole(targets), holdings(rows), _done(rows), get_param("account.whole_shares"))
     for key, on in new.items():
         parts = _parts(targets, key, capital)
         if _saved_check(conn, key, on, parts, setting) is None:
@@ -135,9 +135,9 @@ def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = Non
     decided = _decided(conn, targets, capital)
     where = {(t["key"], t["symbol"]): t["market"] for t in rows}         # a holding that left the plan
     priced = [t | {"close": live.get((t["market"], t["symbol"]), {}).get("price") or t["close"]}
-              | ({"band_usd": 0.0} if t["symbol"] in decided.get(t["key"], ()) else {}) for t in targets]
+              | ({"band_usd": 0.0 if t["symbol"] in decided[t["key"]] else math.inf} if t["key"] in decided else {}) for t in targets]
     out = []
-    for o in plan_orders(_whole(priced), holdings(rows), _done(rows))[0]:
+    for o in plan_orders(_whole(priced), holdings(rows), _done(rows), get_param("account.whole_shares"))[0]:
         if o["key"] in decided and o["symbol"] not in decided[o["key"]]:
             continue
         k = (where.get((o["key"], o["symbol"]), o["market"]), o["symbol"])

@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Link } from 'react-router'
 import { Check } from 'lucide-react'
 import { getPortfolioTrades, placePortfolioTrades, undoPortfolioTrades } from '../lib/api'
-import type { PortfolioOrder } from '../lib/types'
+import type { PortfolioOrder, YearlyFees } from '../lib/types'
 import { fmtPrice, todayLocal } from '../lib/format'
 import { ASSET_NAME } from '../lib/labels'
 import { useToast } from './Toast'
@@ -16,6 +16,20 @@ const input = 'num w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 
 const id = (o: PortfolioOrder) => `${o.key}|${o.symbol}`
 
 /** The orders the portfolios ask for since their last check, at live prices; confirming them records what you really hold. */
+/** Whether the broker's minimum fee eats the portfolio, and the setting that helps. */
+function FeeLine({ fees: f }: { fees?: YearlyFees | null }) {
+  const link = 'text-accent underline-offset-2 hover:underline'
+  if (!f) {
+    return <span className="mt-1 block">Does your broker charge a minimum per order? <Link to="/admin?tab=settings" className={link}>Enter it under Costs</Link>:
+      with a small account it can cost more than the portfolio earns.</span>
+  }
+  const much = (f.pct ?? 0) >= 0.5
+  return (
+    <span className={clsx('mt-1 block', much && 'text-amber-300')}>At ${f.per_order.toFixed(2)} an order, the Core book’s {f.orders} or so orders cost about {usd(f.usd)} a year, {f.pct}% of what it holds.
+      {much && f.wide && <> With its <Link to="/admin?tab=strategies" className={link}>smallest change to trade</Link> at {f.wide.band_pct}% it would be {f.wide.orders} orders and {f.wide.pct}%.</>}</span>
+  )
+}
+
 export function TradesCard() {
   const q = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades, refetchInterval: 60_000 })
   const qc = useQueryClient()
@@ -105,7 +119,7 @@ export function TradesCard() {
           <p className="max-w-3xl text-xs text-zinc-500">{d.funds === 'european'
             ? 'European funds in US dollars, London Stock Exchange, 8:00–16:30 London time; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'
             : <>ETFs trade 9:30–16:00 New York time, coins any time. Broker in the EU or the UK? It won’t sell you these funds: <Link to="/admin?tab=settings" className="text-accent underline-offset-2 hover:underline">switch to European ones</Link>.</>}
-            {' '}Nothing is sent to a broker from here.</p>{last}
+            {' '}Nothing is sent to a broker from here.<FeeLine fees={d.fees} /></p>{last}
         </div>
       )}
     </Card>

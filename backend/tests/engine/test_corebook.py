@@ -55,11 +55,20 @@ def test_simulator_trades_the_next_close_charges_costs_and_pays_bills():
     ix = pd.bdate_range("2024-01-01", periods=4)
     px = pd.DataFrame({"A": [100.0, 110.0, 121.0, 121.0]}, ix)
     want = pd.DataFrame({"A": [1.0, 1.0, 0.0, 0.0]}, ix)
-    r = simulate.simulate(px, want, {"A": 0.01}, pd.Series(0.001, ix))
+    r = simulate.simulate(px, want, {"A": 0.01}, pd.Series(0.001, ix), checks=ix)
     # day 1 (+10%) is missed: bought at its close; day 2 earns 10%; sold at day 3's close
     assert r.equity.iloc[1] == pytest.approx(1.001 ** 2 * 0.99)
     assert r.equity.iloc[2] == pytest.approx(1.001 ** 2 * 0.99 * 1.10)
     assert r.equity.iloc[3] == pytest.approx(1.001 ** 2 * 0.99 * 1.10 * 0.99) and r.held.iloc[3, 0] == 0
+
+
+def test_simulator_lets_holdings_drift_between_the_weekly_checks():
+    """The app decides once a week; correcting drift every day in the simulation flattered the book by 0.4% a year (round 13)."""
+    ix = pd.bdate_range("2024-01-01", periods=10)                     # Monday to the Friday of the week after
+    px = pd.DataFrame({"A": 100 * 1.05 ** np.arange(10)}, ix)
+    r = simulate.simulate(px, pd.DataFrame({"A": 0.5}, ix), {"A": 0.0}, pd.Series(0.0, ix))
+    assert r.held["A"].iloc[:5].eq(0).all() and r.held["A"].iloc[5] == 0.5       # Friday's check, traded on Monday
+    assert r.held["A"].iloc[6:].is_monotonic_increasing and r.held["A"].iloc[9] > 0.53 and (r.turnover.iloc[6:] == 0).all()
 
 
 def test_small_changes_are_left_alone_but_exits_always_trade():

@@ -56,7 +56,7 @@ def _held(px: pd.DataFrame, want: pd.DataFrame) -> tuple[pd.Timestamp, dict[str,
     return day, {**w, BILLS: max(0.0, 1 - sum(w.values()))}
 
 
-def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float) -> dict:
+def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float, band: float = BAND) -> dict:
     budget = round(capital * capital_pct / 100, 2)
     if "SPY" not in closes or len(closes["SPY"].dropna()) < MIN_DAYS:
         return {"available": False, "budget": budget, "assets": []}
@@ -75,4 +75,4 @@ def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float) -
                        "qty": w * budget / price if price else 0.0, "as_of": c.index[-1].date().isoformat()})
     assets.sort(key=lambda a: (a["symbol"] == BILLS, -a["weight"], a["symbol"]))
     return {"available": True, "budget": budget, "rebalanced_on": day.date().isoformat(), "next_rebalance": next_check(day).date().isoformat(),
-            "band": BAND, "assets": assets, "invested": round(sum(a["amount"] for a in assets if a["symbol"] != BILLS), 2)}
+            "band": band, "assets": assets, "invested": round(sum(a["amount"] for a in assets if a["symbol"] != BILLS), 2)}

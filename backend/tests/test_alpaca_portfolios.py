@@ -186,3 +186,27 @@ def test_a_sell_that_did_not_happen_goes_back_into_the_ledger(tmp_path):
     client.state = {"tv2pf-cb-SPY-2026-12-07": {"status": "canceled", "filled_qty": "0"}}
     ap.sync_orders(conn, client, None)
     assert ap.ledger(conn) == {("core_book", "SPY"): 10.0}
+
+
+def test_t_bills_pay_for_the_funds_that_trade_whatever_the_band():
+    """As in the simulation: a small change is left alone, and T-bills take exactly what the other funds leave."""
+    def book(spy, gld, bil, band=1000.0):
+        return [t("core_book", s, a, 100) | {"band_usd": band} for s, a in (("SPY", spy), ("GLD", gld), ("BIL", bil))]
+    held = {("core_book", "SPY"): 20.0, ("core_book", "GLD"): 30.0, ("core_book", "BIL"): 50.0}
+
+    def deltas(targets, whole=False):
+        return {o["symbol"]: round(o["delta"], 4) for o in ap.plan_orders(targets, held, {}, whole=whole)[0]}
+
+    # SPY 20% → 35% trades; GLD 30% → 25% is inside the 10% band and stays, so T-bills go to 35%, not to the 40% asked for
+    assert deltas(book(3500, 2500, 4000)) == {"SPY": 15.0, "BIL": -15.0}
+    # T-bills alone would be inside the band (−9%), but SPY's buy has to be paid for
+    assert deltas(book(3200, 2700, 4100)) == {"SPY": 12.0, "BIL": -12.0}
+    # nothing else trades: T-bills are left alone too
+    assert deltas(book(2500, 3000, 4500)) == {}
+    # the others grew inside their band: T-bills are asked for as what is left (5000, held), not as the 6200 of the plan
+    assert deltas(book(1200, 2100, 6700)) == {}
+    # GLD stays at 30% and SPY wants 80%: together over 100%, so both are cut back to fit and T-bills go to zero
+    d = deltas(book(8000, 2100, 0))
+    assert d["BIL"] == -50.0 and round(20 + d["SPY"] + 30 + d["GLD"], 2) == 101.0 and d["GLD"] < 0
+    # whole shares: never more T-bills than there is money for
+    assert deltas(book(3500, 2500, 3950), whole=True)["BIL"] == -16.0

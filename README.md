@@ -81,7 +81,17 @@ All times can be changed in **Admin → Advanced settings**.
 **Today → Trades to place** lists what the portfolios need: sells first, how many shares or coins, the price right now and
 the amount. Place them with your broker, correct quantity or price if yours differ, press **I placed these**. Your
 account value, open profit and the next trades then follow what you really hold ("Take back" undoes the last list).
-Portfolios are checked weekly, and most weeks there is little or nothing to do.
+Portfolios are checked weekly, and nearly every week a few shares change: about 215 orders a year, mostly small.
+
+**If your broker charges a minimum per order, this matters more than anything else on this page.** At $1 an order that is about 2.1% a year of a
+$10,000 account, at $3 it is more than the Core book earns above T-bills. Enter the fee under *Admin → Settings → Costs* and Today shows what it costs you.
+*Admin → Strategies → Core book → Smallest change to trade* at 10% asks for about 45 orders a year. Before fees it did about the same, a little worse in
+some periods; after fees, on 2018–2026:
+
+| A year, after the fee | $5,000, $1 | $5,000, $3 | $10,000, $1 | $10,000, $3 | $50,000, $3 |
+|---|---|---|---|---|---|
+| Standard (2.5%) | +2.4% | −20.7% | +4.8% | −0.5% | +5.6% |
+| At 10% | +5.7% | +3.9% | +6.2% | +5.3% | +6.3% |
 
 If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
 and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
@@ -89,7 +99,7 @@ and puts what is left in T-bills. Until a run has fetched every price, up to the
 **In the EU or the UK?** Brokers there [don't sell US-listed ETFs](https://www.interactivebrokers.com/support/faq/content/priips-overview-1117389637)
 (SPY, IEF, BIL…) to private clients. Set *Admin → Settings → Trade plan → Funds you can buy* to **european** and the list names funds they
 do sell, with the ISIN code: the same decisions and the same money per market, in US dollar lines from London. In a 2019–2026 replay the Core
-book made 10.2% a year with them and 10.8% with the US funds, with the same kind of drops (`scripts/european_funds_lab.py`).
+book made 10.1% a year with them and 10.6% with the US funds, with the same kind of drops (`scripts/european_funds_lab.py`).
 
 ### Signals: BUY, WAIT, SKIP — and SELL
 
@@ -189,12 +199,12 @@ stay on your server (the secret is never shown again in the page) and are used o
 ## Does the whole app beat holding SPY? (whole-account test)
 
 On **Stats → Whole-account test**. Rules were written down before each run; everything, failures included, is in
-[the new-edges program](docs/superpowers/specs/2026-12-23-new-edges-program.md) (110 strategies and variants tried so far).
+[the new-edges program](docs/superpowers/specs/2026-12-23-new-edges-program.md) (115 strategies and variants tried so far).
 
 | 2017-12 → 2026-11, after costs | A year | Last 3 years | Sharpe above T-bills, older / recent | Worst drop |
 |---|---|---|---|---|
-| **The account as configured now** | +13.0% | +14.0% | 0.91 / 0.89 | **−21.3%** |
-| at double costs | +12.2% | +13.1% | 0.84 / 0.79 | −22.0% |
+| **The account as configured now** | +12.7% | +13.6% | 0.88 / 0.86 | **−21.3%** |
+| at double costs | +11.9% | +12.9% | 0.82 / 0.80 | −22.0% |
 | SPY, buy and hold | +13.7% | +17.2% | 0.58 / 0.84 | −33.7% |
 
 - **It earns about what SPY earns, with two thirds of the worst drop. It does not earn more**, and in the last 3 years it
@@ -203,11 +213,14 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
   a little less, at half the risk. The rule itself (hold a coin only while its last 28 days are up) held up on data it was never tested on:
   Bitcoin 2012–2017 and 388 other coins, dead ones included. How much coins will still rise is what nobody knows: they may never repeat 2020–21.
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the
-  same markets). Over all 40 years, without coins: +8.5% a year with a worst drop of −16.7%, against +8.9% and −30.0% for a plain 60% stocks /
+  same markets). Over all 40 years, without coins: +8.5% a year with a worst drop of −16.9%, against +8.9% and −30.0% for a plain 60% stocks /
   40% bonds, and +10.7% and −55.2% for US stocks. It protects in bad years and lags in good ones: **since 2018 the 60/40 did better**.
 - **Correction (2026-12-23): earlier versions of this page were wrong.** They said +17.4% a year. The test used today's coin
   list (dead coins were missing), valued open trades only when they closed, and dropped trades in shares that were delisted.
   Corrected, the same settings made +11.1% a year and +4.0% in the last 3 years.
+- **Second correction (2026-12-23):** the test let the Core book correct its weights every day, while the app checks once a week. It now does what
+  the app does: +12.7% a year instead of +13.0%. In the last 3 years the account's Sharpe is now barely above SPY's (0.86 against 0.84).
+- **None of these numbers include a minimum fee per order** (see *What to do today*), currency conversion or tax.
 - **A backtest is not a forecast.** Paper-trade first; nothing here can promise a profit.
 
 ### Do the signals beat chance?

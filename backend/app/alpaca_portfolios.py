@@ -20,11 +20,13 @@ from datetime import UTC, datetime
 
 from app import db
 from app.config import get_param
+from app.engine.funds import EUROPEAN
 from app.store import NY, is_split
 
 log = logging.getLogger(__name__)
 
 MIN_ORDER_USD = 10.0
+BILLS = {"BIL", EUROPEAN["BIL"].symbol}
 SHORT = {"momentum_portfolio:stocks": "mps", "momentum_portfolio:crypto": "mpc", "core_book": "cb", "crypto_trend": "ct"}
 
 DDL = """CREATE TABLE IF NOT EXISTS alpaca_portfolio(key TEXT NOT NULL, symbol TEXT NOT NULL, market TEXT NOT NULL,
@@ -46,10 +48,31 @@ def ready_targets(conn, store) -> list[dict]:
     return [t for t in current_targets(conn, store) if t["key"] not in late]
 
 
-def plan_orders(targets: list[dict], ledger: dict[tuple[str, str], float], last_sent: dict[str, str]
+def _settle(want: dict[str, dict], held: dict[str, float], whole: bool) -> dict[str, dict]:
+    """The Core book's targets with small changes taken out and T-bills as what the other funds really leave, as in its simulation
+    (`corebook.simulate.next_weights`): without this a wide band could ask for a buy and not for the T-bills that pay for it."""
+    bills = next((s for s in (*want, *held) if s in BILLS), None)
+    if bills not in want:
+        return want
+    now = {s: held.get(s, 0.0) * x["close"] for s, x in want.items()}
+    after = {s: now[s] if x["amount"] > 0 and now[s] > 0 and abs(x["amount"] - now[s]) <= x.get("band_usd", 0.0) else x["amount"]
+             for s, x in want.items() if s != bills}
+    alone = all(s in want for s in held) and all(abs(a - now[s]) < MIN_ORDER_USD for s, a in after.items())
+    budget, total = sum(x["amount"] for x in want.values()), sum(after.values())
+    if total > budget > 0:
+        after = {s: a * budget / total for s, a in after.items()}
+        if whole:
+            after = {s: a if want[s]["market"] == "crypto" else a // want[s]["close"] * want[s]["close"] for s, a in after.items()}
+    rest = max(0.0, budget - sum(after.values()))
+    after[bills] = rest // want[bills]["close"] * want[bills]["close"] if whole else rest
+    # when nothing else trades, T-bills keep their own band, so a few dollars of drift don't ask for an order
+    return {s: x | {"amount": after[s], "band_usd": x.get("band_usd", 0.0) if alone else 0.0} for s, x in want.items()}
+
+
+def plan_orders(targets: list[dict], ledger: dict[tuple[str, str], float], last_sent: dict[str, str], whole: bool = False
                 ) -> tuple[list[dict], dict[str, str]]:
     """Orders that bring each newly rebalanced portfolio from its ledger to its targets, and the rebalance date
-    each such portfolio will be marked as sent at."""
+    each such portfolio will be marked as sent at. `whole`: T-bills are asked for in whole shares."""
     keys: dict[str, str] = {}
     for x in targets:
         keys[x["key"]] = x["rebalanced_on"]
@@ -58,6 +81,7 @@ def plan_orders(targets: list[dict], ledger: dict[tuple[str, str], float], last_
     for key, on in new.items():
         want = {x["symbol"]: x for x in targets if x["key"] == key}
         held = {sym: q for (k, sym), q in ledger.items() if k == key}
+        want = _settle(want, held, whole)
         for sym in sorted(set(want) | set(held)):
             x = want.get(sym)
             market = x["market"] if x else ("crypto" if sym in ("BTC", "ETH") or key.endswith("crypto") or key == "crypto_trend" else "stocks")
@@ -262,7 +286,7 @@ def current_targets(conn, store, capital: float | None = None) -> list[dict]:
                             "close": 1.0, "rebalanced_on": r["rebalanced_on"]})
     cb = get_param("strategies.core_book")
     if cb["enabled"]:
-        r = core_now(core_inputs(store), cb["capital_pct"], capital)
+        r = core_now(core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100)
         if r["available"]:
             out += [{"key": "core_book", "symbol": a["symbol"], "market": a["market"], "amount": a["amount"], "close": a["close"],
                      "rebalanced_on": r["rebalanced_on"], "band_usd": r["band"] * r["budget"]} for a in r["assets"]]

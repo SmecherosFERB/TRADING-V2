@@ -64,3 +64,9 @@ test('says when there is nothing to trade, and can take back the last confirmati
   await userEvent.click(screen.getByRole('button', { name: 'Take back the last confirmation' }))
   await waitFor(() => expect(undo).toHaveBeenCalled())
 })
+
+test('says what a minimum fee costs in a year and which setting helps', async () => {
+  setup({ orders: [o('SPY', 'buy', 4.5, 700)], fees: { per_order: 1, band_pct: 2.5, orders: 236, usd: 236, pct: 2.62, wide: { band_pct: 10, orders: 45, usd: 45, pct: 0.5 } } })
+  expect(await screen.findByText(/236 or so orders cost about \$236 a year, 2\.62% of what it holds/)).toHaveTextContent('at 10% it would be 45 orders and 0.5%')
+  expect(screen.getByRole('link', { name: 'smallest change to trade' })).toHaveAttribute('href', '/admin?tab=strategies')
+})

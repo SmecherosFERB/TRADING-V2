@@ -85,7 +85,7 @@ test('the momentum, core and trend portfolios show what to hold, and a News butt
   expect(screen.getByText('Not held, trend down: TLT.')).toBeInTheDocument()
   await userEvent.click(screen.getByText('How it did over 40 years'))
   const long = screen.getByRole('table', { name: 'Since 1987' })
-  expect(within(long).getByRole('row', { name: /Core book \+8\.5% −16\.7%/ })).toBeInTheDocument()
+  expect(within(long).getByRole('row', { name: /Core book \+8\.5% −16\.9%/ })).toBeInTheDocument()
   expect(within(long).getByRole('row', { name: /60% stocks, 40% bonds \+8\.9% −30\.0%/ })).toBeInTheDocument()
   expect(screen.getByText('At today’s close the next check would change GLD to 15.0%.')).toBeInTheDocument()   // SPY: inside the band
   expect(screen.getAllByText('Not supported by our check').length).toBeGreaterThan(0)
