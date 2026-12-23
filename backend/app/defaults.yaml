@@ -1,6 +1,7 @@
 # All tunable numbers. Crypto-specific values go under crypto_overrides with the same path.
 account:
   capital: 10000
+  rebalance_band_pct: 0   # G13: leave a holding alone while within ±this % of its target weight (0 = exact)
   # one cash budget across all strategies (design 2026-12-12, U1): a long BUY never needs more than the free cash
   # = capital − the shares of the portfolios that are on (if reserve_portfolios) − open positions − today's BUYs
   cash_check: true
@@ -146,9 +147,9 @@ strategies:
     markets: {stocks: false, crypto: true}
     # vol_target_pct: volatility brake (design 2026-12-11; 0 = off): stocks tested at 16 → not supported, off; crypto 60 → supported
     stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10,
-             vol_target_pct: 0, vol_lookback_days: 126}
+             vol_target_pct: 0, vol_lookback_days: 126, hold_buffer: 0}
     crypto: {capital_pct: 10, holdings: 5, lookback_days: 28, skip_days: 0, rebalance: weekly, market_filter: true, min_price: 0,
-             vol_target_pct: 60, vol_lookback_days: 126}
+             vol_target_pct: 60, vol_lookback_days: 126, hold_buffer: 0}
     research:              # scripts/portfolios_lab.py 2026-12-10 (pre-registered; recent = since 2023-12-10)
       # stocks: point-in-time S&P 500 members (scripts/survivorship_lab.py 2026-12-12); on today's list it was 0.138 / 0.571
       stocks: {supported: false, older_cagr: -0.008, recent_cagr: 0.117, universe_older_cagr: 0.096, universe_recent_cagr: 0.135, max_dd: -0.476, point_in_time: true}

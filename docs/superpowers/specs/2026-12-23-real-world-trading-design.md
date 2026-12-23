@@ -172,3 +172,9 @@ G12 showed the recent edge depends on costs. Two standard ways to trade less, te
 **Adopt** a variant only if its whole-account Sharpe is higher than as configured in BOTH periods (older / recent),
 both at the configured costs AND at doubled costs, and its worst drop is not more than 1 point deeper. Both pass → the
 one with the higher recent Sharpe at doubled costs. Trials: 71 → 73.
+
+### G13 status (2026-12-23)
+**Not run to completion — stopped at the user's request.** The no-trade band (`account.rebalance_band_pct`) and the
+momentum hold buffer (`hold_buffer`) exist in the engine and the account lab, both **off (0) by default**, so nothing
+in the app changed. Run the six backtests (as configured, T, B — each at normal and doubled costs) and apply the rule
+above before turning either on.

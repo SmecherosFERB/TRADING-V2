@@ -139,3 +139,35 @@ def test_crypto_trend_today_lists_each_coin_and_uses_the_last_completed_week():
     by = {a["symbol"]: a for a in now["assets"]}
     assert by["BTC"]["held"] and by["BTC"]["amount"] == 1000 and not by["ETH"]["held"] and by["ETH"]["amount"] == 0
     assert by["BTC"]["return_now"] > 0 > by["ETH"]["return_now"]
+
+
+def test_a_no_trade_band_leaves_small_drifts_alone_and_trades_less():
+    import pandas as pd
+
+    from app.engine import portfolios as pf
+
+    idx = pd.bdate_range("2024-01-01", periods=60)
+    a = pd.Series([100 * (1.002 ** i) for i in range(60)], index=idx)       # drifts up slowly
+    b = pd.Series([100.0] * 60, index=idx)
+    sched = {d: {"A": 0.5, "B": 0.5} for d in idx[::5]}
+    _, full = pf.run_schedule({"A": a, "B": b}, sched, 0.001)
+    _, banded = pf.run_schedule({"A": a, "B": b}, sched, 0.001, band=0.2)
+    assert full > 1.01 and abs(banded - 1.0) < 1e-9                         # the first buy only: drifts stay within ±20%
+
+
+def test_the_hold_buffer_keeps_a_holding_that_slipped_just_below_the_top():
+    import pandas as pd
+
+    from app.engine import portfolios as pf
+
+    idx = pd.bdate_range("2024-01-01", periods=40)
+    def mk(r1, r2):
+        return pd.Series([100 * (1 + r1) ** i if i < 20 else 100 * (1 + r1) ** 19 * (1 + r2) ** (i - 19)
+                          for i in range(40)], index=idx)
+
+    closes = {"A": mk(0.010, 0.000), "B": mk(0.005, 0.006), "C": mk(0.0, 0.007)}   # A leads, then C passes it
+    days = [idx[20], idx[39]]
+    plain = pf.momentum_schedule(closes, None, days, 15, 0, 1)
+    kept = pf.momentum_schedule(closes, None, days, 15, 0, 1, buffer=2)
+    assert list(plain[idx[20]]) == ["A"] and list(plain[idx[39]]) != ["A"]
+    assert list(kept[idx[39]]) == ["A"]                                     # still within the top 1 + 2

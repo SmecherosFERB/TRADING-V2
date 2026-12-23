@@ -75,13 +75,22 @@ def vol_scale(closes: dict[str, pd.Series], picks: list[str], day: pd.Timestamp,
 def momentum_schedule(closes: dict[str, pd.Series], bench: pd.Series | None, days: list[pd.Timestamp],
                       lookback: int, skip: int, holdings: int, market_filter: bool = True,
                       min_price: float = 0.0, vol_target: float = 0.0, vol_lookback: int = 126,
-                      per_year: int = 252) -> dict[pd.Timestamp, dict[str, float]]:
+                      per_year: int = 252, buffer: int = 0) -> dict[pd.Timestamp, dict[str, float]]:
+    """`buffer` (G13): a current holding is kept while it still ranks within the top `holdings + buffer`."""
     out = {}
+    held: list[str] = []
     for d in days:
         if market_filter and market_ok(bench, d) is False:
             out[d] = {}
+            held = []
             continue
-        picks = momentum_picks(closes, d, lookback, skip, holdings, min_price)
+        picks = momentum_picks(closes, d, lookback, skip, holdings + buffer, min_price)
+        if buffer > 0:
+            keep = [x for x in picks if x[0] in held][:holdings]
+            picks = keep + [x for x in picks if x[0] not in held][:holdings - len(keep)]
+        else:
+            picks = picks[:holdings]
+        held = [x[0] for x in picks]
         k = vol_scale(closes, [s for s, _ in picks], d, vol_lookback, per_year, vol_target)
         out[d] = {s: k / holdings for s, _ in picks}
     return out
@@ -123,10 +132,11 @@ def equal_weight_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp]
     return out
 
 
-def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict[str, float]], cost: float
-                 ) -> tuple[pd.Series, float]:
+def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict[str, float]], cost: float,
+                 band: float = 0.0) -> tuple[pd.Series, float]:
     """Equity (start 1.0) following the schedule: a decision at a day's close is traded at the next day's close, with
-    `cost` per unit of traded value. Returns the equity and the total turnover (in units of equity)."""
+    `cost` per unit of traded value. Returns the equity and the total turnover (in units of equity).
+    `band` (G13): a holding that stays is left alone while its weight is within ±band × its target."""
     px = pd.DataFrame(closes).sort_index().ffill()
     units: dict[str, float] = {}
     cash, turnover, pending = 1.0, 0.0, None
@@ -137,6 +147,8 @@ def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict
         if pending is not None and value > 0:
             target = {s: w for s, w in pending.items() if not math.isnan(prices.get(s, math.nan))}
             now = {s: q * prices[s] / value for s, q in units.items()}
+            if band > 0:
+                target = {s: (now[s] if s in now and abs(now[s] - w) <= band * w else w) for s, w in target.items()}
             traded = sum(abs(target.get(s, 0.0) - now.get(s, 0.0)) for s in set(target) | set(now)) * value
             value -= traded * cost
             turnover += traded / (value + traded * cost)
