@@ -116,3 +116,15 @@ Test: the backtest's stock signal trades as configured (point-in-time S&P 500 me
 landed past the planned entry in planned R (`gap_r`). **Adopt (cap on by default) only if** the trades with
 `gap_r > 0.25` have an average R at or below zero in BOTH periods (older / recent 3 years) — i.e. skipping them
 skips losers. Otherwise the cap stays available as a setting, off. Information: how many trades gap that far.
+
+### G10 results (2026-12-23)
+Stock signal trades as configured, point-in-time members (pullback 12,413 + momentum burst 7,510 simulated trades):
+
+| | Gapped > 0.25 R past the entry | The rest |
+|---|---|---|
+| Older | 871 trades, **+0.135 R** | 11,639 trades, +0.085 R |
+| Recent 3 years | 604 trades, **−0.046 R** | 6,809 trades, +0.060 R |
+
+**Not adopted:** the gapped trades averaged above zero in the older period (better than the rest), so capping would
+have skipped winners for most of the history; the rule needed both periods at or below zero. The cap is available in
+Admin → Connections ("Price cap on BUY orders"), off. Worth re-checking in a year: the recent period leans the other way.

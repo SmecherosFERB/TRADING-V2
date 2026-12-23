@@ -61,6 +61,18 @@ def test_a_buy_stop_signal_becomes_a_bracket_order():
     assert m["stop_loss"] == {"stop_price": "0.4500"}                           # under $1: 4 decimals
 
 
+def test_the_optional_price_cap_turns_orders_into_limit_orders():
+    from app.config import set_overrides
+    set_overrides({"alpaca.price_cap": True, "alpaca.price_cap_r": 0.25})
+    try:
+        o = alpaca.order_for(signal())                                      # entry 100, stop 94.90: 1R = 5.10
+        m = alpaca.order_for(signal(entry_type="next_open"))
+    finally:
+        set_overrides({})
+    assert o["type"] == "stop_limit" and o["stop_price"] == "100.00" and o["limit_price"] == "101.28"
+    assert m["type"] == "limit" and m["limit_price"] == "101.28"
+
+
 def test_send_buys_sends_each_signal_once():
     fake = FakeAlpaca()
     client = alpaca.Alpaca("KEY", "SECRET", session=fake)

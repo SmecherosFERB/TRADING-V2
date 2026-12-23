@@ -179,6 +179,8 @@ alerts:               # phone alerts through ntfy (design 2026-12-23, G6); nothi
 alpaca:               # Alpaca PAPER trading (Admin → Connections); paper-api.alpaca.markets only
   enabled: false
   auto: false
+  price_cap: false     # cap BUY orders at entry + price_cap_r × R (G10: tested 2026-12-23, not adopted)
+  price_cap_r: 0.25
   portfolios: false    # also send the portfolios' rebalances (ETFs and coins) to the paper account (2026-12-23, G7)
   key_id: ""
   secret: ""

@@ -87,6 +87,10 @@ def order_for(s: dict) -> dict:
          "type": "stop" if s.get("entry_type") == "buy_stop" else "market"}
     if o["type"] == "stop":
         o["stop_price"] = _px(float(s["entry"]))
+    if get_param("alpaca.price_cap"):   # optional cap (2026-12-23, G10: tested, not adopted): no fill past entry + n R
+        cap = float(s["entry"]) + float(get_param("alpaca.price_cap_r")) * abs(float(s["entry"]) - float(s["stop"]))
+        o["type"] = "stop_limit" if o["type"] == "stop" else "limit"
+        o["limit_price"] = _px(cap)
     o.update({"time_in_force": "day", "order_class": "bracket", "client_order_id": f"tv2-{s['id']}",
               "take_profit": {"limit_price": _px(float(s["target_2r"]))},
               "stop_loss": {"stop_price": _px(float(s["stop"]))}})
