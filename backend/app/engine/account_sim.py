@@ -7,16 +7,24 @@ Design: specs/2026-12-12-upgrade-program-design.md (U2); valued daily since spec
   `risk_pct` of the account. A position ties up risk ÷ stop distance of cash (at most `max_position_pct` of the
   account), is cut to the free cash, and skipped under a quarter of its size (U1). While it is open its value moves
   with the price every day; at the exit its result (R × the money risked) is booked.
-- Uninvested cash earns nothing.
+- Uninvested cash earns nothing, or what `idle` says (the idle-cash holding, new-edges program round 2).
 """
 from __future__ import annotations
 
 import random
 from bisect import bisect_right
+from dataclasses import dataclass
 
 import pandas as pd
 
 MIN_FRACTION = 0.25
+
+
+@dataclass(frozen=True)
+class Idle:
+    """Where free cash is kept: its daily return, and what moving an amount in or out costs."""
+    returns: pd.Series
+    cost: float = 0.0
 
 
 def _queue(trades: list[dict], seed: int | None) -> dict[pd.Timestamp, list[dict]]:
@@ -51,7 +59,7 @@ class Position:
 def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[dict], index: pd.DatetimeIndex,
                      risk_pct: float = 0.005, max_positions: int = 4, max_open_risk_pct: float = 0.025,
                      max_position_pct: float = 0.25, cash_check: bool = True, crypto_cap: float | None = None,
-                     crypto_reserved: float = 0.0, seed: int | None = None) -> dict:
+                     crypto_reserved: float = 0.0, seed: int | None = None, idle: Idle | None = None) -> dict:
     """`sleeves`: name → (daily returns on `index`, target share). `trades`: dicts with symbol, setup, signal_date,
     exit_date (dates), r, risk_frac (stop distance ÷ entry) and `marks` [(day, value in R)]. Starts with 1.0."""
     index = pd.DatetimeIndex(index)
@@ -66,6 +74,8 @@ def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[d
     taken: list[dict] = []
     skipped = {"cash": 0, "cap": 0}
     equity, booked_by_day, history = [], [], {k: [] for k in sleeves}
+    earns = None if idle is None else idle.returns.reindex(index).fillna(0.0).to_numpy()
+    parked = 0.0
 
     def size_of(t: dict, total: float) -> float:
         """Share of the full position that fits (0 = skip)."""
@@ -96,6 +106,9 @@ def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[d
     for i, d in enumerate(index):
         for k in value:
             value[k] *= 1 + float(rets[k][i])
+        if earns is not None:
+            cash += parked * float(earns[i])
+            parked *= 1 + float(earns[i])
         closed = [p for p in open_ if p.exit <= d]
         booked = sum(p.trade["r"] * p.money for p in closed)
         open_ = [p for p in open_ if p.exit > d]
@@ -115,6 +128,10 @@ def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[d
             for k, w in weights.items():
                 value[k] = w * total
             cash = total - sum(value.values()) - sum(p.profit(d) for p in open_)
+        if earns is not None:
+            free = max(0.0, cash - sum(p.value for p in open_))
+            moved = abs(free - parked) * idle.cost
+            cash, total, parked = cash - moved, total - moved, max(0.0, free - moved)
         equity.append(total)
         for k in value:
             history[k].append(value[k])

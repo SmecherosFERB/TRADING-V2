@@ -139,7 +139,7 @@ IWM, DIA and SMH are run for information only and cannot be adopted.
 The first run gave an average trade of +232,894%: a data error, not a result. It is diagnosed and re-run below with the
 same rule; nothing about the candidate changes.
 
-## Results 5: the extra checks for I2, and P1 again (19:25 UTC)
+## Results 5: the extra checks for I2, and P1 again (19:23 UTC)
 **I2 (QQQ intraday) is not adopted.** Check 1 fails: on the unseen years 2007-04 → 2011-03 its Sharpe is 0.41 (needed
 0.5), 0.19 at double costs and −0.31 without its best 10 days. Checks 2 (1 minute late: 1.03 / 0.57), 3 (4 of 5 nearby
 settings) and 4 (daily closes agree to 0.018%) pass. IWM −1.04 and DIA −0.31 recently say the same: no general effect.
@@ -150,7 +150,7 @@ to test their systems. Without them: older 0.04, recent −0.40, average trade +
 
 **Round 1 is closed: six candidates, none adopted.** One part of the app was found to be worthless (crypto momentum).
 
-## Round 2: the idle half of the account (written 19:30 UTC, before any run)
+## Round 2: the idle half of the account (written 19:26 UTC, before any run)
 The corrected test shows where money is lost for sure, not maybe: cash that waits for signals earns nothing.
 The base is the account after the decisions above (crypto momentum off, Core book 40%).
 
@@ -169,3 +169,34 @@ The base is the account after the decisions above (crypto momentum off, Core boo
   of the paired orders won in each, worst drop at most 1 point deeper. If several pass, the highest *older* Sharpe wins.
 - Every one of these also raises or lowers plain stock-market exposure, so SPY's own numbers stand next to them.
 - Trials: 82 + 6 (round 1) + 5 = 93.
+
+## Results 6: round 2 (19:36 UTC; Sharpe above T-bills, older / recent, medians of 40 orders, ×1 costs)
+| | Sharpe | A year | Recent, a year | Worst drop | ×2 | Verdict |
+|---|---|---|---|---|---|---|
+| Base (Core 40%, signals the rest) | 0.83 / 0.29 | +11.4% | +7.3% | −23.7% | 0.74 / 0.23 | |
+| B1 idle cash in T-bills | 0.82 / 0.29 | +11.2% | +7.3% | −24.0% | 0.73 / 0.21 | reject |
+| E1 Core 60% | 0.80 / 0.48 | +11.6% | +9.8% | −22.9% | 0.71 / 0.39 | reject |
+| **E2 Core 80%** | **0.87 / 0.69** | **+12.8%** | **+12.1%** | **−21.7%** | 0.80 / 0.61 | **adopt** |
+| E3 idle in SPY above its 200-day average | 0.82 / 0.31 | +11.3% | +7.6% | −24.2% | 0.71 / 0.17 | reject |
+| E4 idle in SPY while VIX < VIX3M | 0.75 / 0.28 | +10.7% | +7.2% | −25.3% | 0.66 / 0.18 | reject |
+| SPY | 0.57 / 0.81 | +13.7% | +17.4% | −33.7% | | |
+
+**The premise was wrong:** only 3.6% of the account was idle, not half. Signal trades held 46% of it, and earned about
+nothing. That is why E2 wins: it takes the money from them. E2 was then checked against the base without any cash
+parking, which is what would ship (not foreseen in the plan, added as trial 94): adopted there too (paired wins 0.70 /
+1.00, ×2 0.75 / 1.00).
+
+## Round 3: do the signals know anything? (written before any run)
+Every signal strategy that is on (stocks: pullback, momentum burst; crypto: 52-week high, momentum burst), unchanged.
+1. **Unseen years (stocks).** All tests so far start in December 2016. The new daily file has every US stock from 2007,
+   dead ones included: signals from 2008-01 to 2016-11 on point-in-time S&P 500 members, never looked at before.
+2. **Random entries.** For every trade, 20 random days on which the same stock or coin was in the same list, in the same
+   calendar year and with the same market state (benchmark above or below its 200-day average), entered at the next open
+   with the same stop distance, the same exit rule and costs. If the signal is worth something it beats its own random
+   twins; if not, its profit was the market's.
+
+**A strategy keeps its capital in a market only if** (a) its average trade beats its random twins with t ≥ 2 over all
+years it has data for, counted by calendar week (trades of one week are one observation), and (b) for stocks its average
+R in the unseen years is above 0. Otherwise it is switched off by default and its share goes to the Core book. It stays
+in the app and can be switched on; its page says what was found.
+Trials: 94, no new variant (nothing is chosen, only removed).

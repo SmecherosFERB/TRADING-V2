@@ -4,7 +4,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from app.engine.account_sim import simulate_account
+from app.engine.account_sim import Idle, simulate_account
 
 IDX = pd.bdate_range("2024-01-01", "2024-03-29")
 
@@ -83,3 +83,16 @@ def test_an_open_trade_is_valued_at_every_close():
     want = [1, 1, 0.995, 0.992, 1.015, 1.015, 1.02, 1.02]          # day 5 has no price: the last one counts
     assert eq.iloc[:8].tolist() == pytest.approx(want)
     assert (eq / eq.cummax() - 1).min() == pytest.approx(-0.008)   # booked only at the exit it would have shown none
+
+
+def test_idle_cash_earns_its_return_and_pays_for_every_move():
+    half = {"A": (flat(), 0.5)}
+    eq = simulate_account(half, [], IDX, idle=Idle(flat(0.001)))["equity"]
+    assert eq.iloc[0] == 1.0                                        # parked at the first close, earns from the next day
+    assert eq.iloc[3] == pytest.approx(0.5 + 0.5 * 1.001 ** 3)
+    paid = simulate_account({}, [], IDX, idle=Idle(flat(), cost=0.01))["equity"]
+    assert paid.iloc[0] == pytest.approx(0.99) and paid.iloc[-1] == pytest.approx(0.99)      # moved in once, never again
+    t = trade("X", "pullback", str(IDX[2].date()), str(IDX[5].date()), 0.0, risk_frac=0.05)  # ties up 10% for 3 days
+    busy = simulate_account({}, [t], IDX, risk_pct=0.005, idle=Idle(flat(0.001)))["equity"]
+    assert busy.iloc[2] == pytest.approx(1.001 ** 2)
+    assert busy.iloc[4] / busy.iloc[3] == pytest.approx(1.0009, abs=1e-6)
