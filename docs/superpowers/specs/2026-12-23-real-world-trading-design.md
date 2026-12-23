@@ -149,3 +149,16 @@ lower end is above zero = "the edge is unlikely to be luck"; a range that includ
 The whole-account test with trading costs doubled (stocks 0.2%, crypto 0.4% a round trip) and tripled (0.3% / 0.6%).
 Reading fixed in advance: "survives realistic costs" if the doubled-cost run still beats SPY by the full rule (higher
 Sharpe in both periods and a smaller worst drop); the tripled run is reported as a stress figure. No setting changes.
+
+### G12 results (2026-12-23)
+| Costs (round trip) | Whole test | Last 3 years | Beats SPY by the rule | Bootstrap 90% range of the Sharpe lead |
+|---|---|---|---|---|
+| As set: 0.1% stocks / 0.2% crypto | +21.6%, Sharpe 1.44 | Sharpe 1.10 | yes | +0.06 to +1.29 |
+| Doubled: 0.2% / 0.4% | +19.8%, Sharpe 1.34 | Sharpe **0.98** | **no** (SPY recent 1.09) | −0.05 to +1.19 |
+| Tripled: 0.3% / 0.6% | +18.9%, Sharpe 1.28 | Sharpe 0.96 | no | −0.13 to +1.13 |
+
+**Does not survive doubled costs** by the reading above: over the whole test the account stays far ahead (rolling
+3-year Sharpe higher in 95% / 93% of windows), but its recent lead over SPY disappears. Consequence (a safety limit
+added after seeing this, so it can only make the app more cautious): the go-live checklist gets a required item
+**"Your costs within what the backtest passed with"** — stock cost incl. currency conversion ≤ 0.1% and crypto cost
+≤ 0.2% a round trip. With higher real costs, the honest advice is that holding SPY may do as well.
