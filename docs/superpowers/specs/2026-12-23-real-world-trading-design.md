@@ -107,3 +107,12 @@ Both outcomes are reported on the Stats card. The trial count stays 71 because n
 **Robust: 8 of 8** still beat SPY (SPY: Sharpe 0.77, worst drop −33.7%); Sharpe between 1.38 and 1.53. Both
 neighbours of the fast crypto trend had a smaller worst drop than the chosen 28 days; by the rule above this is not
 acted on (picking the best neighbour after seeing it would be fitting to the past).
+
+## G10. Price cap on stock BUY orders (added 2026-12-23, fixed before looking at any gap data)
+Today a stock BUY goes to Alpaca as a market order at the open, or a buy-stop that fills at any price if the open
+gaps through it. A gap makes the real risk to the stop larger than planned. Candidate: cap the price at the planned
+entry + **0.25 R** (buy-stop → stop-limit; market → limit), so a bigger gap simply isn't bought.
+Test: the backtest's stock signal trades as configured (point-in-time S&P 500 members), each with how far its fill
+landed past the planned entry in planned R (`gap_r`). **Adopt (cap on by default) only if** the trades with
+`gap_r > 0.25` have an average R at or below zero in BOTH periods (older / recent 3 years) — i.e. skipping them
+skips losers. Otherwise the cap stays available as a setting, off. Information: how many trades gap that far.
