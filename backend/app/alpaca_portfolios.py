@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from datetime import UTC, datetime
 
 from app import db
@@ -90,14 +91,29 @@ def _submit(client, order: dict) -> tuple[str, float]:
     return "already sent", float(got.get("filled_qty") or 0) if got.get("status") in DEAD else float(got["qty"])
 
 
+def _coins(client) -> dict[str, float]:
+    """Coins that can be sold, by pair without the slash. Alpaca's fee comes out of the coins bought, so an account
+    holds a little less than was ordered. Empty when Alpaca can't say: the order then goes out as planned."""
+    try:
+        return {str(p["symbol"]).replace("/", ""): float(p.get("qty_available") or p["qty"]) for p in client.positions()}
+    except Exception:  # noqa: BLE001 - only a safety cap
+        return {}
+
+
 def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
     """Send the orders; update the ledger for each accepted one; mark a portfolio sent once all its orders went."""
     from app.alpaca import AlpacaError
 
     orders, new = plan_orders(targets, ledger(conn), last_sent(conn))
     results, failed = [], set()
+    coins = _coins(client) if any(o["market"] == "crypto" and o["delta"] < 0 for o in orders) else {}
     now = datetime.now(UTC).isoformat()
     for o in orders:
+        pair = o["order"]["symbol"].replace("/", "")
+        short = 0.0                                    # coins the fee took: gone from the ledger too
+        if o["market"] == "crypto" and o["delta"] < 0 and 0 < coins.get(pair, 0.0) < -o["delta"]:
+            o["order"]["qty"] = _fmt_qty(math.floor(coins[pair] * 1e6) / 1e6, "crypto")
+            short = -o["delta"] - float(o["order"]["qty"])
         base = {"key": o["key"], "symbol": o["symbol"], "side": o["order"]["side"], "qty": o["order"]["qty"]}
         try:
             status, qty = _submit(client, o["order"])
@@ -109,7 +125,9 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
             failed.add(o["key"])
             results.append(base | {"status": "error", "reason": f"Alpaca not reachable: {e.__class__.__name__}"})
             continue
-        cur = ledger(conn).get((o["key"], o["symbol"]), 0.0) + (qty if o["delta"] > 0 else -qty)
+        if o["market"] == "crypto" and o["delta"] < 0:
+            coins[pair] = coins.get(pair, 0.0) - qty
+        cur = ledger(conn).get((o["key"], o["symbol"]), 0.0) + (qty if o["delta"] > 0 else -qty - short)
         conn.execute("INSERT OR REPLACE INTO alpaca_portfolio(key, symbol, market, qty, updated_at) VALUES (?,?,?,?,?)",
                      (o["key"], o["symbol"], o["market"], round(cur, 8), now))
         results.append(base | {"status": status, "qty": f"{qty:g}" if status != "sent" else base["qty"]})

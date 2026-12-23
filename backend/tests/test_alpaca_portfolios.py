@@ -127,3 +127,17 @@ def test_an_order_alpaca_took_before_the_connection_broke_is_recorded_with_its_r
         assert res[0]["status"] == "already sent"
         assert ap.ledger(conn).get(("core_book", "SPY")) == held
         assert ap.send_rebalances(conn, client, [t("core_book", "SPY", 6000, 594)]) == []
+
+
+def test_a_crypto_exit_sells_what_is_really_there_after_the_fee(tmp_path):
+    """Alpaca takes its fee out of the coins bought: selling the ordered quantity would be refused for ever."""
+    class Fees(FakeClient):
+        def positions(self):
+            return [{"symbol": "ETHUSD", "qty": "0.997500800", "qty_available": "0.997500800"}, {"symbol": "SPY", "qty": "3"}]
+
+    conn = db.connect(tmp_path / "t.db")
+    client = Fees()
+    ap.send_rebalances(conn, client, [t("crypto_trend", "ETH", 2000, 2000, market="crypto", on="2026-12-13")])
+    ap.send_rebalances(conn, client, [t("crypto_trend", "ETH", 0, 2000, market="crypto", on="2026-12-20")])
+    assert [(o["side"], float(o["qty"])) for o in client.orders] == [("buy", 1.0), ("sell", 0.9975)]      # rounded down
+    assert ap.ledger(conn) == {}
