@@ -9,6 +9,7 @@ in London.
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
@@ -20,6 +21,9 @@ from app.store import BarStore, last_completed_session
 log = logging.getLogger(__name__)
 MARKET = "europe"
 START = date(2019, 1, 1)
+RETRY = 600                    # seconds before the page asks a failed source again
+WRONG = 0.25                   # these funds never move this much in a day: a price this far off is in another unit
+_tried: float | None = None
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,17 @@ class NoFundPrice(Exception):
 
 def european() -> bool:
     return get_param("account.funds") == "european"
+
+
+def needed(conn) -> bool:
+    """Their prices are kept fresh while you buy them, and while you still hold some after switching back."""
+    from app.engine.mybook import holdings, trades
+
+    return european() or bool(holdings([t for t in trades(conn) if t["market"] == MARKET]))
+
+
+def believable(price: float, usual: float) -> bool:
+    return abs(price / usual - 1) < WRONG
 
 
 def yahoo_name(symbol: str) -> str:
@@ -81,6 +96,14 @@ def refresh(store: BarStore, now: datetime | None = None, fetch=_fetch) -> list[
     return failed
 
 
+def fill_missing(store: BarStore, fetch=_fetch) -> None:
+    """Right after switching: get the prices now instead of with the next run."""
+    global _tried
+    if missing(store) and (_tried is None or time.monotonic() - _tried > RETRY):
+        _tried = time.monotonic()
+        refresh(store, fetch=fetch)
+
+
 def adjustments(store: BarStore) -> list[tuple[str, float]]:
     """The funds whose price history was rescaled (a payout or a split) since the last call."""
     found = [(k, f) for k, f in list(store.adjustments.items()) if k[0] == MARKET]
@@ -89,7 +112,7 @@ def adjustments(store: BarStore) -> list[tuple[str, float]]:
     return [(symbol, f) for (_, symbol), f in found]
 
 
-def to_buy(targets: list[dict], store: BarStore, live: dict[tuple[str, str], dict] | None = None) -> list[dict]:
+def to_buy(targets: list[dict], store: BarStore) -> list[dict]:
     """The Core book's targets in the funds you can buy: the same money in each, at that fund's own price."""
     if not european():
         return targets
@@ -100,11 +123,12 @@ def to_buy(targets: list[dict], store: BarStore, live: dict[tuple[str, str], dic
             out.append(t)
             continue
         b = store.load(MARKET, f.symbol)
-        price = float(b["close"].iloc[-1]) if b is not None and not b.empty else None
-        price = price or (live or {}).get((MARKET, f.symbol), {}).get("price")
-        if not price:
+        if b is None or b.empty:
             raise NoFundPrice(f"{f.symbol} has no price yet; it comes with the next stocks run")
-        if b is not None and b.index[-1].date() < date.today() - timedelta(days=10):
+        price = float(b["close"].iloc[-1])
+        if b.index[-1].date() < date.today() - timedelta(days=10):
             raise NoFundPrice(f"{f.symbol}'s newest price is from {b.index[-1].date()}")
+        if not believable(price, float(b["close"].iloc[-6:].median())):
+            raise NoFundPrice(f"{f.symbol}'s newest price ({price:g}) looks wrong")
         out.append(t | {"symbol": f.symbol, "market": MARKET, "close": price})
     return out

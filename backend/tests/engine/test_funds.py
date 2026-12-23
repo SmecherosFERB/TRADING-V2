@@ -92,3 +92,36 @@ def test_refresh_keeps_going_when_one_fund_fails_and_reports_payouts(tmp_path):
     assert funds.refresh(store, now, fetch) == ["ICOM"]
     assert funds.adjustments(store) == [("IDUP", pytest.approx(0.99))] and funds.adjustments(store) == []
     assert float(store.load("europe", "VUAA")["close"].iloc[-1]) == 11
+
+
+def test_a_price_in_the_wrong_unit_is_never_traded_on(world):
+    conn, store, _ = world
+    set_overrides({"account.funds": "european"})
+    off = mybook.orders(conn, store, {("europe", "VUAA"): {"price": 14000.0, "at": "now"}})     # cents instead of dollars
+    vuaa = next(o for o in off if o["symbol"] == "VUAA")
+    assert vuaa["price"] == 140 and vuaa["live_at"] is None
+    store.save("europe", "VUAA", bars(140, 140, 140, 14000, end=pd.Timestamp.today().normalize()))
+    with pytest.raises(funds.NoFundPrice, match="VUAA"):
+        mybook.orders(conn, store)
+
+
+def test_prices_are_needed_while_european_funds_are_still_held(world):
+    conn, store, _ = world
+    assert not funds.needed(conn)
+    set_overrides({"account.funds": "european"})
+    assert funds.needed(conn)
+    mybook.record(conn, store, [{"key": "core_book", "symbol": "VUAA", "side": "buy", "qty": 40, "price": 140}], date(2026, 12, 21))
+    set_overrides({})
+    assert funds.needed(conn)
+
+
+def test_the_page_does_not_ask_a_dead_source_again_and_again(tmp_path, monkeypatch):
+    store, asked = BarStore(tmp_path), []
+
+    def fetch(symbol, start):
+        asked.append(symbol)
+        raise RuntimeError("down")
+    monkeypatch.setattr(funds, "_tried", None)
+    funds.fill_missing(store, fetch)
+    funds.fill_missing(store, fetch)
+    assert len(asked) == len(funds.EUROPEAN)

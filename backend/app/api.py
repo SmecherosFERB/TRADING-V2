@@ -489,8 +489,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         from app.engine import funds, mybook
         from app.providers.live import last_prices
 
-        if funds.european() and funds.missing(store):              # just switched on: don't wait for the next run
-            funds.refresh(store)
+        if funds.european():
+            funds.fill_missing(store)
         try:
             prices = last_prices(mybook.wanted_symbols(conn, store)) if live else {}
             orders, waiting = mybook.orders(conn, store, prices), None
