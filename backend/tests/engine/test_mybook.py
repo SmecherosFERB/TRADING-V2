@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from app import db
+from app.config import set_overrides
 from app.engine import mybook
 from app.store import BarStore
 
@@ -166,3 +167,13 @@ def test_whole_shares_only_with_t_bills_taking_the_rest(world):
         assert {(o["side"], o["symbol"], o["qty"]) for o in mybook.orders(conn, store)} == {("sell", "SPY", 2), ("buy", "BIL", 13)}   # 0.83 → 1
     finally:
         set_overrides({})
+
+
+def test_whole_shares_never_cost_more_than_the_portfolio_has():
+    """Every fund rounds up and there are no T-bills to take it from: the ones rounded up most go back down."""
+    def t(sym, amount, close):
+        return {"key": "core_book", "symbol": sym, "market": "stocks", "amount": amount, "close": close}
+    set_overrides({"account.whole_shares": True})
+    got = {x["symbol"]: x["amount"] for x in mybook._whole([t("SPY", 1100, 700), t("GLD", 760, 400), t("IEF", 940, 90), t("BIL", 0, 91)])}
+    # nearest: SPY 2, GLD 2, IEF 10 = 3100 of 2800; SPY was rounded up the most, so it goes back to 1
+    assert got == {"SPY": 700, "GLD": 800, "IEF": 900, "BIL": 364}

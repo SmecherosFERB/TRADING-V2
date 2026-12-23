@@ -1,7 +1,7 @@
 """Does the app's own list of orders earn what the whole-account test says? Day by day, the Core book and the fast crypto trend are
 traded through `alpaca_portfolios.plan_orders`, the code behind "Trades to place", from one pot of money.
 
-Usage: uv run python scripts/order_list_replay.py --etfs <bars dir> --crypto <bars dir> [--fee 1] [--band 10] [--capital 10000]
+Usage: uv run python scripts/order_list_replay.py --etfs <bars dir> --crypto <bars dir> [--fee 1] [--band 10] [--capital 10000] [--whole]
 """
 from __future__ import annotations
 
@@ -14,11 +14,12 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.alpaca_portfolios import plan_orders  # noqa: E402
-from app.config import get_param  # noqa: E402
+from app.config import get_param, set_overrides  # noqa: E402
 from app.engine import portfolios as pf  # noqa: E402
 from app.engine.corebook import book  # noqa: E402
 from app.engine.corebook.sleeves import COINS, TREND_ASSETS, week_ends  # noqa: E402
 from app.engine.costs import cost_of  # noqa: E402
+from app.engine.mybook import _whole  # noqa: E402
 from app.engine.portfolio_track import band as coin_band  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.account_lab import load  # noqa: E402
@@ -58,7 +59,7 @@ def replay(closes: dict[str, pd.Series], capital: float, fee: float, band: float
         if past := [d for d in checks if d < day][-1:]:
             targets += [target("crypto_trend", s, x * account * trend, float(price[s]), past[0], coin_band() * x * account * trend)
                         for s, x in {**dict.fromkeys(COINS, 0.0), **held[past[0]]}.items()]
-        todo, done = plan_orders(targets, own, sent)
+        todo, done = plan_orders(_whole(targets), own, sent, get_param("account.whole_shares"))
         sent |= done
         for o in todo:
             k = (o["key"], o["symbol"])
@@ -80,7 +81,9 @@ def main() -> None:
     ap.add_argument("--fee", type=float, default=0.0, help="dollars per fund order")
     ap.add_argument("--band", type=float, default=float(get_param("strategies.core_book.band_pct")), help="smallest change to trade, %% of the book")
     ap.add_argument("--capital", type=float, default=10000.0)
+    ap.add_argument("--whole", action="store_true", help="whole shares only")
     a = ap.parse_args()
+    set_overrides({"account.whole_shares": a.whole})
     funds = [s for s in (*TREND_ASSETS, book.BILLS) if s not in COINS]
     v, orders, lowest = replay({**load(BarStore(a.etfs), "stocks", funds), **load(BarStore(a.crypto), "crypto", COINS)}, a.capital, a.fee, a.band / 100)
 

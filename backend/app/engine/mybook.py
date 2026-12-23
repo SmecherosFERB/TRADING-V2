@@ -91,14 +91,21 @@ def _whole(targets: list[dict]) -> list[dict]:
     out, bills = [], BILLS
     for key in dict.fromkeys(t["key"] for t in targets):
         mine = [t for t in targets if t["key"] == key]
-        left = sum(t["amount"] for t in mine)
-        for t in sorted(mine, key=lambda t: t["symbol"] in bills):
-            amount = t["amount"]
-            if t["market"] != "crypto" and t["close"]:
-                units = left // t["close"] if t["symbol"] in bills else math.floor(amount / t["close"] + 0.5)
-                amount = max(0.0, units) * t["close"]
-            left -= amount
-            out.append(t | {"amount": amount})
+        budget = sum(t["amount"] for t in mine)
+        amount, extra = {}, {}                                    # symbol → dollars, and how far rounding took it above its target
+        for t in mine:
+            whole = t["market"] != "crypto" and t["close"] and t["symbol"] not in bills
+            amount[t["symbol"]] = math.floor(t["amount"] / t["close"] + 0.5) * t["close"] if whole else t["amount"]
+            extra[t["symbol"]] = amount[t["symbol"]] - t["amount"]
+        price = {t["symbol"]: t["close"] for t in mine}
+        spent = sum(a for s, a in amount.items() if s not in bills)
+        for s in sorted((s for s in extra if extra[s] > 0), key=lambda s: -extra[s]):
+            if spent <= budget + 0.01:
+                break
+            amount[s], spent = amount[s] - price[s], spent - price[s]
+        for s in bills & amount.keys():
+            amount[s] = max(0.0, budget - spent) // price[s] * price[s] if price[s] else 0.0
+        out += [t | {"amount": amount[t["symbol"]]} for t in sorted(mine, key=lambda t: t["symbol"] in bills)]
     return out
 
 
