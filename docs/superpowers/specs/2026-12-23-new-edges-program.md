@@ -531,3 +531,14 @@ go back further, so the same code, unchanged, runs on twenty more years: the cra
   accept years like that.
 - The stand-ins could not be traded daily for free at the time; this tests the rule, not what someone would have earned then.
   Reproduce with `scripts/corebook_history_lab.py`.
+
+## Round 11: is the Bitcoin/Ethereum trend more than luck? (written 22:01 UTC, before any run)
+The account's lead over SPY in Sharpe rests on this tenth of the money, tested on two coins from 2017-08 on. Two looks at data it never used, same rule: held
+while the 28-day return at the week's last close is above zero, traded at the next close, else T-bills.
+- **A, Bitcoin before the test:** Bitstamp's daily closes, 2012-01-01 (before that hardly anything traded) → 2017-08-31. Cost 0.5% a side (fees were higher
+  then); 0.2% also shown. Passes if its Sharpe above T-bills beats holding Bitcoin and its worst drop is smaller.
+- **B, every other coin:** the archive's coins, dead ones included, without BTC and ETH. Each day the 50 with the highest median 30-day volume (listed ≥ 90 days),
+  equal parts, set weekly: once always held, once each coin only while its own 28-day return is positive (its part in T-bills otherwise). 0.2% a side.
+  Passes if the timed version has the higher Sharpe above T-bills both before and after 2023-12-23, and a smaller worst drop.
+- **What follows.** Both pass: it stays, and the page says it was checked on other data. One passes: it stays at 10%, and the page says which one failed.
+  Both fail: it is switched off by default and its tenth goes to the Core book. No new trial: nothing is chosen.
