@@ -74,3 +74,12 @@ def test_a_seed_shuffles_only_the_order_within_a_day_and_is_repeatable():
     pick = lambda seed: [t["symbol"] for t in simulate_account({}, [*trades, late], idx, max_positions=2, seed=seed)["taken"]]   # noqa: E731
     assert pick(None) == ["A", "B"] and pick(3) == pick(3)
     assert len({tuple(pick(s)) for s in range(10)}) > 3 and all("AAA" not in pick(s) for s in range(10))
+
+
+def test_an_open_trade_is_valued_at_every_close():
+    marks = [(IDX[2], -0.5), (IDX[3], -0.8), (IDX[4], 1.5)]
+    t = {**trade("X", "pullback", str(IDX[1].date()), str(IDX[6].date()), 2.0), "marks": marks}
+    eq = simulate_account({}, [t], IDX, risk_pct=0.01)["equity"]
+    want = [1, 1, 0.995, 0.992, 1.015, 1.015, 1.02, 1.02]          # day 5 has no price: the last one counts
+    assert eq.iloc[:8].tolist() == pytest.approx(want)
+    assert (eq / eq.cummax() - 1).min() == pytest.approx(-0.008)   # booked only at the exit it would have shown none

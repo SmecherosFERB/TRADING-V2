@@ -101,7 +101,7 @@ def run_lab(store: BarStore, market: str, setups: list[str], variants: dict[str,
             pooled: list[dict] = []
             for setup in setups:
                 collected: list[dict] = []
-                setup_stats(histories, setup, market, bench, collect=collected)
+                setup_stats(histories, setup, market, bench, collect=collected, marks=True)
                 ts = [{**t, "setup": setup} for t in collected if bucket is None or t["bucket"] == bucket]
                 pooled += ts
                 rows += _period_rows(name, setup, ts, cut)

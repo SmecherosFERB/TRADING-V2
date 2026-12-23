@@ -159,6 +159,18 @@ def test_rows_have_exit_dates():
     assert all(x["exit_date"] >= x["signal_date"] for x in rows)
 
 
+def test_marks_value_the_open_trade_daily_and_a_delisted_one_is_closed_at_the_last_price():
+    ix = pd.bdate_range("2024-01-01", periods=5)
+    b = pd.DataFrame({"open": [100, 101, 103, 98, 96], "high": [102, 104, 104, 99, 97], "low": [99, 100, 98, 95, 94],
+                      "close": [101, 103, 99, 96, 95.0]}, ix)
+    marks: list = []
+    kw = dict(mode="partial_trail", target=200.0, trail_max_bars=40, cost=0.0)
+    out = simulate_from_levels(b, "next_open", None, 90.0, marks=marks, **kw)
+    assert out.state == "open" and [r for _, r in marks] == pytest.approx([0.1, 0.3, -0.1, -0.4, -0.5])
+    dead = simulate_from_levels(b, "next_open", None, 90.0, ended=True, **kw)
+    assert dead.state == "expired" and dead.r == -0.5 and dead.exit_date == ix[-1].date()
+
+
 def _ema(n, value):
     import numpy as np
     return np.full(n, float(value))

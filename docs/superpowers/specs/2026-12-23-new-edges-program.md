@@ -96,3 +96,45 @@ These make the test harder, never easier. Every earlier headline number is repla
 - Crypto momentum failed Rule 1 and is switched off; its 10% goes to the Core book as written above.
 - The fast crypto trend (BTC and ETH, no choice among coins, so no such bias) stays on only if its excess Sharpe is
   ≥ 0.3 in both periods; otherwise its 10% goes to the Core book as well.
+
+## Results 2: the corrected judgement of the app (19:12 UTC)
+Average R per trade (older / recent), ×1 and ×2 costs:
+
+| | ×1 | ×2 | the app said (recent) | verdict |
+|---|---|---|---|---|
+| Crypto 52-week high | 0.903 / 0.045 | 0.895 / 0.035 | 0.36 | stays (barely) |
+| Crypto momentum burst | 0.472 / 0.081 | 0.456 / 0.065 | 0.34 | stays |
+| Stocks momentum burst | 0.111 / 0.047 | 0.090 / 0.027 | 0.038 | stays |
+| Stocks pullback | 0.074 / 0.053 | 0.050 / 0.029 | 0.056 | stays |
+| Fast crypto trend (excess Sharpe) | 1.31 / 0.79 | 1.28 / 0.72 | | stays |
+
+None of the recent averages is far enough from zero to be sure (t = 0.3, 1.4, 1.5, 2.3).
+
+**Whole account, corrected** (median of 40 orders; Sharpe older / recent):
+
+| | Sharpe | A year | Recent, a year | Worst drop |
+|---|---|---|---|---|
+| Reported until today | 1.54 / 1.26 | +17.4% | +14.3% | −21.5% |
+| **The same settings, corrected test** | **0.93 / 0.37** | **+11.1%** | **+4.0%** | −23.4% |
+| After the decisions (crypto momentum off, Core book 40%) | 0.95 / 0.64 | +11.4% | +7.1% | −23.7% |
+| SPY | 0.66 / 1.09 | +13.8% | +17.5% | −33.7% |
+
+The second change was decided by the rule above, not by this table (by the variant rule it wins only in the recent half).
+
+## Results 3: intraday momentum (19:17 UTC)
+SPY fails (recent Sharpe 0.25). **QQQ passes Rule 1** (2011-03 → 2026-03): 1.12 / 0.95, t 4.2, ×2 0.83 / 0.71, after the
+paper 0.84; worst drop −10.2%.
+
+### Extra checks for I2 (written before running them; they can only take the pass away)
+One of two tickers passing may be luck. QQQ traded as QQQQ before 2011-03-23 and was missing from the first run, so
+2007-04 → 2011-03 has never been looked at. I2 is adopted only if all of these hold:
+1. **Unseen period:** excess Sharpe ≥ 0.5 on QQQQ 2007-04 → 2011-03 at normal costs, and ≥ 0.3 without its best 10 days.
+2. **Late fills:** filled 1 minute later than assumed, Sharpe ≥ 0.5 older and recent.
+3. **Nearby settings:** window 10 / 20 / 30 days and decisions 10 / 15 minutes off the half hour (one change at a time):
+   at least 4 of the 5 keep Sharpe ≥ 0.5 in both periods.
+4. **Data:** the minute file's daily closes agree with another source (median difference < 0.1%).
+IWM, DIA and SMH are run for information only and cannot be adopted.
+
+## Results 4: P1, first run void
+The first run gave an average trade of +232,894%: a data error, not a result. It is diagnosed and re-run below with the
+same rule; nothing about the candidate changes.

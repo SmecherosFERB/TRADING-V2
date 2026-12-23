@@ -37,6 +37,8 @@ def simulate_from_levels(
     trail_max_bars: int = 40,
     chandelier_atr: float = 3.0,
     short_daily: float = 0.0,
+    ended: bool = False,
+    marks: list | None = None,
 ) -> TradeOutcome:
     """Simulate one trade on the bars after the signal.
 
@@ -44,7 +46,9 @@ def simulate_from_levels(
     (stop / target / time), `partial_trail` (half at the target, stop to entry, rest on a close through EMA20),
     `trail_ema20` (close through EMA20, no target) and `chandelier` (highest high − k·ATR trailing stop). Shorts
     mirror everything and pay `short_daily` per bar held. A stop and a target on the same bar count as the stop; a
-    gap through a level exits at the open.
+    gap through a level exits at the open. `ended`: the stock or coin stopped trading after these bars, so a trade still
+    open is closed at the last price instead of being left out. `marks` collects (day, value in R after costs) at every
+    close while the trade is open.
     """
     o, h, lo_, c = (after[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     n = len(after)
@@ -104,7 +108,7 @@ def simulate_from_levels(
                 and (mode == "trail_ema20" or half_r is not None) and not np.isnan(ema20[t]) \
                 and sgn * (c[t] - ema20[t]) < 0:
             state, exit_px = "trail", c[t]
-        if state is None and t == e + limit - 1:
+        if state is None and (t == e + limit - 1 or (ended and t == n - 1)):
             state, exit_px = "expired", c[t]
         if state:
             held = t - e + 1
@@ -114,6 +118,9 @@ def simulate_from_levels(
                 r -= short_daily * held * entry / risk
             return TradeOutcome(state, entry_date, float(entry), after.index[t].date(), float(exit_px), round(r, 4),
                                 round(r_of(best), 4), round(r_of(worst), 4), held)
+        if marks is not None:
+            now = r_of(c[t]) if half_r is None else 0.5 * half_r + 0.5 * r_of(c[t])
+            marks.append((after.index[t], now - cost * entry / risk))
     return TradeOutcome("open", entry_date=entry_date, entry_price=float(entry),
                         mfe_r=round(r_of(best), 4), mae_r=round(r_of(worst), 4), bars_held=n - e)
 
@@ -155,14 +162,16 @@ def exit_kwargs(mode: str, market: Market, direction: str, bars: pd.DataFrame | 
     return kw
 
 
-def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], list]:
+def _trades(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int, ended: bool = False
+            ) -> tuple[list[dict], list]:
     """Completed simulated trades and the signal dates of buy stops that never triggered, under the strategy's own
     settings (exit rule, trailing limits)."""
     with strategy_scope(setup_name):
-        return _trades_in_scope(bars, setup_name, market, max_years)
+        return _trades_in_scope(bars, setup_name, market, max_years, ended)
 
 
-def _trades_in_scope(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int) -> tuple[list[dict], list]:
+def _trades_in_scope(bars: pd.DataFrame, setup_name: str, market: Market, max_years: int, ended: bool
+                     ) -> tuple[list[dict], list]:
     b = clean(bars)
     setup = SETUPS[setup_name]
     sig = setup.signals(b, market).to_numpy().copy()
@@ -189,8 +198,10 @@ def _trades_in_scope(bars: pd.DataFrame, setup_name: str, market: Market, max_ye
         stop = compute_stop(cand.entry_ref, cand.structure_low, cand.atr, direction)
         trigger = cand.entry_ref if cand.entry_type == "buy_stop" else None
         target = cand.entry_ref + sgn * kw["target_r"] * abs(cand.entry_ref - stop)
+        marks: list = []
         out = simulate_from_levels(b.iloc[i + 1:], cand.entry_type, trigger, stop, target=target, **kw, **ex,
-                                   ema20=None if e20 is None else e20[i + 1:], atr=None if at is None else at[i + 1:])
+                                   ema20=None if e20 is None else e20[i + 1:], atr=None if at is None else at[i + 1:],
+                                   ended=ended, marks=marks)
         if out.state in ("pending", "open"):
             continue
         if out.state == "not_triggered":
@@ -199,7 +210,7 @@ def _trades_in_scope(bars: pd.DataFrame, setup_name: str, market: Market, max_ye
             continue
         busy_until = int(b.index.get_loc(pd.Timestamp(out.exit_date))) + 1
         trades.append({"signal_date": b.index[i].date(), "exit_date": pd.Timestamp(out.exit_date).date(),
-                       "state": out.state, "r": out.r, "quality": cand.quality,
+                       "state": out.state, "r": out.r, "quality": cand.quality, "marks": marks,
                        "dollar_volume": cand.dollar_volume,
                        # stop distance as a share of the entry: how much cash a 1R position ties up (account lab)
                        "risk_frac": abs(cand.entry_ref - stop) / cand.entry_ref if cand.entry_ref else None,
@@ -228,6 +239,7 @@ def symbol_history(bars: pd.DataFrame, setup_name: str, market: Market, max_year
                    ) -> OddsResult:
     years = max_years or get_param("odds.max_years")
     trades, nt = _trades(bars, setup_name, market, years)
+    trades = [{k: v for k, v in t.items() if k != "marks"} for t in trades]
     return _aggregate(trades, len(nt), get_param("odds.min_cases"), keep_cases=True)
 
 
@@ -257,9 +269,10 @@ def monte_carlo(bars: pd.DataFrame, entry: float, stop: float, target: float, ma
 
 
 def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, market: Market,
-                benchmark: pd.DataFrame | None, collect: list | None = None) -> dict[str, OddsResult]:
+                benchmark: pd.DataFrame | None, collect: list | None = None, marks: bool = False) -> dict[str, OddsResult]:
     """Universe statistics per market-state bucket. With `collect`, every simulated trade is appended to it as
-    {symbol, signal_date, exit_date, r, bucket} (used for out-of-sample and calibration records)."""
+    {symbol, signal_date, exit_date, r, bucket} (used for out-of-sample and calibration records), with its daily value
+    in R under `marks` if asked for (the whole-account test)."""
     years = get_param("odds.max_years")
     bull_flag = None
     if benchmark is not None and len(benchmark) > 200:
@@ -268,7 +281,9 @@ def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, 
     buckets: dict[str, list[dict]] = {"all": [], "bull": [], "bear": []}
     nts = {"all": 0, "bull": 0, "bear": 0}
     for _sym, bars in histories:
-        trades, nt = _trades(bars, setup_name, market, years)
+        # quiet for two weeks while the benchmark goes on: delisted
+        ended = benchmark is not None and len(bars) > 0 and bars.index[-1] < benchmark.index[-1] - pd.Timedelta(days=14)
+        trades, nt = _trades(bars, setup_name, market, years, ended)
         nts["all"] += len(nt)
 
         def bucket_of(day):
@@ -288,7 +303,7 @@ def setup_stats(histories: Iterable[tuple[str, pd.DataFrame]], setup_name: str, 
                 collect.append({"symbol": _sym, "signal_date": t["signal_date"], "exit_date": t["exit_date"],
                                 "r": t["r"], "bucket": k, "quality": t["quality"],
                                 "dollar_volume": t["dollar_volume"], "risk_frac": t.get("risk_frac"),
-                                "gap_r": t.get("gap_r")})
+                                "gap_r": t.get("gap_r"), **({"marks": t["marks"]} if marks else {})})
         for day in nt:
             if (k := bucket_of(day)) is not None:
                 nts[k] += 1

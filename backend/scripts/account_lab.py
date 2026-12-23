@@ -1,10 +1,11 @@
 """The whole-account test: the app as configured, replayed on history next to SPY and 60/40 SPY/IEF.
 
-Usage:  uv run python scripts/account_lab.py --stocks <bars dir> --crypto <bars dir> --etfs <bars dir>
+Usage:  uv run python scripts/account_lab.py --stocks <bars dir> --crypto <crypto_store.py output> --etfs <bars dir>
             --members <historical S&P 500 csv> [--cache trades.pkl] [--out report.md] [--json app/research/account_test.json]
 
 The portfolios run at their capital shares (re-set monthly) with the signal strategies' trades, their limits and the
-cash budget; a stock counts only while it was in the S&P 500. Most signals find no free cash, so the result depends on
+cash budget; a stock counts only while it was in the S&P 500, a coin only while it was among the 100 most traded, and
+both lists include what has died since (2026-12-23). Open trades are valued every day. Most signals find no free cash, so the result depends on
 which same-day signals come first: every number is the median over many random orders (2026-12-23; before, one
 alphabetical order was reported). Verdict, fixed on 2026-12-12: "beats SPY" only with a higher Sharpe in BOTH periods
 and a smaller worst drop.
@@ -31,6 +32,7 @@ from app.engine import portfolios as pf  # noqa: E402
 from app.engine.account_sim import simulate_account  # noqa: E402
 from app.engine.corebook.book import COIN_SHARE  # noqa: E402
 from app.engine.costs import cost_of  # noqa: E402
+from app.engine.cryptobook.universe import eligible  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
@@ -76,10 +78,28 @@ class Members:
         return out
 
 
-def masked(closes: dict[str, pd.Series], members: Members | None) -> dict[str, pd.Series]:
+class CoinMembers:
+    """Which coins counted on a day: the `top` by median 30-day dollar volume, at least 90 days old, still trading
+    (scripts/crypto_store.py). The app itself takes the biggest by market value, which nobody recorded for the past."""
+
+    def __init__(self, crypto: BarStore, top: int = 100):
+        bars = {p.stem: clean(crypto.load("crypto", p.stem)) for p in sorted((crypto.root / "crypto").glob("*.parquet"))}
+        days = pd.date_range(min(b.index[0] for b in bars.values()), max(b.index[-1] for b in bars.values()))
+        closes = pd.DataFrame({s: b["close"] for s, b in bars.items()}).reindex(days)
+        money = pd.DataFrame({s: b["close"] * b["volume"] for s, b in bars.items()}).reindex(days)
+        self.table = eligible(closes, money, top, 90, 0.0)
+
+    def on(self, day) -> frozenset:
+        d = pd.Timestamp(day)
+        return frozenset(self.table.columns[self.table.loc[d]]) if d in self.table.index else frozenset()
+
+
+def masked(closes: dict[str, pd.Series], members: Members | CoinMembers | None) -> dict[str, pd.Series]:
     """Prices only while the stock was a member (NaN otherwise): pickers never see a non-member."""
     if members is None:
         return closes
+    if isinstance(members, CoinMembers):
+        return {s: c.where(members.table[s].reindex(c.index).fillna(False)) for s, c in closes.items() if s in members.table}
     out = {}
     for s, c in closes.items():
         keep = [s in members.on(d) for d in c.index]
@@ -98,7 +118,7 @@ def equity_on(eq: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
     return eq.reindex(eq.index.union(index)).ffill().reindex(index)
 
 
-def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members | None) -> tuple[dict, pd.Timestamp]:
+def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members | None, coins: CoinMembers | None) -> tuple[dict, pd.Timestamp]:
     out, starts = {}, []
     mp = get_param("strategies.momentum_portfolio")
     spy = spy_close(etfs, stocks)
@@ -108,8 +128,7 @@ def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members
         if not (mp["enabled"] and mp["markets"][m]):
             continue
         closes = load(store, m, skip=("SPY", "QQQ"))
-        if m == "stocks":
-            closes = masked(closes, members)
+        closes = masked(closes, members if m == "stocks" else coins)
         idx = bench.index
         days = [d for d in pf.rebalance_days(idx, p["rebalance"]) if d >= idx[0] + pd.Timedelta(days=int(p["lookback_days"] * 1.5))]
         sched = pf.momentum_schedule(closes, bench, days, p["lookback_days"], p["skip_days"], p["holdings"],
@@ -130,7 +149,7 @@ def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members
     return out, max(starts) if starts else spy.index[0]
 
 
-def signal_trades(stocks: BarStore, crypto: BarStore, members: Members | None, today: date) -> list[dict]:
+def signal_trades(stocks: BarStore, crypto: BarStore, members: Members | None, coins: CoinMembers | None, today: date) -> list[dict]:
     trades = []
     on = [s for s in SIGNALS if get_param(f"strategies.{s}.enabled")]
     st = [s for s in on if get_param(f"strategies.{s}.markets.stocks")]
@@ -143,7 +162,8 @@ def signal_trades(stocks: BarStore, crypto: BarStore, members: Members | None, t
         trades += [{**x, "setup": x["setup"], "market": "stocks"} for x in ts]
     if cr:
         _, t = run_lab(crypto, "crypto", cr, {"live": {}}, today=today, benchmark="BTC")
-        trades += [{**x, "setup": x["setup"], "market": "crypto"} for x in t["live"]]
+        ts = t["live"] if coins is None else [x for x in t["live"] if x["symbol"] in coins.on(x["signal_date"])]
+        trades += [{**x, "setup": x["setup"], "market": "crypto"} for x in ts]
     return trades
 
 
@@ -186,7 +206,8 @@ def trades_at(job: tuple[Data, float]) -> list[dict]:
     """The configured strategies' trades at `times` the usual costs (the slow part)."""
     d, times = job
     set_overrides(costs(times))
-    return signal_trades(BarStore(Path(d.stocks)), BarStore(Path(d.crypto)), Members(Path(d.members)), date.today())
+    crypto = BarStore(Path(d.crypto))
+    return signal_trades(BarStore(Path(d.stocks)), crypto, Members(Path(d.members)), CoinMembers(crypto), date.today())
 
 
 def load_trades(d: Data, levels: tuple[float, ...], cache: Path | None, pool) -> dict[float, list[dict]]:
@@ -216,7 +237,7 @@ class World:
 def world(d: Data, trades: list[dict]) -> World:
     """The world under the current settings."""
     stocks, crypto, etfs = (BarStore(Path(p)) for p in (d.stocks, d.crypto, d.etfs))
-    sl, start = sleeves(stocks, crypto, etfs, Members(Path(d.members)))
+    sl, start = sleeves(stocks, crypto, etfs, Members(Path(d.members)), CoinMembers(crypto))
     spy = spy_close(etfs, stocks)
     start = max(start, pd.Timestamp(TEST_START))
     end = min(min(eq.index[-1] for eq, _ in sl.values()), spy.index[-1])
