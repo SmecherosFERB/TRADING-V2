@@ -27,7 +27,11 @@ COST = {"intraday": 0.00005, "flows": 0.0001, "calm": 0.0005, "coins": 0.002}   
 BORROW = 0.003                  # a year, for what is sold short
 LATE = 4                        # minutes after which a decision is missed
 BEFORE_CLOSE, FLAT, MARK = 10, 2, 5
+COINS_UNTIL = 12                # UTC hour after which the coins' decision of the night is missed
 INDEX, STOCK, BOND, CALM = "QQQ", "SPY", "IEF", "SVXY"
+
+
+_said: set[tuple] = set()
 
 
 def hours(day: date) -> tuple[int, int] | None:
@@ -156,7 +160,9 @@ class Trial:
             note = decide()
         except NoPrice as e:
             self.conn.rollback()
-            log.warning("live trial, %s: %s", name, e)
+            if (day, name, str(e)) not in _said:
+                _said.add((day, name, str(e)))       # once, not every minute
+                log.warning("live trial, %s: %s", name, e)
             return                                   # tried again next minute, until it is too late
         except Exception as e:  # noqa: BLE001 - one broken source must not stop the others
             self.conn.rollback()
@@ -171,7 +177,7 @@ class Trial:
             began = self.now.isoformat()
         began = datetime.fromisoformat(began)
         utc = self.now.astimezone(UTC)
-        self._once(utc.date(), "coins", False, lambda: self.coins(utc.date() - timedelta(days=1)))
+        self._once(utc.date(), "coins", utc.hour >= COINS_UNTIL and utc.date() > began.date(), lambda: self.coins(utc.date() - timedelta(days=1)))
         self._close_days(began)
         h = hours(self.day)
         if h is None or self.minute < h[0]:
@@ -195,9 +201,10 @@ class Trial:
         return self.ny.replace(hour=minute // 60, minute=minute % 60, second=0, microsecond=0).astimezone(UTC)
 
     def _splits(self) -> None:
-        """A split changes the number of shares, not their value (seen once a day, before anything trades)."""
-        last = self.conn.execute("SELECT marks FROM trial_days WHERE day = (SELECT MAX(day) FROM trial_days WHERE day < ?)",
-                                 (self.day.isoformat(),)).fetchall()
+        """A split changes the number of shares, not their value (seen once a day, before anything trades). Only against
+        the session just before: after a longer gap a big move could look like a split."""
+        before = _nyse().schedule(start_date=self.day - timedelta(days=10), end_date=self.day - timedelta(days=1)).index[-1].date()
+        last = self.conn.execute("SELECT marks FROM trial_days WHERE day = ?", (before.isoformat(),)).fetchall()
         if not last or book.slot_done(self.conn, self.day, "splits"):
             return
         marks = {s: p for r in last for s, p in json.loads(r["marks"]).items() if s not in COINS}
@@ -212,6 +219,13 @@ class Trial:
             return
         book.finish(self.conn, self.now, self.day, "splits", "done", {})
 
+    def _coin(self, symbol: str, day: date) -> float:
+        """Now for today, the stored close for a day the app slept through."""
+        b = self.store.load("crypto", symbol) if day < self.day else None
+        if b is not None and (b.index.date == day).any():
+            return float(b["close"][b.index.date == day].iloc[-1])
+        return self.feed.quote(symbol, self.now).price
+
     def _close_days(self, began: datetime) -> None:
         """Value every finished session since the trial began, also the ones the app slept through."""
         have = {r[0] for r in self.conn.execute("SELECT DISTINCT day FROM trial_days")}
@@ -223,8 +237,7 @@ class Trial:
                 if book.units(self.conn, "intraday"):
                     self.flat(self.feed.close(INDEX, day))      # the feed was silent in the last two minutes
                 held = {s for m in MEMBERS for s in book.units(self.conn, m)}
-                live = {s for s in held if s in COINS}
-                px = {s: self.feed.quote(s, self.now).price if s in live else self.feed.close(s, day) for s in held}
+                px = {s: self._coin(s, day) if s in COINS else self.feed.close(s, day) for s in held}
                 paid = {m: sum(n * self.feed.dividend(s, day) for s, n in book.units(self.conn, m, day).items() if s not in COINS)
                         for m in MEMBERS}
             except Exception as e:  # noqa: BLE001

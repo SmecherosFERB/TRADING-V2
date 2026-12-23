@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -111,7 +112,7 @@ def _catch_up_job(runner, conn_factory: Callable) -> None:
 
 
 def _trial_job(conn_factory: Callable, store) -> None:
-    if not get_param("trial.enabled"):
+    if not get_param("trial.enabled") or os.environ.get("TV2_DEMO") == "1":
         return
     from app.engine.trial.engine import tick
     conn = conn_factory()

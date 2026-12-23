@@ -1,4 +1,5 @@
 """The live trial: the clock, the paper book, and that live decisions are the backtest's decisions."""
+import json
 from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
@@ -256,3 +257,28 @@ def test_the_paper_account_follows_the_trial_and_its_costs_are_measured(world):
     assert paper.have == 0 == broker.held(conn)
     r = broker.report(conn, True)
     assert r["trades"] == 4 and r["slippage"] == pytest.approx(0.0002) and r["error"] is None
+
+
+def test_after_a_gap_a_crash_is_not_taken_for_a_split_and_coins_keep_their_own_days(world):
+    conn, store = world
+    feed = Fake(SVXY=50.0, BTC=100.0, ETH=1.0, **{"^VIX": 15.0, "^VIX3M": 18.0})
+    up = pd.Series(np.linspace(50, 100, 500), pd.date_range(end="2026-12-18", periods=500))
+    for s in ("BTC", "ETH"):
+        store.save("crypto", s, pd.DataFrame({k: up for k in ("open", "high", "low", "close")} | {"volume": 1.0}))
+    go(world, feed, date(2026, 12, 17), "15:50")
+    n = book.units(conn, "calm")["SVXY"]
+    go(world, feed, date(2026, 12, 17), "16:06")
+    feed.px |= {"SVXY": Quote(30.0, at(date(2026, 12, 21), "10:00"), 30.0), "BTC": 400.0}            # the app was off on Friday
+    feed.closes = {"SVXY": 30.0}
+    go(world, feed, date(2026, 12, 21), "10:00")
+    assert book.units(conn, "calm")["SVXY"] == n
+    marks = json.loads(conn.execute("SELECT marks FROM trial_days WHERE day = '2026-12-18' AND member = 'coins'").fetchone()[0])
+    assert marks.get("BTC", 100.0) == 100.0
+
+
+def test_a_night_without_the_app_is_a_missed_coin_decision(world):
+    feed = Fake(BTC=1.0, ETH=1.0)
+    Trial(*world, datetime(2026, 12, 21, 20, 0, tzinfo=UTC), feed).tick()
+    Trial(*world, datetime(2026, 12, 22, 13, 0, tzinfo=UTC), feed).tick()
+    got = {(r["day"], r["slot"]): r["status"] for r in world[0].execute("SELECT * FROM trial_slots")}
+    assert got[("2026-12-22", "coins")] == "missed" and ("2026-12-21", "coins") not in got
