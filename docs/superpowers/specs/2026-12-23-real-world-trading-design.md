@@ -83,3 +83,14 @@ The app says "Ready for small real money" only when **all** required items hold,
 8. **Data:** the last run of each market neither stale nor with disputed prices.
 Information only (not required): tax rates set; crypto cap on/off. "Small real money" means an amount you can afford
 to lose entirely; the app never moves real money itself.
+
+## G9. Robustness to nearby settings (added 2026-12-23, fixed before any run)
+A result that holds only at the exact settings chosen was probably fit to the past. The whole-account test is re-run
+with each main portfolio setting moved about 25% down and up, one at a time (8 runs):
+- multi-asset trend `sma_days` 200 → 150 / 250
+- fast crypto trend `lookback_days` 28 → 21 / 35
+- crypto momentum `lookback_days` 28 → 21 / 35
+- crypto momentum `holdings` 5 → 4 / 6
+**Verdict (information only — no setting is changed by this, and the best neighbour is NOT adopted):** "robust" if at
+least 6 of the 8 runs still beat SPY on the whole test (higher Sharpe and a smaller worst drop); "fragile" otherwise.
+Both outcomes are reported on the Stats card. The trial count stays 71 because nothing is selected from these runs.
