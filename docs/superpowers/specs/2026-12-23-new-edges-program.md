@@ -556,3 +556,15 @@ while the 28-day return at the week's last close is above zero, traded at the ne
 - **What stays uncertain is the coins, not the rule.** In the last three years the timed basket of other coins still lost to T-bills, just far less than the
   coins themselves. The tenth in Bitcoin and Ethereum pays only while those two keep rising over the years. It stays at 10%.
 - Reproduce with `scripts/coin_trend_lab.py`.
+
+## Round 12: more markets, and was Friday lucky? (written 22:23 UTC, before any run)
+Trend following over a century works better the more markets it holds (Hurst, Ooi & Pedersen 2017). The Core book's trend part follows eight, without coins.
+- **W1, a wider trend part:** the same rules, unchanged, on the eight plus company bonds (LQD), high-yield bonds (HYG), inflation bonds (TIP), Europe (VGK),
+  Japan (EWJ), silver (SLV), farm goods (DBA), industrial metals (DBB), the dollar (UUP) and the yen (FXY). A fund joins with a year of prices. These ten were
+  picked by kind of market, once, without looking at any result.
+- **Data:** the ETFs from 2007-06; before that, on 1987–2007, only the ones that have an old fund: VWESX for LQD, VWEHX for HYG, VIPSX (2000) for TIP, VEURX (1990)
+  for Europe and VPACX (1990) for Japan. Costs 0.05% a side, and 0.10%.
+- **Adopted only if** its Sharpe above T-bills is higher than the current book's in **all three** periods (1987–2007, 2007–2017, 2018–2026) at both costs, with a worst drop at
+  most 1 point deeper in each. Eighteen funds are a burden for a small account, so a gain under 0.05 over the 40 years counts as none. Trials 109 → 110.
+- **T1, the day of the check** (information, nothing is chosen): the current book decided on each of the five days of the week. If the last day of the week beats the average of the five
+  by more than 0.10 in Sharpe over 40 years, every number shown for the book is too good and gets replaced by that average.
