@@ -437,3 +437,15 @@ flatters a little). Half-hour bars from Twelve Data; coins end in November, so t
   to adopt the bundle looks right.** The Trial page shows these numbers next to the backtest.
 - I2's edge is thin per trade and depends on the price really paid. That can be measured: the trial can send I2's trades to an
   Alpaca **paper** account (off by default) and compare each fill with the price it decided on.
+
+## Round 8: is intraday momentum one lucky ticker, or how markets work? (written 21:16 UTC, before any run)
+Dealers who sold options and leveraged funds must buy after a rise and sell after a fall, most of all before the close
+(Baltussen, Da, Lammers & Martens, J. Financial Economics 2021, 60 futures, 1974–2020). If that is the cause, it should show
+up in many markets. Ten ETFs with minute bars, 2007-04 → 2026-03: SPY, QQQ, DIA, IWM, SMH, XLE, EEM, TLT, GLD, USO (all there
+are, none left out; SPY, QQQ, IWM, DIA and SMH alone were seen before, so I3 is only half blind).
+- **I3:** the I2 rule on all ten, a tenth of the capital each.
+- **I4, last half hour:** at 15:30 New York, long if the ETF is above yesterday's close, short if below; out at the close. A tenth each.
+- **I5:** I4 only on days the move so far is bigger than its average over the last 14 days (hedgers have more to do).
+Costs per side: 0.5 bp SPY, QQQ, IWM, DIA, TLT, GLD; 1 bp SMH, XLE, USO; 1.5 bp EEM; then ×2.
+**Pass:** Rule 1, and at least 7 of the 10 markets above zero after costs on their own. A pass is not adopted: it joins the
+trial's waiting list and is checked on the unseen months. Trials go from 106 to 109.
