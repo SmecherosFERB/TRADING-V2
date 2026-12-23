@@ -104,6 +104,8 @@ Several pass → the highest median recent Sharpe at doubled costs. Trials 78 �
 - All of it is the same history the choices were made on. The deflated Sharpe (0.98 after 82 trials) allows for the
   number of tries, not for a market that behaves differently from now on.
 - The coin list of crypto momentum is today's, so its past is flattered. ETF prices for the crisis check were seen before.
+- The test buys fractional shares. With whole shares (constant capital, 40 orders) the recent Sharpe is 1.27 / 1.25 /
+  1.33 at $5,000 / $10,000 / $25,000 and the worst drop −20.5% to −21.3%: no real difference, other signals fill in.
 - Same-day signal luck stays: one real account is one draw from the range above.
 
 ## Re-check of an older decision (fixed before the run)

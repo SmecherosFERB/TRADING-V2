@@ -192,8 +192,8 @@ The honest bottom line, on **Stats → Whole-account test** (rules fixed in adva
 - **Luck still matters:** over the 40 orders the recent Sharpe ran from 0.74 to 1.70.
 - **Robust to nearby settings:** all 8 neighbours tried still pass.
 - **Small accounts:** the test assumes fractional shares. With whole shares, a $10,000 account loses about 7% of the
-  stock trades (one share is already too big) and buys 81% of the planned size on average; from $50,000 the
-  difference is small. If your broker sells parts of a share, turn on **Fractional shares** (Settings → Trade plan).
+  stock trades (one share is already too big) and buys 81% of the planned size on average. For the whole account it
+  hardly matters (recent Sharpe 1.25 vs 1.26): other signals use the freed cash. If your broker sells parts of a share, turn on **Fractional shares** (Settings → Trade plan).
 - **Survivorship was flattering the stock tests:** every stock test uses the stocks that really were in the S&P 500 on
   each day ([hanshof/sp500_constituents](https://github.com/hanshof/sp500_constituents)); free data covers 89% of
   member-weeks.
