@@ -28,8 +28,20 @@ class Runner:
         from app.engine.pipeline import run_market
 
         ctx = self.ctx_factory(market)
+        summary, error = None, None
         try:
-            run_market(market, ctx)
+            try:
+                summary = run_market(market, ctx)
+            except Exception as e:
+                error = f"{type(e).__name__}: {e}"[:200]
+                raise
+            finally:
+                try:
+                    from app.alerts import after_run
+
+                    after_run(ctx.conn, market, summary, error)   # phone alert, when a topic is set (never fails the run)
+                except Exception:  # noqa: BLE001
+                    log.exception("alert failed")
             if market == "stocks":
                 try:
                     from app.alpaca import after_stocks_run

@@ -47,3 +47,25 @@ The one historical path understates how bad a drawdown can get.
 
 ## Order
 G5 (safety of everything else) → G1 → G3 → G4 → G2 (needs G4's run) → G6.
+
+## Results (added after the runs; rules above unchanged)
+`scripts/account_lab.py`, 2026-12-23, point-in-time stocks, window 2017-12-29 → 2026-12-03, recent period from
+2023-12-23 (the 3-year cut moves with the date, so the numbers differ slightly from the 2026-12-13 run).
+
+**G2 — crypto cap (35%):**
+
+| | Max DD (whole test) | Sharpe older | Sharpe recent | Whole test |
+|---|---|---|---|---|
+| Without the cap (as configured) | −21.89% | 1.61 | 1.10 | +21.6% a year, Sharpe 1.44 |
+| With the cap | **−21.92%** | 1.66 | 1.41 | +23.7% a year, Sharpe 1.58 |
+
+**Not adopted:** the rule needs a smaller maximum drawdown and the cap's was 0.03 points larger — the account's
+worst drop comes from the crypto portfolios, which the cap doesn't limit. Its Sharpe was clearly higher, especially
+recently, but changing the rule after seeing the result would be the overfitting this project guards against. The cap
+stays available (Admin → Settings → Trade plan), off by default; a future round may pre-register it as a Sharpe rule.
+
+**G4 — Monte Carlo and profit factor (as configured):** signal trades' profit factor 1.37; their drawdown in this
+history −13.0% of the account; in 2,000 random orders median −10.2%, worst 5% −15.9%.
+
+**Whole account as configured:** +21.6% a year, Sharpe 1.44, max drawdown −21.9% vs SPY +13.8%, 0.77, −33.7%; beats
+SPY by the 2026-12-12 rule (recent Sharpe 1.10 vs 1.09 — only just). Deflated Sharpe 0.99 with 71 trials.

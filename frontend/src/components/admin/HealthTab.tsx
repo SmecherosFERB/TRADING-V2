@@ -38,6 +38,8 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
     const r = last(m)
     if (runs.data?.running[m]) return <Tile label={label} value="Running now" tone="ok" />
     if (!r) return <Tile label={label} value="No run yet" tone="idle" />
+    const stale = r.summary?.stale_data as string | undefined
+    if (stale && r.status !== 'failed') return <Tile label={label} value="Stale price data" hint={stale} tone="warn" />
     return <Tile label={label} value={r.status === 'ok' ? 'Last run succeeded' : r.status === 'failed' ? 'Last run failed' : 'Running'}
       hint={fmtDateTime(r.started_at)} tone={r.status === 'failed' ? 'warn' : 'ok'} />
   }

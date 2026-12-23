@@ -90,6 +90,7 @@ export const getPositions = () => req<PositionsResp>('/positions')
 export const getAccountEquity = () => req<AccountEquity>('/account/equity')
 export const getAccountTest = () => req<AccountTest>('/account/test')
 export const getJournalCheck = () => req<JournalCheck>('/journal/verify')
+export const sendTestAlert = () => req<{ sent: boolean }>('/alerts/test', { method: 'POST' })
 export const journalCsvUrl = '/api/journal.csv'
 export const addPosition = (b: { signal_id: number; entry: number; qty: number; opened_at: string; note?: string }) =>
   req<Position>('/positions', { method: 'POST', body: JSON.stringify(b) })

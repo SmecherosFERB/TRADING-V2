@@ -650,3 +650,15 @@ def test_run_refreshes_the_earnings_date_of_orders_still_waiting(tmp_path):
     s = db.get_signal(c.conn, sid)
     assert s["outcome"]["state"] == "pending" and s["context"]["earnings_date"] == "2026-12-04"
     assert any("WAITX" in a for a in asked)
+
+
+def test_a_run_on_frozen_prices_is_flagged_as_stale(tmp_path, monkeypatch):
+    import app.alerts as al
+
+    monkeypatch.setattr(al, "is_stale", lambda last, session, market: True)
+    summary = run_market("stocks", ctx(tmp_path))
+    assert summary["stale_data"].startswith("newest SPY bar is from")
+
+
+def test_a_fresh_run_is_not_flagged(tmp_path):
+    assert "stale_data" not in run_market("stocks", ctx(tmp_path))

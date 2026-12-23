@@ -299,3 +299,20 @@ def test_a_paused_strategy_waits_with_the_health_reason_and_others_still_buy():
                        today=MON, paused={("pullback", "stocks"): reason})
     assert act(out, 1) == {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [reason]}
     assert act(out, 2)["action"] == "buy"
+
+
+def test_the_crypto_cap_cuts_crypto_buys_after_the_crypto_portfolios_and_never_touches_stocks():
+    from app.engine.actions import crypto_portfolio_pct
+    # crypto momentum 10% + fast crypto trend 10% + the trend's crypto share 30% × 2/10 = 26% reserved
+    assert crypto_portfolio_pct() == pytest.approx(26.0)
+    set_overrides({"account.crypto_cap": True, "account.crypto_cap_pct": 35, "account.cash_check": False})
+    try:
+        coins = [esig(i, f"C{i}", None, market="crypto", setup="momentum_burst", sector=None, score=90 - i) for i in (1, 2)]
+        out = apply_limits([*coins, esig(3, "S", None, sector="S3")], [], SETTINGS, today=MON)
+        # room: 35% − 26% = $900 of $10,000; each coin BUY is 10 units × $100 = $1,000 → cut to 9; the second waits
+        assert act(out, 1)["action"] == "buy" and act(out, 1)["qty"] == pytest.approx(9.0)
+        assert act(out, 1)["reasons"][-1].startswith("Size cut to the crypto cap")
+        assert act(out, 2)["action"] == "wait" and act(out, 2)["reasons"][0].startswith("Crypto cap: $0 of room left")
+        assert act(out, 3)["action"] == "buy" and act(out, 3)["qty"] == 10              # stocks untouched
+    finally:
+        set_overrides({})

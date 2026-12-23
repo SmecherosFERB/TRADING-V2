@@ -80,3 +80,27 @@ def deflated_sharpe(returns: pd.Series, trials: int) -> float:
     sd = _sr_sd(sr, skew, kurt, n)
     sr0 = sd * ((1 - EULER) * _N.inv_cdf(1 - 1 / trials) + EULER * _N.inv_cdf(1 - 1 / (trials * math.e)))
     return _N.cdf((sr - sr0) / sd)
+
+
+def profit_factor(results: list[float]) -> float | None:
+    """Gross profit ÷ gross loss (None without losses). Above ~3 in a backtest is suspicious of overfitting."""
+    gains = sum(r for r in results if r > 0)
+    losses = -sum(r for r in results if r < 0)
+    return gains / losses if losses > 0 else None
+
+
+def max_drawdown_of(pnl: list[float]) -> float:
+    """Worst drop of an account that compounds these per-trade results (shares of the account), in order."""
+    eq = np.cumprod(1 + np.asarray(pnl, dtype=float))
+    peak = np.maximum.accumulate(np.concatenate([[1.0], eq]))[1:]
+    return float((eq / peak - 1).min()) if len(eq) else 0.0
+
+
+def monte_carlo_drawdowns(pnl: list[float], runs: int = 2000, seed: int = 0) -> dict:
+    """The same trades in random orders: how bad the worst drop could have been, not only the one history
+    (design 2026-12-23, G4). Returns the median and the worst-5% drawdown over `runs` shuffles."""
+    rng = np.random.default_rng(seed)
+    arr = np.asarray(pnl, dtype=float)
+    dds = np.array([max_drawdown_of(list(rng.permutation(arr))) for _ in range(runs)]) if len(arr) else np.zeros(1)
+    return {"runs": runs, "median": round(float(np.median(dds)), 4), "worst_5pct": round(float(np.percentile(dds, 5)), 4),
+            "history": round(max_drawdown_of(list(arr)), 4)}

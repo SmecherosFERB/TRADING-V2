@@ -12,6 +12,7 @@ vi.mock('../components/admin/SettingsTab', () => ({
   SettingsTab: ({ only, exclude }: { only?: string[]; exclude?: string[] }) => <div>settings body {only?.join() ?? ''}{exclude ? ` without ${exclude.join()}` : ''}</div>,
 }))
 vi.mock('../components/admin/AlpacaTab', () => ({ AlpacaTab: () => <div>alpaca body</div> }))
+vi.mock('../components/admin/AlertsCard', () => ({ AlertsCard: () => <div>alerts body</div> }))
 vi.mock('../components/admin/HealthTab', () => ({ HealthTab: ({ runId }: { runId: string | null }) => <div>health body {runId ?? ''}</div> }))
 vi.mock('./Settings', () => ({ default: () => <div>account body</div> }))
 
@@ -49,5 +50,14 @@ test('old tab links still land in the right section', () => {
 
 test('Health shows a dot when something needs a look', async () => {
   show('/admin', true)
+  expect(await screen.findByLabelText('needs attention')).toBeInTheDocument()
+})
+
+test('stale price data in the last run lights the Health dot too', async () => {
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ running: { stocks: false, crypto: false }, sources: [],
+    runs: [{ id: 3, market: 'stocks', status: 'ok', started_at: '2026-12-22T21:00:00Z', finished_at: null, session_date: '2026-12-22',
+      summary: { stale_data: 'newest SPY bar is from 2026-12-15 (5 sessions behind)' } }] } as never)
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={['/admin']}>
+    <Routes><Route path="/admin" element={<Admin />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>)
   expect(await screen.findByLabelText('needs attention')).toBeInTheDocument()
 })

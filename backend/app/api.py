@@ -625,6 +625,16 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         return {"overall": overall, **{k: {g: _agg(v) for g, v in d.items()} for k, d in groups.items()},
                 "by_veto": {k: _agg(v) for k, v in veto_groups.items()}, "equity": equity}
 
+    @app.post("/api/alerts/test")
+    def alerts_test():
+        """One test push to your ntfy topic (design 2026-12-23, G6)."""
+        from app.alerts import send
+        if not str(get_param("alerts.ntfy_topic") or "").strip():
+            raise HTTPException(400, "Set your ntfy topic in Admin → Connections → Phone alerts first")
+        if not send("TRADING-V2", "Test alert: your phone alerts work. You'll get one push after each run with news."):
+            raise HTTPException(502, "The ntfy server did not accept the message — check the server address and your network")
+        return {"sent": True}
+
     @app.get("/api/journal/verify")
     def journal_verify(conn=Depends(get_conn)):
         """The tamper-proof signal journal: every entry's SHA-256 chain recomputed (design 2026-12-23, G1)."""

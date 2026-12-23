@@ -456,6 +456,21 @@ def _refresh_waiting_earnings(market: Market, ctx: Context, session) -> int:
     return n
 
 
+def _check_stale(market: Market, bench: str, session, ctx: Context, summary: dict) -> None:
+    """Stale-data alarm (design 2026-12-23, G6): the benchmark's newest stored bar too far behind the session."""
+    from app.alerts import is_stale, sessions_behind
+
+    b = ctx.store.load(market, bench)
+    if b is None or b.empty:
+        summary["stale_data"] = f"no {bench} prices stored"
+        log.warning("stale data: no %s bars", bench)
+        return
+    last = b.index[-1].date()
+    if is_stale(last, session, market):
+        summary["stale_data"] = f"newest {bench} bar is from {last} ({sessions_behind(last, session, market)} sessions behind)"
+        log.warning("stale data: %s", summary["stale_data"])
+
+
 def _check_positions(market: Market, ctx: Context, session) -> int:
     """SELL / review alerts for open positions of this market (prices, filings, news, earnings; best effort)."""
     positions = [p for p in db.list_positions(ctx.conn, "open") if p["market"] == market]
@@ -523,6 +538,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked | extras), ctx, session)
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
         _check_quality(market, bars, set(benchmarks) | extras, session, run_id, ctx, summary)
+        _check_stale(market, benchmarks[0], session, ctx, summary)
         for (mk, sym), factor in list(ctx.store.adjustments.items()):
             if mk == market:
                 db.rescale_open_signals(ctx.conn, mk, sym, factor)

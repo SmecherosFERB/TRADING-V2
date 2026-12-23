@@ -33,7 +33,7 @@ from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
 
 TEST_START = "2017-12-29"   # fixed window (the first rebalance of the stock momentum sleeve) so every run compares
-TRIALS = 70   # 60 until 2026-12-12; +10 for the 2026-12-13 round (D1, D2)
+TRIALS = 71   # 60 until 2026-12-12; +10 for the 2026-12-13 round (D1, D2)
 SIGNALS = ("pullback", "high52", "momentum_burst")
 
 
@@ -168,6 +168,8 @@ def main() -> None:
     ap.add_argument("--variant", default="A", choices=["A", "B", "C"],
                     help="D2 (2026-12-13): A as configured · B stock momentum off, its share kept as cash · "
                          "C stock momentum off, its share held in SPY")
+    ap.add_argument("--crypto-cap", type=float, default=None,
+                    help="G2 (2026-12-23): cap on crypto signals + crypto portfolios, %% of the account (default: the setting)")
     a = ap.parse_args()
     stocks, crypto, etfs = BarStore(Path(a.stocks)), BarStore(Path(a.crypto)), BarStore(Path(a.etfs))
     members = Members(Path(a.members)) if a.members else None
@@ -185,7 +187,16 @@ def main() -> None:
     rets = {k: equity_on(eq, index).pct_change().fillna(0.0) for k, (eq, _) in sl.items()}
     trades = [t for t in signal_trades(stocks, crypto, members, today) if pd.Timestamp(t["signal_date"]) >= start]
     risk = float(get_param("strategies.pullback.risk.per_trade_pct")) / 100
+    tp = get_param("strategies.trend_portfolio")
+    trend_crypto = (sum(1 for on in tp["assets_crypto"].values() if on)
+                    / max(1, sum(1 for on in [*tp["assets_stocks"].values(), *tp["assets_crypto"].values()] if on)))
+    crypto_reserved = sum(w for k, (_, w) in sl.items() if k in ("Momentum crypto", "Fast crypto trend")) + (
+        sl["Multi-asset trend"][1] * trend_crypto if "Multi-asset trend" in sl else 0.0)
+    cap_pct = a.crypto_cap if a.crypto_cap is not None else (
+        float(get_param("account.crypto_cap_pct")) if get_param("account.crypto_cap") else None)
+    cap = cap_pct / 100 if cap_pct else None
     run = simulate_account({k: (rets[k], w) for k, (_, w) in sl.items()}, trades, index, risk_pct=risk,
+                           crypto_cap=cap, crypto_reserved=crypto_reserved,
                            max_positions=int(get_param("strategies.pullback.risk.max_positions")),
                            max_open_risk_pct=float(get_param("strategies.pullback.risk.max_open_risk_pct")) / 100,
                            max_position_pct=float(get_param("plan.max_position_pct")) / 100,
@@ -222,13 +233,20 @@ def main() -> None:
     by_setup = {}
     for t in run["taken"]:
         by_setup.setdefault(f"{t['setup']} ({t['market']})", []).append(t["r"])
-    cash_note = f"{run['skipped_cash']} signal trades skipped for lack of free cash, {len(run['taken'])} taken"
+    cash_note = (f"{run['skipped_cash']} signal trades skipped for lack of free cash, {run['skipped_crypto_cap']} by the "
+                 f"crypto cap ({'off' if cap is None else f'{cap_pct:g}%'}), {len(run['taken'])} taken")
+    taken = sorted(run["taken"], key=lambda t: t["exit_date"])
+    pnl = [t["r"] * t["risk_pct"] for t in taken]                       # each trade's result as a share of the account
+    mc = ps.monte_carlo_drawdowns(pnl, runs=2000, seed=7)
+    pf_r = ps.profit_factor([t["r"] * t["size"] for t in taken])
     lines = [f"# Whole-account test — {'point-in-time S&P 500 members' if members else 'today’s stock list (survivorship)'}",
              f"{index[0].date()} → {index[-1].date()} · recent period from {cut.date()} · {cash_note}",
              f"**Beats SPY by the pre-registered rule: {beats}** · Deflated Sharpe ({TRIALS} trials): {dsr:.2f} · "
              f"probabilistic Sharpe > 0: {psr:.2f}", "",
              "| | Older | Recent | Whole test |", "|---|---|---|---|",
              *[f"| {k} | {fmt(v['older'])} | {fmt(v['recent'])} | {fmt(v['all'])} |" for k, v in res.items()], "",
+             f"Signal trades: profit factor {pf_r:.2f} · their drawdown in this history {mc['history'] * 100:.1f}% of the "
+             f"account; in 2,000 random orders median {mc['median'] * 100:.1f}%, worst 5% {mc['worst_5pct'] * 100:.1f}%", "",
              "Signal trades taken, average R: " + ", ".join(f"{k} {sum(v) / len(v):+.2f}R × {len(v)}" for k, v in sorted(by_setup.items())), "",
              "Monthly returns of the whole account:", "",
              "| Year | " + " | ".join(monthly.columns) + " |", "|" + "---|" * (len(monthly.columns) + 1),
@@ -244,6 +262,8 @@ def main() -> None:
                "end": str(index[-1].date()), "recent_from": str(cut.date()), "beats_spy": beats,
                "deflated_sharpe": round(dsr, 3), "psr": round(psr, 3), "trials": TRIALS,
                "skipped_cash": run["skipped_cash"], "taken": len(run["taken"]),
+               "skipped_crypto_cap": run["skipped_crypto_cap"], "crypto_cap_pct": cap_pct,
+               "signals": {"profit_factor": None if pf_r is None else round(pf_r, 3), "monte_carlo": mc},
                "rows": {k: v for k, v in res.items()}, "monthly": {int(y): {c: (None if pd.isna(v) else round(float(v), 4)) for c, v in row.items()}
                                                                 for y, row in monthly.iterrows()},
                "curve": pts(acct), "spy_curve": pts(spy_eq)}

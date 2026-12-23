@@ -18,7 +18,8 @@ MIN_FRACTION = 0.25
 
 def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[dict], index: pd.DatetimeIndex,
                      risk_pct: float = 0.005, max_positions: int = 4, max_open_risk_pct: float = 0.025,
-                     max_position_pct: float = 0.25, cash_check: bool = True) -> dict:
+                     max_position_pct: float = 0.25, cash_check: bool = True, crypto_cap: float | None = None,
+                     crypto_reserved: float = 0.0) -> dict:
     """`sleeves`: name → (daily returns on `index`, target share). `trades`: dicts with symbol, setup, signal_date,
     exit_date (dates), r and risk_frac (stop distance ÷ entry). Starts with 1.0."""
     index = pd.DatetimeIndex(index)
@@ -31,7 +32,7 @@ def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[d
         by_day.setdefault(pd.Timestamp(t["signal_date"]), []).append(t)
     open_: list[dict] = []
     taken: list[dict] = []
-    skipped_cash = 0
+    skipped_cash = skipped_cap = 0
     equity, sleeve_hist = [], {k: [] for k in sleeves}
     signal_pnl = []
     months = pd.Series(index, index=index).groupby(index.to_period("M")).max()
@@ -65,6 +66,15 @@ def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[d
                         if size < MIN_FRACTION:
                             skipped_cash += 1
                             continue
+                if crypto_cap is not None and t.get("market") == "crypto":
+                    # correlated risk (2026-12-23, G2): crypto signals + crypto portfolios stay under the cap
+                    room = crypto_cap * total - crypto_reserved * total - sum(
+                        o["value"] for o in open_ if o.get("market") == "crypto")
+                    if full_value * size > room:
+                        size = max(0.0, room) / full_value if full_value > 0 else 0.0
+                        if size < MIN_FRACTION:
+                            skipped_cap += 1
+                            continue
                 row = {**t, "size": size, "risk_pct": risk_pct * size, "risk_money": risk_pct * total * size,
                        "value": full_value * size, "entered": d}
                 open_.append(row)
@@ -79,5 +89,6 @@ def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[d
         for k in value:
             sleeve_hist[k].append(value[k])
     return {"equity": pd.Series(equity, index=index), "taken": taken, "skipped_cash": skipped_cash,
+            "skipped_crypto_cap": skipped_cap,
             "sleeves": {k: pd.Series(v, index=index) for k, v in sleeve_hist.items()},
             "signal_pnl": pd.Series(signal_pnl, index=index)}

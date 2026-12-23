@@ -10,6 +10,7 @@ import { SettingsTab } from '../components/admin/SettingsTab'
 import { AlpacaTab } from '../components/admin/AlpacaTab'
 import { StrategiesTab } from '../components/admin/StrategiesTab'
 import { HealthTab } from '../components/admin/HealthTab'
+import { AlertsCard } from '../components/admin/AlertsCard'
 import { focusRing } from '../components/ui'
 import Settings from './Settings'
 
@@ -83,6 +84,7 @@ export default function Admin() {
         {section === 'connections' && (
           <div className="space-y-6">
             <AlpacaTab />
+            <AlertsCard />
             <SettingsTab only={['Integrations']} />
           </div>
         )}

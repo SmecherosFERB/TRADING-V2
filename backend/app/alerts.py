@@ -1,0 +1,86 @@
+"""Phone alerts through ntfy, and the stale-data alarm (design: docs/superpowers/specs/2026-12-23-real-world-trading-design.md, G6).
+
+- ntfy (ntfy.sh, free, no account): you pick a private topic name in Admin → Connections and subscribe to it in the
+  ntfy phone app. The app then posts short messages to that topic only: new BUYs, SELL/review alerts on your positions,
+  a failed run, stale price data. Nothing is sent until a topic is set; the message holds symbols and actions, nothing
+  about you. A topic name works like a password: use something long that nobody guesses.
+- Stale data: after a run, if the benchmark's newest stored bar is more than 3 trading sessions (stocks) or 2 days
+  (crypto) behind the session, the data has frozen somewhere — signals on frozen data are false.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import date
+
+import requests
+
+from app.config import get_param
+
+log = logging.getLogger(__name__)
+MAX_BEHIND = {"stocks": 3, "crypto": 2}
+LABEL = {"stocks": "US stocks", "crypto": "Crypto"}
+
+
+def sessions_behind(last_bar: date, session: date, market: str) -> int:
+    if last_bar >= session:
+        return 0
+    if market == "crypto":
+        return (session - last_bar).days
+    from app.engine.context import trading_days_until
+    return trading_days_until(last_bar, session, "stocks")
+
+
+def is_stale(last_bar: date, session: date, market: str) -> bool:
+    return sessions_behind(last_bar, session, market) > MAX_BEHIND[market]
+
+
+def run_message(market: str, buys: list[str], sells: int, stale: str | None, error: str | None) -> str | None:
+    """The one push after a run, or None when there is nothing worth a notification."""
+    parts = []
+    if error:
+        parts.append(f"{LABEL[market]} run FAILED: {error}.")
+    elif buys or sells or stale:
+        parts.append(f"{LABEL[market]} run done.")
+    if buys:
+        parts.append(f"BUY: {', '.join(buys)}.")
+    if sells:
+        parts.append(f"{sells} new SELL or review alert{'s' if sells != 1 else ''} on your positions.")
+    if stale:
+        parts.append(f"STALE DATA: {stale} — today's signals may be false.")
+    if not parts:
+        return None
+    return " ".join([*parts, "Open the app for the details."])
+
+
+def send(title: str, message: str, priority: str = "default", session=None) -> bool:
+    topic = str(get_param("alerts.ntfy_topic") or "").strip()
+    if not topic:
+        return False
+    server = str(get_param("alerts.ntfy_server") or "https://ntfy.sh").rstrip("/")
+    try:
+        r = (session or requests).post(f"{server}/{topic}", data=message.encode("utf-8"), timeout=10,
+                                       headers={"Title": title, "Priority": priority, "Tags": "chart_with_upwards_trend"})
+        return 200 <= r.status_code < 300
+    except requests.RequestException as e:
+        log.warning("alert not sent: %s", e.__class__.__name__)
+        return False
+
+
+def after_run(conn, market: str, summary: dict | None, error: str | None) -> None:
+    """Called by the scheduler after every run (never fails the run)."""
+    buys: list[str] = []
+    try:
+        if error is None:
+            from app import db
+            from app.engine.actions import apply_limits
+            from app.engine.health import paused
+            d = db.latest_signal_date(conn, market)
+            latest = db.list_signals(conn, market=market, signal_date=d) if d else []
+            rows = apply_limits(latest, db.list_positions(conn, "open"), db.get_settings(conn), paused=paused(conn))
+            buys = sorted({r["symbol"] for r in rows if r["action_now"]["action"] in ("buy", "buy_half")})
+    except Exception:  # noqa: BLE001
+        log.exception("alert: could not list today's BUYs")
+    s = summary or {}
+    msg = run_message(market, buys, int(s.get("position_alerts") or 0), s.get("stale_data"), error)
+    if msg:
+        send("TRADING-V2", msg, priority="high" if (error or s.get("stale_data")) else "default")

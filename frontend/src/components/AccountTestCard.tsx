@@ -59,6 +59,9 @@ export function AccountTestCard() {
         <ul className="space-y-1 text-xs text-zinc-500">
           <li>Deflated Sharpe {d.deflated_sharpe.toFixed(2)}: the chance its true Sharpe is above zero after allowing for the {d.trials} variants we tried ({d.psr.toFixed(2)} before).</li>
           <li>Stocks: only the stocks that were really in the S&P 500 on each day{d.point_in_time ? '' : ' (not yet: today’s list)'}; free data covers about 89% of them, so some survivorship remains. Crypto momentum still uses today’s coin list.</li>
+          {d.signals && (
+            <li>Signal trades: profit factor {d.signals.profit_factor?.toFixed(2) ?? '—'} (gross profit ÷ gross loss). Their worst drop was {pct(d.signals.monte_carlo.history)} of the account; shuffled into {d.signals.monte_carlo.runs.toLocaleString('en-US')} random orders it would typically be {pct(d.signals.monte_carlo.median)}, and {pct(d.signals.monte_carlo.worst_5pct)} in the worst 5% — plan for that, not for the one history.</li>
+          )}
           <li>{d.taken} signal trades taken; {d.skipped_cash.toLocaleString('en-US')} skipped for lack of free cash (the portfolios hold most of the money). Signal trades are booked when they exit.</li>
           <li>Test run {d.generated}. A backtest is not a forecast.</li>
         </ul>

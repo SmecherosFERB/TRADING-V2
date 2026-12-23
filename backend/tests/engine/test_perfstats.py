@@ -40,3 +40,21 @@ def test_deflated_sharpe_falls_as_more_variants_were_tried():
     assert d60 < d1
     noise = pd.Series(rng.normal(0.0, 0.01, 2000))
     assert ps.deflated_sharpe(noise, trials=60) < 0.5                   # no edge: low probability
+
+
+def test_profit_factor_is_gross_profit_over_gross_loss():
+    assert ps.profit_factor([2.0, -1.0, 1.0, -1.0]) == pytest.approx(1.5)
+    assert ps.profit_factor([1.0, 2.0]) is None and ps.profit_factor([]) is None   # no losses: undefined
+
+
+def test_monte_carlo_shuffles_the_order_and_shows_worse_drawdowns_than_the_one_history():
+    rng = np.random.default_rng(2)
+    pnl = list(rng.normal(0.0005, 0.005, 600))            # each trade's result as a share of the account
+    pnl_sorted = sorted(pnl, reverse=True)                # the unluckiest order: every loser in one row at the end
+    mc = ps.monte_carlo_drawdowns(pnl_sorted, runs=500, seed=1)
+    history = ps.max_drawdown_of(pnl_sorted)
+    assert mc["runs"] == 500 and history < mc["worst_5pct"] <= mc["median"] < 0   # shuffles are milder than that
+    calm = ps.monte_carlo_drawdowns(pnl, runs=500, seed=1)
+    assert calm["worst_5pct"] < calm["median"]            # and they show a range, not one number
+    again = ps.monte_carlo_drawdowns(pnl_sorted, runs=500, seed=1)
+    assert again == mc                                    # reproducible

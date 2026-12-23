@@ -61,6 +61,21 @@ def portfolio_reserve_pct() -> float:
     return pct
 
 
+def crypto_portfolio_pct() -> float:
+    """The capital shares (%) the portfolios that are on hold in crypto: crypto momentum, the fast crypto trend, and the
+    multi-asset trend's share of its coins (design 2026-12-23, G2)."""
+    mp = get_param("strategies.momentum_portfolio")
+    pct = float(mp["crypto"]["capital_pct"]) if mp["enabled"] and mp["markets"].get("crypto", True) else 0.0
+    if get_param("strategies.crypto_trend.enabled"):
+        pct += float(get_param("strategies.crypto_trend.capital_pct"))
+    tp = get_param("strategies.trend_portfolio")
+    if tp["enabled"]:
+        coins = sum(1 for on in tp["assets_crypto"].values() if on)
+        total = coins + sum(1 for on in tp["assets_stocks"].values() if on)
+        pct += float(tp["capital_pct"]) * coins / total if total else 0.0
+    return pct
+
+
 def free_cash(positions: list[dict], capital: float) -> float:
     """Capital − the portfolios' shares (if they count) − the value of open long positions (design 2026-12-12, U1)."""
     reserve = capital * portfolio_reserve_pct() / 100 if get_param("account.reserve_portfolios") else 0.0
@@ -101,6 +116,9 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
     cash = free_cash(positions, capital) if cash_on else float("inf")
     reserve_pct = portfolio_reserve_pct() if get_param("account.reserve_portfolios") else 0.0
     held_value = sum(float(p["entry"]) * float(p["qty"]) for p in positions if p.get("direction") != "short")
+    cap_on = bool(get_param("account.crypto_cap"))
+    crypto_room = (capital * (float(get_param("account.crypto_cap_pct")) - crypto_portfolio_pct()) / 100
+                   - sum(float(p["entry"]) * float(p["qty"]) for p in positions if p["market"] == "crypto")) if cap_on else float("inf")
     books: dict[str | None, _Book] = {}
     held = {(p["market"], p["symbol"]) for p in positions}
     buying: set[tuple[str, str]] = set()
@@ -170,9 +188,21 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                     res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
                                reasons=res["reasons"] + [f"Size cut to the free cash (${cash:,.0f} left after the "
                                                          f"portfolios and open positions)"])
+            if not wait and cap_on and s["market"] == "crypto" and res["qty"] * float(s["entry"]) > crypto_room:
+                per_unit = abs(float(s["entry"]) - float(s["stop"]))
+                qty = _floor_qty(max(0.0, crypto_room) / float(s["entry"]), s["market"])
+                if qty < MIN_FRACTION * now["qty"] or qty <= 0:
+                    wait = (f"Crypto cap: ${max(0.0, crypto_room):,.0f} of room left — crypto signals and crypto portfolios "
+                            f"together stay under {get_param('account.crypto_cap_pct'):g}% of capital, since coins move "
+                            f"together with Bitcoin")
+                else:
+                    res.update(qty=qty, risk_amount=round(qty * per_unit, 2),
+                               reasons=res["reasons"] + [f"Size cut to the crypto cap (${crypto_room:,.0f} of room left)"])
             if wait:
                 res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [wait]}
             else:
+                if s["market"] == "crypto":
+                    crypto_room -= res["qty"] * float(s["entry"])
                 if long_:
                     cash -= res["qty"] * float(s["entry"])
                 bk.used += res["risk_amount"]

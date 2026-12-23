@@ -50,3 +50,16 @@ def test_the_cash_budget_cuts_signal_positions_when_the_portfolios_use_the_money
     assert tiny["taken"] == [] and tiny["skipped_cash"] == 1
     free = simulate_account({"A": (flat(), 0.98)}, trades, IDX, risk_pct=0.005, cash_check=False)
     assert len(free["taken"]) == 1
+
+
+def test_the_crypto_cap_limits_crypto_trades_after_the_crypto_portfolios_and_leaves_stocks_alone():
+    # 20% of the account in crypto portfolios, cap 35% → 15% room for crypto signal positions (10% each here)
+    trades = [{**trade("C1", "momentum_burst", "2024-01-02", "2024-01-20", 1.0), "market": "crypto"},
+              {**trade("C2", "momentum_burst", "2024-01-02", "2024-01-20", 1.0), "market": "crypto"},
+              {**trade("S1", "pullback", "2024-01-02", "2024-01-20", 1.0), "market": "stocks"}]
+    capped = simulate_account({}, trades, IDX, risk_pct=0.005, crypto_cap=0.35, crypto_reserved=0.20)
+    sizes = {t["symbol"]: t["size"] for t in capped["taken"]}
+    assert sizes["C1"] == 1.0 and sizes["C2"] == pytest.approx(0.5) and sizes["S1"] == 1.0
+    assert capped["skipped_crypto_cap"] == 0
+    free = simulate_account({}, trades, IDX, risk_pct=0.005)
+    assert all(t["size"] == 1.0 for t in free["taken"])
