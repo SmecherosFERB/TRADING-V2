@@ -463,3 +463,16 @@ trial's waiting list and is checked on the unseen months. Trials go from 106 to 
   (−1 to −14 bp a day), after 15 years with it. It was checked for data errors (all minutes present, same picture in every
   market). Betting on the reversal now would be a rule made from its own result, so it is not tested here.
 - What it means for I2: its edge comes from earlier in the day, and it can fade the same way. The trial is the place to see that.
+
+## Round 9: the Core book for someone who can't buy US funds (written 21:56 UTC, before the replay)
+Brokers in the EU and the UK don't sell US-listed ETFs to retail clients (no KID document, PRIIPs rules). For such an account
+the list "Trades to place" can't be bought as written. This is not a new strategy, so it adds no trial: the signals stay those of
+the US funds, only what is bought changes.
+- **Funds, chosen by what they hold, a US dollar line in London and how much they trade, not by their return:** SPY → CSPX,
+  EFA → EXUS, EEM → EIMI, IEF → CBU0, TLT → DTLA, GLD → IGLN, DBC → ICOM, VNQ → IDUP, BIL → IB01.
+- **Seen before this was written:** each fund's own tracking (monthly correlation 0.88 to 0.99; ICOM −2.2 points a year next to DBC, IDUP
+  −1.1, the others within 1). **Not seen:** the book's result with them.
+- **Replay:** 2019-03 → 2026-12, decisions from the US closes, traded at the next London close, 0.10% a side (0.03% for T-bills). EXUS
+  begins in 2024; EFA stands in for it before.
+- **Offered as a setting without a warning if** the book earns at most 1 point a year less than with the US funds and its worst drop is at
+  most 3 points deeper. Otherwise it is offered with the measured gap written next to it: it is still the only version such an account can buy.
