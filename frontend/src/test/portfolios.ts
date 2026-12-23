@@ -32,5 +32,6 @@ export const PORTFOLIOS: Portfolios = {
       max_drawdown: null, benchmark: 'equal-weight buy & hold', points: [], benchmark_points: [], holdings: {} },
     assets: [{ symbol: 'BTC', close: 95000, held: true, weight: 0.5, amount: 5000, qty: 0.0526, return_then: 0.08, return_now: 0.05, as_of: '2026-12-09' },
       { symbol: 'ETH', close: 3000, held: false, weight: 0, amount: 0, qty: 0, return_then: -0.04, return_now: 0.02, as_of: '2026-12-09' }],
-    research: { supported: true, older_sharpe: 1.35, recent_sharpe: 0.95, bh_older_sharpe: 0.88, bh_recent_sharpe: 0.28, max_dd: -0.745, bh_max_dd: -0.878, cagr: 0.615, bh_cagr: 0.281 } },
+    research: { supported: true, older_sharpe: 1.35, recent_sharpe: 0.95, bh_older_sharpe: 0.88, bh_recent_sharpe: 0.28, max_dd: -0.745, bh_max_dd: -0.878, cagr: 0.615, bh_cagr: 0.281,
+      elsewhere: { coins: 388, from: 2019, cagr: 0.31, max_dd: -0.574, held_cagr: -0.185, held_max_dd: -0.977 } } },
 }

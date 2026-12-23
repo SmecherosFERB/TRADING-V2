@@ -91,6 +91,8 @@ test('the momentum, core and trend portfolios show what to hold, and a News butt
   expect(screen.getAllByText('Not supported by our check').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Supported by our check')).toHaveLength(3)        // momentum crypto, Core book, fast crypto trend
   const fast = screen.getByRole('table', { name: 'Fast crypto trend coins' })
+  await userEvent.click(screen.getByText('The same rule on 388 other coins'))
+  expect(within(screen.getByRole('table', { name: 'Since 2019' })).getByRole('row', { name: /Always held −18\.5% −97\.7%/ })).toBeInTheDocument()
   expect(within(fast).getAllByText('Held')).toHaveLength(1)                     // BTC; ETH in cash
   expect(screen.getByText(/ETH's 28-day return turned positive/)).toBeInTheDocument()
   expect(screen.getByText((_, el) => el?.tagName === 'P' && /^Live since Oct 1: \+4\.2% vs SPY \+1\.8% · too early to judge$/.test(el.textContent ?? ''))).toBeInTheDocument()

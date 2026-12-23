@@ -304,7 +304,8 @@ export interface Portfolios {
       history?: { years: number; from: number; cagr: number; sharpe: number; max_dd: number; balanced_cagr: number; balanced_sharpe: number; balanced_max_dd: number; stocks_cagr: number; stocks_sharpe: number; stocks_max_dd: number } } }
   crypto_trend?: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
     assets: CryptoTrendAsset[]; capital_pct: number; lookback_days: number; live?: LivePortfolio
-    research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number } }
+    research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number
+      elsewhere?: { coins: number; from: number; cagr: number; max_dd: number; held_cagr: number; held_max_dd: number } } }
 }
 
 export interface PortfolioRisk {

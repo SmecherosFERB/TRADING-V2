@@ -542,3 +542,17 @@ while the 28-day return at the week's last close is above zero, traded at the ne
   Passes if the timed version has the higher Sharpe above T-bills both before and after 2023-12-23, and a smaller worst drop.
 - **What follows.** Both pass: it stays, and the page says it was checked on other data. One passes: it stays at 10%, and the page says which one failed.
   Both fail: it is switched off by default and its tenth goes to the Core book. No new trial: nothing is chosen.
+
+## Results 16: the coin trend on data it never used (22:02 UTC): both pass
+| | A year | Sharpe above T-bills | Older / recent | Worst drop |
+|---|---|---|---|---|
+| **A** Bitcoin 2012-01 → 2017-08, trend, 0.5% a side | +219% | **1.91** | | −70.3% |
+| held | +240% | 1.82 | | −84.9% |
+| **B** 388 other coins 2019-05 → 2026-11, trend | +31.0% | **0.74** | **1.17 / −0.14** | **−57.4%** |
+| held | −18.5% | 0.18 | 0.56 / −0.52 | −97.7% |
+| B at 0.4% a side: trend / held | +27.1 / −20.1% | 0.68 / 0.16 | 1.12 / −0.21, 0.54 / −0.55 | −60.0 / −98.0% |
+
+- **The rule is not luck:** stepping aside when the last 28 days are down helped on Bitcoin's early years (a little) and on 388 other coins (a lot).
+- **What stays uncertain is the coins, not the rule.** In the last three years the timed basket of other coins still lost to T-bills, just far less than the
+  coins themselves. The tenth in Bitcoin and Ethereum pays only while those two keep rising over the years. It stays at 10%.
+- Reproduce with `scripts/coin_trend_lab.py`.

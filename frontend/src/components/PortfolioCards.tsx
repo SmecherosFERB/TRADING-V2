@@ -104,22 +104,19 @@ function WeightBar({ now, next }: { now: number; next: number }) {
   )
 }
 
-type History = NonNullable<Portfolios['core']['research']['history']>
-
-/** Forty years of the same rules next to the two plain portfolios anyone could hold instead. */
-function LongRecord({ h }: { h: History }) {
-  const rows = [['Core book', h.cagr, h.max_dd], ['60% stocks, 40% bonds', h.balanced_cagr, h.balanced_max_dd], ['US stocks', h.stocks_cagr, h.stocks_max_dd]] as const
+/** The same rules on data they were never tuned on, next to what anyone could hold instead. */
+function LongRecord({ title, since, rows, note }: { title: string; since: string; rows: (readonly [string, number, number])[]; note: string }) {
   return (
     <details className="text-xs text-zinc-400">
-      <summary className="cursor-pointer select-none hover:text-zinc-200">How it did over {h.years} years</summary>
-      <table aria-label={`Since ${h.from}`} className="mt-2 w-full">
-        <thead className="text-zinc-500"><tr><th className="py-1 text-left font-medium">Since {h.from}, after costs</th>
+      <summary className="cursor-pointer select-none hover:text-zinc-200">{title}</summary>
+      <table aria-label={since} className="mt-2 w-full">
+        <thead className="text-zinc-500"><tr><th className="py-1 text-left font-medium">{since}, after costs</th>
           <th className="py-1 text-right font-medium">A year</th><th className="py-1 text-right font-medium">Worst drop</th></tr></thead>
         <tbody>{rows.map(([name, year, worst]) => (
           <tr key={name}><td className="py-0.5">{name}</td><td className="num py-0.5 text-right">{pct(year)}</td>
             <td className="num py-0.5 text-right">{pct(worst)}</td></tr>))}</tbody>
       </table>
-      <p className="mt-1 text-zinc-500">A backtest without coins, on older funds of the same markets before 2007. It protects in bad years and lags in good ones: since 2018 the 60/40 portfolio did better.</p>
+      <p className="mt-1 text-zinc-500">{note}</p>
     </details>
   )
 }
@@ -163,7 +160,10 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
               </tr>
             ))}</tbody>
           </table>
-          {r.history && <LongRecord h={r.history} />}
+          {r.history && <LongRecord title={`How it did over ${r.history.years} years`} since={`Since ${r.history.from}`}
+            rows={[['Core book', r.history.cagr, r.history.max_dd], ['60% stocks, 40% bonds', r.history.balanced_cagr, r.history.balanced_max_dd],
+              ['US stocks', r.history.stocks_cagr, r.history.stocks_max_dd]]}
+            note="A backtest without coins, on older funds of the same markets before 2007. It protects in bad years and lags in good ones: since 2018 the 60/40 portfolio did better." />}
           {out.length > 0 && <p className="text-xs text-zinc-500">Not held, trend down: {out.map((a) => a.symbol).join(', ')}.</p>}
           {changes.length > 0 && <p className="text-xs text-zinc-500">At today’s close the next check would change {changes.map((a) => `${a.symbol} to ${share(a.weight_next)}`).join(', ')}.</p>}
         </div>
@@ -204,6 +204,9 @@ export function CryptoTrendCard({ data }: { data?: Portfolios }) {
             ))}</tbody>
           </table>
           {changes.length > 0 && <p className="text-xs text-zinc-500">Since the last check: {changes.map((a) => `${a.symbol}'s ${t.lookback_days}-day return turned ${a.return_now > 0 ? 'positive' : 'negative'}`).join(', ')}. That changes at the next check.</p>}
+          {t.lookback_days === 28 && r.elsewhere && <LongRecord title={`The same rule on ${r.elsewhere.coins} other coins`} since={`Since ${r.elsewhere.from}`}
+            rows={[['Held only in an uptrend', r.elsewhere.cagr, r.elsewhere.max_dd], ['Always held', r.elsewhere.held_cagr, r.elsewhere.held_max_dd]]}
+            note="The 50 most traded coins of each day, dead ones included, without Bitcoin and Ethereum. The rule avoided most of the losses; in the last 3 years it still earned less than T-bills." />}
           <p className="text-xs text-zinc-500">Its own budget, separate from the Core book (which may hold a little BTC/ETH too).</p>
         </div>
       )}
