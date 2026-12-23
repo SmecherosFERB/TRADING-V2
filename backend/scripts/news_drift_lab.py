@@ -26,6 +26,9 @@ FORWARD = np.array([1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50])
 REVERSE = np.array([2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50, 75, 100])
 
 
+TEST_TICKERS = r"^(?:Z[A-Z]ZZ|ZXYZ|ZBZX|ZTST|ZIEXT|ZEXIT|[A-Z]*TEST)"   # exchanges' own fake symbols (ZVZZT, NTEST.A, …)
+
+
 def split_factor(before: float, first: float, volume_ratio: float) -> float:
     """What the price must be multiplied with from this day on: N after an N-for-1 split, 1/N after a reverse one.
     News moves prices too, but with a volume burst; a split only scales the share count."""
@@ -61,7 +64,7 @@ def load(folder: Path) -> pd.DataFrame:
     df["d"] = pd.to_datetime(df["d"])
     # only stocks that were ever liquid enough: the rest can't have an event
     big = df.loc[df["dv"] >= 1e7, "ticker"].value_counts()
-    df = df[df["ticker"].isin(big[big >= 25].index)]
+    df = df[df["ticker"].isin(big[big >= 25].index) & ~df["ticker"].str.match(TEST_TICKERS)]
     df = pd.concat([repair(g) for _, g in df.groupby("ticker", sort=False)])
     df["id"] = df["ticker"] + "#" + df["life"].astype(str)
     return df.sort_values(["id", "d"]).reset_index(drop=True)

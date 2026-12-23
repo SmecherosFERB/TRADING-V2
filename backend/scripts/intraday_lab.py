@@ -50,17 +50,19 @@ def grids(bars: pd.DataFrame) -> dict[str, np.ndarray]:
     return {"days": pd.DatetimeIndex(days), "open": grid(bars["open"]), "close": close, "vwap": vwap, "last": last}
 
 
-def backtest(bars: pd.DataFrame, max_size: float, cost: float) -> pd.DataFrame:
-    """Per session: `ret` (profit ÷ capital, intraday only), `trades`, `long` and `short` parts of the profit."""
+def backtest(bars: pd.DataFrame, max_size: float, cost: float, window: int = DAYS, decisions: tuple[int, ...] = DECISIONS,
+             late: int = 0) -> pd.DataFrame:
+    """Per session: `ret` (profit ÷ capital, intraday only), `trades`, `long` and `short` parts of the profit.
+    `late`: minutes between the decision and the fill (0 = the open of the decision minute)."""
     g = grids(bars)
     first, final = g["open"][:, 0], g["close"][np.arange(len(g["days"])), g["last"]]
-    marks = [m - OPEN for m in DECISIONS]
+    marks = [m - OPEN for m in decisions]
     dist = np.abs(g["close"][:, [m - 1 for m in marks]] / first[:, None] - 1)
     rows = []
-    for i in range(DAYS + 1, len(g["days"])):
+    for i in range(max(DAYS, window) + 1, len(g["days"])):
         r = np.diff(final[i - DAYS - 1:i]) / final[i - DAYS - 1:i - 1]
         k = min(max_size, TARGET_VOL / r.std(ddof=1))
-        usual = dist[i - DAYS:i].mean(axis=0)
+        usual = dist[i - window:i].mean(axis=0)
         up, low = max(first[i], final[i - 1]) * (1 + usual), min(first[i], final[i - 1]) * (1 - usual)
         shares, held, since, fees, side, trades = k / first[i], 0, 0.0, 0.0, {1: 0.0, -1: 0.0}, 0
         for j, m in enumerate(marks):
@@ -69,7 +71,8 @@ def backtest(bars: pd.DataFrame, max_size: float, cost: float) -> pd.DataFrame:
             p, v = g["close"][i, m - 1], g["vwap"][i, m - 1]
             want = 1 if p > max(up[j], v) else -1 if p < min(low[j], v) else 0
             if want != held:
-                fill = g["open"][i, m] if not np.isnan(g["open"][i, m]) else p
+                at = m + late
+                fill = g["open"][i, at] if not np.isnan(g["open"][i, at]) else g["close"][i, at - 1]
                 if held:
                     side[held] += held * (fill - since) * shares
                 fees += abs(want - held) * fill * shares * cost

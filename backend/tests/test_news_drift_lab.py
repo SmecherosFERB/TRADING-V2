@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scripts.news_drift_lab import events, repair, replay, split_factor
+from scripts.news_drift_lab import TEST_TICKERS, events, repair, replay, split_factor
 
 
 @pytest.mark.parametrize(("before", "first", "volume", "want"), [
@@ -39,3 +39,8 @@ def test_a_split_is_repaired_and_an_event_is_found_and_traded_the_next_day():
     ret, trades = replay(df, ev, pd.Series(0.0, df["d"]), cost=0.0)
     assert len(trades) == 1 and trades["ret"].iloc[0] == pytest.approx(0.0) and trades["days"].iloc[0] == 40
     assert ret.abs().sum() == pytest.approx(0.0, abs=1e-9)     # bought at 112 after the jump, not before it
+
+
+def test_the_exchanges_fake_symbols_are_left_out():
+    names = pd.Series(["ZVZZT", "ZVZZ.T", "ZXZZ.T", "ZWZZ.T#2", "NTEST.A", "ZTST", "ZZ", "ZTS", "ZM", "TSLA"])
+    assert names.str.match(TEST_TICKERS).tolist() == [True] * 6 + [False] * 4

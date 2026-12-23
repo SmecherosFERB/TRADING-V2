@@ -138,3 +138,34 @@ IWM, DIA and SMH are run for information only and cannot be adopted.
 ## Results 4: P1, first run void
 The first run gave an average trade of +232,894%: a data error, not a result. It is diagnosed and re-run below with the
 same rule; nothing about the candidate changes.
+
+## Results 5: the extra checks for I2, and P1 again (19:25 UTC)
+**I2 (QQQ intraday) is not adopted.** Check 1 fails: on the unseen years 2007-04 → 2011-03 its Sharpe is 0.41 (needed
+0.5), 0.19 at double costs and −0.31 without its best 10 days. Checks 2 (1 minute late: 1.03 / 0.57), 3 (4 of 5 nearby
+settings) and 4 (daily closes agree to 0.018%) pass. IWM −1.04 and DIA −0.31 recently say the same: no general effect.
+A close miss is still a miss; the bar was fixed first.
+
+**P1 (drift after news) fails.** The broken first run had bought ZVZZT and its siblings, the fake symbols exchanges use
+to test their systems. Without them: older 0.04, recent −0.40, average trade +0.24% / −1.52%.
+
+**Round 1 is closed: six candidates, none adopted.** One part of the app was found to be worthless (crypto momentum).
+
+## Round 2: the idle half of the account (written 19:30 UTC, before any run)
+The corrected test shows where money is lost for sure, not maybe: cash that waits for signals earns nothing.
+The base is the account after the decisions above (crypto momentum off, Core book 40%).
+
+| | Change |
+|---|---|
+| B1 | idle cash earns T-bill interest (BIL), 0.05% per amount moved in or out |
+| E1 / E2 | B1 with the Core book at 60% / 80% |
+| E3 | B1, but idle cash is in SPY while SPY closed above its 200-day average, else in BIL |
+| E4 | the same with the volatility curve instead: in SPY while VIX closed below VIX3M (CBOE data) |
+
+- E3 and E4 act one day after the close they look at; 0.05% per side on every switch and every amount moved. ×2 costs
+  double these too.
+- **Harder yardstick:** Sharpe *above T-bills* from here on, otherwise holding bills would look like skill.
+- B1 is adopted if its excess Sharpe is higher in both periods at both cost levels (it is interest, not a forecast).
+- E1–E4 are compared with B1 by the amended rule: higher median excess Sharpe in both periods at ×1 and ×2, at least 60%
+  of the paired orders won in each, worst drop at most 1 point deeper. If several pass, the highest *older* Sharpe wins.
+- Every one of these also raises or lowers plain stock-market exposure, so SPY's own numbers stand next to them.
+- Trials: 82 + 6 (round 1) + 5 = 93.
