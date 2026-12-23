@@ -121,3 +121,12 @@ Its recent return was higher (+17.0% against +14.3% a year), for more risk.
 ## The three risk profiles (information, fixed before the run)
 Careful, Normal and Bold as the app sets them, 40 orders. Nothing is chosen from this: Normal stays the default
 whatever the result, and it isn't counted as a trial. It is shown next to the buttons, drawdown included.
+
+| | Sharpe older / recent | Costs ×2 | A year (recent) | Worst drop |
+|---|---|---|---|---|
+| Careful | 1.58 / 1.39 | 1.47 / 1.26 | +17.0% (+14.6%) | −19.3% |
+| Normal | 1.54 / 1.26 | 1.40 / 1.15 | +17.4% (+14.3%) | −21.5% |
+| Bold | 1.40 / 1.25 | 1.27 / 1.07 | +17.5% (+14.6%) | −22.4% |
+
+Bold bought no extra return. Careful would have passed the adoption rule (70–78% paired wins), but the run was declared
+information only, so the default did not change.

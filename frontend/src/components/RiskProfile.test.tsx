@@ -36,3 +36,10 @@ test('strategies with their own different numbers show as custom', async () => {
   expect(await screen.findByText(/Custom: your signal strategies have their own risk numbers/)).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: /Normal/ })).not.toBeChecked()
 })
+
+test('every profile shows its backtest, the worst drop included, with SPY for comparison', async () => {
+  setup()
+  expect(await screen.findByRole('radio', { name: /Bold.*\+17\.5% a year.*worst drop −22\.4%/ })).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: /Careful.*\+17\.0% a year.*worst drop −19\.3%/ })).toBeInTheDocument()
+  expect(screen.getByText(/not a promise. SPY over the same time: \+13\.8% a year/)).toBeInTheDocument()
+})

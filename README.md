@@ -317,11 +317,13 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 - **Admin → Account → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
   positions of **each** signal strategy in one click (the values are per strategy; they never share a budget):
 
-  | Profile | Risk per trade | Open-risk limit | Positions |
-  |---|---|---|---|
-  | Careful | 0.15% | 1.5% | 6 |
-  | Normal | 0.25% | 2.5% | 8 |
-  | Bold | 0.4% | 4% | 10 |
+  | Profile | Risk per trade | Open-risk limit | Positions | Backtest a year (last 3 years) | Worst drop | Sharpe older / recent |
+  |---|---|---|---|---|---|---|
+  | Careful | 0.15% | 1.5% | 6 | +17.0% (+14.6%) | −19.3% | 1.58 / 1.39 |
+  | Normal | 0.25% | 2.5% | 8 | +17.4% (+14.3%) | −21.5% | 1.54 / 1.26 |
+  | Bold | 0.4% | 4% | 10 | +17.5% (+14.6%) | −22.4% | 1.40 / 1.25 |
+
+  Bold earned almost nothing extra: the cash is already used up, so bigger trades only mean fewer, larger bets.
 
   Any other mix shows as "Custom".
 - **Admin → Advanced settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"

@@ -8,10 +8,11 @@ import { Card, CardHeader } from './ui'
 /** The daily signal strategies; each has its own risk numbers (Admin → Strategies). */
 const SIGNAL_STRATEGIES = ['pullback', 'high52', 'momentum_burst'] as const
 
+/** `test`: whole-account backtest 2017-12 → 2026-12, median of 40 random signal orders (scripts/variant_lab.py, 2026-12-23). */
 const PROFILES = [
-  { id: 'careful', label: 'Careful', risk: 0.15, open: 1.5, positions: 6, text: 'Smaller trades, fewer at once. For learning or a nervous market.' },
-  { id: 'normal', label: 'Normal', risk: 0.25, open: 2.5, positions: 8, text: 'The default, and what the whole-account test uses.' },
-  { id: 'bold', label: 'Bold', risk: 0.4, open: 4, positions: 10, text: 'Bigger trades and more of them. Larger swings, both ways.' },
+  { id: 'careful', label: 'Careful', risk: 0.15, open: 1.5, positions: 6, test: { year: 17.0, recent: 14.6, drop: 19.3 }, text: 'Smaller trades, fewer at once. Best return for its risk in the backtest.' },
+  { id: 'normal', label: 'Normal', risk: 0.25, open: 2.5, positions: 8, test: { year: 17.4, recent: 14.3, drop: 21.5 }, text: 'The default, and what the whole-account test uses.' },
+  { id: 'bold', label: 'Bold', risk: 0.4, open: 4, positions: 10, test: { year: 17.5, recent: 14.6, drop: 22.4 }, text: 'Bigger trades and more of them. In the backtest: larger drops, almost no extra profit.' },
 ] as const
 
 const key = (s: string, k: string) => `strategies.${s}.risk.${k}`
@@ -60,10 +61,16 @@ export function RiskProfile() {
               <span className="relative block text-sm font-semibold text-zinc-100">{p.label}</span>
               <span className="num relative mt-0.5 block text-xs text-zinc-300">{p.risk}% per trade · {p.open}% open · {p.positions} positions</span>
               <span className="relative mt-1 block text-xs text-zinc-500">{p.text} Per strategy.</span>
+              <span className="num relative mt-2 block text-xs text-zinc-400">
+                Backtest: +{p.test.year.toFixed(1)}% a year (last 3 years +{p.test.recent.toFixed(1)}%), worst drop −{p.test.drop.toFixed(1)}%
+              </span>
             </button>
           )
         })}
       </div>
+      <p className="px-4 pb-4 text-xs text-zinc-500">
+        Whole account, middle result of 40 replays, costs included. Past results, not a promise. SPY over the same time: +13.8% a year (last 3 years +17.5%), worst drop −33.7%.
+      </p>
     </Card>
   )
 }
