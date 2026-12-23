@@ -200,3 +200,11 @@ years it has data for, counted by calendar week (trades of one week are one obse
 R in the unseen years is above 0. Otherwise it is switched off by default and its share goes to the Core book. It stays
 in the app and can be switched on; its page says what was found.
 Trials: 94, no new variant (nothing is chosen, only removed).
+
+### Round 3, first run void: the random twins had hindsight (19:40 UTC)
+The first run said random entries beat the stock signals by 0.04–0.10 R (t −4.7 and −7.2). That is a fault of the
+control, not of the signals: a stock only signals after it has risen, so random days *from the same year of the same
+stock* include the rise before the signal, which nobody could have known. **Amended control, everything else as written:**
+the twins are 20 random *other* stocks or coins that were in the list on the *same day*, entered at the same next open,
+with the same stop in multiples of their own average daily range (ATR), the same exit rule and costs. Same day also means
+same market state. This change can only help the signals compared with the void run.
