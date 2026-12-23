@@ -14,14 +14,15 @@ BREADTH_URL = "https://tradermonty.github.io/market-breadth-analysis/market_brea
 UPTREND_URL = (
     "https://raw.githubusercontent.com/tradermonty/uptrend-dashboard/main/data/uptrend_ratio_timeseries.csv"
 )
+CBOE_VIX = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
 FRED_VIX = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
 COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global"
 BINANCE_FUNDING = "https://fapi.binance.com/fapi/v1/premiumIndex"
 OKX_FUNDING = "https://www.okx.com/api/v5/public/funding-rate"
 
 
-def _csv(url: str) -> pd.DataFrame:
-    return pd.read_csv(io.StringIO(http.get(url).text))
+def _csv(url: str, **kw) -> pd.DataFrame:
+    return pd.read_csv(io.StringIO(http.get(url, **kw).text))
 
 
 def fetch_breadth() -> pd.DataFrame:
@@ -44,8 +45,14 @@ def fetch_uptrend() -> pd.DataFrame:
 
 
 def fetch_vix() -> pd.Series:
-    def go():
-        df = _csv(FRED_VIX)
+    def cboe():                                       # the exchange itself, updated after the close
+        df = _csv(CBOE_VIX, timeout=10, retries=0)
+        s = pd.to_numeric(df["CLOSE"], errors="coerce")
+        s.index = pd.DatetimeIndex(pd.to_datetime(df["DATE"]), name="date")
+        return s.dropna().sort_index()
+
+    def fred():                                       # often doesn't answer at all: never wait long
+        df = _csv(FRED_VIX, timeout=10, retries=0)
         date_col, val_col = df.columns[0], df.columns[1]
         s = pd.to_numeric(df[val_col], errors="coerce")
         s.index = pd.DatetimeIndex(pd.to_datetime(df[date_col]), name="date")
@@ -54,7 +61,7 @@ def fetch_vix() -> pd.Series:
     def yahoo():
         return fetch_yahoo_chart("^VIX", date.today() - timedelta(days=60))["close"]
 
-    return first_ok([("fred", go), ("yahoo_vix", yahoo)])[0]
+    return first_ok([("cboe", cboe), ("yahoo_vix", yahoo), ("fred", fred)])[0]
 
 
 def fetch_btc_dominance() -> float:

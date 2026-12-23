@@ -19,6 +19,7 @@ from app.config import get_param, strategy_scope
 from app.engine import mybook
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.costs import cost_of
+from app.engine.lookups import look_up
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
 from app.engine.portfolio_track import core_symbols
@@ -41,7 +42,7 @@ from app.providers.context import (
     fetch_sentiment,
 )
 from app.providers.crypto import fetch_crypto_daily
-from app.providers.enrich import SymbolNotFound, fetch_profile
+from app.providers.enrich import fetch_profile
 from app.providers.filings import fetch_filings
 from app.providers.newsfeed import lookup_name
 from app.providers.stocks import fetch_stock_daily
@@ -203,11 +204,6 @@ def _rs_percentiles(market: Market, bars: dict[str, pd.DataFrame], universe: lis
     return pd.Series(rets).rank(pct=True).to_dict()
 
 
-def _is_rate_limited(e: Exception) -> bool:
-    resp = getattr(e, "response", None)
-    return getattr(resp, "status_code", None) == 429
-
-
 def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session) -> dict:
     """Earnings / news / sentiment for the shortlist. Failures never block a signal."""
     lookback = get_param("news.lookback_days")
@@ -220,83 +216,12 @@ def _gather_context(market: Market, shortlist: list[dict], ctx: Context, session
         except Exception as e:  # noqa: BLE001
             log.warning("earnings unavailable: %s", e)
             earnings_down = True
-    per_symbol: dict[str, dict] = {}
-    stocktwits_off = False
-    news_failures = 0  # consecutive; after 3 the news sources are skipped for the rest of the run
-    dilution_failures = 0  # same, for the separate 30-day dilution search
-    filing_failures = 0  # same, for the SEC filing list
-    profile_failures = 0  # same, for the sector lookup
-    for k, sym in enumerate(symbols):
-        if k and ctx.context_delay:
-            time.sleep(ctx.context_delay)
-        unavailable = ["earnings"] if earnings_down else []
-        news = None
-        if news_failures >= 3:
-            unavailable.append("news")
-        else:
-            try:
-                news = ctx.fetch_news(sym, market, ctx.now, lookback)
-                news_failures = 0
-            except Exception as e:  # noqa: BLE001
-                news_failures += 1
-                unavailable.append("news")
-                log.warning("news unavailable for %s: %s", sym, e)
-                if news_failures == 3:
-                    log.warning("news sources failing repeatedly; skipping them for the rest of the run")
-        if (market == "stocks" and ctx.fetch_dilution_news is not None and news_failures < 3
-                and dilution_failures < 3):
-            try:
-                extra = ctx.fetch_dilution_news(sym, ctx.now)
-                dilution_failures = 0
-                seen = {n["title"] for n in news or []}
-                news = sorted((news or []) + [n for n in extra if n["title"] not in seen],
-                              key=lambda n: n["published"], reverse=True)
-            except Exception as e:  # noqa: BLE001
-                dilution_failures += 1
-                log.warning("dilution news unavailable for %s: %s", sym, e)
-                if dilution_failures == 3:
-                    log.warning("dilution search failing repeatedly; skipping it for the rest of the run")
-        filings = None
-        if market == "stocks" and ctx.fetch_filings is not None:
-            if filing_failures >= 3:
-                unavailable.append("filings")
-            else:
-                try:
-                    filings = ctx.fetch_filings(sym)
-                    filing_failures = 0
-                except Exception as e:  # noqa: BLE001
-                    filing_failures += 1
-                    unavailable.append("filings")
-                    log.warning("SEC filings unavailable for %s: %s", sym, e)
-                    if filing_failures == 3:
-                        log.warning("SEC filing list failing repeatedly; skipping it for the rest of the run")
-        sector = None
-        if market == "stocks" and ctx.fetch_profile is not None and profile_failures < 3:
-            try:
-                sector = (ctx.fetch_profile(sym) or {}).get("sector") or None
-                profile_failures = 0
-            except SymbolNotFound:
-                profile_failures = 0  # the source works; it just has no profile for this symbol
-            except Exception as e:  # noqa: BLE001
-                profile_failures += 1
-                log.warning("sector unavailable for %s: %s", sym, e)
-        sentiment = None
-        if stocktwits_off:
-            unavailable.append("stocktwits")
-        else:
-            try:
-                sentiment = ctx.fetch_sentiment(sym, market)
-                db.add_sentiment_snapshot(ctx.conn, market, sym, session, sentiment["msgs_per_hour"])
-            except Exception as e:  # noqa: BLE001
-                unavailable.append("stocktwits")
-                if _is_rate_limited(e):
-                    stocktwits_off = True
-                    log.warning("stocktwits rate limited; skipping it for the rest of the run")
-                else:
-                    log.warning("sentiment unavailable for %s: %s", sym, e)
-        baseline, days = db.sentiment_baseline(ctx.conn, market, sym, session)
-        per_symbol[sym] = {"news": news, "sentiment": sentiment, "baseline": baseline, "days": days,
-                           "unavailable": unavailable, "filings": filings, "sector": sector}
+    per_symbol = look_up(market, symbols, session, ctx, lookback) if symbols else {}
+    for sym, d in per_symbol.items():
+        if d["sentiment"] is not None:
+            db.add_sentiment_snapshot(ctx.conn, market, sym, session, d["sentiment"]["msgs_per_hour"])
+        d["baseline"], d["days"] = db.sentiment_baseline(ctx.conn, market, sym, session)
+        d["unavailable"] = (["earnings"] if earnings_down else []) + d["unavailable"]
     try:
         events = db.list_events(ctx.conn, market=market, start=session,
                                 end=session + timedelta(days=EVENT_HORIZON_DAYS))

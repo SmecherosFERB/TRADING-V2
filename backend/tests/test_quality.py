@@ -83,3 +83,28 @@ def test_missing_column_and_infinite_price_are_errors_with_the_right_label():
     issues = check_bars(c, "stocks", S)
     assert ("non_finite_price", "error") in {(i["check"], i["severity"]) for i in issues}
     assert not any(i["check"] == "high_low_consistency" for i in issues)
+
+
+def test_the_quick_check_never_passes_what_the_schema_refuses():
+    import numpy as np
+
+    from app import quality
+    rng = np.random.default_rng(3)
+    idx = pd.bdate_range("2024-01-01", periods=60)
+    caught = 0
+    for i in range(300):
+        c = 100 * np.cumprod(1 + rng.normal(0, 0.01, 60))
+        b = pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e6}, index=idx)
+        if i % 3:
+            col = rng.choice(["open", "high", "low", "close", "volume"])
+            b.iloc[rng.integers(60), b.columns.get_loc(col)] *= rng.choice([-1, 0, 0.5, 0.996, 1.004, 2, np.inf])
+        if i % 10 == 9:
+            b.index = b.index[rng.permutation(60)]
+        try:
+            quality.SCHEMA.validate(b, lazy=True)
+            ok = True
+        except quality.pa.errors.SchemaErrors:
+            ok = False
+        assert quality._healthy(b) == ok, i
+        caught += not ok
+    assert caught > 50

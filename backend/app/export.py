@@ -518,7 +518,7 @@ def _how(market: str) -> list[str]:
     news, sent = get_param("news"), get_param("sentiment")
     out = ["## How this app works", "",
            "- **Data:** free end-of-day data — Yahoo Finance/Stooq (stocks), Binance/Yahoo (crypto), TradingView "
-           "scanner (universe, earnings dates), FRED/Yahoo (VIX), public breadth CSVs, CoinGecko, Binance/OKX "
+           "scanner (universe, earnings dates), CBOE/Yahoo (VIX), public breadth CSVs, CoinGecko, Binance/OKX "
            "funding, Yahoo/Google News RSS, StockTwits, Nasdaq (insider trades, short interest), Yahoo 5-minute bars "
            "(VWAP). Signals are computed after the daily close.",
            "- **Setups:**"] + [f"  - *{SETUP_NAMES[k]}*: {setup_rule(k, market)}" for k in SETUP_RULES]

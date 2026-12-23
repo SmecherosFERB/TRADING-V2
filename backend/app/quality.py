@@ -33,6 +33,22 @@ SCHEMA = pa.DataFrameSchema(
     strict=False,
 )
 
+
+def _healthy(b: pd.DataFrame) -> bool:
+    """The schema's rules in plain numpy: nearly every symbol passes here, and the slow validator only has to explain
+    the few that don't."""
+    if not {*PRICES, "volume"} <= set(b.columns) or not isinstance(b.index, pd.DatetimeIndex) or b.index.hasnans:
+        return False
+    try:
+        p, volume = b[PRICES].to_numpy(dtype=float), b["volume"].to_numpy(dtype=float)
+    except (TypeError, ValueError):
+        return False
+    o, h, low, c = p.T
+    return bool(np.isfinite(p).all() and (p > 0).all() and not (volume < 0).any()
+                and (h >= np.maximum(o, c) * (1 - TOL)).all() and (low <= np.minimum(o, c) * (1 + TOL)).all()
+                and b.index.is_unique and b.index.is_monotonic_increasing)
+
+
 LABEL = {"positive_prices": "zero or negative price", "non_finite_price": "non-finite price (inf)",
          "negative_volume": "negative volume", "invalid_data": "missing column or values that are not numbers",
          "high_low_consistency": "high/low outside the open-close range",
@@ -66,7 +82,8 @@ def check_bars(bars: pd.DataFrame, market: str, session: date) -> list[dict]:
     window_start = max(0, len(b) - int(q["error_window"]))
     out: list[dict] = []
     try:
-        SCHEMA.validate(b, lazy=True)
+        if not _healthy(b):
+            SCHEMA.validate(b, lazy=True)
     except pa.errors.SchemaErrors as err:
         fc = err.failure_cases.copy()
         named, ctx, col = fc["check"].astype(str), fc["schema_context"].astype(str), fc["column"].astype(str)

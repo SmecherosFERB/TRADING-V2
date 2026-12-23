@@ -67,13 +67,20 @@ def test_funding_falls_back_to_okx(monkeypatch):
 
 
 @responses.activate
+def test_fetch_vix_reads_the_exchange_first():
+    responses.add(responses.GET, macro.CBOE_VIX, body="DATE,OPEN,HIGH,LOW,CLOSE\n12/21/2026,17.7,17.9,16.8,17.0\n12/22/2026,17.5,18.2,17.0,17.35\n")
+    s = macro.fetch_vix()
+    assert s.iloc[-1] == 17.35 and str(s.index[-1].date()) == "2026-12-22"
+
+
+@responses.activate
 def test_fetch_vix_falls_back_to_yahoo():
-    responses.add(responses.GET, re.compile(r"https://fred\.stlouisfed\.org/.*"), status=503)
+    responses.add(responses.GET, macro.CBOE_VIX, status=503)
     responses.add(responses.GET, re.compile(r"https://query1\.finance\.yahoo\.com/.*VIX.*"),
                   body=(FIX / "yahoo_vix_1mo.json").read_text())
     s = macro.fetch_vix()
     assert len(s) > 10 and 5 < s.iloc[-1] < 90
-    assert base.STATUS["fred"].ok is False
+    assert base.STATUS["cboe"].ok is False
 
 
 @responses.activate

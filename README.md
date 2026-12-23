@@ -607,7 +607,7 @@ There is no login: run it on your home network only.
 | Stock list | TradingView scanner | saved list in `backend/app/data/us_static_universe.csv` |
 | Crypto list | CoinGecko (top 100, no stablecoins) | symbols already downloaded |
 | Breadth / uptrend ratio | TraderMonty public CSVs | — (component missing, confidence drops) |
-| VIX | FRED | Yahoo (^VIX) |
+| VIX | CBOE | Yahoo (^VIX) → FRED |
 | BTC dominance | CoinGecko | — (builds up daily) |
 | Funding | Binance Futures | OKX |
 | News | Yahoo Finance RSS | Google News RSS (also dated search for big moves, 30-day dilution search) |
