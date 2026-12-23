@@ -21,7 +21,7 @@ export function orderLine(s: Signal): string {
   const how = s.entry_type === 'buy_stop'
     ? `${short ? 'Sell short stop' : 'Buy stop'} ${fmtPrice(s.entry)}`
     : short ? 'Sell short at next open' : 'Buy at next open'
-  const unit = s.market === 'stocks' ? 'shares' : 'units'
+  const unit = s.market === 'stocks' ? (qty === 1 ? 'share' : 'shares') : 'units'
   return `${how} · stop ${fmtPrice(s.stop)} · target ${fmtPrice(s.target_2r)} · ${fmtQty(qty, s.market)} ${unit}`
 }
 
