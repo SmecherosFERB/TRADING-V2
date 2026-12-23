@@ -2,17 +2,21 @@
 from __future__ import annotations
 
 import io
+import logging
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
 from app.providers import http
 from app.providers.base import first_ok
 
+log = logging.getLogger(__name__)
 YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 STOOQ_URL = "https://stooq.com/q/d/l/?s={symbol}&i=d"
 COLUMNS = ["open", "high", "low", "close", "volume"]
 HISTORY_YEARS = 10
+HOLE_DAYS = 10                 # how far back an empty daily bar is rebuilt from intraday prices
 
 
 def yahoo_symbol(symbol: str) -> str:
@@ -53,6 +57,37 @@ def parse_yahoo_chart(payload: dict) -> pd.DataFrame:
     return _finish(df.dropna(subset=["close"]))
 
 
+def recent_holes(payload: dict, today: date) -> list[date]:
+    """Recent sessions Yahoo lists without a price: its daily bar of the day before is sometimes empty for hours."""
+    res = payload["chart"]["result"][0]
+    closes, offset = res["indicators"]["quote"][0].get("close") or [], res["meta"].get("gmtoffset", 0)
+    days = [datetime.fromtimestamp(t + offset, UTC).date() for t in res.get("timestamp") or []]
+    return [d for d, c in zip(days, closes, strict=False) if c is None and today - timedelta(days=HOLE_DAYS) < d < today]
+
+
+def fill_holes(df: pd.DataFrame, intraday: dict, holes: list[date], last_factor: float) -> pd.DataFrame:
+    """The missing days built from half-hour bars, on the adjusted scale; the real daily bar replaces them at a later update."""
+    half = parse_bars(intraday)
+    rows = {}
+    for d in holes:
+        b = half[half.index.date == d]
+        if len(b) >= 5:
+            rows[pd.Timestamp(d)] = [b["open"].iloc[0], b["high"].max(), b["low"].min(), b["close"].iloc[-1], b["volume"].sum()]
+    if not rows:
+        return df
+    new = pd.DataFrame.from_dict(rows, orient="index", columns=COLUMNS)
+    new[["open", "high", "low", "close"]] *= last_factor
+    return _finish(pd.concat([df, new]))
+
+
+def parse_bars(payload: dict) -> pd.DataFrame:
+    """Intraday bars by local time, raw prices."""
+    res = payload["chart"]["result"][0]
+    q = res["indicators"]["quote"][0]
+    at = pd.to_datetime([t + res["meta"].get("gmtoffset", 0) for t in res.get("timestamp") or []], unit="s")
+    return pd.DataFrame({k: q.get(k) for k in COLUMNS}, at).astype(float).dropna(subset=["open", "close"])
+
+
 def fetch_yahoo_chart(yahoo_sym: str, start: date) -> pd.DataFrame:
     p1 = int(datetime(start.year, start.month, start.day, tzinfo=UTC).timestamp())
     p2 = int(datetime.now(UTC).timestamp()) + 86400
@@ -67,7 +102,19 @@ def fetch_yahoo_chart(yahoo_sym: str, start: date) -> pd.DataFrame:
         },
         retries=1,  # Stooq is the backup: hand over quickly when Yahoo rate-limits
     )
-    return parse_yahoo_chart(r.json())
+    payload = r.json()
+    df = parse_yahoo_chart(payload)
+    holes = recent_holes(payload, datetime.now(ZoneInfo("America/New_York")).date())
+    if holes and len(df):
+        try:
+            half = http.get(YAHOO_CHART.format(symbol=yahoo_sym), params={"interval": "30m", "range": "1mo"}, retries=1).json()
+            res = payload["chart"]["result"][0]
+            adj = res["indicators"].get("adjclose")
+            pairs = [(a, c) for a, c in zip(adj[0]["adjclose"], res["indicators"]["quote"][0]["close"], strict=False) if a and c] if adj else []
+            df = fill_holes(df, half, holes, pairs[-1][0] / pairs[-1][1] if pairs else 1.0)
+        except Exception as e:  # noqa: BLE001 - the daily bars are still good without the missing day
+            log.warning("%s: the missing day %s could not be filled: %s", yahoo_sym, holes[-1], e)
+    return df
 
 
 def fetch_stooq(symbol: str, start: date) -> pd.DataFrame:

@@ -20,7 +20,7 @@ class Fake:
     """Prices by symbol; for QQQ the minute bars seen so far."""
 
     def __init__(self, minutes=None, **px):
-        self.minutes, self.px, self.now, self.closes = minutes, px, None, {}
+        self.minutes, self.px, self.now, self.closes, self.paid = minutes, px, None, {}, {}
 
     def quote(self, symbol, now, max_age=0):
         if symbol == "QQQ" and self.minutes is not None:
@@ -43,6 +43,9 @@ class Fake:
         d = self.minutes[self.minutes.index.date < day]
         half = d.resample("30min").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
         return [x for _, x in half.groupby(half.index.date)][-sessions:]
+
+    def dividend(self, symbol, day):
+        return self.paid.get((symbol, day), 0.0)
 
     def close(self, symbol, day):
         return self.closes.get(symbol, self.px.get(symbol, 100.0))
@@ -135,6 +138,23 @@ def test_stress_sells_the_calm_position_and_a_split_keeps_its_value(world):
     go(world, feed, day + timedelta(days=1), "15:50")
     assert book.units(conn, "calm") == {}
     assert book.cash(conn, "calm") == pytest.approx(9995 * 1.02 * 0.9995 + 0.0025, abs=0.01)
+
+
+def test_a_dividend_goes_to_who_held_it_overnight(world):
+    conn, store = world
+    idx = pd.bdate_range(end="2026-12-18", periods=300)
+    for s, drift in (("SPY", 0.003), ("IEF", 0.0)):
+        c = pd.Series(100 * (1 + drift) ** np.arange(300), idx)
+        store.save("stocks", s, pd.DataFrame({k: c for k in ("open", "high", "low", "close")} | {"volume": 1.0}))
+    day, feed = date(2026, 12, 21), Fake(SPY=250.0, IEF=100.0)
+    feed.paid = {("SPY", day): 5.0, ("SPY", date(2026, 12, 22)): 1.0}
+    for d in (day, date(2026, 12, 22)):
+        go(world, feed, d, "15:50")
+        if d == day:
+            n = book.units(conn, "flows")["SPY"]
+        go(world, feed, d, "16:06")
+    first, second = (r[0] for r in conn.execute("SELECT interest FROM trial_days WHERE member = 'flows' ORDER BY day"))
+    assert n < 0 and first > -0.1 and second == pytest.approx(n + first, abs=0.1)     # bought after the first; owes the second
 
 
 def test_short_days_end_early():

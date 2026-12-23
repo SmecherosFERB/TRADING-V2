@@ -30,8 +30,8 @@ class Quote:
     before: float | None                     # the last close, on today's scale (after splits)
 
 
-def _chart(symbol: str, span: str, step: str) -> dict:
-    r = http.get(YAHOO_CHART.format(sym=symbol), params={"interval": step, "range": span}, headers={"User-Agent": "Mozilla/5.0"},
+def _chart(symbol: str, span: str, step: str, **more) -> dict:
+    r = http.get(YAHOO_CHART.format(sym=symbol), params={"interval": step, "range": span, **more}, headers={"User-Agent": "Mozilla/5.0"},
                  timeout=8, retries=1)
     return r.json()["chart"]["result"][0]
 
@@ -72,6 +72,11 @@ class LiveFeed:
         if len(days) < sessions:
             raise NoPrice(f"{symbol}: only {len(days)} past sessions")
         return days[-sessions:]
+
+    def dividend(self, symbol: str, day: date) -> float:
+        """Paid per share to whoever held it into `day`."""
+        paid = (_chart(symbol, "1mo", "1d", events="div").get("events") or {}).get("dividends") or {}
+        return sum(float(p["amount"]) for p in paid.values() if datetime.fromtimestamp(p["date"], UTC).date() == day)
 
     def close(self, symbol: str, day: date) -> float:
         """The official close of a finished day; falls back to the last half hour when the daily bar has a hole."""

@@ -28,11 +28,13 @@ def fills(conn, member: str | None = None) -> list[dict]:
     return [dict(r) for r in conn.execute(q, (member,) if member else ())]
 
 
-def units(conn, member: str) -> dict[str, float]:
-    """What a member holds now; a split multiplies the units bought before it."""
+def units(conn, member: str, before: date | None = None) -> dict[str, float]:
+    """What a member holds now, or held going into a day; a split multiplies the units bought before it."""
     out: dict[str, float] = {}
     splits = [dict(r) for r in conn.execute("SELECT * FROM trial_splits ORDER BY id")]
     for f in fills(conn, member):
+        if before is not None and f["day"] >= before.isoformat():
+            continue
         n = f["units"]
         for s in splits:
             if s["symbol"] == f["symbol"] and f["id"] <= s["fill_id"]:
@@ -79,12 +81,13 @@ def finish(conn, now: datetime, day: date, slot: str, status: str, note: dict) -
     conn.commit()
 
 
-def mark(conn, day: date, member: str, prices: dict[str, float], bill: float, borrow: float) -> None:
-    """Close the day: interest on the cash, the fee for what is sold short, and the value at the close."""
+def mark(conn, day: date, member: str, prices: dict[str, float], bill: float, borrow: float, dividends: float = 0.0) -> None:
+    """Close the day: interest on the cash, the fee for what is sold short, dividends received (or owed on a short),
+    and the value at the close."""
     held = {s: n * prices[s] for s, n in units(conn, member).items()}
     short = -sum(v for v in held.values() if v < 0)
     money = cash(conn, member)
-    interest = max(money, 0.0) * bill - short * borrow / 252
+    interest = max(money, 0.0) * bill - short * borrow / 252 + dividends
     conn.execute("INSERT OR IGNORE INTO trial_days(day, member, equity, interest, marks) VALUES (?,?,?,?,?)",
                  (day.isoformat(), member, money + interest + sum(held.values()), interest,
                   json.dumps({s: prices[s] for s in held})))

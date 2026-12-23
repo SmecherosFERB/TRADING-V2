@@ -39,7 +39,7 @@ test('Crypto Pro switched off in Admin: no menu link and its app is not loaded',
   vi.spyOn(api, 'getProEnabled').mockResolvedValue({ enabled: false })
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={['/pro?bot=b1']}><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
   const mobile = screen.getByRole('navigation', { name: 'Primary mobile' })
-  await vi.waitFor(() => expect(within(mobile).getAllByRole('link')).toHaveLength(4))
+  await vi.waitFor(() => expect(within(mobile).getAllByRole('link')).toHaveLength(5))
   expect(screen.queryByRole('link', { name: /Crypto Pro/ })).not.toBeInTheDocument()
   expect(screen.queryByTitle('Crypto Pro app')).not.toBeInTheDocument()
 })

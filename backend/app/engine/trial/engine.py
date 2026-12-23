@@ -96,11 +96,13 @@ class Trial:
             b = self.store.load("stocks", s)
             if b is None or len(b) < 260:
                 raise NoPrice(f"{s}: no history yet")
-            past = b["close"][b.index.date < self.day]
-            c[s] = pd.concat([past.iloc[-1500:], pd.Series([q[s]], [pd.Timestamp(self.day)])])
+            past = b["close"][b.index.date < self.day].iloc[-1500:]
+            missing = [t.tz_localize(None) for t in _nyse().schedule(start_date=past.index[-1] + timedelta(days=1), end_date=self.day).index if t.date() < self.day]
+            if len(missing) > 5:
+                raise NoPrice(f"{s}: the stored prices end on {past.index[-1].date()}")
+            closes = [self.feed.close(s, t.date()) for t in missing]
+            c[s] = pd.concat([past, pd.Series([*closes, q[s]], [*missing, pd.Timestamp(self.day)])])
         d = pd.DataFrame(c).dropna()
-        if (d.index[-1] - d.index[-2]).days > 6:
-            raise NoPrice(f"{STOCK}: the stored prices end on {d.index[-2].date()}")
         r = d.pct_change().dropna()
         month_end = self.day + timedelta(days=40)
         calendar = pd.DatetimeIndex(_nyse().schedule(start_date=self.day, end_date=month_end).index).tz_localize(None)
@@ -215,12 +217,14 @@ class Trial:
                 held = {s for m in MEMBERS for s in book.units(self.conn, m)}
                 live = {s for s in held if s in COINS}
                 px = {s: self.feed.quote(s, self.now).price if s in live else self.feed.close(s, day) for s in held}
+                paid = {m: sum(n * self.feed.dividend(s, day) for s, n in book.units(self.conn, m, day).items() if s not in COINS)
+                        for m in MEMBERS}
             except Exception as e:  # noqa: BLE001
                 self.conn.rollback()
                 log.warning("live trial: %s not valued yet: %s", day, e)
                 return
             for m in MEMBERS:
-                book.mark(self.conn, day, m, px, daily_bill(self.store), BORROW)
+                book.mark(self.conn, day, m, px, daily_bill(self.store), BORROW, paid[m])
             self.conn.commit()
 
 
