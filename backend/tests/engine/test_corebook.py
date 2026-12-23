@@ -106,3 +106,11 @@ def test_a_missing_etf_or_too_little_history_does_not_break_the_card():
     assert now["available"] and "GLD" not in [a["symbol"] for a in now["assets"]]
     assert live.core_now({s: c.iloc[-100:] for s, c in closes.items()}, 30, 10000) == {"available": False, "budget": 3000, "assets": []}
     assert live.weights_now({}) is None
+
+
+@pytest.mark.parametrize(("decided", "expected"), [
+    ("2026-12-18", "2026-12-24"),      # Friday the 25th is Christmas: the week ends on Thursday
+    ("2026-12-24", "2026-12-31"),      # Friday the 1st is New Year's Day
+    ("2026-12-04", "2026-12-11")])
+def test_the_next_check_is_the_last_trading_day_of_next_week(decided, expected):
+    assert live.next_check(pd.Timestamp(decided)) == pd.Timestamp(expected)

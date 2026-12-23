@@ -9,12 +9,26 @@ from app.engine.corebook.simulate import BAND
 from app.engine.corebook.sleeves import COINS, LOOKBACKS, week_ends
 
 
-def week_is_over(day: pd.Timestamp) -> bool:
-    """No New York trading day is left in `day`'s week: after Friday's close the week counts at once."""
+def _sessions(first: pd.Timestamp, last: pd.Timestamp) -> pd.DatetimeIndex:
+    """New York trading days from `first` to `last`, both included."""
     from app.store import _nyse
 
-    sunday = day.to_period("W-SUN").end_time.normalize()
-    return _nyse().schedule(start_date=(day + pd.Timedelta(days=1)).date(), end_date=sunday.date()).empty
+    return _nyse().schedule(start_date=first.date(), end_date=last.date()).index if first <= last else pd.DatetimeIndex([])
+
+
+def _sunday(day: pd.Timestamp) -> pd.Timestamp:
+    return day.to_period("W-SUN").end_time.normalize()
+
+
+def week_is_over(day: pd.Timestamp) -> bool:
+    """No New York trading day is left in `day`'s week: after Friday's close the week counts at once."""
+    return _sessions(day + pd.Timedelta(days=1), _sunday(day)).empty
+
+
+def next_check(decided: pd.Timestamp) -> pd.Timestamp:
+    """The last trading day of the week after `decided`: a Friday, or earlier in a holiday week."""
+    monday = _sunday(decided) + pd.Timedelta(days=1)
+    return _sessions(monday, _sunday(monday))[-1]
 
 
 def decision_day(index: pd.DatetimeIndex) -> pd.Timestamp:
@@ -52,6 +66,5 @@ def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float) -
                        "weight": w, "weight_next": max(0.0, next_w), "trend": score, "amount": round(w * budget, 2),
                        "qty": w * budget / price if price else 0.0, "as_of": c.index[-1].date().isoformat()})
     assets.sort(key=lambda a: (a["symbol"] == BILLS, -a["weight"], a["symbol"]))
-    nxt = (day.to_period("W-SUN") + 1).end_time.normalize() - pd.Timedelta(days=2)
-    return {"available": True, "budget": budget, "rebalanced_on": day.date().isoformat(), "next_rebalance": nxt.date().isoformat(),
+    return {"available": True, "budget": budget, "rebalanced_on": day.date().isoformat(), "next_rebalance": next_check(day).date().isoformat(),
             "band": BAND, "assets": assets, "invested": round(sum(a["amount"] for a in assets if a["symbol"] != BILLS), 2)}
