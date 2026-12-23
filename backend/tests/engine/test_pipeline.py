@@ -662,3 +662,16 @@ def test_a_run_on_frozen_prices_is_flagged_as_stale(tmp_path, monkeypatch):
 
 def test_a_fresh_run_is_not_flagged(tmp_path):
     assert "stale_data" not in run_market("stocks", ctx(tmp_path))
+
+
+def test_the_run_cross_checks_the_benchmark_with_a_second_source(tmp_path):
+    c = ctx(tmp_path)
+    run_market("stocks", c)                                               # first run fills the store
+    spy = c.store.load("stocks", "SPY")["close"]
+    c.fetch_second = lambda market, sym: spy * 1.05                       # the other source is 5% off
+    summary = run_market("stocks", c)
+    assert summary["source_mismatch"][0].startswith("SPY ") and "(-4.76%)" in summary["source_mismatch"][0]
+    c.fetch_second = lambda market, sym: spy                              # agrees: nothing to report
+    assert "source_mismatch" not in run_market("stocks", c)
+    c.fetch_second = lambda market, sym: (_ for _ in ()).throw(TimeoutError())   # unreachable: never fails the run
+    assert "source_mismatch" not in run_market("stocks", c)

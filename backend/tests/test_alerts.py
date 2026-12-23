@@ -64,3 +64,8 @@ def test_the_test_alert_endpoint_needs_a_topic_and_reports_a_refusal(tmp_path, m
     assert client.post("/api/alerts/test").json() == {"sent": True} and sent[0].startswith("Test alert")
     monkeypatch.setattr("app.alerts.send", lambda title, msg, **kw: False)
     assert client.post("/api/alerts/test").status_code == 502
+
+
+def test_a_price_source_disagreement_is_pushed():
+    text = alerts.run_message("stocks", [], 0, None, None, mismatch=["SPY 2026-12-21: 105 here vs 99 elsewhere (+6.06%)", "AAPL …"])
+    assert "PRICE SOURCES DISAGREE: SPY 2026-12-21: 105 here vs 99 elsewhere (+6.06%) (+1 more)." in text

@@ -146,7 +146,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     static = Path(static_dir or os.environ.get("TV2_STATIC_DIR") or DEFAULT_STATIC)
 
     def ctx_factory(market: str) -> Context:
-        return Context(store=store, conn=db.connect(db_path), now=datetime.now(UTC))
+        from app.engine.crosscheck import second_opinion
+        return Context(store=store, conn=db.connect(db_path), now=datetime.now(UTC), fetch_second=second_opinion)
 
     run_ctl = runner or Runner(ctx_factory)
 

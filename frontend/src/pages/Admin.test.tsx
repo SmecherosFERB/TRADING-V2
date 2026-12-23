@@ -61,3 +61,12 @@ test('stale price data in the last run lights the Health dot too', async () => {
     <Routes><Route path="/admin" element={<Admin />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>)
   expect(await screen.findByLabelText('needs attention')).toBeInTheDocument()
 })
+
+test('disputed prices in the last run light the Health dot too', async () => {
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ running: { stocks: false, crypto: false }, sources: [],
+    runs: [{ id: 4, market: 'crypto', status: 'ok', started_at: '2026-12-22T01:00:00Z', finished_at: null, session_date: '2026-12-22',
+      summary: { source_mismatch: ['BTC 2026-12-21: 97000 here vs 94000 elsewhere (+3.19%)'] } }] } as never)
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={['/admin']}>
+    <Routes><Route path="/admin" element={<Admin />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(await screen.findByLabelText('needs attention')).toBeInTheDocument()
+})

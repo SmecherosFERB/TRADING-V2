@@ -204,6 +204,10 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   points larger), available in Settings → Trade plan.
 - **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button) and a
   **stale-data alarm**: a run whose newest benchmark bar is too old is flagged on Health and pushed to your phone.
+- **Price cross-check:** after each run the benchmark's and your open positions' last 5 closes are compared with a
+  second, independent source (stocks: Stooq, or Alpaca's free IEX data with your paper keys; crypto: Yahoo vs
+  Binance). A gap above 1% (stocks) / 2% (crypto) is flagged on Health and pushed — signals on a wrong price are
+  false.
 
 What the app now does about it:
 - **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open

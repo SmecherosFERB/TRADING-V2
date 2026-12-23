@@ -5,6 +5,6 @@ export function needsAttention(info: RunsInfo | undefined): boolean {
   if (!info) return false
   const last = (['stocks', 'crypto'] as Market[]).map((m) => info.runs.find((r) => r.market === m))
   const lastFailed = last.some((r) => r?.status === 'failed')
-  const stale = last.some((r) => Boolean(r?.summary?.stale_data))   // frozen prices (design 2026-12-23, G6)
+  const stale = last.some((r) => Boolean(r?.summary?.stale_data || r?.summary?.source_mismatch))   // frozen or disputed prices
   return lastFailed || stale || info.sources.some((s) => !s.ok)
 }

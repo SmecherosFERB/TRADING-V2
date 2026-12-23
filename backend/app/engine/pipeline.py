@@ -67,6 +67,7 @@ class Context:
     fetch_dilution_news: Callable | None = fetch_dilution_news
     fetch_filings: Callable | None = fetch_filings
     fetch_profile: Callable | None = fetch_profile
+    fetch_second: Callable | None = None  # second price source for the cross-check (the app sets it; tests don't)
     context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
 
@@ -456,6 +457,21 @@ def _refresh_waiting_earnings(market: Market, ctx: Context, session) -> int:
     return n
 
 
+def _crosscheck(market: Market, bench: str, ctx: Context, summary: dict) -> None:
+    """The benchmark's and your open positions' last closes vs a second, independent source (best effort)."""
+    if ctx.fetch_second is None:
+        return
+    from app.engine.crosscheck import run_crosscheck
+
+    held = [p["symbol"] for p in db.list_positions(ctx.conn, "open") if p["market"] == market][:5]
+    res = run_crosscheck(market, [bench, *[s for s in held if s != bench]], ctx.store, ctx.fetch_second)
+    if res["mismatches"]:
+        summary["source_mismatch"] = res["mismatches"]
+        log.warning("price sources disagree: %s", "; ".join(res["mismatches"]))
+    if res["unavailable"]:
+        log.info("cross-check: no second opinion for %s", ", ".join(res["unavailable"]))
+
+
 def _check_stale(market: Market, bench: str, session, ctx: Context, summary: dict) -> None:
     """Stale-data alarm (design 2026-12-23, G6): the benchmark's newest stored bar too far behind the session."""
     from app.alerts import is_stale, sessions_behind
@@ -539,6 +555,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
         _check_quality(market, bars, set(benchmarks) | extras, session, run_id, ctx, summary)
         _check_stale(market, benchmarks[0], session, ctx, summary)
+        _crosscheck(market, benchmarks[0], ctx, summary)
         for (mk, sym), factor in list(ctx.store.adjustments.items()):
             if mk == market:
                 db.rescale_open_signals(ctx.conn, mk, sym, factor)

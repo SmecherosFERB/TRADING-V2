@@ -34,12 +34,13 @@ def is_stale(last_bar: date, session: date, market: str) -> bool:
     return sessions_behind(last_bar, session, market) > MAX_BEHIND[market]
 
 
-def run_message(market: str, buys: list[str], sells: int, stale: str | None, error: str | None) -> str | None:
+def run_message(market: str, buys: list[str], sells: int, stale: str | None, error: str | None,
+                mismatch: list[str] | None = None) -> str | None:
     """The one push after a run, or None when there is nothing worth a notification."""
     parts = []
     if error:
         parts.append(f"{LABEL[market]} run FAILED: {error}.")
-    elif buys or sells or stale:
+    elif buys or sells or stale or mismatch:
         parts.append(f"{LABEL[market]} run done.")
     if buys:
         parts.append(f"BUY: {', '.join(buys)}.")
@@ -47,6 +48,8 @@ def run_message(market: str, buys: list[str], sells: int, stale: str | None, err
         parts.append(f"{sells} new SELL or review alert{'s' if sells != 1 else ''} on your positions.")
     if stale:
         parts.append(f"STALE DATA: {stale} — today's signals may be false.")
+    if mismatch:
+        parts.append(f"PRICE SOURCES DISAGREE: {mismatch[0]}{f' (+{len(mismatch) - 1} more)' if len(mismatch) > 1 else ''}.")
     if not parts:
         return None
     return " ".join([*parts, "Open the app for the details."])
@@ -81,6 +84,6 @@ def after_run(conn, market: str, summary: dict | None, error: str | None) -> Non
     except Exception:  # noqa: BLE001
         log.exception("alert: could not list today's BUYs")
     s = summary or {}
-    msg = run_message(market, buys, int(s.get("position_alerts") or 0), s.get("stale_data"), error)
+    msg = run_message(market, buys, int(s.get("position_alerts") or 0), s.get("stale_data"), error, s.get("source_mismatch"))
     if msg:
-        send("TRADING-V2", msg, priority="high" if (error or s.get("stale_data")) else "default")
+        send("TRADING-V2", msg, priority="high" if (error or s.get("stale_data") or s.get("source_mismatch")) else "default")
