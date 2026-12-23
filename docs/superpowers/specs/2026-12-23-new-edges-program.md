@@ -408,3 +408,13 @@ It is still the best thing found today, and the only proof left is one nobody ca
 - **Judged after 12 months, not before:** the trial may be offered as a real part of the account only if its live excess
   Sharpe is ≥ 0.5 **and** higher than the Core book's over the same days, with a worst drop under 15%. Until then the
   page says "on trial: no money".
+
+## Round 7: the months nobody has looked at (written 21:12 UTC, before any run)
+Every test of I2 and of the bundle stopped in March 2026, where the minute archive ends. April to December 2026 is unseen
+for both (M1, V1 and C2 were seen up to December within "recent", so only I2 is truly blind). Method, fixed now:
+- QQQ in half-hour bars from another source. Prices at the half hours are exact; only the average price of the day (VWAP) is
+  approximated from half-hour bars. First the same shortcut is applied to 2018-01 → 2026-03 and must match the minute
+  version (correlation of daily returns ≥ 0.95); otherwise the unseen months are not reported at all.
+- Same rules, same costs (0.005% a side), then ×2. The bundle uses the shares from its own volatility rule, carried on.
+- **What it can change:** nothing is adopted on nine months. If I2 loses more than 5% in the unseen months, or the bundle
+  loses money, the Trial page must say so next to the backtest; if they do well, the page says that too, with the number of days.
