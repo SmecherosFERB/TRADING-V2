@@ -496,6 +496,7 @@ def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     d = client.get("/api/account/test").json()
     assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 71   # after the 2026-12-23 round
     assert d["signals"]["profit_factor"] > 1 and d["signals"]["monte_carlo"]["runs"] == 2000
+    assert d["robustness"]["runs"] == 8 and d["robustness"]["robust"] is True   # G9
     assert d["start"] == "2017-12-29"
     assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
     assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50

@@ -199,6 +199,8 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   the price history stops on the day or runs on (part of the test suite).
 - **Monte Carlo:** the signal trades shuffled 2,000 times — worst drop −13.0% in history, −15.9% in the worst 5% of
   orders; profit factor 1.37. On the Stats card.
+- **Robust to nearby settings:** with each main portfolio setting moved about 25% either way (8 runs), all 8 still
+  beat SPY (Sharpe 1.38–1.53) — the result isn't tied to the exact numbers chosen.
 - **Tax per market:** separate stock and crypto rates (Settings → Costs) for the after-tax estimate.
 - **Crypto cap** (all crypto ≤ a share of capital): tested, **not adopted** by its rule (the worst drop was 0.03
   points larger), available in Settings → Trade plan.

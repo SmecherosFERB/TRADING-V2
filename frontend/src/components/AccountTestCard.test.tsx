@@ -13,7 +13,9 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
     beats_spy: false, deflated_sharpe: 0.68, psr: 1, trials: 60, skipped_cash: 21561, taken: 690, monthly: {},
     rows: { 'Whole account (as configured)': row(st(0.144, 0.95, -0.234), st(0.153, 0.94, -0.185)),
       'SPY buy & hold': row(st(0.138, 0.77, -0.337), st(0.184, 1.14, -0.188)) },
-    curve: [{ d: '2018-01-01', v: 1 }, { d: '2026-12-01', v: 3.3 }], spy_curve: [{ d: '2018-01-01', v: 1 }, { d: '2026-12-01', v: 3.2 }] }
+    curve: [{ d: '2018-01-01', v: 1 }, { d: '2026-12-01', v: 3.3 }], spy_curve: [{ d: '2018-01-01', v: 1 }, { d: '2026-12-01', v: 3.2 }],
+    signals: { profit_factor: 1.37, monte_carlo: { runs: 2000, median: -0.102, worst_5pct: -0.159, history: -0.13 } },
+    robustness: { robust: false, beat: 5, runs: 8, worst_sharpe: 0.81, worst_dd: -0.29, variants: [] } }
   vi.spyOn(api, 'getAccountTest').mockResolvedValue(d)
   render(<QueryClientProvider client={new QueryClient()}><AccountTestCard /></QueryClientProvider>)
   expect(await screen.findByText('Does not beat SPY by our rule')).toBeInTheDocument()
@@ -22,4 +24,6 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
   expect(rows[2]).toHaveTextContent(/SPY, buy and hold\s*\+13\.8%\s*0\.77\s*1\.14\s*−33\.7%/)
   expect(screen.getByText(/Deflated Sharpe 0\.68/)).toBeInTheDocument()
   expect(screen.getByText(/21,561 skipped for lack of free cash/)).toBeInTheDocument()
+  expect(screen.getByText(/profit factor 1\.37/)).toBeInTheDocument()
+  expect(screen.getByText(/Nearby settings: 5 of 8 still beat SPY \(fragile/)).toBeInTheDocument()
 })

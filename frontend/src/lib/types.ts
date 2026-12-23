@@ -356,6 +356,8 @@ export interface AccountTest {
   monthly: Record<string, Record<string, number | null>>
   curve: { d: string; v: number }[]; spy_curve: { d: string; v: number }[]
   signals?: { profit_factor: number | null; monte_carlo: { runs: number; median: number; worst_5pct: number; history: number } }   // G4
+  robustness?: { robust: boolean; beat: number; runs: number; worst_sharpe: number; worst_dd: number
+    variants: { name: string; sharpe: number; max_dd: number; cagr: number; beats: boolean }[] }   // G9
 }
 
 /** GET /api/journal/verify: the tamper-proof signal journal (design 2026-12-23, G1). */

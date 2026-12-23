@@ -168,9 +168,16 @@ def main() -> None:
     ap.add_argument("--variant", default="A", choices=["A", "B", "C"],
                     help="D2 (2026-12-13): A as configured · B stock momentum off, its share kept as cash · "
                          "C stock momentum off, its share held in SPY")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="G9 (2026-12-23): override one setting for this run, e.g. strategies.trend_portfolio.sma_days=150")
     ap.add_argument("--crypto-cap", type=float, default=None,
                     help="G2 (2026-12-23): cap on crypto signals + crypto portfolios, %% of the account (default: the setting)")
     a = ap.parse_args()
+    if a.set:
+        import yaml
+
+        from app.config import set_overrides
+        set_overrides({k: yaml.safe_load(v) for k, v in (x.split("=", 1) for x in a.set)})
     stocks, crypto, etfs = BarStore(Path(a.stocks)), BarStore(Path(a.crypto)), BarStore(Path(a.etfs))
     members = Members(Path(a.members)) if a.members else None
     today = date.today()

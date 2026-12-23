@@ -94,3 +94,16 @@ with each main portfolio setting moved about 25% down and up, one at a time (8 r
 **Verdict (information only — no setting is changed by this, and the best neighbour is NOT adopted):** "robust" if at
 least 6 of the 8 runs still beat SPY on the whole test (higher Sharpe and a smaller worst drop); "fragile" otherwise.
 Both outcomes are reported on the Stats card. The trial count stays 71 because nothing is selected from these runs.
+
+### G9 results (2026-12-23)
+| Setting moved | A year | Sharpe | Worst drop | Beats SPY |
+|---|---|---|---|---|
+| As configured | +21.6% | 1.44 | −21.9% | yes |
+| Multi-asset trend 150 / 250 days | +20.9% / +20.5% | 1.40 / 1.38 | −22.7% / −22.6% | yes / yes |
+| Fast crypto trend 21 / 35 days | +21.3% / +21.5% | 1.44 / 1.45 | −17.9% / −17.9% | yes / yes |
+| Crypto momentum 21 / 35 days | +22.5% / +22.9% | 1.47 / 1.53 | −21.9% / −21.6% | yes / yes |
+| Crypto momentum 4 / 6 coins | +21.9% / +23.1% | 1.47 / 1.52 | −22.4% / −21.4% | yes / yes |
+
+**Robust: 8 of 8** still beat SPY (SPY: Sharpe 0.77, worst drop −33.7%); Sharpe between 1.38 and 1.53. Both
+neighbours of the fast crypto trend had a smaller worst drop than the chosen 28 days; by the rule above this is not
+acted on (picking the best neighbour after seeing it would be fitting to the past).

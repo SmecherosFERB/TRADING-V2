@@ -62,6 +62,9 @@ export function AccountTestCard() {
           {d.signals && (
             <li>Signal trades: profit factor {d.signals.profit_factor?.toFixed(2) ?? '—'} (gross profit ÷ gross loss). Their worst drop was {pct(d.signals.monte_carlo.history)} of the account; shuffled into {d.signals.monte_carlo.runs.toLocaleString('en-US')} random orders it would typically be {pct(d.signals.monte_carlo.median)}, and {pct(d.signals.monte_carlo.worst_5pct)} in the worst 5% — plan for that, not for the one history.</li>
           )}
+          {d.robustness && (
+            <li>Nearby settings: {d.robustness.beat} of {d.robustness.runs} still beat SPY ({d.robustness.robust ? 'robust' : 'fragile — the result depends on the exact settings'}); across them Sharpe was at least {d.robustness.worst_sharpe.toFixed(2)} and the worst drop at most {pct(d.robustness.worst_dd)}.</li>
+          )}
           <li>{d.taken} signal trades taken; {d.skipped_cash.toLocaleString('en-US')} skipped for lack of free cash (the portfolios hold most of the money). Signal trades are booked when they exit.</li>
           <li>Test run {d.generated}. A backtest is not a forecast.</li>
         </ul>
