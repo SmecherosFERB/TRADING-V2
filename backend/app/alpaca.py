@@ -74,6 +74,9 @@ class Alpaca:
     def submit(self, order: dict) -> dict:
         return self._req("POST", "orders", body=order)
 
+    def order_by_client_id(self, client_order_id: str) -> dict:
+        return self._req("GET", "orders:by_client_order_id", params={"client_order_id": client_order_id})
+
 
 def _px(x: float) -> str:
     """Alpaca accepts 2 decimals at $1 and above, 4 below."""

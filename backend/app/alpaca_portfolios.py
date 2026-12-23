@@ -73,6 +73,23 @@ def last_sent(conn) -> dict[str, str]:
     return {k: v for k in SHORT if (v := db.get_meta(conn, f"alpaca_pf_sent.{k}"))}
 
 
+DEAD = ("canceled", "expired", "rejected")   # such an order holds only what it filled before
+
+
+def _submit(client, order: dict) -> tuple[str, float]:
+    """(status, quantity) of an accepted order. A lost reply makes the retry a duplicate: then Alpaca's own copy counts."""
+    from app.alpaca import AlpacaError
+
+    try:
+        client.submit(order)
+        return "sent", float(order["qty"])
+    except AlpacaError as e:
+        if e.status != 422 or "client_order_id" not in e.message:
+            raise
+    got = client.order_by_client_id(order["client_order_id"])
+    return "already sent", float(got.get("filled_qty") or 0) if got.get("status") in DEAD else float(got["qty"])
+
+
 def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
     """Send the orders; update the ledger for each accepted one; mark a portfolio sent once all its orders went."""
     from app.alpaca import AlpacaError
@@ -83,7 +100,7 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
     for o in orders:
         base = {"key": o["key"], "symbol": o["symbol"], "side": o["order"]["side"], "qty": o["order"]["qty"]}
         try:
-            client.submit(o["order"])
+            status, qty = _submit(client, o["order"])
         except AlpacaError as e:
             failed.add(o["key"])
             results.append(base | {"status": "error", "reason": e.message})
@@ -92,10 +109,10 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
             failed.add(o["key"])
             results.append(base | {"status": "error", "reason": f"Alpaca not reachable: {e.__class__.__name__}"})
             continue
-        cur = ledger(conn).get((o["key"], o["symbol"]), 0.0) + o["delta"]
+        cur = ledger(conn).get((o["key"], o["symbol"]), 0.0) + (qty if o["delta"] > 0 else -qty)
         conn.execute("INSERT OR REPLACE INTO alpaca_portfolio(key, symbol, market, qty, updated_at) VALUES (?,?,?,?,?)",
                      (o["key"], o["symbol"], o["market"], round(cur, 8), now))
-        results.append(base | {"status": "sent"})
+        results.append(base | {"status": status, "qty": f"{qty:g}" if status != "sent" else base["qty"]})
     for key, on in new.items():
         if key not in failed:
             db.set_meta(conn, f"alpaca_pf_sent.{key}", on)

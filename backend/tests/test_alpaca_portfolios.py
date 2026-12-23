@@ -99,3 +99,31 @@ def test_the_app_sends_the_portfolios_rebalance_through_the_api_and_shows_the_le
     st = client.get("/api/alpaca/status").json()
     assert any(h["key"] == "crypto_trend" and h["symbol"] == "BTC" for h in st["portfolios"]["holdings"])
     assert st["portfolios"]["last_sent"]["crypto_trend"]
+
+
+def test_an_order_alpaca_took_before_the_connection_broke_is_recorded_with_its_real_size(tmp_path):
+    """The reply is lost, the retry is refused as a duplicate: without the lookup the next week would buy it again."""
+    import requests
+
+    from app.alpaca import AlpacaError
+
+    class Flaky:
+        def __init__(self, status="filled", filled="10"):
+            self.book, self.status, self.filled = {}, status, filled
+
+        def submit(self, order):
+            if order["client_order_id"] in self.book:
+                raise AlpacaError(422, "client_order_id must be unique")
+            self.book[order["client_order_id"]] = order
+            raise requests.ConnectionError
+
+        def order_by_client_id(self, cid):
+            return {**self.book[cid], "id": "a1", "status": self.status, "filled_qty": self.filled}
+
+    for name, client, held in (("a", Flaky(), 10.0), ("b", Flaky("canceled", "4"), 4.0), ("c", Flaky("rejected", "0"), None)):
+        conn = db.connect(tmp_path / f"{name}.db")
+        assert ap.send_rebalances(conn, client, [t("core_book", "SPY", 6000, 600)])[0]["status"] == "error"
+        res = ap.send_rebalances(conn, client, [t("core_book", "SPY", 6000, 594)])         # next day, another price
+        assert res[0]["status"] == "already sent"
+        assert ap.ledger(conn).get(("core_book", "SPY")) == held
+        assert ap.send_rebalances(conn, client, [t("core_book", "SPY", 6000, 594)]) == []
