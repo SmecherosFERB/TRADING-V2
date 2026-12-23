@@ -498,6 +498,7 @@ def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     assert d["signals"]["profit_factor"] > 1 and d["signals"]["monte_carlo"]["runs"] == 2000
     assert d["robustness"]["runs"] == 8 and d["robustness"]["robust"] is True   # G9
     assert d["edge"]["rolling"]["windows"] > 60 and d["edge"]["bootstrap"]["runs"] == 2000   # G11
+    assert [c["multiple"] for c in d["cost_stress"]] == [2, 3] and d["cost_stress"][0]["beats_spy"] is False   # G12
     assert d["start"] == "2017-12-29"
     assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
     assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50

@@ -21,6 +21,13 @@ def test_a_fresh_install_is_not_ready_and_says_what_is_missing(tmp_path):
     assert by["paper_on"]["ok"] is False and by["time"]["detail"] == "no paper fill yet"
     assert by["journal"]["ok"] is True and by["health"]["ok"] is True          # nothing wrong yet
     assert by["live"]["detail"] == "0 of 30 closed live trades"
+    assert by["costs"]["ok"] is True                                            # the defaults are the tested costs
+    set_overrides({"costs.fx_pct": 0.15})                                       # a broker converting currency each way
+    try:
+        c = {i["id"]: i for i in readiness(conn, store, today=date(2026, 12, 23))["items"]}["costs"]
+    finally:
+        set_overrides({})
+    assert c["ok"] is False and c["detail"].startswith("stocks 0.40% (tested 0.1%)")
 
 
 def test_everything_in_place_is_ready(tmp_path):
@@ -54,4 +61,4 @@ def test_the_checklist_is_served_by_the_api(tmp_path):
 
     client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
     d = client.get("/api/readiness").json()
-    assert d["ready"] is False and d["required"] == 8 and len(d["items"]) == 9
+    assert d["ready"] is False and d["required"] == 9 and len(d["items"]) == 10

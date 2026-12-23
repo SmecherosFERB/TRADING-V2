@@ -1771,5 +1771,23 @@
     "beats": true
    }
   ]
- }
+ },
+ "cost_stress": [
+  {
+   "multiple": 2,
+   "beats_spy": false,
+   "sharpe_all": 1.341,
+   "sharpe_recent": 0.98,
+   "cagr": 0.1982,
+   "bootstrap_p5": -0.0519
+  },
+  {
+   "multiple": 3,
+   "beats_spy": false,
+   "sharpe_all": 1.278,
+   "sharpe_recent": 0.956,
+   "cagr": 0.1891,
+   "bootstrap_p5": -0.1328
+  }
+ ]
 }

@@ -65,6 +65,11 @@ export function AccountTestCard() {
           {d.edge && (
             <li>Is the edge luck? In {d.edge.rolling.windows} rolling {d.edge.rolling.years}-year periods the account had the higher Sharpe in {Math.round(d.edge.rolling.sharpe_share * 100)}% and the higher return in {Math.round(d.edge.rolling.return_share * 100)}%. Resampled {d.edge.bootstrap.runs.toLocaleString('en-US')} times, its Sharpe lead over SPY lies between {d.edge.bootstrap.p5.toFixed(2)} and {d.edge.bootstrap.p95.toFixed(2)} (90% range) — {d.edge.bootstrap.p5 > 0 ? 'unlikely to be luck' : 'it may be luck'}.</li>
           )}
+          {d.cost_stress?.map((c) => (
+            <li key={c.multiple} className={clsx(!c.beats_spy && 'text-amber-300/90')}>
+              With trading costs ×{c.multiple}: {pct(c.cagr)} a year, Sharpe {c.sharpe_all.toFixed(2)}, last 3 years {c.sharpe_recent.toFixed(2)} — {c.beats_spy ? 'still beats SPY' : 'no longer beats SPY by our rule. Keep your real costs low (Go-live checklist).'}
+            </li>
+          ))}
           {d.robustness && (
             <li>Nearby settings: {d.robustness.beat} of {d.robustness.runs} still beat SPY ({d.robustness.robust ? 'robust' : 'fragile — the result depends on the exact settings'}); across them Sharpe was at least {d.robustness.worst_sharpe.toFixed(2)} and the worst drop at most {pct(d.robustness.worst_dd)}.</li>
           )}

@@ -360,6 +360,7 @@ export interface AccountTest {
     variants: { name: string; sharpe: number; max_dd: number; cagr: number; beats: boolean }[] }   // G9
   edge?: { rolling: { windows: number; sharpe_share: number; return_share: number; years: number }
     bootstrap: { runs: number; p5: number; median: number; p95: number; share_above_zero: number } }   // G11
+  cost_stress?: { multiple: number; beats_spy: boolean; sharpe_all: number; sharpe_recent: number; cagr: number; bootstrap_p5: number }[]   // G12
 }
 
 /** GET /api/journal/verify: the tamper-proof signal journal (design 2026-12-23, G1). */

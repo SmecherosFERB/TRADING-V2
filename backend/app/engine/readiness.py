@@ -56,6 +56,12 @@ def readiness(conn, store, today: date) -> dict:
         add("live", "Live signal results above zero", False, f"{len(rs)} of {MIN_TRADES} closed live trades")
 
     from app.engine.health import portfolio_warnings
+    tested = {"stocks": 0.001, "crypto": 0.002}   # the costs the whole-account test passed with (G12)
+    over = [f"{m} {cost_of(m) * 100:.2f}% (tested {t * 100:.1f}%)" for m, t in tested.items() if cost_of(m) > t + 1e-12]
+    add("costs", "Your costs within what the backtest passed with", not over,
+        "; ".join(over) + " — with doubled costs the recent edge over SPY disappeared" if over
+        else "stocks ≤ 0.1%, crypto ≤ 0.2% a round trip")
+
     paused = [f"{sid} ({m})" for (sid, m), h in signal_health(conn).items() if h["status"] == "paused" and h["pause_on"]]
     paused += [f"{k} (warning)" for k in portfolio_warnings(conn, store)]
     add("health", "No strategy paused or warned by the health check", not paused, ", ".join(paused) if paused else "none")

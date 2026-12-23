@@ -201,6 +201,9 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   orders; profit factor 1.37. On the Stats card.
 - **Is the edge luck?** In 73 rolling 3-year windows the account beat SPY's Sharpe in 99% (return: 96%); a block
   bootstrap puts its Sharpe lead at +0.06 to +1.29 (90% range) — unlikely to be luck, within this history.
+- **Costs decide the recent edge:** with trading costs doubled (0.2% stocks / 0.4% crypto a round trip) the account
+  still leads over the whole test (Sharpe 1.34 vs 0.77) but no longer beats SPY in the last 3 years (0.98 vs 1.09).
+  The go-live checklist therefore requires your costs (currency conversion included) to stay at the tested 0.1% / 0.2%.
 - **Robust to nearby settings:** with each main portfolio setting moved about 25% either way (8 runs), all 8 still
   beat SPY (Sharpe 1.38–1.53) — the result isn't tied to the exact numbers chosen.
 - **Price cap on BUYs** (limit / stop-limit at entry + 0.25R): tested, **not adopted** — gapped trades did better
@@ -221,7 +224,7 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   the daily signals.
 - **Go-live checklist** (top of Stats): real money only after 90+ days and 30+ fills on paper, real slippage within
   your cost setting, 30+ closed live trades averaging above 0R, nothing paused by the health check, an intact
-  journal and fresh, confirmed data — criteria fixed in advance. Until then it says "Keep paper trading: n of 8".
+  journal and fresh, confirmed data — criteria fixed in advance. Until then it says "Keep paper trading: n of 9" (9 with the cost limit).
 
 What the app now does about it:
 - **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open
