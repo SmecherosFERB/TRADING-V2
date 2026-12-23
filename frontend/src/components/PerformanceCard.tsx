@@ -13,8 +13,8 @@ export function PerformanceCard({ market, setup }: { market?: string; setup?: st
   const d = q.data
   return (
     <Card>
-      <CardHeader title="Performance (quantstats)"
-        sub="As if every signal was taken at its stored risk. Returns are % of capital."
+      <CardHeader title="If you had taken every signal"
+        sub="On paper, each at its stored risk, in % of capital. Not your account, and not a reason to trade them: random stocks bought on the same days did about as well (see Strategies above)."
         right={d?.enough ? (
           <a href={reportUrl(p)} download className={buttonClass('secondary', 'sm')}>
             <Download className="size-3.5" />Download full report

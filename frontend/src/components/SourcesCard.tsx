@@ -27,11 +27,11 @@ export function SourcesCard({ info }: { info: RunsInfo | undefined }) {
       ) : (
         <ul className="divide-y divide-zinc-800/70 text-sm">
           {info.sources.map((s) => (
-            <li key={s.name} className="flex items-center gap-3 px-4 py-2">
-              <span className={clsx('size-2 rounded-full', s.ok ? 'bg-emerald-500' : 'bg-rose-500')} />
-              <span className="w-56 text-zinc-200">{SOURCE_LABEL[s.name] ?? s.name}</span>
+            <li key={s.name} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2">
+              <span className={clsx('size-2 shrink-0 rounded-full', s.ok ? 'bg-emerald-500' : 'bg-rose-500')} />
+              <span className="min-w-48 text-zinc-200">{SOURCE_LABEL[s.name] ?? s.name}</span>
               <span className="text-xs text-zinc-500">last success: {fmtDateTime(s.last_success)}</span>
-              {!s.ok && s.last_error && <span className="ml-auto max-w-sm truncate text-xs text-rose-300" title={s.last_error}>{s.last_error}</span>}
+              {!s.ok && s.last_error && <span className="w-full truncate pl-5 sm:ml-auto sm:w-auto sm:max-w-sm sm:pl-0 text-xs text-rose-300" title={s.last_error}>{s.last_error}</span>}
             </li>
           ))}
         </ul>

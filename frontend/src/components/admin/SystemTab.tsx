@@ -37,7 +37,7 @@ export function SystemTab() {
       {s.setup_stats_counts && Object.keys(s.setup_stats_counts).length > 0 && (
         <Card>
           <CardHeader title="Universe cases per setup" sub="all = every market state · bull/bear = benchmark above/below its 200-day average" />
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
               <th className="px-4 py-2 font-medium">Market</th><th className="px-2 font-medium">Setup</th>
               <th className="px-2 text-right font-medium">all</th><th className="px-2 text-right font-medium">bull</th>
@@ -51,7 +51,7 @@ export function SystemTab() {
                 </tr>
               )))}
             </tbody>
-          </table>
+          </table></div>
         </Card>
       )}
       <Card>

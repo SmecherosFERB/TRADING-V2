@@ -59,7 +59,7 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
       </div>
       <RunsTab onLogs={(id) => onRunId(String(id))}
         action={<Button variant="secondary" size="sm" onClick={() => setAllLogs(true)}><ScrollText className="size-4" />All logs</Button>} />
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 *:min-w-0 xl:grid-cols-2">
         <SourcesCard info={runs.data} />
         <DataQualityTab />
       </div>

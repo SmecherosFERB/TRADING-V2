@@ -28,7 +28,7 @@ export function DataQualityTab() {
         <EmptyState title="No data problems">The last run found no broken or suspicious price bars.</EmptyState>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs text-zinc-400"><tr>
               <th className="px-4 py-2 font-medium">Symbol</th><th className="px-4 py-2 font-medium">Problem</th>
               <th className="px-4 py-2 font-medium">Effect</th><th className="px-4 py-2 font-medium">Detail</th>
