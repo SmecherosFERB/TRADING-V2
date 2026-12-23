@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-ORDERS = {2.5: 214, 5.0: 109, 7.5: 59, 10.0: 45}      # smallest traded change, % of the book → orders a year
+ORDERS = {2.5: 213, 5.0: 125, 7.5: 94, 10.0: 72}      # smallest traded change, % of the book → orders a year
 WIDE = 10.0
 
 

@@ -8,7 +8,7 @@ import pandas as pd
 
 from app.engine.corebook.sleeves import week_ends
 
-BAND = 0.025   # a smaller weight change is not traded, unless it closes the position
+BAND = 0.025   # a smaller weight change is not traded, unless it opens or closes the position
 
 
 @dataclass(frozen=True)
@@ -19,8 +19,8 @@ class Result:
 
 
 def next_weights(now: np.ndarray, target: np.ndarray, band: float = BAND) -> np.ndarray:
-    """The weights to trade to: small changes are left alone, exits always happen, never more than 100%."""
-    small = (np.abs(target - now) < band) & (target > 0)
+    """The weights to trade to: small changes are left alone, entries and exits always happen, never more than 100%."""
+    small = (np.abs(target - now) < band) & (target > 0) & (now > 1e-9)
     w = np.where(small, now, target)
     return w / w.sum() if w.sum() > 1 else w
 

@@ -85,13 +85,13 @@ Portfolios are checked weekly, and nearly every week a few shares change: about 
 
 **If your broker charges a minimum per order, this matters more than anything else on this page.** At $1 an order that is about 2.1% a year of a
 $10,000 account, at $3 it is more than the Core book earns above T-bills. Enter the fee under *Admin → Settings → Costs* and Today shows what it costs you.
-*Admin → Strategies → Core book → Smallest change to trade* at 10% asks for about 45 orders a year. Before fees it did about the same, a little worse in
-some periods; after fees, on 2018–2026:
+*Admin → Strategies → Core book → Smallest change to trade* at 10% asks for about 72 orders a year. Before fees it did worse on older years;
+after fees, the Core book alone, without coins, on 2018–2026:
 
 | A year, after the fee | $5,000, $1 | $5,000, $3 | $10,000, $1 | $10,000, $3 | $50,000, $3 |
 |---|---|---|---|---|---|
-| Standard (2.5%) | +2.4% | −20.7% | +4.8% | −0.5% | +5.6% |
-| At 10% | +5.7% | +3.9% | +6.2% | +5.3% | +6.3% |
+| Standard (2.5%) | +2.6% | −19.8% | +4.9% | −0.3% | +5.7% |
+| At 10% | +5.4% | +2.3% | +6.1% | +4.7% | +6.4% |
 
 If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
 and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
@@ -203,8 +203,8 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 
 | 2017-12 → 2026-11, after costs | A year | Last 3 years | Sharpe above T-bills, older / recent | Worst drop |
 |---|---|---|---|---|
-| **The account as configured now** | +12.7% | +13.6% | 0.88 / 0.86 | **−21.3%** |
-| at double costs | +11.9% | +12.9% | 0.82 / 0.80 | −22.0% |
+| **The account as configured now** | +12.6% | +14.2% | 0.86 / 0.90 | **−21.5%** |
+| at double costs | +11.7% | +13.5% | 0.79 / 0.84 | −22.2% |
 | SPY, buy and hold | +13.7% | +17.2% | 0.58 / 0.84 | −33.7% |
 
 - **It earns about what SPY earns, with two thirds of the worst drop. It does not earn more**, and in the last 3 years it
@@ -218,8 +218,9 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **Correction (2026-12-23): earlier versions of this page were wrong.** They said +17.4% a year. The test used today's coin
   list (dead coins were missing), valued open trades only when they closed, and dropped trades in shares that were delisted.
   Corrected, the same settings made +11.1% a year and +4.0% in the last 3 years.
-- **Second correction (2026-12-23):** the test let the Core book correct its weights every day, while the app checks once a week. It now does what
-  the app does: +12.7% a year instead of +13.0%. In the last 3 years the account's Sharpe is now barely above SPY's (0.86 against 0.84).
+- **Second correction (2026-12-23):** the test let the Core book correct its weights every day, while the app checks once a week, and skipped small new
+  positions the app does buy. It now does what the app does: +12.6% a year instead of +13.0%. As a check, `scripts/order_list_replay.py` sends the same
+  years through the code behind *Trades to place*: +12.4% a year, worst drop −21.6%. In the last 3 years the Sharpe is hardly above SPY's (0.90 against 0.84).
 - **None of these numbers include a minimum fee per order** (see *What to do today*), currency conversion or tax.
 - **A backtest is not a forecast.** Paper-trade first; nothing here can promise a profit.
 

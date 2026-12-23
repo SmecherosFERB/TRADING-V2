@@ -71,9 +71,9 @@ def test_simulator_lets_holdings_drift_between_the_weekly_checks():
     assert r.held["A"].iloc[6:].is_monotonic_increasing and r.held["A"].iloc[9] > 0.53 and (r.turnover.iloc[6:] == 0).all()
 
 
-def test_small_changes_are_left_alone_but_exits_always_trade():
-    now = np.array([0.30, 0.02, 0.50])
-    np.testing.assert_allclose(simulate.next_weights(now, np.array([0.31, 0.0, 0.40])), [0.30, 0.0, 0.40])
+def test_small_changes_are_left_alone_but_entries_and_exits_always_trade():
+    now = np.array([0.30, 0.02, 0.50, 0.0])
+    np.testing.assert_allclose(simulate.next_weights(now, np.array([0.31, 0.0, 0.40, 0.01])), [0.30, 0.0, 0.40, 0.01])
 
 
 def test_the_book_never_exceeds_its_budget_and_leaves_bills_out_of_the_risky_weights():

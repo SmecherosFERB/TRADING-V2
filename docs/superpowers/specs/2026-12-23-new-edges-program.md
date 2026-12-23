@@ -595,37 +595,41 @@ Trend following over a century works better the more markets it holds (Hurst, Oo
   page and README tell which fee makes the book pointless for which account size.
 - Reported for the winner and for today: what is left at $1 and $3 an order for accounts of $5,000, $10,000 and $50,000.
 
-## Results 13b: round 13: no variant passes, the default stays, and two mistakes of ours came to light
+## Results 13b: round 13: no variant passes, the default stays, and three mistakes of ours came to light
 | A year, Sharpe above T-bills, worst drop, orders a year | 1987–2007 | 2007–2017 | 2018–2026 | |
 |---|---|---|---|---|
-| **Today: weekly, 2.5%** | +10.2%, 0.713, −16.9%, 163 | +6.7%, 0.743, −11.8%, 207 | +6.8%, 0.470, −15.2%, 214 | |
-| Weekly, 5% | +10.4%, 0.741, −16.4%, 78 | +6.0%, 0.668, −13.2%, 99 | +6.6%, 0.453, −15.8%, 109 | fails |
-| Weekly, 7.5% | +9.7%, 0.654, −18.0%, 47 | +5.9%, 0.673, −11.5%, 61 | +7.0%, 0.499, −15.9%, 59 | fails |
-| Weekly, 10% | +9.7%, 0.648, −18.2%, 31 | +6.1%, 0.744, −11.3%, 33 | +6.6%, 0.447, −16.6%, 45 | fails |
-| Monthly, 2.5% | +10.8%, 0.767, −16.0%, 56 | +6.9%, 0.744, −15.1%, 64 | +6.9%, 0.464, −14.4%, 76 | fails (drop in 2007–2017) |
-| Monthly, 5% | +10.2%, 0.711, −16.0%, 31 | +6.5%, 0.701, −14.0%, 39 | +6.8%, 0.456, −15.6%, 48 | fails |
+| **Today: weekly, 2.5%** | +10.2%, 0.708, −16.9%, 163 | +6.8%, 0.746, −11.9%, 212 | +6.9%, 0.482, −15.2%, 213 | |
+| Weekly, 5% | +10.4%, 0.741, −16.4%, 91 | +6.5%, 0.730, −12.4%, 108 | +6.8%, 0.477, −15.3%, 125 | fails (not half the orders) |
+| Weekly, 7.5% | +10.1%, 0.700, −18.1%, 60 | +6.3%, 0.712, −11.6%, 81 | +6.6%, 0.456, −16.3%, 94 | fails (by 0.004 in 2007–2017) |
+| Weekly, 10% | +9.3%, 0.611, −18.6%, 51 | +6.4%, 0.747, −13.5%, 68 | +6.8%, 0.474, −15.7%, 72 | fails |
+| Monthly, 2.5% | +10.8%, 0.765, −16.0%, 56 | +7.1%, 0.760, −15.1%, 66 | +6.9%, 0.467, −14.4%, 76 | fails (drop in 2007–2017) |
+| Monthly, 5% | +10.5%, 0.736, −16.0%, 35 | +6.4%, 0.688, −14.2%, 44 | +7.0%, 0.476, −14.9%, 55 | fails |
 
-(Weekly simulator, see below. The first run, with the old one, also failed all five; its closest was weekly 10%, short by 0.004.)
+(With the corrected simulator, see below. All five failed with the first one as well, the closest by 0.004.)
 
-- **By the rule nothing changes.** The rule did not count minimum fees, and that is where the difference is: 2018–2026, $10,000 at $3 an order, **−0.5%** a year today and **+5.3%** at
-  the 10% band; $5,000 at $3, −20.7% and +3.9%; $50,000 at $1, +6.4% and +6.5%. Which one is right depends on the reader's broker, so it is a setting
+- **By the rule nothing changes.** The rule did not count minimum fees, and that is where the difference is: 2018–2026, $10,000 at $3 an order, **−0.3%** a year today and **+4.7%** at
+  the 10% band; $5,000 at $3, −19.8% and +2.3%; $50,000 at $1, +6.5% and +6.7%. Which one is right depends on the reader's broker, so it is a setting
   (`strategies.core_book.band_pct`), and Today says what the entered fee costs a year and what 10% would save.
 - **Mistake 1, the order list.** The band was also applied to T-bills. A buy could be listed without the T-bill sale that pays for it, and T-bills could be bought with money other funds had
   already grown into. Replayed week by week over 2018–2026 the list borrowed up to 9% of the book (28% with a 10% band). T-bills are now always what is left; the same replay stays within 0.5%.
-- **Mistake 2, the simulator.** It corrected drift every day; the app checks once a week. Without coins this changes nothing (0.713 / 0.743 / 0.470 against 0.712 / 0.748 / 0.469). With coins it
-  flattered the book: 2018–2026 +8.45% a year became +8.04%. `corebook.simulate` now trades only after a check. Redone with it:
+- **Mistake 2, the simulator corrected drift every day**; the app checks once a week. Without coins this changes nothing, with coins it flattered the book (2018–2026: +8.45% a year became +8.04%).
+- **Mistake 3, the simulator skipped new positions smaller than the band**; the app buys them. `corebook.simulate` now does both as the app does. Redone with it:
 
 | | Before | Now |
 |---|---|---|
-| Whole account, a year (last 3 years) | +13.0% (+14.0%) | **+12.7% (+13.6%)** |
-| Sharpe above T-bills, older / recent (SPY 0.58 / 0.84) | 0.91 / 0.89 | **0.88 / 0.86** |
-| Worst drop | −21.3% | −21.3% |
-| Costs ×2, ×3 | +12.2%, +11.4% | +11.9%, +11.1% |
-| Nearby settings that still beat SPY | 8 of 9 | 7 of 9 |
+| Whole account, a year (last 3 years) | +13.0% (+14.0%) | **+12.6% (+14.2%)** |
+| Sharpe above T-bills, older / recent (SPY 0.58 / 0.84) | 0.91 / 0.89 | **0.86 / 0.90** |
+| Worst drop | −21.3% | −21.5% |
+| Costs ×2, ×3 | +12.2%, +11.4% | +11.7%, +10.9% |
+| Nearby settings that still beat SPY | 8 of 9 | 8 of 9 |
 | Deflated Sharpe | 0.75 (110 trials) | 0.71 (115 trials) |
-| US funds at 0.05% a side, European ones at 0.1% (2019-03 on) | +10.75%, +10.20% | +10.60%, +10.07% |
+| US funds at 0.05% a side, European ones at 0.1% (2019-03 on) | +10.75%, +10.20% | +10.61%, +10.10% |
 
-- The account still beats SPY by the rule of 2026-12-12 and at double and triple costs, but **its lead in the last 3 years is now 0.02 of Sharpe: nothing**.
-- Verdicts of earlier rounds that compared something with the Core book used the old simulator on both sides and were not redone, except W1 (still fails: 0.627 against 0.743 and
-  0.416 against 0.470) and T1, where Friday is now third of five (0.66; Monday 0.64, Thursday 0.67), not the worst.
-- Reproduce with `scripts/corebook_orders_lab.py`, `scripts/account_lab.py` and `scripts/corebook_wider_lab.py`. Trials: 115.
+- **The check that was missing:** `scripts/order_list_replay.py` sends the Core book and the coins through the code behind "Trades to place", from one pot of money:
+  **+12.4% a year (+14.3% in the last 3 years), worst drop −21.6%**, 230 orders a year. With $1 per fund order on $10,000 +10.9%, with $3 +7.4%, and +9.9% at $3 with the 10% band.
+  The test and the app now agree. The account borrows for a day or two when coins are bought at the weekend and funds can only be sold on Monday: at most 2%.
+- **The trend part no longer meets rule 1 of the Core book's design** (Sharpe above 0.30 in every period): 0.27 in 2018–2023, was 0.36. It stays, against the letter of that rule, for one reason:
+  the whole book was tested later on twenty years nobody had looked at and passed (Results 15, unchanged by this). Whoever weighs this differently should trust the book less.
+- Verdicts of earlier rounds that compared something with the Core book used the old simulator on both sides and were not redone, except W1 (still fails: 0.630 against 0.746 and
+  0.427 against 0.482) and T1, where Friday is now second of five (0.65 to 0.66 on every day), not the worst.
+- Reproduce with `scripts/corebook_orders_lab.py`, `scripts/account_lab.py`, `scripts/corebook_lab.py` and `scripts/corebook_wider_lab.py`. Trials: 115.
