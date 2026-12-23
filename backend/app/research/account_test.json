@@ -11,7 +11,7 @@
  "skipped_cash": 7340,
  "taken": 1008,
  "skipped_crypto_cap": 0,
- "crypto_cap_pct": 0.0,
+ "crypto_cap_pct": null,
  "signals": {
   "profit_factor": 1.368,
   "monte_carlo": {
@@ -19,6 +19,22 @@
    "median": -0.1017,
    "worst_5pct": -0.159,
    "history": -0.1299
+  }
+ },
+ "edge": {
+  "rolling": {
+   "windows": 73,
+   "sharpe_share": 0.9863013698630136,
+   "return_share": 0.958904109589041,
+   "years": 3
+  },
+  "bootstrap": {
+   "runs": 2000,
+   "block": 21,
+   "p5": 0.0571,
+   "median": 0.6825,
+   "p95": 1.2888,
+   "share_above_zero": 0.9635
   }
  },
  "rows": {

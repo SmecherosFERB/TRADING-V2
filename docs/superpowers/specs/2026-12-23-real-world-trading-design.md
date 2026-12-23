@@ -136,3 +136,11 @@ Admin → Connections ("Price cap on BUY orders"), off. Worth re-checking in a y
   seed): the 5th–95th percentile range of (account Sharpe − SPY Sharpe), and the share of runs above zero.
 Reported on the Stats card as they come out; no setting changes from it. Plain reading fixed in advance: a range whose
 lower end is above zero = "the edge is unlikely to be luck"; a range that includes zero = "the edge may be luck".
+
+### G11 results (2026-12-23, as configured)
+- 73 rolling 3-year windows (2017-12 → 2026-12): the account's Sharpe higher than SPY's in **99%**, its total return
+  higher in **96%**.
+- Block bootstrap (21-day blocks, 2,000 runs): account Sharpe − SPY Sharpe, 5th–95th percentile **+0.06 to +1.29**,
+  above zero in 96% of runs. By the reading fixed above: **the edge is unlikely to be luck** — within this history.
+  Caveats that remain: crypto momentum uses today's coin list (survivorship; without it the account still had Sharpe
+  1.36 vs SPY 0.77), and a backtest is not a forecast.

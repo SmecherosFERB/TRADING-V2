@@ -199,6 +199,8 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   the price history stops on the day or runs on (part of the test suite).
 - **Monte Carlo:** the signal trades shuffled 2,000 times — worst drop −13.0% in history, −15.9% in the worst 5% of
   orders; profit factor 1.37. On the Stats card.
+- **Is the edge luck?** In 73 rolling 3-year windows the account beat SPY's Sharpe in 99% (return: 96%); a block
+  bootstrap puts its Sharpe lead at +0.06 to +1.29 (90% range) — unlikely to be luck, within this history.
 - **Robust to nearby settings:** with each main portfolio setting moved about 25% either way (8 runs), all 8 still
   beat SPY (Sharpe 1.38–1.53) — the result isn't tied to the exact numbers chosen.
 - **Price cap on BUYs** (limit / stop-limit at entry + 0.25R): tested, **not adopted** — gapped trades did better

@@ -358,6 +358,8 @@ export interface AccountTest {
   signals?: { profit_factor: number | null; monte_carlo: { runs: number; median: number; worst_5pct: number; history: number } }   // G4
   robustness?: { robust: boolean; beat: number; runs: number; worst_sharpe: number; worst_dd: number
     variants: { name: string; sharpe: number; max_dd: number; cagr: number; beats: boolean }[] }   // G9
+  edge?: { rolling: { windows: number; sharpe_share: number; return_share: number; years: number }
+    bootstrap: { runs: number; p5: number; median: number; p95: number; share_above_zero: number } }   // G11
 }
 
 /** GET /api/journal/verify: the tamper-proof signal journal (design 2026-12-23, G1). */

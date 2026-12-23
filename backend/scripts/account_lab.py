@@ -246,12 +246,18 @@ def main() -> None:
     pnl = [t["r"] * t["risk_pct"] for t in taken]                       # each trade's result as a share of the account
     mc = ps.monte_carlo_drawdowns(pnl, runs=2000, seed=7)
     pf_r = ps.profit_factor([t["r"] * t["size"] for t in taken])
+    roll = ps.rolling_vs(acct, spy_eq, years=3)                         # G11: how reliable is the edge?
+    boot = ps.bootstrap_sharpe_diff(acct.pct_change().dropna(), spy_eq.pct_change().dropna(), runs=2000, block=21, seed=7)
     lines = [f"# Whole-account test — {'point-in-time S&P 500 members' if members else 'today’s stock list (survivorship)'}",
              f"{index[0].date()} → {index[-1].date()} · recent period from {cut.date()} · {cash_note}",
              f"**Beats SPY by the pre-registered rule: {beats}** · Deflated Sharpe ({TRIALS} trials): {dsr:.2f} · "
              f"probabilistic Sharpe > 0: {psr:.2f}", "",
              "| | Older | Recent | Whole test |", "|---|---|---|---|",
              *[f"| {k} | {fmt(v['older'])} | {fmt(v['recent'])} | {fmt(v['all'])} |" for k, v in res.items()], "",
+             f"Edge over SPY: in {roll['windows']} rolling 3-year windows the account's Sharpe was higher in "
+             f"{roll['sharpe_share'] * 100:.0f}% and its return in {roll['return_share'] * 100:.0f}%; block bootstrap "
+             f"(2,000 runs) of the Sharpe difference: 5th–95th percentile {boot['p5']:+.2f} to {boot['p95']:+.2f}, "
+             f"above zero in {boot['share_above_zero'] * 100:.0f}% of runs", "",
              f"Signal trades: profit factor {pf_r:.2f} · their drawdown in this history {mc['history'] * 100:.1f}% of the "
              f"account; in 2,000 random orders median {mc['median'] * 100:.1f}%, worst 5% {mc['worst_5pct'] * 100:.1f}%", "",
              "Signal trades taken, average R: " + ", ".join(f"{k} {sum(v) / len(v):+.2f}R × {len(v)}" for k, v in sorted(by_setup.items())), "",
@@ -271,6 +277,7 @@ def main() -> None:
                "skipped_cash": run["skipped_cash"], "taken": len(run["taken"]),
                "skipped_crypto_cap": run["skipped_crypto_cap"], "crypto_cap_pct": cap_pct,
                "signals": {"profit_factor": None if pf_r is None else round(pf_r, 3), "monte_carlo": mc},
+               "edge": {"rolling": roll, "bootstrap": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in boot.items()}},
                "rows": {k: v for k, v in res.items()}, "monthly": {int(y): {c: (None if pd.isna(v) else round(float(v), 4)) for c, v in row.items()}
                                                                 for y, row in monthly.iterrows()},
                "curve": pts(acct), "spy_curve": pts(spy_eq)}

@@ -62,6 +62,9 @@ export function AccountTestCard() {
           {d.signals && (
             <li>Signal trades: profit factor {d.signals.profit_factor?.toFixed(2) ?? '—'} (gross profit ÷ gross loss). Their worst drop was {pct(d.signals.monte_carlo.history)} of the account; shuffled into {d.signals.monte_carlo.runs.toLocaleString('en-US')} random orders it would typically be {pct(d.signals.monte_carlo.median)}, and {pct(d.signals.monte_carlo.worst_5pct)} in the worst 5% — plan for that, not for the one history.</li>
           )}
+          {d.edge && (
+            <li>Is the edge luck? In {d.edge.rolling.windows} rolling {d.edge.rolling.years}-year periods the account had the higher Sharpe in {Math.round(d.edge.rolling.sharpe_share * 100)}% and the higher return in {Math.round(d.edge.rolling.return_share * 100)}%. Resampled {d.edge.bootstrap.runs.toLocaleString('en-US')} times, its Sharpe lead over SPY lies between {d.edge.bootstrap.p5.toFixed(2)} and {d.edge.bootstrap.p95.toFixed(2)} (90% range) — {d.edge.bootstrap.p5 > 0 ? 'unlikely to be luck' : 'it may be luck'}.</li>
+          )}
           {d.robustness && (
             <li>Nearby settings: {d.robustness.beat} of {d.robustness.runs} still beat SPY ({d.robustness.robust ? 'robust' : 'fragile — the result depends on the exact settings'}); across them Sharpe was at least {d.robustness.worst_sharpe.toFixed(2)} and the worst drop at most {pct(d.robustness.worst_dd)}.</li>
           )}

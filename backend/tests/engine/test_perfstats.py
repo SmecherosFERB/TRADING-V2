@@ -58,3 +58,32 @@ def test_monte_carlo_shuffles_the_order_and_shows_worse_drawdowns_than_the_one_h
     assert calm["worst_5pct"] < calm["median"]            # and they show a range, not one number
     again = ps.monte_carlo_drawdowns(pnl_sorted, runs=500, seed=1)
     assert again == mc                                    # reproducible
+
+
+def test_rolling_windows_count_how_often_the_account_beats_the_benchmark():
+    import numpy as np
+    import pandas as pd
+
+    idx = pd.bdate_range("2015-01-01", "2024-12-31")
+    rng = np.random.default_rng(1)
+    bench = pd.Series(np.cumprod(1 + rng.normal(0.0003, 0.01, len(idx))), index=idx)
+    better = pd.Series(np.cumprod(1 + rng.normal(0.0008, 0.008, len(idx))), index=idx)
+    r = ps.rolling_vs(better, bench, years=3)
+    assert r["windows"] > 60 and r["sharpe_share"] > 0.8 and 0 <= r["return_share"] <= 1
+    same = ps.rolling_vs(bench, bench, years=3)
+    assert same["sharpe_share"] == 0.0                         # never strictly higher than itself
+
+
+def test_block_bootstrap_range_of_the_sharpe_difference():
+    import numpy as np
+    import pandas as pd
+
+    idx = pd.bdate_range("2015-01-01", "2024-12-31")
+    rng = np.random.default_rng(2)
+    bench = pd.Series(rng.normal(0.0003, 0.01, len(idx)), index=idx)
+    strong = bench * 0.5 + 0.0008
+    b = ps.bootstrap_sharpe_diff(strong, bench, runs=300, block=21, seed=3)
+    assert b["p5"] > 0 and b["p5"] <= b["median"] <= b["p95"] and b["share_above_zero"] > 0.95
+    twin = pd.Series(rng.permutation(bench.to_numpy()), index=idx)          # same returns reshuffled: no edge
+    noise = ps.bootstrap_sharpe_diff(twin, bench, runs=300, block=21, seed=3)
+    assert noise["p5"] < 0 < noise["p95"]

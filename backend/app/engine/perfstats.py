@@ -104,3 +104,43 @@ def monte_carlo_drawdowns(pnl: list[float], runs: int = 2000, seed: int = 0) -> 
     dds = np.array([max_drawdown_of(list(rng.permutation(arr))) for _ in range(runs)]) if len(arr) else np.zeros(1)
     return {"runs": runs, "median": round(float(np.median(dds)), 4), "worst_5pct": round(float(np.percentile(dds, 5)), 4),
             "history": round(max_drawdown_of(list(arr)), 4)}
+
+
+def _sharpe(r: np.ndarray, per_year: int = 252) -> float:
+    sd = float(np.std(r, ddof=1)) if len(r) > 1 else 0.0
+    return float(np.mean(r)) / sd * math.sqrt(per_year) if sd > 0 else 0.0
+
+
+def rolling_vs(equity: pd.Series, bench: pd.Series, years: int = 3) -> dict:
+    """Every `years`-long window starting each month (G11): the share in which the account's Sharpe is strictly above
+    the benchmark's, and the share in which its total return is."""
+    df = pd.concat([equity, bench], axis=1, keys=["a", "b"]).dropna()
+    starts = df.groupby(df.index.to_period("M")).head(1).index
+    sh = ret = n = 0
+    for s in starts:
+        end = s + pd.DateOffset(years=years)
+        if end > df.index[-1]:
+            break
+        w = df[(df.index >= s) & (df.index <= end)]
+        ra, rb = w["a"].pct_change().dropna().to_numpy(), w["b"].pct_change().dropna().to_numpy()
+        n += 1
+        sh += _sharpe(ra) > _sharpe(rb) + 1e-12
+        ret += w["a"].iloc[-1] / w["a"].iloc[0] > w["b"].iloc[-1] / w["b"].iloc[0]
+    return {"windows": n, "sharpe_share": sh / n if n else None, "return_share": ret / n if n else None, "years": years}
+
+
+def bootstrap_sharpe_diff(ra: pd.Series, rb: pd.Series, runs: int = 2000, block: int = 21, seed: int = 7) -> dict:
+    """Moving-block bootstrap of daily returns, both series resampled with the same blocks (G11): the 5th, 50th and
+    95th percentiles of (Sharpe a − Sharpe b) and the share of runs above zero."""
+    df = pd.concat([ra, rb], axis=1).dropna().to_numpy(dtype=float)
+    n = len(df)
+    rng = np.random.default_rng(seed)
+    k = math.ceil(n / block)
+    diffs = np.empty(runs)
+    for i in range(runs):
+        starts = rng.integers(0, n - block + 1, size=k)
+        idx = (starts[:, None] + np.arange(block)).ravel()[:n]
+        s = df[idx]
+        diffs[i] = _sharpe(s[:, 0]) - _sharpe(s[:, 1])
+    return {"runs": runs, "block": block, "p5": float(np.percentile(diffs, 5)), "median": float(np.median(diffs)),
+            "p95": float(np.percentile(diffs, 95)), "share_above_zero": float(np.mean(diffs > 0))}
