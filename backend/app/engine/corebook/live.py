@@ -37,24 +37,32 @@ def decision_day(index: pd.DatetimeIndex) -> pd.Timestamp:
     return ends[-1] if len(ends) < 2 or week_is_over(ends[-1]) else ends[-2]
 
 
+def _recent(closes: dict[str, pd.Series]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(closes, targets) of the last days: enough for the longest look-back plus the days since the last check."""
+    px = align(closes).iloc[-(MIN_DAYS + 100):]
+    return px, targets(px)
+
+
 def weights_now(closes: dict[str, pd.Series]) -> tuple[pd.Timestamp, dict[str, float]] | None:
     """(decision day, weights with T-bills, summing to 1), or None without a year of SPY prices."""
     if "SPY" not in closes or len(closes["SPY"].dropna()) < MIN_DAYS:
         return None
-    px = align(closes)
+    return _held(*_recent(closes))
+
+
+def _held(px: pd.DataFrame, want: pd.DataFrame) -> tuple[pd.Timestamp, dict[str, float]]:
     day = decision_day(px.index)
-    w = {s: float(x) for s, x in targets(px).loc[day].items() if x > 0}
+    w = {s: float(x) for s, x in want.loc[day].items() if x > 0}
     return day, {**w, BILLS: max(0.0, 1 - sum(w.values()))}
 
 
 def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float) -> dict:
     budget = round(capital * capital_pct / 100, 2)
-    decided = weights_now(closes)
-    if decided is None:
+    if "SPY" not in closes or len(closes["SPY"].dropna()) < MIN_DAYS:
         return {"available": False, "budget": budget, "assets": []}
-    day, held = decided
-    px = align(closes)
-    today = targets(px).iloc[-1]
+    px, want = _recent(closes)
+    day, held = _held(px, want)
+    today = want.iloc[-1]
     scores = trend_score(px, LOOKBACKS).iloc[-1]
     assets = []
     for s in px.columns:

@@ -14,6 +14,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
@@ -183,6 +184,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     app = FastAPI(title="TRADING-V2", lifespan=lifespan)
     app.state.sched = None
+    app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=5)     # lists are large, phones are slow
     app.include_router(make_admin_router(db_path, store, run_ctl, lambda: app.state.sched))
 
     def get_conn():
@@ -386,6 +388,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             if d is None:
                 continue
             out += db.list_signals(conn, market=m, status=status, signal_date=d)
+        for s in out:                                # the past cases behind the odds are only shown on the signal's own page
+            s["odds_symbol"] = {**(s["odds_symbol"] or {}), "cases": []}
         return sorted(_with_names(conn, _with_actions(conn, out)), key=lambda s: -(s["score"] or 0))
 
     @app.get("/api/signals/{signal_id}")
