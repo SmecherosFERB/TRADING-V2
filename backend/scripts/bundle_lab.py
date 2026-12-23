@@ -17,6 +17,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from app.config import set_overrides  # noqa: E402
+from app.engine.trial.flows import month_place  # noqa: E402
 from scripts import crypto_lab, flow_lab, intraday_lab  # noqa: E402
 from scripts.account_lab import Data, costs, hold, world  # noqa: E402
 from scripts.edge_stats import CUT, bill_returns, line, parts  # noqa: E402
@@ -30,7 +31,7 @@ def bundle(members: pd.DataFrame, cost: float) -> tuple[pd.Series, pd.DataFrame]
     vol = members.rolling(LOOKBACK).std()
     inv = (1 / vol).where(members.notna() & (vol > 0))
     want = inv.div(inv.sum(axis=1), axis=0).fillna(0.0)
-    first = flow_lab.month_place(members.index)[1] == 1
+    first = month_place(members.index)[1] == 1
     r = members.fillna(0.0).to_numpy()
     w, out, held = np.zeros(members.shape[1]), [], []
     for i in range(len(members)):
@@ -95,6 +96,7 @@ def main() -> None:
         for n, p in res.items():
             print(line(n, p))
         long = ret["2007-06":]
+        print("shares in the last month", held.iloc[-1].round(3).to_dict(), "volatility a year", (members[-126:].std() * 252 ** 0.5).round(3).to_dict())
         print(line("bundle since 2007", parts(long, fw.bills, 252)))
         if k == 1:
             print("average shares", held.reindex(base.index).mean().round(2).to_dict(), "\ncorrelations (excess)\n",

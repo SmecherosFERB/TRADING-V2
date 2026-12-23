@@ -15,47 +15,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from app.engine.trial.flows import flow_position, month_place  # noqa: E402
 from scripts.edge_stats import line, parts, rule1, stats  # noqa: E402
 
 BORROW = 0.003
 PAPER_END = {"M1": "2023-03-18", "U1": "2009-01-01", "V1": "2019-01-01"}
-
-
-def drift(stock: pd.Series, bond: pd.Series, delta: float | None, target: float = 0.6, end: pd.Series | None = None
-          ) -> pd.Series:
-    """How far a fund's stock share is from its target at each close, before it trades that close. `delta` rebalances
-    when the drift reaches it (0 = every day); with None the fund rebalances on the days marked in `end`."""
-    w, out = target, np.empty(len(stock))
-    last = None if end is None else end.to_numpy(bool)
-    for i, (s, b) in enumerate(zip(stock.to_numpy(float), bond.to_numpy(float), strict=True)):
-        up = w * (1 + s)
-        w = up / (up + (1 - w) * (1 + b))
-        out[i] = w - target
-        if (last[i] if delta is None else abs(out[i]) >= delta):
-            w = target
-    return pd.Series(out, stock.index)
-
-
-def month_place(index: pd.DatetimeIndex) -> tuple[pd.Series, pd.Series]:
-    """(trading days left in the month counting today: 1 = last; trading day of the month: 1 = first)."""
-    s = pd.Series(1, index)
-    month = index.to_period("M")
-    return s[::-1].groupby(month[::-1]).cumsum()[::-1], s.groupby(month).cumsum()
-
-
-def flow_position(stock: pd.Series, bond: pd.Series, days: int = 5, top: float = 0.025, target: float = 0.6) -> pd.Series:
-    """The paper's position at each close: above zero = long stocks and short bonds, held until the next close."""
-    left, first = month_place(stock.index)
-    grid = [round(x * 0.001, 4) for x in range(int(round(top * 1000)) + 1)]
-    threshold = sum(drift(stock, bond, d, target) for d in grid) / len(grid)
-    calendar = drift(stock, bond, None, target, left == 1)
-    ends = (-np.sign(calendar)).where(left <= days, 0.0)
-    four = np.sign(calendar.where(left == 4)).ffill()               # four trading days before the month's end
-    ends = ends.where(first != 1, four).fillna(0.0)
-    return ((-threshold / 0.015 + ends) / 2).clip(-1, 1)
 
 
 def long_short(pos: pd.Series, a: pd.Series, b: pd.Series, bills: pd.Series, cost: float) -> pd.Series:

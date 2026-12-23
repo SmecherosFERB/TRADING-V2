@@ -1,0 +1,193 @@
+"""The live trial: the clock, the paper book, and that live decisions are the backtest's decisions."""
+from datetime import UTC, date, datetime, timedelta
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app import db
+from app.engine import intraday as it
+from app.engine.trial import book, record
+from app.engine.trial.engine import NY, Trial, hours, slots
+from app.engine.trial.feed import NoPrice, Quote, bars_of
+from app.engine.trial.flows import flow_position, month_place
+from app.store import BarStore, _nyse
+from scripts.intraday_lab import backtest
+from tests.engine.test_intraday import bars
+
+
+class Fake:
+    """Prices by symbol; for QQQ the minute bars seen so far."""
+
+    def __init__(self, minutes=None, **px):
+        self.minutes, self.px, self.now, self.closes = minutes, px, None, {}
+
+    def quote(self, symbol, now, max_age=0):
+        if symbol == "QQQ" and self.minutes is not None:
+            ny = now.astimezone(NY)
+            d = self.minutes[self.minutes.index.date == ny.date()]
+            m = ny.hour * 60 + ny.minute
+            seen = d[it.minute_of(d.index) == m]
+            return Quote(float(d["close"].iloc[-1] if m >= 958 else seen["open"].iloc[0]), now, None)   # the close at the end
+        p = self.px.get(symbol)
+        if p is None:
+            raise NoPrice(symbol)
+        return p if isinstance(p, Quote) else Quote(p, now, None)
+
+    def today(self, symbol, day):
+        d = self.minutes[self.minutes.index.date == day]
+        ny = self.now.astimezone(NY)
+        return d[it.minute_of(d.index) < ny.hour * 60 + ny.minute]
+
+    def past(self, symbol, day, sessions=15):
+        d = self.minutes[self.minutes.index.date < day]
+        half = d.resample("30min").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
+        return [x for _, x in half.groupby(half.index.date)][-sessions:]
+
+    def close(self, symbol, day):
+        return self.closes.get(symbol, self.px.get(symbol, 100.0))
+
+
+@pytest.fixture
+def world(tmp_path):
+    return db.connect(tmp_path / "t.db"), BarStore(tmp_path / "bars")
+
+
+def at(day: date, hm: str) -> datetime:
+    return datetime.fromisoformat(f"{day}T{hm}:05").replace(tzinfo=NY).astimezone(UTC)
+
+
+def go(world, feed, day, hm):
+    feed.now = at(day, hm)
+    Trial(*world, feed.now, feed).tick()
+
+
+def test_live_intraday_trades_earn_what_the_backtest_says(world):
+    b = bars(24)
+    days = sorted(set(b.index.date))
+    lab = backtest(b, max_size=1.0, cost=0.00005)["ret"]
+    feed = Fake(b)
+    for d in days[15:]:
+        for m in [*it.DECISIONS, 958, 966]:
+            go(world, feed, d, f"{m // 60:02d}:{m % 60:02d}")
+    v = book.values(world[0])["intraday"]
+    live = v / v.shift(1).fillna(book.START) - 1
+    assert len(live) == len(days) - 15 and book.units(world[0], "intraday") == {}
+    assert (lab != 0).sum() > 4
+    np.testing.assert_allclose(live.to_numpy(), lab.to_numpy()[-len(live):], atol=1e-12)
+
+
+def test_the_flow_position_known_live_is_the_one_in_the_full_history(world):
+    rng, idx = np.random.default_rng(1), pd.DatetimeIndex(_nyse().schedule(start_date="2024-01-02", end_date="2026-12-31").index).tz_localize(None)
+    r = pd.DataFrame({"SPY": rng.normal(4e-4, 0.011, len(idx)), "IEF": rng.normal(1e-4, 0.004, len(idx))}, idx)
+    c = 100 * (1 + r).cumprod()
+    c.iloc[0] = 100
+    r = c.pct_change().dropna()
+    full = flow_position(r["SPY"], r["IEF"])
+    for d in ("2026-10-23", "2026-10-26", "2026-10-30", "2026-11-02", "2026-11-03", "2026-12-24", "2026-12-31"):
+        for s in c:
+            past = c[s][:d].iloc[:-1]
+            world[1].save("stocks", s, pd.DataFrame({k: past for k in ("open", "high", "low", "close")} | {"volume": 1.0}))
+        t = Trial(*world, at(date.fromisoformat(d), "12:50"), Fake())
+        assert t.flow_target(dict(c.loc[d])) == pytest.approx(full[d], abs=1e-9), d
+
+
+def test_places_in_the_month():
+    left, first = month_place(pd.DatetimeIndex(["2026-12-22", "2026-12-23"]), pd.bdate_range("2026-12-01", "2026-12-31"))
+    assert list(left) == [8, 7] and list(first) == [16, 17]
+
+
+def test_flows_are_dollar_neutral_and_a_missed_decision_is_not_made_up_for(world):
+    conn, store = world
+    idx = pd.bdate_range(end="2026-12-21", periods=300)
+    for s, drift in (("SPY", 0.003), ("IEF", 0.0)):
+        c = pd.Series(100 * (1 + drift) ** np.arange(300), idx)
+        store.save("stocks", s, pd.DataFrame({k: c for k in ("open", "high", "low", "close")} | {"volume": 1.0}))
+    day, feed = date(2026, 12, 22), Fake(SPY=250.0, IEF=100.0, SVXY=50.0, **{"^VIX": 15.0, "^VIX3M": 18.0})
+    go(world, feed, day, "15:50")
+    u = book.units(conn, "flows")
+    assert u["SPY"] < 0 < u["IEF"] and u["SPY"] * 250 == pytest.approx(-u["IEF"] * 100)          # stocks won: funds sell them
+    assert book.units(conn, "calm")["SVXY"] == pytest.approx(10000 * 0.9995 / 50)
+    go(world, feed, day, "16:06")
+    assert set(book.values(conn).columns) == {"intraday", "flows", "calm", "coins"}
+    n = len(book.fills(conn))
+    go(world, feed, date(2026, 12, 23), "15:55")                                                  # five minutes too late
+    assert len(book.fills(conn)) == n
+    rows = {r["slot"]: r["status"] for r in conn.execute("SELECT * FROM trial_slots WHERE day = '2026-12-23'")}
+    assert rows["flows"] == rows["calm"] == rows["intraday 10:00"] == "missed"
+
+
+def test_the_first_day_doesnt_count_what_came_before_the_trial(world):
+    feed = Fake(SVXY=50.0, **{"^VIX": 15.0, "^VIX3M": 18.0})
+    go(world, feed, date(2026, 12, 22), "15:52")
+    assert world[0].execute("SELECT COUNT(*) FROM trial_slots WHERE status = 'missed'").fetchone()[0] == 0
+
+
+def test_stress_sells_the_calm_position_and_a_split_keeps_its_value(world):
+    conn, day = world[0], date(2026, 12, 21)
+    feed = Fake(SVXY=50.0, **{"^VIX": 15.0, "^VIX3M": 18.0})
+    go(world, feed, day, "15:50")
+    go(world, feed, day, "16:06")
+    feed.px |= {"SVXY": Quote(25.5, at(day, "16:00"), 25.0)}                                     # 2 for 1: yesterday's 50 is now 25
+    go(world, feed, day + timedelta(days=1), "10:00")
+    assert book.units(conn, "calm")["SVXY"] == pytest.approx(2 * 10000 * 0.9995 / 50)
+    feed.px |= {"^VIX": 25.0}
+    go(world, feed, day + timedelta(days=1), "15:50")
+    assert book.units(conn, "calm") == {}
+    assert book.cash(conn, "calm") == pytest.approx(9995 * 1.02 * 0.9995 + 0.0025, abs=0.01)
+
+
+def test_short_days_end_early():
+    o, c = hours(date(2026, 12, 24))
+    assert (o, c) == (570, 780) and hours(date(2026, 12, 25)) is None
+    names = [n for _, n in slots(c)]
+    assert names[0] == "intraday 10:00" and "intraday 12:30" in names and "intraday 13:00" not in names
+    assert (770, "flows") in slots(c)
+
+
+def test_coins_trade_once_a_day_after_their_day_is_in(world):
+    conn, store = world
+    up = pd.Series(100 * 1.01 ** np.arange(500), pd.date_range(end="2026-12-22", periods=500))
+    down = pd.Series(100 * 0.99 ** np.arange(500), up.index)
+    save = lambda s, c: store.save("crypto", s, pd.DataFrame({k: c for k in ("open", "high", "low", "close")} | {"volume": 1.0}))  # noqa: E731
+    save("BTC", up[:-1])
+    save("ETH", down)
+    feed, noon = Fake(BTC=float(up.iloc[-1]), ETH=1.0), datetime(2026, 12, 23, 0, 27, tzinfo=UTC)
+    Trial(conn, store, noon, feed).tick()
+    assert book.fills(conn) == []                                                                 # yesterday isn't here yet
+    save("BTC", up)
+    Trial(conn, store, noon, feed).tick()
+    Trial(conn, store, noon + timedelta(minutes=20), feed).tick()
+    f = book.fills(conn)
+    assert [x["symbol"] for x in f] == ["BTC"] and "9 of 9" in f[0]["reason"]
+    assert f[0]["units"] * f[0]["price"] == pytest.approx(10000)                                    # half × 200%, capped at all of it
+
+
+def test_together_uses_the_starting_shares_then_the_live_volatility():
+    days = [d.date().isoformat() for d in pd.bdate_range("2026-01-02", periods=200)]
+    rng = np.random.default_rng(0)
+    v = pd.DataFrame({m: 10000 * (1 + rng.normal(0, s, 200)).cumprod() for m, s in
+                      (("calm", 0.02), ("coins", 0.01), ("flows", 0.005), ("intraday", 0.005))}, days)
+    early, w0 = record.together(v.iloc[:1])
+    assert early.iloc[0] - 1 == pytest.approx(sum(record.SHARES[m] * (v[m].iloc[0] / 10000 - 1) for m in v))
+    _, w = record.together(v)
+    assert w["flows"] > w["coins"] > w["calm"] and sum(w.values()) == pytest.approx(1, abs=1e-3)
+
+
+def test_the_page_gets_everything_it_shows(world):
+    feed = Fake(SVXY=50.0, **{"^VIX": 15.0, "^VIX3M": 18.0})
+    day = date(2026, 12, 22)
+    empty = record.summary(*world, at(day, "11:00"), {})
+    assert empty["started_on"] is None and empty["stats"] is None and empty["clock"]["next"].startswith("2026-12-22T11:30")
+    go(world, feed, day, "15:50")
+    go(world, feed, day, "16:06")
+    s = record.summary(*world, at(day, "18:00"), {"SVXY": 55.0})
+    calm = next(m for m in s["members"] if m["id"] == "calm")
+    assert calm["holdings"][0]["symbol"] == "SVXY" and calm["return"] == pytest.approx(0.0995, abs=1e-3)
+    assert s["judged_on"] == "2027-12-22" and s["days"] == 1 and s["clock"] == {"open": False, "next": None}
+    assert s["trades"][0]["member"] == "Calm markets" and s["decisions"]["missed"] == 1       # flows had no price history
+
+
+def test_bars_skip_minutes_without_trades():
+    d = bars_of({"timestamp": [1766500200, 1766500260], "indicators": {"quote": [{k: [1.0, None] for k in ("open", "high", "low", "close", "volume")}]}})
+    assert len(d) == 1 and str(d.index.tz) == "America/New_York"

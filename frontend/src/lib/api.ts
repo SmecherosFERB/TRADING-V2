@@ -1,4 +1,4 @@
-import type { PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo } from './types'
+import type { PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -94,6 +94,7 @@ export const getPositions = () => req<PositionsResp>('/positions')
 export const getAccountEquity = () => req<AccountEquity>('/account/equity')
 export const getAccountTest = () => req<AccountTest>('/account/test')
 export const getJournalCheck = () => req<JournalCheck>('/journal/verify')
+export const getTrial = () => req<Trial>('/trial')
 export const getReadiness = () => req<Readiness>('/readiness')
 export const sendTestAlert = () => req<{ sent: boolean }>('/alerts/test', { method: 'POST' })
 export const journalCsvUrl = '/api/journal.csv'

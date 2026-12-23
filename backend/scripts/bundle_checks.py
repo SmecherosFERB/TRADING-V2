@@ -13,6 +13,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from app.config import set_overrides  # noqa: E402
+from app.engine.trial import flows  # noqa: E402
 from scripts import bundle_lab, crypto_lab, flow_lab, intraday_lab  # noqa: E402
 from scripts.account_lab import Data, costs, hold, world  # noqa: E402
 from scripts.edge_stats import bill_returns, line, parts, stats  # noqa: E402
@@ -32,17 +33,17 @@ def early_position(close_a: pd.Series, close_b: pd.Series, now_a: pd.Series, now
     """M1's position decided from the prices `now`, with real closes for every day before."""
     a, b = close_a.pct_change(), close_b.pct_change()
     ea, eb = now_a / close_a.shift(1) - 1, now_b / close_b.shift(1) - 1
-    left, first = flow_lab.month_place(close_a.index)
+    left, first = flows.month_place(close_a.index)
     grid = [round(x * 0.001, 4) for x in range(26)]
     # the drift a fund starts the day with, then moved by today's early return
     parts_t = []
     for d in grid:
-        out = flow_lab.drift(a.fillna(0), b.fillna(0), d)
+        out = flows.drift(a.fillna(0), b.fillna(0), d)
         w = (0.6 + out.where(out.abs() < d, 0.0)).shift(1).fillna(0.6)
         up = w * (1 + ea)
         parts_t.append(up / (up + (1 - w) * (1 + eb)) - 0.6)
     threshold = sum(parts_t) / len(parts_t)
-    cal = flow_lab.drift(a.fillna(0), b.fillna(0), None, 0.6, left == 1)
+    cal = flows.drift(a.fillna(0), b.fillna(0), None, 0.6, left == 1)
     w = (0.6 + cal.where(left != 1, 0.0)).shift(1).fillna(0.6)
     up = w * (1 + ea)
     now = up / (up + (1 - w) * (1 + eb)) - 0.6

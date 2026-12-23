@@ -389,3 +389,22 @@ export interface JournalCheck { ok: boolean; n: number; first: string | null; br
 /** GET /api/readiness: the go-live checklist (design 2026-12-23, G8). */
 export interface Readiness { ready: boolean; passed: number; required: number
   items: { id: string; label: string; ok: boolean; detail: string; required: boolean }[] }
+
+/** The live trial: strategies traded in real time on paper, with no money on them. */
+export interface TrialMember {
+  id: 'intraday' | 'flows' | 'calm' | 'coins'; name: string; what: string; share: number; return: number; today: number
+  holdings: { symbol: string; share: number; price: number }[]
+  last: ({ day: string; at: string } & Record<string, number | string>) | null
+  trades: number; backtest: { older: number; recent: number }
+}
+export interface TrialTrade { id: number; at: string; member: string; symbol: string; units: number; price: number; amount: number; reason: string }
+export interface Trial {
+  enabled: boolean; started_on: string | null; judged_on: string | null; days: number
+  clock: { open: boolean; next: string | null }
+  members: TrialMember[]
+  stats: { return: number; max_drawdown: number; sharpe: number | null } | null
+  backtest: { from: string; to: string; a_year: number; recent_a_year: number; older: number; recent: number; max_drawdown: number }
+  curve: { dates: string[]; trial: number[]; spy: number[] | null }
+  decisions: { done: number; missed: number }
+  trades: TrialTrade[]
+}

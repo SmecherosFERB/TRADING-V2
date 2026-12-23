@@ -93,6 +93,7 @@ def core_book() -> list[Field]:
 SCHEMA: list[Field] = [
     F("schedule.stocks", "General", "Stocks run time", "Daily run after the US close (New York time, Mon–Fri trading days).", "time", unit="New York"),
     F("schedule.crypto", "General", "Crypto run time", "Daily run after the daily candle closes.", "time", unit="UTC"),
+    F("trial.enabled", "General", "Live trial", "Trades four promising strategies in real time on paper, at the minutes their rules ask for, and keeps their record on the Trial page. No money is ever put on them.", "bool"),
     F("universe.min_price", "General", "Minimum stock price", "Stocks below this price are not scanned.", "float", 1, 1000, "$"),
     F("universe.min_dollar_volume", "General", "Minimum daily dollar volume", "Average 30-day volume × price.", "float", 1e6, 1e9, "$"),
     F("universe.crypto_top_n", "General", "Number of coins", "Top coins by market cap (stablecoins excluded).", "int", 10, 250),

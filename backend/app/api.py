@@ -169,7 +169,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     async def lifespan(app: FastAPI):
         sched = None
         if start_scheduler and os.environ.get("TV2_SCHEDULER", "1") != "0":  # TV2_SCHEDULER=0: no daily runs (tests)
-            sched = setup_scheduler(run_ctl, lambda: db.connect(db_path))
+            sched = setup_scheduler(run_ctl, lambda: db.connect(db_path), store)
             sched.start()
             app.state.sched = sched
             conn = db.connect(db_path)
@@ -768,6 +768,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             out.append({"id": key, "name": name, "kind": "portfolio", "enabled": bool(on), "live": live[key],
                         "verdict": live[key]["verdict"], "warning": portfolio_warning(live[key], worst.get(key))})
         return {"strategies": out, "account": live_account(conn, store), "min_trades": min_trades, "min_days": TOO_EARLY_DAYS}
+
+    @app.get("/api/trial")
+    def trial(conn=Depends(get_conn)):
+        """The live trial: what each member holds right now, its trades and its record (no money on it)."""
+        from app.engine.trial.record import SYMBOLS, summary
+        from app.providers.live import last_prices
+        live = {s: q["price"] for (_, s), q in last_prices(SYMBOLS).items()}
+        return {"enabled": bool(get_param("trial.enabled")), **summary(conn, store, datetime.now(UTC), live)}
 
     @app.get("/api/runs")
     def runs(conn=Depends(get_conn)):

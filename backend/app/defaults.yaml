@@ -23,6 +23,9 @@ costs:
   per_order_usd: 0     # fixed broker fee per stock order
   short_daily: 0.0003   # borrow (stocks) / funding (crypto) per day held, for shorts
 
+# the live trial (specs/2026-12-23-new-edges-program.md): real-time paper trades with no money on them
+trial: {enabled: true}
+
 schedule:
   stocks: {hour: 16, minute: 20, timezone: America/New_York}
   crypto: {hour: 0, minute: 15, timezone: UTC}

@@ -110,7 +110,20 @@ def _catch_up_job(runner, conn_factory: Callable) -> None:
         conn.close()
 
 
-def setup_scheduler(runner: Runner, conn_factory: Callable) -> BackgroundScheduler:
+def _trial_job(conn_factory: Callable, store) -> None:
+    if not get_param("trial.enabled"):
+        return
+    from app.engine.trial.engine import tick
+    conn = conn_factory()
+    try:
+        tick(conn, store)
+    except Exception:  # noqa: BLE001 - the trial never disturbs the app
+        log.exception("live trial: tick failed")
+    finally:
+        conn.close()
+
+
+def setup_scheduler(runner: Runner, conn_factory: Callable, store=None) -> BackgroundScheduler:
     sched = BackgroundScheduler()
     s, c = get_param("schedule.stocks"), get_param("schedule.crypto")
     sched.add_job(_stocks_job, CronTrigger(day_of_week="mon-fri", hour=s["hour"], minute=s["minute"],
@@ -119,6 +132,12 @@ def setup_scheduler(runner: Runner, conn_factory: Callable) -> BackgroundSchedul
                   args=["crypto"], id="crypto")
     # Recovers sessions whose scheduled run was skipped (e.g. another run was still in progress).
     sched.add_job(_catch_up_job, IntervalTrigger(hours=1), args=[runner, conn_factory], id="catch_up")
+    if store is not None:
+        # every minute of the New York day (short days included), and once the coins' day has been downloaded
+        ny = "America/New_York"
+        sched.add_job(_trial_job, CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*", second=4, timezone=ny),
+                      args=[conn_factory, store], id="trial")
+        sched.add_job(_trial_job, CronTrigger(minute="7,27,47", second=30, timezone="UTC"), args=[conn_factory, store], id="trial_coins")
     return sched
 
 

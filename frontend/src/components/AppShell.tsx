@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useState } from 'react'
-import { Activity, BarChart3, Briefcase, LayoutDashboard, Moon, ShieldCheck, Sun, Zap } from 'lucide-react'
+import { Activity, BarChart3, Briefcase, FlaskConical, LayoutDashboard, Moon, ShieldCheck, Sun, Zap } from 'lucide-react'
 import { getHealth, getProEnabled, getRuns } from '../lib/api'
 import { RunButton } from './RunButton'
 import { MarketTape } from './MarketTape'
@@ -14,6 +14,7 @@ const links = [
   { to: '/', label: 'Today', icon: LayoutDashboard },
   { to: '/positions', label: 'Positions', icon: Briefcase },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
+  { to: '/trial', label: 'Trial', icon: FlaskConical },
   { to: '/pro', label: 'Crypto Pro', icon: Zap },
   { to: '/admin', label: 'Admin', icon: ShieldCheck },
 ]
