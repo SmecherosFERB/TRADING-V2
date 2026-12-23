@@ -32,6 +32,24 @@ def test_a_fresh_install_is_not_ready_and_says_what_is_missing(tmp_path):
     assert c["ok"] is False and c["detail"].startswith("stocks 0.40% (tested 0.1%)")
 
 
+@pytest.mark.shipped
+def test_a_minimum_fee_that_eats_the_portfolio_fails_the_cost_check(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    db.put_settings(conn, {"capital": 10000})
+
+    def check(**settings):
+        set_overrides({k.replace("__", "."): v for k, v in settings.items()})
+        try:
+            return {i["id"]: i for i in readiness(conn, BarStore(tmp_path / "bars"), today=date(2026, 12, 23))["items"]}["costs"]
+        finally:
+            set_overrides({})
+
+    assert check()["ok"] is True and "no minimum fee per order entered" in check()["detail"]
+    dear = check(costs__per_order_usd=3)
+    assert dear["ok"] is False and dear["detail"].startswith("$3.00 an order takes about 7.1% a year of the Core book (at most 1.5%)")
+    assert check(costs__per_order_usd=0.35)["ok"] is True
+
+
 def test_everything_in_place_is_ready(tmp_path):
     conn, store = setup_db(tmp_path)
     set_overrides({"alpaca.enabled": True, "alpaca.auto": True, "alpaca.portfolios": True,

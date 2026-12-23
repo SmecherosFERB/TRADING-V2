@@ -21,8 +21,10 @@ def readiness(conn, store, today: date) -> dict:
     from app.alpaca_portfolios import costs
     from app.alpaca_portfolios import fills as portfolio_fills
     from app.engine.actions import STRATEGY_NAMES
+    from app.engine.corebook.fees import MOST, yours
     from app.engine.costs import cost_of
     from app.engine.health import signal_health
+    from app.engine.mybook import capital_now
     from app.engine.portfolio_track import live_account
 
     items = []
@@ -76,9 +78,12 @@ def readiness(conn, store, today: date) -> dict:
     from app.engine.health import portfolio_warnings
     tested = {"stocks": 0.001, "crypto": 0.002}   # the costs of the whole-account test
     over = [f"{m} {cost_of(m) * 100:.2f}% (tested {t * 100:.1f}%)" for m, t in tested.items() if cost_of(m) > t + 1e-12]
+    fees = yours(capital_now(conn, store))
+    if fees and (fees["pct"] is None or fees["pct"] > MOST):
+        over.append(f"${fees['per_order']:.2f} an order takes about {fees['pct'] or 0:.1f}% a year of the Core book (at most {MOST}%)")
     add("costs", "Your costs within what the backtest passed with", not over,
         "; ".join(over) + " — every step up in costs shrinks the lead over SPY" if over
-        else "stocks ≤ 0.1%, crypto ≤ 0.2% a round trip")
+        else "stocks ≤ 0.1%, crypto ≤ 0.2% a round trip" + (f", minimum fees {fees['pct']:.1f}% a year" if fees else ", no minimum fee per order entered"))
 
     paused = [f"{sid} ({m})" for (sid, m), h in signal_health(conn).items() if h["status"] == "paused" and h["pause_on"]]
     paused += [f"{k} (warning)" for k in portfolio_warnings(conn, store)]
