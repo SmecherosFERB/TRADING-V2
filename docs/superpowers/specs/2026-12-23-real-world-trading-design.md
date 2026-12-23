@@ -162,3 +162,13 @@ Sharpe in both periods and a smaller worst drop); the tripled run is reported as
 added after seeing this, so it can only make the app more cautious): the go-live checklist gets a required item
 **"Your costs within what the backtest passed with"** — stock cost incl. currency conversion ≤ 0.1% and crypto cost
 ≤ 0.2% a round trip. With higher real costs, the honest advice is that holding SPY may do as well.
+
+## G13. Trade less: no-trade band and momentum hold buffer (added 2026-12-23, fixed before any run)
+G12 showed the recent edge depends on costs. Two standard ways to trade less, tested in the whole-account test:
+- **T — no-trade band:** at a rebalance, a holding that stays in the portfolio is left alone while its weight is within
+  ±20% of its target (only new picks, exits and larger drifts are traded). All portfolios.
+- **B — T + hold buffer:** additionally, a momentum holding is kept while it still ranks within the top
+  `holdings + 2` (crypto: top 7 instead of 5; stocks momentum is off).
+**Adopt** a variant only if its whole-account Sharpe is higher than as configured in BOTH periods (older / recent),
+both at the configured costs AND at doubled costs, and its worst drop is not more than 1 point deeper. Both pass → the
+one with the higher recent Sharpe at doubled costs. Trials: 71 → 73.
