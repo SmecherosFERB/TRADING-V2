@@ -114,3 +114,14 @@ def test_a_missing_etf_or_too_little_history_does_not_break_the_card():
     ("2026-12-04", "2026-12-11")])
 def test_the_next_check_is_the_last_trading_day_of_next_week(decided, expected):
     assert live.next_check(pd.Timestamp(decided)) == pd.Timestamp(expected)
+
+
+def test_what_the_app_holds_live_is_what_the_backtest_would_have_held():
+    px = frame().assign(BIL=100.0)
+    want = book.targets(px)
+    for cut in range(300, 700, 23):
+        day, held = live.weights_now({s: px[s].iloc[:cut] for s in px})          # only the prices known that day
+        assert day <= px.index[cut - 1]
+        for s in want.columns:
+            assert held.get(s, 0.0) == pytest.approx(want.loc[day, s], abs=1e-12)
+        assert sum(held.values()) == pytest.approx(1.0)

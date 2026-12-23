@@ -225,6 +225,8 @@ The honest bottom line, on **Stats → Whole-account test** (rules fixed in adva
   ETFs as fractional orders, coins as Alpaca crypto orders. Each portfolio trades only its own ledger (never your
   signal positions); a refused order is retried at the next run. So about half the capital gets real fills, not only
   the daily signals.
+  If a reply from Alpaca is lost, the next try looks the order up instead of buying twice. Alpaca takes its crypto fee
+  out of the coins you buy, so an exit sells what is really there.
 - **Go-live checklist** (top of Stats): real money only after 90+ days and 30+ fills on paper, real slippage within
   your cost setting, 30+ closed live trades averaging above 0R, nothing paused by the health check, an intact
   journal and fresh, confirmed data — criteria fixed in advance. Until then it says "Keep paper trading: n of 9" (9 with the cost limit).
