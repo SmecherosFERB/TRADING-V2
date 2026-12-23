@@ -4,15 +4,20 @@ from __future__ import annotations
 import pandas as pd
 
 STABLE = frozenset("""USDC BUSD TUSD USDP PAX USDS USDSB SUSD DAI FDUSD UST USTC AEUR EUR EURI GBP AUD TRY BRL RUB UAH NGN ZAR IDRT
-BIDR BVND BKRW USDD USD1 XUSD BFUSD USDE RLUSD USDY U FRAX GUSD LUSD USDG""".split())
+BIDR BVND BKRW USDD USD1 XUSD BFUSD USDE RLUSD USDY U FRAX GUSD LUSD USDG KGST RWUSD""".split())
 WRAPPED = frozenset("WBTC WBETH BETH BNSOL STETH WSTETH WETH CBBTC PAXG XAUT TBTC LDBTC".split())
 LEVERAGED = ("UP", "DOWN", "BULL", "BEAR")
 REAL_NAMES = frozenset("JUP SYRUP PUMP SUPER".split())   # end like a leveraged token but aren't one
 
 
-def is_coin(name: str) -> bool:
-    """A real coin: no stablecoin, currency, wrapped copy, gold token or leveraged token."""
+STOCK_TOKENS_SINCE = pd.Timestamp("2026-06-01")          # Binance lists shares as "<ticker>B" (SPYB, AAPLB) since then
+
+
+def is_coin(name: str, listed: pd.Timestamp | None = None) -> bool:
+    """A real coin: no stablecoin, currency, wrapped copy, gold token, leveraged token or tokenised share."""
     base = name.split("#")[0]
+    if listed is not None and listed >= STOCK_TOKENS_SINCE and base.endswith("B"):
+        return False
     if base in STABLE or base in WRAPPED:
         return False
     return base in REAL_NAMES or not any(base.endswith(x) and len(base) > len(x) + 1 for x in LEVERAGED)

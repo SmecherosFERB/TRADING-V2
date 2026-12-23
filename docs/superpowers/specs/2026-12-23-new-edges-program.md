@@ -64,3 +64,35 @@ cash. Trials go from 82 to 88 (C1, C2, I1, I2, P1, F1; more if a second round is
 ## What gets built for whatever passes
 A live engine: real-time prices, decisions at the right minute, orders to Alpaca paper, its own record compared with the
 backtest, a kill switch. If nothing passes, nothing is added, and the README says so.
+
+## Results 1: crypto candidates (19:07 UTC; 604 coin lives, 212 of them dead, 2018-07 → 2026-11)
+Excess Sharpe over T-bills.
+
+| | Older | Recent | t | A year (recent) | Worst drop | ×2 older / recent | Rule 1 |
+|---|---|---|---|---|---|---|---|
+| BTC held | 0.84 | 0.36 | 2.0 | +30.4% (+10.9%) | −76.6% | | |
+| **C0 the app's crypto momentum** | 0.68 | **−0.79** | 0.4 | −0.9% (**−34.9%**) | −79.5% | 0.62 / −0.88 | **fail** |
+| C1 ensemble, 20 coins | 1.03 | 0.10 | 2.0 | +7.6% (+4.8%) | −10.0% | 0.93 / −0.04 | fail |
+| C2 ensemble, BTC + ETH | 1.35 | 0.32 | 2.9 | +15.6% (+7.7%) | −14.3% | 1.26 / 0.19 | fail (recent) |
+| F1 carry | 6.39 | 0.15 | 11.9 | +8.8% (+4.4%) | −1.3% | 4.58 / −2.59 | fail (the premium is gone) |
+
+**C0 was checked twice, because it overturns an earlier result.** The same code on the app's own list of today's coins
+gives +45.5% a year (Sharpe 0.99); on the coins as they were, −0.9%. With the 20, 50 or 100 biggest coins the recent
+Sharpe is −0.28, −0.79, −1.05. The profit in the README came from choosing among coins already known to have survived.
+
+## Amendment: three corrections to the whole-account test (written before any corrected number was seen)
+Finding C0 led to a review of the test itself. It flatters the app in three ways:
+1. **Crypto signals and crypto momentum use today's coin list.** → the archive's coins, dead ones included; a coin
+   counts only on days it was among the 100 with the highest median 30-day volume (the app takes the 100 biggest by
+   market value today; volume is the closest thing known for the past) and at least 90 days old.
+2. **Open signal trades are not valued until they close**, while SPY is valued every day: the curve looks calmer than
+   it was. → every open trade is valued at every close.
+3. **A trade still open when the share or coin stops trading is dropped.** → closed at the last price.
+These make the test harder, never easier. Every earlier headline number is replaced by the corrected one, whatever it is.
+
+**Then, fixed now, each part of the app is judged on the corrected data:**
+- A signal strategy stays on in a market only if its average trade is above 0 R in both periods at normal **and** at
+  double costs (the rule used on 2026-12-13).
+- Crypto momentum failed Rule 1 and is switched off; its 10% goes to the Core book as written above.
+- The fast crypto trend (BTC and ETH, no choice among coins, so no such bias) stays on only if its excess Sharpe is
+  ≥ 0.3 in both periods; otherwise its 10% goes to the Core book as well.

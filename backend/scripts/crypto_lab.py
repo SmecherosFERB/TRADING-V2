@@ -30,6 +30,8 @@ def load(root: Path, kind: str = "spot_1d") -> tuple[pd.DataFrame, pd.DataFrame]
             continue
         df = pd.read_parquet(p)
         df.index = pd.DatetimeIndex(df.index).normalize()
+        if not universe.is_coin(p.stem, df.index[0]):
+            continue
         for i, part in enumerate(universe.lives(df)):
             name = p.stem if i == 0 else f"{p.stem}#{i + 1}"
             closes[name], volume[name] = part["close"], part["quote_volume"]

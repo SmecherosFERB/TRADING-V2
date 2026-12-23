@@ -48,6 +48,11 @@ def test_only_real_coins(name, ok):
     assert universe.is_coin(name) is ok
 
 
+def test_tokenised_shares_are_not_coins():
+    assert not universe.is_coin("SPYB", pd.Timestamp("2026-07-07"))
+    assert universe.is_coin("BNB", pd.Timestamp("2017-11-06"))
+
+
 def test_weights_never_borrow_and_the_simulator_charges_costs_and_pays_bills():
     closes = pd.DataFrame({x: walk(i, drift=0.004) for i, x in enumerate("ABC")})
     s = book.strengths(closes)
