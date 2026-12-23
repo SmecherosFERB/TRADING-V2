@@ -418,3 +418,22 @@ for both (M1, V1 and C2 were seen up to December within "recent", so only I2 is 
 - Same rules, same costs (0.005% a side), then ×2. The bundle uses the shares from its own volatility rule, carried on.
 - **What it can change:** nothing is adopted on nine months. If I2 loses more than 5% in the unseen months, or the bundle
   loses money, the Trial page must say so next to the backtest; if they do well, the page says that too, with the number of days.
+
+## Results 12: the unseen months (21:13 UTC)
+The shortcut is good enough: correlation with the minute version 0.987 over 2018 → 2026-03 (Sharpe 1.50 against 1.41, so it
+flatters a little). Half-hour bars from Twelve Data; coins end in November, so the bundle does too.
+
+| 2026-04 → 2026-11, 168 days | Return | Sharpe above T-bills | Worst drop | ×2 costs |
+|---|---|---|---|---|
+| **I2, blind** | +8.9% | **1.21** | −2.4% | +7.4%, 0.93 |
+| I2 to 2026-12-23, 185 days | +11.3% | 1.50 | −2.4% | +9.7%, 1.24 |
+| **Bundle** | +3.8% | **0.47** | −3.1% | +2.8%, 0.13 |
+| M1 / V1 / C2 (seen before) | −0.5% / +6.0% / +2.6% | −0.78 / 0.33 / 0.07 | −4.3% / −23.3% / −4.9% | |
+| SPY | +13.3% | 1.03 | −11.5% | |
+
+- I2 kept working where nobody could have tuned it. Eight months are still little: a Sharpe of 1.2 over that time is about one
+  standard error above zero. It also failed on 2007 → 2011 (results 5), so it stays on trial.
+- The bundle earned less than its backtest (0.47 against 1.05), as warned. The rebalancing flows lost money. **The decision not
+  to adopt the bundle looks right.** The Trial page shows these numbers next to the backtest.
+- I2's edge is thin per trade and depends on the price really paid. That can be measured: the trial can send I2's trades to an
+  Alpaca **paper** account (off by default) and compare each fill with the price it decided on.

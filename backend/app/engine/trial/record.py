@@ -8,8 +8,9 @@ from datetime import date, datetime
 import numpy as np
 import pandas as pd
 
+from app.config import get_param
 from app.engine.setups.base import clean
-from app.engine.trial import book
+from app.engine.trial import book, broker
 from app.engine.trial.engine import BOND, CALM, INDEX, MEMBERS, STOCK, hours, slots
 from app.engine.trial.feed import COINS
 from app.engine.trial.flows import month_place
@@ -25,6 +26,7 @@ NAMES = {
 }
 # Sharpe above T-bills: until 2023-12, since then (to 2026-03); from scripts/bundle_lab.py, 2026-12-23
 BACKTEST = {"from": "2007-06", "to": "2026-03", "a_year": 0.103, "recent_a_year": 0.101, "older": 1.49, "recent": 1.05, "max_drawdown": -0.105,
+            "unseen": {"from": "2026-04", "days": 168, "return": 0.038, "sharpe": 0.47, "intraday_return": 0.089, "intraday_sharpe": 1.21, "spy_return": 0.133},
             "members": {"intraday": {"older": 1.60, "recent": 0.95}, "flows": {"older": 0.83, "recent": 0.30},
                         "calm": {"older": 0.51, "recent": -0.06}, "coins": {"older": 1.24, "recent": 0.36}}}
 
@@ -111,7 +113,7 @@ def summary(conn, store: BarStore, now: datetime, live: dict[str, float]) -> dic
     return {"started_on": began, "judged_on": _months_later(date.fromisoformat(began), MONTHS).isoformat() if began else None,
             "days": len(days), "clock": _clock(now), "members": members, "stats": stats, "backtest": BACKTEST,
             "curve": {"dates": days, "trial": total.round(5).tolist(), "spy": _spy(store, days)},
-            "decisions": {"done": done, "missed": missed},
+            "decisions": {"done": done, "missed": missed}, "alpaca": broker.report(conn, bool(get_param("alpaca.enabled") and get_param("alpaca.trial"))),
             "trades": [{**{k: f[k] for k in ("id", "at", "symbol", "units", "price", "reason")}, "member": NAMES[f["member"]][0],
                         "amount": f["units"] * f["price"]} for f in reversed(all_fills[-60:])]}
 

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Link } from 'react-router'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Badge, Card, CardHeader, EmptyState, Skeleton } from '../components/ui'
 import { getTrial } from '../lib/api'
@@ -81,7 +82,18 @@ function holdings(m: TrialMember) {
   return [long && `Holds ${long}`, short && `Short ${short}`].filter(Boolean).join('; ') || 'In cash'
 }
 
-function Member({ m, days }: { m: TrialMember; days: number }) {
+/** What Alpaca's paper fills cost next to the price the trial decided on. */
+function Fills({ a }: { a: TrialData['alpaca'] }) {
+  if (a.error) return <p className="px-4 pb-3 text-xs text-amber-300">Alpaca refused the last order: {a.error}</p>
+  if (!a.on && !a.trades) return (
+    <p className="px-4 pb-3 text-xs text-zinc-500">This one lives or dies by the price really paid. To measure it, send its trades to your Alpaca paper account:{' '}
+      <Link className="text-accent hover:underline" to="/admin?tab=alpaca">Admin, Connections</Link>.</p>
+  )
+  return <p className="px-4 pb-3 text-xs text-zinc-400">{a.slippage == null ? 'Sent to Alpaca paper; no fills yet.'
+    : `Alpaca paper: ${a.trades} fills, on average ${Math.abs(a.slippage * 100).toFixed(3)}% ${a.slippage > 0 ? 'worse' : 'better'} than the price decided on. The backtest assumed 0.005% worse.`}</p>
+}
+
+function Member({ m, days, alpaca }: { m: TrialMember; days: number; alpaca?: TrialData['alpaca'] }) {
   return (
     <Card className="flex flex-col">
       <div className="px-4 pt-4">
@@ -95,6 +107,7 @@ function Member({ m, days }: { m: TrialMember; days: number }) {
         <p className="mt-1 max-w-prose text-sm text-zinc-400">{m.what}</p>
       </div>
       <div className="flex-1 px-4 py-4"><Reading m={m} /></div>
+      {alpaca && <Fills a={alpaca} />}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-zinc-800 px-4 py-3 text-xs text-zinc-500">
         <span className="text-zinc-300">
           {holdings(m)}
@@ -169,7 +182,7 @@ export default function Trial() {
         {t.days > 1 && <div className="mt-4"><Curve t={t} /></div>}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">{t.members.map((m) => <Member key={m.id} m={m} days={t.days} />)}</div>
+      <div className="grid gap-4 lg:grid-cols-2">{t.members.map((m) => <Member key={m.id} m={m} days={t.days} alpaca={m.id === 'intraday' ? t.alpaca : undefined} />)}</div>
 
       <Card>
         <CardHeader title="Trades" sub={`Every trade the trial made, at the live price of that moment, on a $10,000 paper account for each strategy.${t.decisions.missed ? ` ${t.decisions.missed} of ${t.decisions.done + t.decisions.missed} decisions were missed because the app was off or had no fresh price; they are never filled in afterwards.` : ''}`} />
@@ -196,7 +209,8 @@ export default function Trial() {
       </Card>
       <p className="max-w-prose text-xs text-zinc-500">
         In our backtest ({b.from.slice(0, 4)} to {b.to.slice(0, 4)}) the four together made {pct(b.a_year, 1)} a year with a worst drop of {pct(b.max_drawdown, 1)}. We picked them after seeing those years,
-        so expect less. That is what the trial is for.
+        so expect less. In {b.unseen.days} days of 2026 that no test had touched, they made {pct(b.unseen.return, 1)} (SPY {pct(b.unseen.spy_return, 1)});
+        the Nasdaq strategy alone made {pct(b.unseen.intraday_return, 1)}.
       </p>
     </div>
   )

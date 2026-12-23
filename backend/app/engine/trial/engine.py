@@ -11,10 +11,12 @@ from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 
+from app.config import get_param
 from app.engine import intraday
 from app.engine.cryptobook import book as coins
 from app.engine.cryptobook.simulate import BAND
 from app.engine.trial import book
+from app.engine.trial.broker import follow
 from app.engine.trial.feed import COINS, FRESH_INDEX, LiveFeed, NoPrice
 from app.engine.trial.flows import flow_position
 from app.store import NY, BarStore, _nyse, is_split
@@ -52,8 +54,8 @@ def daily_bill(store: BarStore) -> float:
 
 
 class Trial:
-    def __init__(self, conn, store: BarStore, now: datetime, feed=None):
-        self.conn, self.store, self.now, self.feed = conn, store, now, feed or LiveFeed()
+    def __init__(self, conn, store: BarStore, now: datetime, feed=None, broker=None):
+        self.conn, self.store, self.now, self.feed, self.broker = conn, store, now, feed or LiveFeed(), broker
         self.ny = now.astimezone(NY)
         self.day, self.minute = self.ny.date(), self.ny.hour * 60 + self.ny.minute
         book.ready(conn)
@@ -182,6 +184,12 @@ class Trial:
             self._once(self.day, name, self.minute > at + LATE or self.minute >= h[1], run)
         if self.minute >= h[1] - FLAT:
             self._once(self.day, "flat", False, self.flat)
+        if self.broker is not None and self.minute < h[1]:
+            try:
+                follow(self.conn, self.broker, self.now, self.day.isoformat())
+            except Exception as e:  # noqa: BLE001 - the paper record doesn't depend on Alpaca
+                self.conn.rollback()
+                log.warning("live trial: Alpaca not followed: %s: %s", type(e).__name__, e)
 
     def _time(self, minute: int) -> datetime:
         return self.ny.replace(hour=minute // 60, minute=minute % 60, second=0, microsecond=0).astimezone(UTC)
@@ -229,4 +237,6 @@ class Trial:
 
 
 def tick(conn, store: BarStore, now: datetime | None = None, feed=None) -> None:
-    Trial(conn, store, now or datetime.now(UTC), feed).tick()
+    from app.alpaca import client_from_settings
+    broker = client_from_settings() if get_param("alpaca.trial") else None
+    Trial(conn, store, now or datetime.now(UTC), feed, broker).tick()

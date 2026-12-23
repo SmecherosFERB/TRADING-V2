@@ -196,6 +196,7 @@ alpaca:               # Alpaca PAPER trading (Admin → Connections); paper-api.
   auto: false
   price_cap: false     # cap BUY orders at entry + price_cap_r × R (G10: tested 2026-12-23, not adopted)
   price_cap_r: 0.25
+  trial: false         # send the live trial's Nasdaq trades too, to measure the price really paid
   portfolios: false    # also send the portfolios' rebalances (ETFs and coins) to the paper account (2026-12-23, G7)
   key_id: ""
   secret: ""

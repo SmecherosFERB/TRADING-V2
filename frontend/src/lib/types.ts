@@ -403,7 +403,9 @@ export interface Trial {
   clock: { open: boolean; next: string | null }
   members: TrialMember[]
   stats: { return: number; max_drawdown: number; sharpe: number | null } | null
-  backtest: { from: string; to: string; a_year: number; recent_a_year: number; older: number; recent: number; max_drawdown: number }
+  backtest: { from: string; to: string; a_year: number; recent_a_year: number; older: number; recent: number; max_drawdown: number
+    unseen: { from: string; days: number; return: number; sharpe: number; intraday_return: number; intraday_sharpe: number; spy_return: number } }
+  alpaca: { on: boolean; trades: number; slippage: number | null; error: string | null }
   curve: { dates: string[]; trial: number[]; spy: number[] | null }
   decisions: { done: number; missed: number }
   trades: TrialTrade[]

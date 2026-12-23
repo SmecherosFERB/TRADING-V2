@@ -7,7 +7,7 @@ import pytest
 
 from app import db
 from app.engine import intraday as it
-from app.engine.trial import book, record
+from app.engine.trial import book, broker, record
 from app.engine.trial.engine import NY, Trial, hours, slots
 from app.engine.trial.feed import NoPrice, Quote, bars_of
 from app.engine.trial.flows import flow_position, month_place
@@ -211,3 +211,48 @@ def test_the_page_gets_everything_it_shows(world):
 def test_bars_skip_minutes_without_trades():
     d = bars_of({"timestamp": [1766500200, 1766500260], "indicators": {"quote": [{k: [1.0, None] for k in ("open", "high", "low", "close", "volume")}]}})
     assert len(d) == 1 and str(d.index.tz) == "America/New_York"
+
+
+class Paper:
+    """An Alpaca that fills at once, two cents worse, and refuses an order that would turn a long into a short."""
+
+    def __init__(self):
+        self.orders, self.have, self.lose = {}, 0, False
+
+    def submit(self, o):
+        from app.alpaca import AlpacaError
+        n = int(o["qty"]) * (1 if o["side"] == "buy" else -1)
+        if self.have * (self.have + n) < 0:
+            raise AlpacaError(403, "insufficient qty available")
+        if self.lose:
+            raise ConnectionError
+        self.have += n
+        self.orders[o["client_order_id"]] = {"status": "filled", "filled_qty": o["qty"], "filled_avg_price": str(100.02 if n > 0 else 99.98)}
+
+    def order_by_client_id(self, i):
+        from app.alpaca import AlpacaError
+        if i not in self.orders:
+            raise AlpacaError(404, "order not found")
+        return self.orders[i]
+
+
+def test_the_paper_account_follows_the_trial_and_its_costs_are_measured(world):
+    conn, now, paper = world[0], at(date(2026, 12, 22), "10:00"), Paper()
+    book.ready(conn)
+
+    def hold(n):
+        book.trade(conn, now, date(2026, 12, 22), "intraday", "QQQ", n - book.units(conn, "intraday").get("QQQ", 0.0), 100.0, 0, "x")
+        broker.follow(conn, paper, now, "2026-12-22", wait=0)
+
+    hold(14.7)
+    assert paper.have == 14
+    hold(-14.7)
+    assert paper.have == -14 and len(paper.orders) == 3                    # closed first, then sold short
+    paper.lose = True
+    with pytest.raises(ConnectionError):
+        hold(0)
+    paper.lose = False
+    broker.follow(conn, paper, now, "2026-12-22", wait=0)                    # looked up, not there, sent again
+    assert paper.have == 0 == broker.held(conn)
+    r = broker.report(conn, True)
+    assert r["trades"] == 4 and r["slippage"] == pytest.approx(0.0002) and r["error"] is None
