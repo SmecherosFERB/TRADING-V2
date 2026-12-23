@@ -1,6 +1,6 @@
 # New edges program: new data, new sources of return — design and pre-registered rules
 
-Date: 2026-12-23, 19:05 UTC. Written and committed **before any backtest below was run**. Goal (user): 7 hours, until
+Date: 2026-12-23, 19:02 UTC. Written and committed **before any backtest below was run**. Goal (user): 7 hours, until
 01:55 UTC, to find real-time trades that really earn money; everything in the app may change.
 
 ## Why new data
