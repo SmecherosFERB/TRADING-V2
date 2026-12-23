@@ -360,3 +360,7 @@ export interface AccountTest {
 
 /** GET /api/journal/verify: the tamper-proof signal journal (design 2026-12-23, G1). */
 export interface JournalCheck { ok: boolean; n: number; first: string | null; broken_at: number | null; last: string | null; last_hash: string | null }
+
+/** GET /api/readiness: the go-live checklist (design 2026-12-23, G8). */
+export interface Readiness { ready: boolean; passed: number; required: number
+  items: { id: string; label: string; ok: boolean; detail: string; required: boolean }[] }

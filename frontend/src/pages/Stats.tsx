@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StrategyPerformance } from '../components/StrategyPerformance'
 import { AccountTestCard } from '../components/AccountTestCard'
 import { JournalCard } from '../components/JournalCard'
+import { ReadinessCard } from '../components/ReadinessCard'
 import { useQuery } from '@tanstack/react-query'
 import { getStats } from '../lib/api'
 import type { Agg } from '../lib/types'
@@ -83,6 +84,7 @@ export default function Stats() {
           </select>
         </div>
       </div>
+      <ReadinessCard />
       <AccountTestCard />
       <JournalCard />
       <StrategyPerformance />

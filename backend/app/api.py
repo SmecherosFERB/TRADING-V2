@@ -636,6 +636,12 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             raise HTTPException(502, "The ntfy server did not accept the message — check the server address and your network")
         return {"sent": True}
 
+    @app.get("/api/readiness")
+    def go_live_readiness(conn=Depends(get_conn)):
+        """Go-live checklist from your own paper-trading data (design 2026-12-23, G8)."""
+        from app.engine.readiness import readiness
+        return readiness(conn, store, today=datetime.now(UTC).date())
+
     @app.get("/api/journal/verify")
     def journal_verify(conn=Depends(get_conn)):
         """The tamper-proof signal journal: every entry's SHA-256 chain recomputed (design 2026-12-23, G1)."""

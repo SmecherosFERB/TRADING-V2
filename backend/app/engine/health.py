@@ -65,3 +65,21 @@ def signal_health(conn) -> dict[tuple[str, str], dict]:
 def paused(conn) -> dict[tuple[str, str], str]:
     """(strategy, market) → the reason its new BUYs wait (only where the strategy's pause switch is on)."""
     return {k: v["reason"] for k, v in signal_health(conn).items() if v["status"] == "paused" and v["pause_on"]}
+
+
+def portfolio_warnings(conn, store) -> dict[str, str]:
+    """Portfolio key → its warning (6+ months live, behind and deeper than its backtest's worst drop)."""
+    from app.config import get_param
+    from app.engine.portfolio_track import track
+
+    mp, tp, ct = (get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio"),
+                  get_param("strategies.crypto_trend"))
+    worst = {"momentum_portfolio:stocks": mp["research"]["stocks"]["max_dd"],
+             "momentum_portfolio:crypto": mp["brake_research"]["crypto"]["max_dd"] if mp["crypto"].get("vol_target_pct")
+             else mp["research"]["crypto"]["max_dd"],
+             "trend_portfolio": tp["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
+    out = {}
+    for key, live in track(conn, store).items():
+        if (w := portfolio_warning(live, worst.get(key))) is not None:
+            out[key] = w
+    return out
