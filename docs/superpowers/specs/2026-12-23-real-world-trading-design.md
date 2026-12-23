@@ -128,3 +128,11 @@ Stock signal trades as configured, point-in-time members (pullback 12,413 + mome
 **Not adopted:** the gapped trades averaged above zero in the older period (better than the rest), so capping would
 have skipped winners for most of the history; the rule needed both periods at or below zero. The cap is available in
 Admin → Connections ("Price cap on BUY orders"), off. Worth re-checking in a year: the recent period leans the other way.
+
+## G11. How reliable is the edge over SPY? (added 2026-12-23, information only, fixed before any run)
+- **Rolling 3-year windows** (start every month): the share of windows in which the account's Sharpe is above SPY's,
+  and the share in which its total return is above SPY's.
+- **Block bootstrap** of the daily returns (account and SPY resampled together in 21-day blocks, 2,000 runs, fixed
+  seed): the 5th–95th percentile range of (account Sharpe − SPY Sharpe), and the share of runs above zero.
+Reported on the Stats card as they come out; no setting changes from it. Plain reading fixed in advance: a range whose
+lower end is above zero = "the edge is unlikely to be luck"; a range that includes zero = "the edge may be luck".
