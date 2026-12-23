@@ -581,3 +581,16 @@ Trend following over a century works better the more markets it holds (Hurst, Oo
 - **T1:** decided on Monday to Friday, 40 years: 0.71, 0.72, 0.70, 0.68, **0.66**. The app's day (the last of the week) is the worst of the five, so its numbers are
   not flattered. The differences are noise; moving to Tuesday because it came out first would be fitting, so the day stays.
 - Reproduce with `scripts/corebook_wider_lab.py`. Trials: 110.
+
+## Round 13: fewer orders (written 22:33 UTC, before any run of the variants)
+**What was missed until now.** Every test charges a percentage per trade. Real brokers also have a minimum fee per order. Counted on 2018–2026, the Core book asks for about
+204 fund orders and up to 49 T-bill orders a year, in 49 of 52 weeks. At $1 an order that is 2.8% a year of a $10,000 account, at $4 it is 11%: more than the book earns above T-bills. The README's
+"most weeks there is little or nothing to do" is wrong.
+
+- **Variants** (nothing else changes): the band under which a weight change is not traded at **5%, 7.5% or 10%** of the book instead of 2.5% (exits always happen); **a check once a
+  month** instead of once a week (the last trading day), with the 2.5% and with the 5% band. Five variants: trials 110 → 115.
+- **Pass:** percentage costs only (0.05% a side), Sharpe above T-bills at most 0.03 below today's in **each** of 1987–2007, 2007–2017 and 2018–2026, worst drop at most 1.5 points deeper in each, and at
+  most **half** the orders.
+- **Of those that pass, the one with the fewest orders becomes the default.** It may be slightly worse on paper; it is better in a real account. If none passes, nothing changes except that the
+  page and README tell which fee makes the book pointless for which account size.
+- Reported for the winner and for today: what is left at $1 and $3 an order for accounts of $5,000, $10,000 and $50,000.
