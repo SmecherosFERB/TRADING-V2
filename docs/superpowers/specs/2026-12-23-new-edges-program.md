@@ -354,3 +354,28 @@ holding *all* that were good before, without looking at the recent years, is not
   protection is that the choice uses the older years alone. So passing does not put money on it: it is built, traded on
   Alpaca paper or tracked in the app, and compared with this backtest. Only live months can finish the proof.
 Trials: 104 (O1 and O2 not run) + 2 = **106**.
+
+## Results 10: round 6 (20:58 UTC, 2018-01 → 2026-03, Sharpe above T-bills)
+| | Older | Recent | A year (recent) | Worst drop | ×2 costs | Bootstrap |
+|---|---|---|---|---|---|---|
+| Account today (Core 90, crypto trend 10) | 0.90 | 1.06 | +13.8% (+16.8%) | −21.3% | 0.84 / 1.01 | |
+| B20 | 1.12 | 1.10 | +14.7% (+15.9%) | −17.1% | 1.03 / 1.02 | 100% / 100% |
+| **B40** | **1.35** | **1.13** | **+15.7%** (+15.0%) | **−13.3%** | 1.24 / 1.02 | 100% / 100% |
+| The bundle alone | 2.07 | 1.05 | +13.1% (+10.1%) | −3.7% | 1.83 / 0.78 | |
+| The bundle since 2007 | 1.49 | 1.05 | +10.3% (+10.1%) | −10.5% | 1.25 / 0.78 | |
+| SPY | 0.57 | 0.75 | +13.2% (+16.5%) | −33.7% | | |
+
+Both pass; B40 has the higher older Sharpe. The members hardly move together (I2 and M1: −0.04 to 0.04 with everything).
+In plain return the recent years are a little *lower* than today's account; what improves is the ride.
+
+### Trying to break it (written before running; each can only take the pass away)
+1. **Leave one out:** without any one member, the account with the bundle at 40% still has a higher excess Sharpe than
+   today's account in the older part, and at most 0.10 less in the recent part.
+2. **Nearby settings:** volatility over 63 and 252 days, equal shares: same condition as 1.
+3. **Triple costs:** the account keeps an excess Sharpe above SPY's in both parts.
+4. **Its ten best days removed**, the bundle alone keeps ≥ 0.5 over all years and ≥ 0.3 recently.
+5. **Timing of M1:** signal from prices at 15:45 New York, filled at the close: ≥ 80% of the Sharpe of the close-to-close
+   version on the same days (SPY and IEF minutes, 2007 → 2026-03).
+6. **Cash that earns nothing:** I2 and M1 are paid on top of T-bill interest, which needs a margin account (the cash stays
+   in BIL, the trades use buying power). Without that interest the account must still be higher in the older part and at
+   most 0.10 lower in the recent part. If only this fails, the app says that a margin account is required.
