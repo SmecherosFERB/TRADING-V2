@@ -321,3 +321,36 @@ shorts: the account's own SPY and IEF weights are shifted by half the M1 positio
 higher in both periods at ×1 and ×2 costs, the worst drop at most 1 point deeper, and in 2,000 block bootstraps the new
 account has the higher Sharpe in at least 90%. If O1 and O2 both pass, O2 wins: it needs no margin.
 Trials: 101 + M1, V1, U1, O1, O2 = **106**.
+
+## Results 9: round 5 (20:46 UTC; Sharpe above T-bills)
+| | From | Older | Recent | t | After the paper | A year (recent) | Worst drop | Rule 1 |
+|---|---|---|---|---|---|---|---|---|
+| M1 rebalancing flows | 2002 | 0.84 | **0.24** | **3.8** | 0.38 | +8.2% (+5.5%) | −11.9% | fail (recent) |
+| V1 fear premium | 2011 | 0.81 | **0.06** | 2.7 | 0.52 | +18.4% (+1.6%) | −36.4% | fail |
+| U1 turn of the month | 1993 | 0.37 | 0.36 | 2.2 | 0.39 | +5.2% (+6.5%) | −18.0% | fail |
+| SPY | 2002 | 0.53 | 0.80 | 2.7 | | +10.9% (+17.2%) | −55.2% | |
+
+M1 is the first candidate whose published result could be reproduced here from scratch on other instruments. Its long
+record is real (t 3.8, no stock-market exposure); since 2023 it has made less than half of that. By the rule: not adopted.
+The account tests O1 and O2 are therefore not run.
+
+## Round 6: all of them instead of the best of them (written 20:50 UTC, before any run)
+Every candidate so far was judged alone, and three years are too short to judge one: a true Sharpe of 0.8 shows less than
+0.3 over three years about one time in five. Choosing the one that did well recently is how people fool themselves;
+holding *all* that were good before, without looking at the recent years, is not.
+
+- **Who is in is decided by the older years only:** every candidate of rounds 1–5 with an excess Sharpe ≥ 0.5 and t ≥ 2
+  before 2023-12-23 at normal costs, that a small US broker account can trade. In: **C2** (BTC/ETH ensemble, 1.35),
+  **I2** (QQQ intraday, its unseen first years 2007–2011 included), **M1** (0.84), **V1** (0.81). Out: F1 (perpetual
+  futures), C1 (twenty coins, most not at such a broker; the same idea as C2), everything below 0.5.
+- **The bundle B:** each member gets a share of the bundle by 1 ÷ its volatility of the last 126 trading days, set at each
+  month's first close and used from the next day; the shares add up to 100% (no borrowing). A member that has no history
+  yet gets nothing. 0.02% of every amount moved between them.
+- **B20 / B40:** 20% / 40% of the account go from the Core book to the bundle, set back monthly.
+- **Judged by Rule 2 as written in round 5** (excess Sharpe higher in both periods at ×1 and ×2 costs, worst drop at most
+  1 point deeper, ≥ 90% of 2,000 block bootstraps), until 2026-03, where the minute data end. If both pass, the higher
+  older Sharpe wins.
+- **What I already know and must say:** I have seen each member's recent result, so this is not a blind test; the only
+  protection is that the choice uses the older years alone. So passing does not put money on it: it is built, traded on
+  Alpaca paper or tracked in the app, and compared with this backtest. Only live months can finish the proof.
+Trials: 104 (O1 and O2 not run) + 2 = **106**.
