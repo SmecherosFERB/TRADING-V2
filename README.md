@@ -1,14 +1,15 @@
 # TRADING-V2
 
-A personal **swing-trading signal** app (holding days to weeks) for **US stocks** and **crypto**,
-built on **free data only**. Every day after the close it:
+A personal trading app for **US stocks** and **crypto**, built on **free data only** and on one rule: **money goes only
+where the tests put it.** After every close it:
 
-1. scores the **market regime** (stocks and crypto): 0–100 score, maximum exposure, whether new entries are allowed;
-2. scans for 3 daily setups — **trend pullback**, **52-week high breakout**, **momentum burst** — and shows two portfolios,
-   the **momentum portfolio** and the **Core book** (see *Strategies*);
-3. attaches **historical odds** to each signal ("Time Machine": every occurrence in the last 10 years + 10,000 Monte Carlo simulations);
-4. builds a **trade plan**: entry, stop, 2R/3R targets, position size from your capital and risk;
-5. **tracks every signal automatically** to its outcome — the *Stats* page shows the real accuracy.
+1. tells you **which trades to place** for the two portfolios that hold the money: the **Core book** (90%) and the **fast
+   crypto trend** (10%), at live prices, and keeps your account value once you confirm them;
+2. scores the **market regime** and scans ~1,800 stocks and 100 coins for 3 daily setups. These signals are
+   **watch only**: they did not beat chance (see *Do the signals beat chance?*), so they get no money unless you switch it on;
+3. tracks every signal and every portfolio decision to its result, in a journal nobody can edit;
+4. runs a **live trial**: four promising strategies traded in real time, on paper, at the minute their rules ask for
+   (see *Live trial*).
 
 > ⚠️ Not financial advice, and it never places orders. Past results do not guarantee future results.
 > The decision to enter a trade is yours.
@@ -68,13 +69,23 @@ few minutes up to an hour depending on the free sources' rate limits. Later runs
 You can start a run manually with **Run now**.
 
 Automatic runs (while the app is running):
+- **Live trial:** every minute of the New York trading day, and a few minutes after midnight UTC for the coins;
 - **Stocks:** Mon–Fri, 16:20 New York time, trading days only;
 - **Crypto:** daily at 00:15 UTC;
 - on startup and every hour, any session missed since the last successful run is caught up.
 
 All times can be changed in **Admin → Advanced settings**.
 
-## What to do: BUY, WAIT, SKIP — and SELL
+## What to do today
+
+**Today → Trades to place** lists what the portfolios need: sells first, how many shares or coins, the price right now and
+the amount. Place them with your broker, correct quantity or price if yours differ, press **I placed these**. Your
+account value, open profit and the next trades then follow what you really hold ("Take back" undoes the last list).
+Portfolios are checked weekly, and most weeks there is little or nothing to do.
+
+### Signals: BUY, WAIT, SKIP — and SELL
+
+By default signals are **watch only**. If you put money on a strategy (*Admin → Strategies*), its signals work like this:
 
 Each signal shows an **action** with a concrete order:
 
@@ -169,36 +180,70 @@ stay on your server (the secret is never shown again in the page) and are used o
 
 ## Does the whole app beat holding SPY? (whole-account test)
 
-The honest bottom line, on **Stats → Whole-account test** (rules fixed in advance:
-[the test](docs/superpowers/specs/2026-12-12-upgrade-program-design.md),
-[the Core book rounds](docs/superpowers/specs/2026-12-23-core-book-design.md)):
+On **Stats → Whole-account test**. Rules were written down before each run; everything, failures included, is in
+[the new-edges program](docs/superpowers/specs/2026-12-23-new-edges-program.md) (109 strategies and variants tried so far).
 
-| 2017-12 → 2026-12 | A year | Sharpe | Sharpe, last 3 years | Return, last 3 years | Worst drop |
-|---|---|---|---|---|---|
-| **Whole account, as configured now** | +17.4% | 1.45 | **1.26** | +14.3% | −21.5% |
-| Before the Core book round (typical order) | +18.1% | | 0.94 | | −21.1% |
-| SPY, buy and hold | +13.8% | 0.77 | 1.09 | +17.5% | −33.7% |
-| 60% SPY / 40% bonds | +8.7% | 0.80 | 1.11 | +11.0% | −21.2% |
+| 2017-12 → 2026-11, after costs | A year | Last 3 years | Sharpe above T-bills, older / recent | Worst drop |
+|---|---|---|---|---|
+| **The account as configured now** | +13.0% | +14.0% | 0.91 / 0.89 | **−21.3%** |
+| at double costs | +12.2% | +13.1% | 0.84 / 0.79 | −22.0% |
+| SPY, buy and hold | +13.7% | +17.2% | 0.58 / 0.84 | −33.7% |
 
-- **Correction (2026-12-23).** Earlier versions of this page claimed Sharpe 1.10 to 1.16 for the last 3 years. That was
-  one lucky run: most signals find no free cash, and the test took them in alphabetical order. Every number is now the
-  middle of 40 replays with a random order. Measured that way the old configuration did **not** beat SPY recently.
-- **What changed:** the **Core book** replaced the multi-asset trend, each signal strategy holds 8 positions of 0.25%
-  risk instead of 4 of 0.5%, and portfolios skip tiny trades. This passed a rule written down before the run; four
-  of the six variants tried in those two rounds failed theirs.
-- **Verdict now: beats SPY by our rule** (higher Sharpe in both periods, smaller worst drop), also with doubled costs,
-  not with tripled ones. **In plain return SPY was ahead in the last 3 years**: the account's advantage is a smoother
-  ride, not more money in a strong stock market.
-- **Luck still matters:** over the 40 orders the recent Sharpe ran from 0.74 to 1.70.
-- **Robust to nearby settings:** all 8 neighbours tried still pass.
-- **Small accounts:** the test assumes fractional shares. With whole shares, a $10,000 account loses about 7% of the
-  stock trades (one share is already too big) and buys 81% of the planned size on average. For the whole account it
-  hardly matters (recent Sharpe 1.25 vs 1.26): other signals use the freed cash. If your broker sells parts of a share, turn on **Fractional shares** (Settings → Trade plan).
-- **Survivorship was flattering the stock tests:** every stock test uses the stocks that really were in the S&P 500 on
-  each day ([hanshof/sp500_constituents](https://github.com/hanshof/sp500_constituents)); free data covers 89% of
-  member-weeks.
-- **No number ranks trades** (factor lab): not the score, its parts or the stop distance. The score is a filter.
-- **A backtest is not a forecast.** The decisions above were made on the same history; paper-trade before real money.
+- **It earns about what SPY earns, with two thirds of the worst drop. It does not earn more**, and in the last 3 years it
+  earned less.
+- **The lead in Sharpe comes entirely from the 10% in Bitcoin and Ethereum.** Without it the account has SPY's Sharpe or
+  a little less, at half the risk. Coins may never again rise like in 2020–21, so treat that lead as possible luck.
+- **Correction (2026-12-23): earlier versions of this page were wrong.** They said +17.4% a year. The test used today's coin
+  list (dead coins were missing), valued open trades only when they closed, and dropped trades in shares that were delisted.
+  Corrected, the same settings made +11.1% a year and +4.0% in the last 3 years.
+- **A backtest is not a forecast.** Paper-trade first; nothing here can promise a profit.
+
+### Do the signals beat chance?
+
+Every past signal was compared with 20 random other stocks (or coins) bought the **same day** with the same kind of stop and
+exit. Result: **no**.
+
+| | Trades | Signal | Random, same day | t |
+|---|---|---|---|---|
+| Stocks, pullback | 22,377 | +0.075R | +0.102R | −3.7 |
+| Stocks, momentum burst | 14,106 | +0.079R | +0.099R | −2.2 |
+| Crypto, 52-week high | 323 | +0.594R | +0.337R | +0.8 |
+| Crypto, momentum burst | 4,883 | +0.309R | +0.195R | +0.7 |
+
+They made money because the market rose. So they scan and are tracked, without money, and **Stats → Strategies** keeps
+comparing each closed signal with random ones. If a strategy beats chance over at least 100 live signals (t ≥ 2), the app
+tells you, and you decide.
+
+### What else was tried and failed
+
+Crypto momentum (it only worked on coins already known to have survived), a 20-coin trend, funding carry, drift after news,
+six stock factors (momentum, low volatility…), 1.5× leverage, parking cash in SPY, turn of the month, and intraday momentum
+in ten markets (real before costs, gone after them, except in QQQ).
+
+## Live trial: real time, on paper
+
+**Trial** (top menu). Four strategies came closest: each looked good for years, and together they passed the account test,
+then failed one of six attempts to break the result. So they get no money. The app trades them for real time's sake instead:
+at live prices, the moment their rules decide, for a year.
+
+| | When it decides | What it does |
+|---|---|---|
+| **Nasdaq intraday** | every half hour, 10:00–15:30 New York | buys QQQ above its usual range, sells short below it; never overnight |
+| **Fund rebalancing** | 10 minutes before the close | SPY against IEF, ahead of the funds that must rebalance |
+| **Calm markets** | 10 minutes before the close | SVXY while the VIX is below its 3-month level |
+| **Bitcoin and Ethereum trend** | after midnight UTC | more of each coin the more of nine trend measures are up |
+
+- **Months nobody had tested** (April to November 2026): together +3.8% (Sharpe 0.47) against SPY's +13.3%, weaker than
+  their backtest. The Nasdaq strategy alone made +8.9% (Sharpe 1.21, worst drop −2.4%).
+- **Honest by construction:** every trade is saved at the price and minute it happened. A decision missed because the app was
+  off stays missed and is counted. It is judged after 12 months, by a rule already written down. Keep the app running in New
+  York hours, otherwise most decisions are missed.
+- **Real fills:** *Admin → Connections → "Send the live trial's Nasdaq trades"* sends the QQQ trades to your Alpaca **paper**
+  account, and the page compares each fill with the price decided on. That strategy earns little per trade, so this number
+  decides whether it is real. Off by default.
+- Switch the whole trial off in *Admin → Settings → General*.
+
+![Live trial](docs/screenshots/trial.png)
 
 **Real-world trading round (2026-12-23,
 [rules and results](docs/superpowers/specs/2026-12-23-real-world-trading-design.md)):**
@@ -223,13 +268,12 @@ The honest bottom line, on **Stats → Whole-account test** (rules fixed in adva
 - **The portfolios trade on Alpaca paper too** (Admin → Connections → "Trade the portfolios too"): each new
   rebalance of the Core book and the crypto portfolios goes to your paper account after the run that makes it —
   ETFs as fractional orders, coins as Alpaca crypto orders. Each portfolio trades only its own ledger (never your
-  signal positions); a refused order is retried at the next run. So about half the capital gets real fills, not only
-  the daily signals.
+  signal positions); a refused order is retried at the next run. So the money the app manages gets real fills.
   If a reply from Alpaca is lost, the next try looks the order up instead of buying twice. Alpaca takes its crypto fee
   out of the coins you buy, so an exit sells what is really there.
-- **Go-live checklist** (top of Stats): real money only after 90+ days and 30+ fills on paper, real slippage within
-  your cost setting, 30+ closed live trades averaging above 0R, nothing paused by the health check, an intact
-  journal and fresh, confirmed data — criteria fixed in advance. Until then it says "Keep paper trading: n of 9" (9 with the cost limit).
+- **Go-live checklist** (top of Stats): real money only after 90+ days and 15+ portfolio fills on paper, real slippage
+  within your cost setting, a live result above zero, nothing paused by the health check, an intact journal and fresh,
+  confirmed data. The criteria were fixed in advance. If you put money on signals, it asks for 30+ closed live signals too.
 
 What the app now does about it:
 - **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open
@@ -249,8 +293,9 @@ cd backend && uv run python scripts/account_lab.py --stocks <member bars> --cryp
 
 ## Strategies
 
-Six strategies, each with **its own settings** in **Admin → Strategies**: a card per strategy with its switch, what it
-does, our test result and a **Settings** drawer holding only its settings, plus "Reset to defaults" for it.
+Each strategy has **its own settings** in **Admin → Strategies**: a card with its switches, what it does, our test result and
+a **Settings** drawer holding only its settings. If your split differs from the tested one, the page says so and
+**Use the tested split** puts it back.
 - **How settings stay separate:** while the engine works on a strategy, it reads that strategy's own settings first
   (`strategies.<id>` in `defaults.yaml`). Nothing one strategy sets reaches another.
 - **Limits per strategy:** a strategy's BUY limits count only its own positions and BUYs. A stock is still never bought
@@ -258,14 +303,12 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 - **Design and checks:** [docs/superpowers/specs/2026-12-10-strategies-design.md](docs/superpowers/specs/2026-12-10-strategies-design.md)
   and [2026-12-11-vol-brake-crypto-trend-design.md](docs/superpowers/specs/2026-12-11-vol-brake-crypto-trend-design.md).
 
-| Strategy | Kind | Default | Our check (after costs) |
+| Strategy | Kind | Default | What our tests say (after costs) |
 |---|---|---|---|
-| **Trend pullback** | daily signals | stocks only, 0.25% per trade, max 2.5% open, 8 positions | stocks +0.10R / +0.17R per trade (older / recent); crypto ≈ 0 recently, so off |
-| **52-week high breakout** | daily signals | stocks + crypto, same risk | stocks +0.06R / +0.19R; crypto +0.74R / +0.36R |
-| **Momentum burst** | daily signals | stocks + crypto, same risk | stocks +0.23R / +0.16R; crypto +0.55R / +0.34R |
-| **Momentum portfolio** | portfolio | stocks: 25% of capital, 10 holdings, 12-month return skipping the last month, monthly. Crypto: 10%, 5 holdings, 4-week return, weekly. Cash while SPY / BTC is below its 200-day average | crypto **supported** (beat the equal-weight universe in both periods, but fell up to −77%); stocks **not supported** (behind the universe in the older years) |
-| **Core book** | portfolio | 30% of capital, checked weekly. 62.5% trend: SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC, ETH, each held more the more of its 1, 3, 6 and 12-month returns are positive and the calmer it is, aimed at 12% volatility. 37.5% US stocks: SPY cut back when volatile, halved below its 200-day average. Idle money in T-bills (BIL) | **supported**: worst fall since 2007 −17% vs −55% for SPY; on its own it earns less than SPY, inside the account it raised the recent Sharpe |
-| **Fast crypto trend** | portfolio | 10% of capital, equal shares of BTC and ETH, each held only while its 28-day return is positive, checked weekly | **supported**: Sharpe 1.35 / 0.95 vs 0.88 / 0.28 for buy & hold (older / recent), worst fall −74.5% vs −87.8% — still deep, so it's small |
+| **Core book** | portfolio | **90% of capital**, checked weekly. 62.5% trend: SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC, ETH, each held more the more of its 1, 3, 6 and 12-month returns are positive and the calmer it is, aimed at 12% volatility. 37.5% US stocks: SPY cut back when volatile, halved below its 200-day average. Idle money in T-bills (BIL) | worst fall since 2007 −17% against −55% for SPY; on its own it earns less than SPY |
+| **Fast crypto trend** | portfolio | **10% of capital**, equal shares of BTC and ETH, each held only while its 28-day return is positive, checked weekly | Sharpe above T-bills 1.31 / 0.79 (older / recent); still fell −74.5% once, so it stays small |
+| **Trend pullback**, **52-week high breakout**, **Momentum burst** | daily signals | watch only | no better than random stocks bought the same day |
+| **Momentum portfolio** | portfolio | off | behind simply holding everything it chooses from, once dead coins and past index members are counted |
 
 - **Volatility brake on the momentum portfolio** (Barroso & Santa-Clara 2015): at each rebalance the picks are scaled
   so the basket's last-6-months volatility stays under a target; the rest is cash, never above 100%. Crypto: **on**,
@@ -319,15 +362,7 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 - **Admin → Account → Risk profile:** Careful / Normal / Bold set risk per trade, the open-risk limit and the number of
   positions of **each** signal strategy in one click (the values are per strategy; they never share a budget):
 
-  | Profile | Risk per trade | Open-risk limit | Positions | Backtest a year (last 3 years) | Worst drop | Sharpe older / recent |
-  |---|---|---|---|---|---|---|
-  | Careful | 0.15% | 1.5% | 6 | +17.0% (+14.6%) | −19.3% | 1.58 / 1.39 |
-  | Normal | 0.25% | 2.5% | 8 | +17.4% (+14.3%) | −21.5% | 1.54 / 1.26 |
-  | Bold | 0.4% | 4% | 10 | +17.5% (+14.6%) | −22.4% | 1.40 / 1.25 |
-
-  Bold earned almost nothing extra: the cash is already used up, so bigger trades only mean fewer, larger bets.
-
-  Any other mix shows as "Custom".
+  It is hidden while no signal strategy has money, because it would change nothing.
 - **Admin → Advanced settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"
   filter.
 
@@ -375,6 +410,7 @@ Sends the stock BUYs as real orders to your free Alpaca **paper** account: real 
   - They are "day" orders, valid for the next session like the signal.
   - Each signal is sent once. Shorts and crypto are not sent.
   - The app's trailing exit modes are not mirrored at Alpaca: the bracket uses the stop and the 2R target.
+- **The portfolios too:** switch on "Trade the portfolios too"; they hold the money, so without it little happens at Alpaca.
 - **When:** with the button in Admin → Alpaca, or automatically after each stocks run ("Send automatically").
 - **Admin → Alpaca** shows the paper account (equity, cash, buying power), its positions, recent orders and what this
   app sent.
@@ -457,6 +493,8 @@ futures, paper trades only. It shares nothing with the main signal engine — no
 
 - **Already up to date → no download.** A symbol whose stored prices already include the session is not requested
   again, so a re-run or an hourly catch-up finishes in seconds.
+- **Forgotten days are rebuilt.** Yahoo sometimes lists yesterday without a price for hours. That day is then built from its
+  half-hour bars and replaced by the official bar later.
 - **Automatic switch to the backup.** After 5 rate-limit, refusal or server errors in a row, a source is skipped for
   2 minutes and requests go straight to the backup (Stooq for stocks, the Binance mirror/Yahoo for crypto). A missing
   symbol (404, no data) never counts.
@@ -575,6 +613,7 @@ There is no login: run it on your home network only.
 | News | Yahoo Finance RSS | Google News RSS (also dated search for big moves, 30-day dilution search) |
 | Insider trades, short interest, SEC filing list | Nasdaq | — (shown as unavailable; filings fall back to the headline check) |
 | Intraday (VWAP) | Yahoo 5-minute bars | — |
+| Live prices (trades to place, live trial) | Yahoo (seconds old; the VIX 15 minutes) | Binance for coins |
 
 Sources are unofficial and can change or block requests. Their status is in **Admin → Sources**.
 If a regime component is missing, the score is computed from the rest and confidence drops

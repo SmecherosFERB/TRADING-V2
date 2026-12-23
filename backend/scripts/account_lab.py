@@ -39,7 +39,7 @@ from scripts import edge_stats  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
 
 TEST_START = "2017-12-29"   # fixed window (the first rebalance of the stock momentum sleeve) so every run compares
-TRIALS = 101  # every variant tried since 2026-12-12, the four rounds of the new-edges program included
+TRIALS = 109  # every variant tried since 2026-12-12, all rounds of the new-edges program included
 COST_LEVELS = (1.0, 2.0, 3.0)
 CRYPTO_SHARE = {"Momentum crypto": 1.0, "Fast crypto trend": 1.0, "Core book": COIN_SHARE}   # how much of a sleeve is coins
 SIGNALS = ("pullback", "high52", "momentum_burst")

@@ -77,7 +77,7 @@ def readiness(conn, store, today: date) -> dict:
     tested = {"stocks": 0.001, "crypto": 0.002}   # the costs of the whole-account test
     over = [f"{m} {cost_of(m) * 100:.2f}% (tested {t * 100:.1f}%)" for m, t in tested.items() if cost_of(m) > t + 1e-12]
     add("costs", "Your costs within what the backtest passed with", not over,
-        "; ".join(over) + " — every step up in costs shrinks the lead over SPY; at three times these it is gone" if over
+        "; ".join(over) + " — every step up in costs shrinks the lead over SPY" if over
         else "stocks ≤ 0.1%, crypto ≤ 0.2% a round trip")
 
     paused = [f"{sid} ({m})" for (sid, m), h in signal_health(conn).items() if h["status"] == "paused" and h["pause_on"]]

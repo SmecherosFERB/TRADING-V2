@@ -5,8 +5,8 @@
  "end": "2026-11-30",
  "recent_from": "2023-12-23",
  "beats_spy": true,
- "trials": 101,
- "deflated_sharpe": 0.755,
+ "trials": 109,
+ "deflated_sharpe": 0.747,
  "psr": 0.999,
  "orders": {
   "n": 1,
