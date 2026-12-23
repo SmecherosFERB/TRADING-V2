@@ -6,7 +6,10 @@ import { getTrial } from '../lib/api'
 import { fmtDate } from '../lib/format'
 import type { Trial as TrialData, TrialMember } from '../lib/types'
 
-const pct = (x: number, d = 2) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(d)}%`
+const pct = (x: number, d = 2) => {
+  const v = Math.abs(x * 100).toFixed(d)
+  return `${Number(v) === 0 ? '' : x > 0 ? '+' : '−'}${v}%`
+}
 const usd = (x: number) => x.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: x < 1000 ? 2 : 0 })
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const when = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? time(iso) : `${fmtDate(iso)}, ${time(iso)}`)
@@ -72,23 +75,29 @@ function Reading({ m }: { m: TrialMember }) {
   )
 }
 
-function Member({ m }: { m: TrialMember }) {
+function holdings(m: TrialMember) {
+  const side = (short: boolean) => m.holdings.filter((h) => h.share < 0 === short).map((h) => `${h.symbol} ${Math.round(Math.abs(h.share) * 100)}%`).join(', ')
+  const [long, short] = [side(false), side(true)]
+  return [long && `Holds ${long}`, short && `Short ${short}`].filter(Boolean).join('; ') || 'In cash'
+}
+
+function Member({ m, days }: { m: TrialMember; days: number }) {
   return (
     <Card className="flex flex-col">
-      <div className="flex items-start justify-between gap-3 px-4 pt-4">
-        <div>
+      <div className="px-4 pt-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <h3 className="font-semibold text-zinc-100">{m.name}</h3>
-          <p className="mt-1 max-w-prose text-sm text-zinc-400">{m.what}</p>
+          <div className="num text-xs text-zinc-500">
+            {days > 0 && <>{pct(m.today)} since the last close{' '}</>}
+            <span className={clsx('ml-2 text-lg font-semibold', tone(m.return))}>{pct(m.return)}</span>
+          </div>
         </div>
-        <div className="shrink-0 text-right">
-          <div className={clsx('num text-lg font-semibold', tone(m.return))}>{pct(m.return)}</div>
-          <div className="num text-xs text-zinc-500">{pct(m.today)} since the last close</div>
-        </div>
+        <p className="mt-1 max-w-prose text-sm text-zinc-400">{m.what}</p>
       </div>
       <div className="flex-1 px-4 py-4"><Reading m={m} /></div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-zinc-800 px-4 py-3 text-xs text-zinc-500">
         <span className="text-zinc-300">
-          {m.holdings.length ? m.holdings.map((h) => `${h.share < 0 ? 'Short' : 'Holds'} ${h.symbol} ${Math.round(Math.abs(h.share) * 100)}%`).join(', ') : 'In cash'}
+          {holdings(m)}
         </span>
         <span>{m.last ? `Decided ${when(m.last.at)}` : ''}</span>
         <span className="num">{Math.round(m.share * 100)}% of the trial</span>
@@ -148,7 +157,7 @@ export default function Trial() {
       </div>
 
       <Card className="px-4 py-4">
-        <div className="grid gap-5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
           <Fact label="Result so far" sub={t.started_on ? `${t.days} trading ${t.days === 1 ? 'day' : 'days'} since ${fmtDate(t.started_on)}` : 'Not started yet'}>
             <span className={t.stats ? tone(t.stats.return) : undefined}>{t.stats ? pct(t.stats.return) : '—'}</span></Fact>
           <Fact label="Worst drop so far" sub={`In the past: ${pct(b.max_drawdown, 1)}`}>{t.stats ? pct(t.stats.max_drawdown) : '—'}</Fact>
@@ -160,7 +169,7 @@ export default function Trial() {
         {t.days > 1 && <div className="mt-4"><Curve t={t} /></div>}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">{t.members.map((m) => <Member key={m.id} m={m} />)}</div>
+      <div className="grid gap-4 lg:grid-cols-2">{t.members.map((m) => <Member key={m.id} m={m} days={t.days} />)}</div>
 
       <Card>
         <CardHeader title="Trades" sub={`Every trade the trial made, at the live price of that moment, on a $10,000 paper account for each strategy.${t.decisions.missed ? ` ${t.decisions.missed} of ${t.decisions.done + t.decisions.missed} decisions were missed because the app was off or had no fresh price; they are never filled in afterwards.` : ''}`} />
@@ -186,7 +195,7 @@ export default function Trial() {
         )}
       </Card>
       <p className="max-w-prose text-xs text-zinc-500">
-        In our backtest ({b.from} to {b.to}) the four together made {pct(b.a_year, 1)} a year with a worst drop of {pct(b.max_drawdown, 1)}. We picked them after seeing those years,
+        In our backtest ({b.from.slice(0, 4)} to {b.to.slice(0, 4)}) the four together made {pct(b.a_year, 1)} a year with a worst drop of {pct(b.max_drawdown, 1)}. We picked them after seeing those years,
         so expect less. That is what the trial is for.
       </p>
     </div>

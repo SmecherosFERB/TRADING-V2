@@ -95,11 +95,11 @@ export function AppShell() {
         )}
       </main>
       <nav aria-label="Primary mobile"
-        className={clsx('fixed inset-x-0 bottom-0 z-20 grid border-t', nav.length === 5 ? 'grid-cols-5' : 'grid-cols-4',
+        className={clsx('fixed inset-x-0 bottom-0 z-20 grid border-t', nav.length === 6 ? 'grid-cols-6' : 'grid-cols-5',
           'border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden')}>
         {nav.map((l) => (
           <NavLink key={l.to} to={l.to} end
-            className={({ isActive }) => clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', focusRing,
+            className={({ isActive }) => clsx('flex flex-col items-center gap-1 whitespace-nowrap py-2.5 text-[11px] font-medium transition', focusRing,
               isActive ? 'text-accent' : 'text-zinc-400')}>
             {({ isActive }) => (<>
               <span className="relative grid h-7 w-12 place-items-center">
