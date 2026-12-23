@@ -26,8 +26,8 @@ const STRATEGIES: Info[] = [
     evidence: { supported: true, text: 'Stocks +0.12R / +0.04R per trade on point-in-time S&P 500 members (+0.23R / +0.16R on today’s list); crypto +0.55R / +0.34R.' } },
   { id: 'momentum_portfolio', name: 'Momentum portfolio', kind: 'Portfolio',
     what: 'Holds the strongest stocks (12-month return, skipping the last month; monthly) and coins (4-week return; weekly), equal weight, cash while the market is below its 200-day average.' },
-  { id: 'trend_portfolio', name: 'Multi-asset trend', kind: 'Portfolio',
-    what: 'US, international and emerging stocks, bonds, gold, commodities, real estate, Bitcoin and Ethereum — each held only while above its 200-day average, equal shares, checked monthly.' },
+  { id: 'core_book', name: 'Core book', kind: 'Portfolio',
+    what: 'Stocks, bonds, gold, commodities, real estate and two coins, held more the more of their 1, 3, 6 and 12-month trends are up and the calmer they are; plus US stocks cut back in stormy markets. Idle money earns T-bill interest. Checked weekly.' },
   { id: 'crypto_trend', name: 'Fast crypto trend', kind: 'Portfolio',
     what: 'Bitcoin and Ethereum, each held only while its 28-day return is positive, equal shares, checked weekly (Liu & Tsyvinski 2021). Reacts faster than the 200-day rule.' },
 ]
@@ -62,7 +62,7 @@ export function StrategiesTab() {
   const shares = [
     on('momentum_portfolio') && v(`${mp}.markets.stocks`) ? Number(v(`${mp}.stocks.capital_pct`)) : 0,
     on('momentum_portfolio') && v(`${mp}.markets.crypto`) ? Number(v(`${mp}.crypto.capital_pct`)) : 0,
-    on('trend_portfolio') ? Number(v('strategies.trend_portfolio.capital_pct')) : 0,
+    on('core_book') ? Number(v('strategies.core_book.capital_pct')) : 0,
     on('crypto_trend') ? Number(v('strategies.crypto_trend.capital_pct')) : 0,
   ]
   const portfolioShare = shares.reduce((a, b) => a + b, 0)
@@ -78,9 +78,9 @@ export function StrategiesTab() {
       const t = r.crypto_trend.research
       return { supported: t.supported, text: `Sharpe ${t.older_sharpe.toFixed(2)} / ${t.recent_sharpe.toFixed(2)} vs ${t.bh_older_sharpe.toFixed(2)} / ${t.bh_recent_sharpe.toFixed(2)} for buy & hold of BTC + ETH (older / recent); worst fall ${pct(t.max_dd)} vs ${pct(t.bh_max_dd)} — still deep, size it small.` }
     }
-    if (s.id === 'trend_portfolio') {
-      const t = r.trend.research
-      return { supported: t.supported, text: `Worst fall ${pct(t.max_dd)} vs ${pct(t.bh_max_dd)} for buy & hold; Sharpe ${t.older_sharpe.toFixed(2)} / ${t.recent_sharpe.toFixed(2)} vs ${t.bh_older_sharpe.toFixed(2)} / ${t.bh_recent_sharpe.toFixed(2)} (older / recent).` }
+    if (s.id === 'core_book') {
+      const t = r.core.research
+      return { supported: t.supported, text: `Worst fall since 2007 ${pct(t.max_dd)} vs ${pct(t.bh_max_dd)} for SPY. On its own it earns less than SPY (Sharpe above T-bills ${t.older_sharpe.toFixed(2)} / ${t.recent_sharpe.toFixed(2)} vs ${t.bh_older_sharpe.toFixed(2)} / ${t.bh_recent_sharpe.toFixed(2)}, older / recent); it is here because the whole account did better with it.` }
     }
     const st = r.momentum.stocks_research, cr = r.momentum.crypto_research
     const bs = r.momentum.stocks_brake_research, bc = r.momentum.crypto_brake_research
@@ -104,8 +104,7 @@ export function StrategiesTab() {
       const coins = ['BTC', 'ETH'].filter((c) => v(`${p}.assets.${c}`) === true).join(' + ') || 'no coin'
       return `${v(`${p}.capital_pct`)}% of capital · ${coins} · ${v(`${p}.lookback_days`)}-day return · weekly`
     }
-    const assets = q.data!.filter((f) => f.key.startsWith(`${p}.assets_`) && f.value === true).length
-    return `${v(`${p}.capital_pct`)}% of capital · ${assets} assets · ${v(`${p}.sma_days`)}-day average · monthly`
+    return `${v(`${p}.capital_pct`)}% of capital · 10 markets + T-bills · weekly`
   }
 
   return (
@@ -116,7 +115,7 @@ export function StrategiesTab() {
         <div className="grid gap-4 p-4 sm:grid-cols-3">
           <div><div className="text-xs text-zinc-400">Portfolios</div>
             <div className={clsx('num text-lg font-semibold', portfolioShare > 100 ? 'text-rose-300' : 'text-zinc-100')}>{portfolioShare}% of capital</div>
-            <div className="text-xs text-zinc-500">momentum stocks {shares[0]}% · crypto {shares[1]}% · trend {shares[2]}% · fast crypto {shares[3]}%</div></div>
+            <div className="text-xs text-zinc-500">momentum stocks {shares[0]}% · crypto {shares[1]}% · core {shares[2]}% · fast crypto {shares[3]}%</div></div>
           <div><div className="text-xs text-zinc-400">Daily signals</div>
             <div className="num text-lg font-semibold text-zinc-100">≤ {Math.round(signalRisk * 10) / 10}% at risk</div>
             <div className="text-xs text-zinc-500">their max open risk added up (money lost if every stop hit)</div></div>

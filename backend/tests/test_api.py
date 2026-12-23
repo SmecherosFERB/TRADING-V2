@@ -423,11 +423,11 @@ def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
     assert ms["budget"] == 25000 and [h["symbol"] for h in ms["holdings"]] == ["CCC", "BBB"]
     assert ms["holdings"][0]["amount"] == 12500 and "TLT" not in [h["symbol"] for h in ms["holdings"]]
     assert d["momentum"]["stocks_research"]["supported"] is False and d["momentum"]["crypto_research"]["supported"] is True
-    tr = d["trend"]
+    tr = d["core"]
     held = {a["symbol"]: a for a in tr["assets"]}
     assert tr["budget"] == 30000 and held["SPY"]["held"] and not held["TLT"]["held"] and held["BTC"]["held"]
-    assert held["SPY"]["amount"] == 6000                                      # 5 assets with data: equal shares of 30,000
-    assert d["trend"]["research"]["max_dd"] > d["trend"]["research"]["bh_max_dd"]
+    assert held["SPY"]["amount"] > held["BTC"]["amount"] > 0 and tr["invested"] <= 30000
+    assert d["core"]["research"]["max_dd"] > d["core"]["research"]["bh_max_dd"]
     fast = {a["symbol"]: a for a in d["crypto_trend"]["assets"]}
     assert d["crypto_trend"]["budget"] == 10000 and fast["BTC"]["held"] and fast["ETH"]["held"]   # both rising
     assert fast["BTC"]["amount"] == 5000 and d["crypto_trend"]["research"]["supported"] is True
@@ -440,10 +440,10 @@ def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
 def test_portfolios_endpoint_without_data_or_switched_off(setup):
     client, *_ = setup
     d = client.get("/api/portfolios").json()
-    assert d["momentum"]["stocks"]["available"] is False and d["trend"]["available"] is False
-    client.put("/api/admin/settings", json={"strategies.trend_portfolio.enabled": False, "strategies.crypto_trend.enabled": False})
+    assert d["momentum"]["stocks"]["available"] is False and d["core"]["available"] is False
+    client.put("/api/admin/settings", json={"strategies.core_book.enabled": False, "strategies.crypto_trend.enabled": False})
     d = client.get("/api/portfolios").json()
-    assert d["trend"]["enabled"] is False and d["crypto_trend"]["enabled"] is False
+    assert d["core"]["enabled"] is False and d["crypto_trend"]["enabled"] is False
 
 
 def test_scheduler_can_be_switched_off_for_tests(tmp_path, monkeypatch):
@@ -470,13 +470,13 @@ def test_strategy_performance_puts_every_strategy_side_by_side(setup):
     db.update_outcome(conn, old, TradeOutcome("stop", date(2026, 12, 2), 100, date(2026, 12, 5), 95, -1.0, 0, -1, 3))
     d = {s["id"]: s for s in client.get("/api/strategies/performance").json()["strategies"]}
     assert list(d) == ["pullback", "high52", "momentum_burst", "momentum_portfolio:stocks", "momentum_portfolio:crypto",
-                       "trend_portfolio", "crypto_trend"]
+                       "core_book", "crypto_trend"]
     h = d["high52"]
     assert h["kind"] == "signals" and h["live"]["n"] == 2 and h["live"]["total_r"] == pytest.approx(1.0)
     assert h["live"]["max_drawdown_r"] == pytest.approx(-1.0) and h["verdict"] == "too_early"   # 2 of 20 trades
     assert [p["cum_r"] for p in h["live"]["points"]] == [2.0, 1.0]
     assert d["pullback"]["live"]["n"] == 0 and d["pullback"]["verdict"] == "not_started"
-    assert d["trend_portfolio"]["kind"] == "portfolio" and d["trend_portfolio"]["verdict"] == "not_started"
+    assert d["core_book"]["kind"] == "portfolio" and d["core_book"]["verdict"] == "not_started"
 
 
 def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup):
@@ -487,18 +487,19 @@ def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup
     sid = db.upsert_signal(conn, run, sig)
     db.put_settings(conn, {"capital": 100000, "risk_pct": 2.0})          # the old account-wide risk is not used
     d = client.get(f"/api/signals/{sid}").json()
-    assert d["plan_now"]["risk_pct"] == 0.5                               # Trend pullback's own risk per trade
+    assert d["plan_now"]["risk_pct"] == 0.25                              # Trend pullback's own risk per trade
     assert d["plan_now"]["qty"] == d["action_now"]["qty"] or d["action_now"]["action"] != "buy"
 
 
 def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     client, *_ = setup
     d = client.get("/api/account/test").json()
-    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 71   # after the 2026-12-23 round
+    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 81   # after the Core book rounds
     assert d["signals"]["profit_factor"] > 1 and d["signals"]["monte_carlo"]["runs"] == 2000
     assert d["robustness"]["runs"] == 8 and d["robustness"]["robust"] is True   # G9
+    assert d["orders"]["n"] == 40 and d["orders"]["recent"]["low"] < d["rows"]["Whole account (as configured)"]["recent"]["sharpe"]
     assert d["edge"]["rolling"]["windows"] > 60 and d["edge"]["bootstrap"]["runs"] == 2000   # G11
-    assert [c["multiple"] for c in d["cost_stress"]] == [2, 3] and d["cost_stress"][0]["beats_spy"] is False   # G12
+    assert [c["multiple"] for c in d["cost_stress"]] == [2, 3] and [c["beats_spy"] for c in d["cost_stress"]] == [True, False]   # G12
     assert d["start"] == "2017-12-29"
     assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
     assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50

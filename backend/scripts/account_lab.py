@@ -1,39 +1,43 @@
-"""The whole-account test (design: docs/superpowers/specs/2026-12-12-upgrade-program-design.md, U2).
+"""The whole-account test: the app as configured, replayed on history next to SPY and 60/40 SPY/IEF.
 
 Usage:  uv run python scripts/account_lab.py --stocks <bars dir> --crypto <bars dir> --etfs <bars dir>
-            [--members <historical S&P 500 csv>] [--out report.md] [--json app/research/account_test.json]
+            --members <historical S&P 500 csv> [--cache trades.pkl] [--out report.md] [--json app/research/account_test.json]
 
-Replays the app as configured: the four portfolio sleeves at their capital shares (re-set monthly) and the three
-signal strategies' trades (stocks + crypto, their limits, the cash budget), next to SPY buy-and-hold and 60/40
-SPY/IEF. Verdict (fixed before the run): "beats SPY" only if the account's Sharpe is higher than SPY's in BOTH periods
-AND its max drawdown is smaller. Deflated Sharpe with 60 trials.
-
---members: point-in-time S&P 500 membership (U3): a stock trade or momentum pick counts only while the stock was a
-member, and the stock universe is the members' price files.
+The portfolios run at their capital shares (re-set monthly) with the signal strategies' trades, their limits and the
+cash budget; a stock counts only while it was in the S&P 500. Most signals find no free cash, so the result depends on
+which same-day signals come first: every number is the median over many random orders (2026-12-23; before, one
+alphabetical order was reported). Verdict, fixed on 2026-12-12: "beats SPY" only with a higher Sharpe in BOTH periods
+and a smaller worst drop.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd  # noqa: E402
 
-from app.config import get_param  # noqa: E402
+from app.config import get_param, set_overrides  # noqa: E402
 from app.engine import perfstats as ps  # noqa: E402
 from app.engine import portfolios as pf  # noqa: E402
 from app.engine.account_sim import simulate_account  # noqa: E402
+from app.engine.corebook.book import COIN_SHARE  # noqa: E402
 from app.engine.costs import cost_of  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
 
 TEST_START = "2017-12-29"   # fixed window (the first rebalance of the stock momentum sleeve) so every run compares
-TRIALS = 73   # 60 until 2026-12-12; +10 for the 2026-12-13 round (D1, D2); +1 G2; +2 G13 (2026-12-23)
+TRIALS = 81   # every variant tried since 2026-12-12, the 8 of the Core book rounds included
+COST_LEVELS = (1.0, 2.0, 3.0)
+CRYPTO_SHARE = {"Momentum crypto": 1.0, "Fast crypto trend": 1.0, "Core book": COIN_SHARE}   # how much of a sleeve is coins
 SIGNALS = ("pullback", "high52", "momentum_burst")
 BAND = lambda: float(get_param("account.rebalance_band_pct") or 0) / 100   # noqa: E731  (G13)
 
@@ -116,13 +120,8 @@ def sleeves(stocks: BarStore, crypto: BarStore, etfs: BarStore, members: Members
         eq, _ = pf.run_schedule({k: v.ffill() for k, v in closes.items()}, sched, cost_of(m), band=BAND())
         out[f"Momentum {m}"] = (eq, float(p["capital_pct"]) / 100)
         starts.append(next((d for d in days if sched[d]), days[0]))   # the first rebalance that holds something
-    tp = get_param("strategies.trend_portfolio")
-    if tp["enabled"]:
-        closes = {**load(etfs, "stocks", [s for s, on in tp["assets_stocks"].items() if on]),
-                  **load(crypto, "crypto", [s for s, on in tp["assets_crypto"].items() if on])}
-        days = [d for d in pf.rebalance_days(spy.index, "monthly") if d >= spy.index[0] + pd.Timedelta(days=int(tp["sma_days"] * 1.5))]
-        eq, _ = pf.run_schedule(closes, pf.trend_schedule(closes, days, tp["sma_days"]), cost_of("stocks"), band=BAND())
-        out["Multi-asset trend"] = (eq, float(tp["capital_pct"]) / 100)
+    if get_param("strategies.core_book.enabled"):
+        out["Core book"] = (core_book(etfs, crypto), float(get_param("strategies.core_book.capital_pct")) / 100)
     ct = get_param("strategies.crypto_trend")
     if ct["enabled"]:
         closes = load(crypto, "crypto", [s for s, on in ct["assets"].items() if on])
@@ -168,139 +167,187 @@ def core_book(etfs: BarStore, crypto: BarStore) -> pd.Series:
     px = book.align(closes)
     bills = px.pop(book.BILLS).pct_change(fill_method=None)
     cost = {s: cost_of("crypto" if s in COINS else "stocks") for s in px}
-    return simulate.simulate(px, book.targets(px, book.shares_of(["trend", "equity"])), cost, bills).equity
+    return simulate.simulate(px, book.targets(px), cost, bills).equity
+
+
+@dataclass(frozen=True)
+class Data:
+    """Folders of price files and the S&P 500 membership csv."""
+    stocks: str
+    crypto: str
+    etfs: str
+    members: str
+
+
+def costs(times: float) -> dict:
+    return {"costs.stocks": 0.001 * times, "costs.crypto": 0.002 * times}
+
+
+def trades_at(job: tuple[Data, float]) -> list[dict]:
+    """The configured strategies' trades at `times` the usual costs (the slow part)."""
+    d, times = job
+    set_overrides(costs(times))
+    return signal_trades(BarStore(Path(d.stocks)), BarStore(Path(d.crypto)), Members(Path(d.members)), date.today())
+
+
+def load_trades(d: Data, levels: tuple[float, ...], cache: Path | None, pool) -> dict[float, list[dict]]:
+    """Cost level → trades; levels missing from the cache file are computed and added to it."""
+    have = pd.read_pickle(cache) if cache and cache.exists() else {}
+    missing = [k for k in levels if k not in have]
+    have |= dict(zip(missing, pool.map(trades_at, [(d, k) for k in missing]), strict=True))
+    if cache and missing:
+        pd.to_pickle(have, cache)
+    return have
+
+
+@dataclass(frozen=True)
+class World:
+    """Everything one cost level and one set of settings needs; `replay(seed)` runs the account once."""
+    parts: dict[str, tuple[pd.Series, float]]
+    trades: list[dict]
+    index: pd.DatetimeIndex
+    spy: pd.Series
+    cut: pd.Timestamp
+    limits: dict
+
+    def replay(self, seed: int) -> dict:
+        return simulate_account(self.parts, self.trades, self.index, seed=seed, **self.limits)
+
+
+def world(d: Data, trades: list[dict]) -> World:
+    """The world under the current settings."""
+    stocks, crypto, etfs = (BarStore(Path(p)) for p in (d.stocks, d.crypto, d.etfs))
+    sl, start = sleeves(stocks, crypto, etfs, Members(Path(d.members)))
+    spy = spy_close(etfs, stocks)
+    start = max(start, pd.Timestamp(TEST_START))
+    end = min(min(eq.index[-1] for eq, _ in sl.values()), spy.index[-1])
+    index = spy.index[(spy.index >= start) & (spy.index <= end)]
+    risk = get_param("strategies.pullback.risk")
+    cap = float(get_param("account.crypto_cap_pct")) / 100 if get_param("account.crypto_cap") else None
+    return World(
+        parts={k: (equity_on(eq, index).pct_change().fillna(0.0), w) for k, (eq, w) in sl.items()},
+        trades=[t for t in trades if pd.Timestamp(t["signal_date"]) >= start
+                and get_param(f"strategies.{t['setup']}.markets.{t['market']}")],
+        index=index, spy=spy, cut=pd.Timestamp(cutoff_for(date.today(), int(get_param("validation.recent_years")))),
+        limits={"risk_pct": risk["per_trade_pct"] / 100, "max_positions": risk["max_positions"],
+                "max_open_risk_pct": risk["max_open_risk_pct"] / 100,
+                "max_position_pct": float(get_param("plan.max_position_pct")) / 100,
+                "cash_check": bool(get_param("account.cash_check")), "crypto_cap": cap,
+                "crypto_reserved": sum(w * CRYPTO_SHARE.get(k, 0.0) for k, (_, w) in sl.items())})
+
+
+def typical(rows: list[dict]) -> dict:
+    """The median of every number over the replays, per period."""
+    return {p: {k: median(r[p][k] for r in rows) for k in rows[0][p]} for p in rows[0]}
+
+
+def beats(a: dict, b: dict) -> bool:
+    """The rule fixed on 2026-12-12: a higher Sharpe in both periods and a smaller worst drop."""
+    return (all(a[p]["sharpe"] > b[p]["sharpe"] for p in ("older", "recent"))
+            and a["all"]["max_drawdown"] > b["all"]["max_drawdown"])
+
+
+def cost_row(job: tuple[Data, float, list[dict], int]) -> dict:
+    """The typical account at `times` the usual costs."""
+    d, times, trades, orders = job
+    set_overrides(costs(times))
+    w = world(d, trades)
+    acct = typical([periods(w.replay(seed)["equity"], w.cut) for seed in range(orders)])
+    return {"multiple": int(times), "beats_spy": beats(acct, periods(hold(w.spy, w.index), w.cut)), "cagr": acct["all"]["cagr"],
+            "sharpe_older": acct["older"]["sharpe"], "sharpe_all": acct["all"]["sharpe"], "sharpe_recent": acct["recent"]["sharpe"],
+            "max_drawdown": acct["all"]["max_drawdown"]}
+
+
+def hold(close: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
+    c = close.reindex(index)
+    return c / c.iloc[0]
+
+
+def sixty_forty(etfs: BarStore, spy: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
+    ief = load(etfs, "stocks", ["IEF"])["IEF"]
+    days = [index[0], *pf.rebalance_days(index, "monthly")]
+    eq, _ = pf.run_schedule({"SPY": spy, "IEF": ief}, {d: {"SPY": 0.6, "IEF": 0.4} for d in days}, cost_of("stocks"))
+    return hold(equity_on(eq, index), index)
+
+
+def signal_block(run: dict) -> dict:
+    """Profit factor and shuffled-order drawdowns of one replay's signal trades (G4)."""
+    taken = sorted(run["taken"], key=lambda t: t["exit_date"])
+    factor = ps.profit_factor([t["r"] * t["size"] for t in taken])
+    return {"profit_factor": None if factor is None else round(factor, 3),
+            "monte_carlo": ps.monte_carlo_drawdowns([t["r"] * t["risk_pct"] for t in taken], runs=2000, seed=7)}
+
+
+def report(d: Data, trades: dict[float, list[dict]], orders: int, pool) -> dict:
+    """The app as configured, replayed in `orders` random same-day signal orders; what app/research serves."""
+    set_overrides({})
+    w = world(d, trades[1.0])
+    runs = [w.replay(seed) for seed in range(orders)]
+    stats = [periods(r["equity"], w.cut) for r in runs]
+    acct, spy_eq = typical(stats), hold(w.spy, w.index)
+    spy = periods(spy_eq, w.cut)
+    middle = min(range(orders), key=lambda i: sum(abs(stats[i][p]["sharpe"] - acct[p]["sharpe"]) for p in ("older", "recent")))
+    run, eq = runs[middle], runs[middle]["equity"]                      # the replay closest to the medians: curve, months
+    rows = {"Whole account (as configured)": acct, "SPY buy & hold": spy,
+            "60/40 SPY/IEF": periods(sixty_forty(BarStore(Path(d.etfs)), w.spy, w.index), w.cut)}
+    rows |= {f"{k} sleeve alone": periods((1 + r).cumprod(), w.cut) for k, (r, _) in w.parts.items()}
+    span = lambda p: {k: f(s[p]["sharpe"] for s in stats) for k, f in (("low", min), ("median", median), ("high", max))}  # noqa: E731
+    rets, spy_rets = eq.pct_change().dropna(), spy_eq.pct_change().dropna()
+    monthly = ps.monthly_table(eq)
+    step = max(1, len(eq) // 150)
+    pts = lambda e: [{"d": x.date().isoformat(), "v": round(float(v), 4)} for x, v in e.iloc[::step].items()]  # noqa: E731
+    return {
+        "generated": date.today().isoformat(), "point_in_time": True, "start": str(w.index[0].date()), "end": str(w.index[-1].date()),
+        "recent_from": str(w.cut.date()), "beats_spy": beats(acct, spy), "trials": TRIALS,
+        "deflated_sharpe": round(ps.deflated_sharpe(rets, TRIALS), 3), "psr": round(ps.probabilistic_sharpe(rets, 0.0), 3),
+        "orders": {"n": orders, "older": span("older"), "recent": span("recent"),
+                   "beat_spy_older": sum(s["older"]["sharpe"] > spy["older"]["sharpe"] for s in stats) / orders,
+                   "beat_spy_recent": sum(s["recent"]["sharpe"] > spy["recent"]["sharpe"] for s in stats) / orders,
+                   "recent_return_above_spy": sum(s["recent"]["cagr"] > spy["recent"]["cagr"] for s in stats) / orders},
+        "skipped_cash": int(median(r["skipped_cash"] for r in runs)), "taken": int(median(len(r["taken"]) for r in runs)),
+        "signals": signal_block(run),
+        "edge": {"rolling": ps.rolling_vs(eq, spy_eq, years=3),
+                 "bootstrap": {k: (round(v, 4) if isinstance(v, float) else v)
+                               for k, v in ps.bootstrap_sharpe_diff(rets, spy_rets, runs=2000, block=21, seed=7).items()}},
+        "cost_stress": list(pool.map(cost_row, [(d, k, trades[k], orders) for k in COST_LEVELS if k > 1])),
+        "rows": rows,
+        "monthly": {int(y): {c: (None if pd.isna(v) else round(float(v), 4)) for c, v in row.items()} for y, row in monthly.iterrows()},
+        "curve": pts(eq), "spy_curve": pts(spy_eq)}
+
+
+def markdown(r: dict) -> str:
+    o = r["orders"]
+    rng = lambda x: f"{x['median']:.2f} ({x['low']:.2f}–{x['high']:.2f})"   # noqa: E731
+    return "\n".join([
+        "# Whole-account test — point-in-time S&P 500 members",
+        f"{r['start']} → {r['end']} · recent period from {r['recent_from']} · median of {o['n']} random same-day signal orders",
+        f"**Beats SPY by the pre-registered rule: {r['beats_spy']}** · Deflated Sharpe ({r['trials']} trials): {r['deflated_sharpe']:.2f}", "",
+        "| | Older | Recent | Whole test |", "|---|---|---|---|",
+        *[f"| {k} | {fmt(v['older'])} | {fmt(v['recent'])} | {fmt(v['all'])} |" for k, v in r["rows"].items()], "",
+        f"Sharpe over the orders: older {rng(o['older'])}, recent {rng(o['recent'])}; above SPY's in {o['beat_spy_older'] * 100:.0f}% / "
+        f"{o['beat_spy_recent'] * 100:.0f}% of the orders; recent return above SPY's in {o['recent_return_above_spy'] * 100:.0f}%", "",
+        *[f"Costs ×{c['multiple']}: {c['cagr'] * 100:+.1f}% a year, Sharpe {c['sharpe_older']:.2f} / {c['sharpe_recent']:.2f}, "
+          f"beats SPY: {c['beats_spy']}" for c in r["cost_stress"]], "",
+        f"Typical replay: {r['taken']} signal trades taken, {r['skipped_cash']} skipped for cash; edge {json.dumps(r['edge'])}"])
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--stocks", required=True)
-    ap.add_argument("--crypto", required=True)
-    ap.add_argument("--etfs", required=True)
-    ap.add_argument("--members", default=None)
-    ap.add_argument("--out", default=None)
-    ap.add_argument("--json", default=None)
-    ap.add_argument("--variant", default="A", choices=["A", "B", "C"],
-                    help="D2 (2026-12-13): A as configured · B stock momentum off, its share kept as cash · "
-                         "C stock momentum off, its share held in SPY")
-    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                    help="G9 (2026-12-23): override one setting for this run, e.g. strategies.trend_portfolio.sma_days=150")
-    ap.add_argument("--core-pct", type=float, default=0.0,
-                    help="Core book (2026-12-23): replaces the multi-asset trend, at this %% of the account")
-    ap.add_argument("--crypto-cap", type=float, default=None,
-                    help="G2 (2026-12-23): cap on crypto signals + crypto portfolios, %% of the account (default: the setting)")
+    for x in ("stocks", "crypto", "etfs", "members"):
+        ap.add_argument(f"--{x}", required=True)
+    ap.add_argument("--orders", type=int, default=40)
+    ap.add_argument("--cache", type=Path, help="keep the trades here between calls")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--json", type=Path)
     a = ap.parse_args()
-    if a.set:
-        import yaml
-
-        from app.config import set_overrides
-        set_overrides({k: yaml.safe_load(v) for k, v in (x.split("=", 1) for x in a.set)})
-    stocks, crypto, etfs = BarStore(Path(a.stocks)), BarStore(Path(a.crypto)), BarStore(Path(a.etfs))
-    members = Members(Path(a.members)) if a.members else None
-    today = date.today()
-    cut = pd.Timestamp(cutoff_for(today, int(get_param("validation.recent_years"))))
-    sl, start = sleeves(stocks, crypto, etfs, members)
-    spy = spy_close(etfs, stocks)
-    if a.variant in ("B", "C") and "Momentum stocks" in sl:
-        _, w = sl.pop("Momentum stocks")
-        if a.variant == "C":
-            sl["SPY core"] = (spy / spy.iloc[0], w)
-    if a.core_pct:
-        sl.pop("Multi-asset trend", None)
-        sl["Core book"] = (core_book(etfs, crypto), a.core_pct / 100)
-    start = max(start, pd.Timestamp(TEST_START))
-    end = min(min(eq.index[-1] for eq, _ in sl.values()), spy.index[-1])
-    index = spy.index[(spy.index >= start) & (spy.index <= end)]
-    rets = {k: equity_on(eq, index).pct_change().fillna(0.0) for k, (eq, _) in sl.items()}
-    trades = [t for t in signal_trades(stocks, crypto, members, today) if pd.Timestamp(t["signal_date"]) >= start]
-    risk = float(get_param("strategies.pullback.risk.per_trade_pct")) / 100
-    tp = get_param("strategies.trend_portfolio")
-    trend_crypto = (sum(1 for on in tp["assets_crypto"].values() if on)
-                    / max(1, sum(1 for on in [*tp["assets_stocks"].values(), *tp["assets_crypto"].values()] if on)))
-    crypto_reserved = sum(w for k, (_, w) in sl.items() if k in ("Momentum crypto", "Fast crypto trend")) + (
-        sl["Multi-asset trend"][1] * trend_crypto if "Multi-asset trend" in sl else 0.0)
-    cap_pct = a.crypto_cap if a.crypto_cap is not None else (
-        float(get_param("account.crypto_cap_pct")) if get_param("account.crypto_cap") else None)
-    cap = cap_pct / 100 if cap_pct else None
-    run = simulate_account({k: (rets[k], w) for k, (_, w) in sl.items()}, trades, index, risk_pct=risk,
-                           crypto_cap=cap, crypto_reserved=crypto_reserved,
-                           max_positions=int(get_param("strategies.pullback.risk.max_positions")),
-                           max_open_risk_pct=float(get_param("strategies.pullback.risk.max_open_risk_pct")) / 100,
-                           max_position_pct=float(get_param("plan.max_position_pct")) / 100,
-                           cash_check=bool(get_param("account.cash_check")))
-    acct = run["equity"]
-    spy_eq = spy.reindex(index) / spy.reindex(index).iloc[0]
-    ief = load(etfs, "stocks", ["IEF"]).get("IEF")
-    sixty = None
-    if ief is not None:
-        days = pf.rebalance_days(index, "monthly")
-        e, _ = pf.run_schedule({"SPY": spy, "IEF": ief}, {d: {"SPY": 0.6, "IEF": 0.4} for d in [index[0], *days]},
-                               cost_of("stocks"))
-        sixty = equity_on(e, index)
-        sixty = sixty / sixty.iloc[0]
-    res = {"Whole account (as configured)": periods(acct, cut), "SPY buy & hold": periods(spy_eq, cut)}
-    if sixty is not None:
-        res["60/40 SPY/IEF"] = periods(sixty, cut)
-    if "Momentum crypto" in sl:   # information only (not the rule): its 100-coin list is today's (survivorship)
-        alt = simulate_account({k: (rets[k], w) for k, (_, w) in sl.items() if k != "Momentum crypto"}, trades, index,
-                               risk_pct=risk, max_positions=int(get_param("strategies.pullback.risk.max_positions")),
-                               max_open_risk_pct=float(get_param("strategies.pullback.risk.max_open_risk_pct")) / 100,
-                               max_position_pct=float(get_param("plan.max_position_pct")) / 100,
-                               cash_check=bool(get_param("account.cash_check")))
-        res["Account without crypto momentum (information only)"] = periods(alt["equity"], cut)
-    for k in sl:
-        res[f"{k} sleeve alone"] = periods(equity_on(sl[k][0], index) / equity_on(sl[k][0], index).iloc[0], cut)
-    a_, s_ = res["Whole account (as configured)"], res["SPY buy & hold"]
-    beats = (all(a_[p]["sharpe"] is not None and s_[p]["sharpe"] is not None and a_[p]["sharpe"] > s_[p]["sharpe"]
-                 for p in ("older", "recent")) and a_["all"]["max_drawdown"] > s_["all"]["max_drawdown"])
-    r = acct.pct_change().dropna()
-    dsr = ps.deflated_sharpe(r, TRIALS)
-    psr = ps.probabilistic_sharpe(r, 0.0)
-    monthly = ps.monthly_table(acct)
-    by_setup = {}
-    for t in run["taken"]:
-        by_setup.setdefault(f"{t['setup']} ({t['market']})", []).append(t["r"])
-    cash_note = (f"{run['skipped_cash']} signal trades skipped for lack of free cash, {run['skipped_crypto_cap']} by the "
-                 f"crypto cap ({'off' if cap is None else f'{cap_pct:g}%'}), {len(run['taken'])} taken")
-    taken = sorted(run["taken"], key=lambda t: t["exit_date"])
-    pnl = [t["r"] * t["risk_pct"] for t in taken]                       # each trade's result as a share of the account
-    mc = ps.monte_carlo_drawdowns(pnl, runs=2000, seed=7)
-    pf_r = ps.profit_factor([t["r"] * t["size"] for t in taken])
-    roll = ps.rolling_vs(acct, spy_eq, years=3)                         # G11: how reliable is the edge?
-    boot = ps.bootstrap_sharpe_diff(acct.pct_change().dropna(), spy_eq.pct_change().dropna(), runs=2000, block=21, seed=7)
-    lines = [f"# Whole-account test — {'point-in-time S&P 500 members' if members else 'today’s stock list (survivorship)'}",
-             f"{index[0].date()} → {index[-1].date()} · recent period from {cut.date()} · {cash_note}",
-             f"**Beats SPY by the pre-registered rule: {beats}** · Deflated Sharpe ({TRIALS} trials): {dsr:.2f} · "
-             f"probabilistic Sharpe > 0: {psr:.2f}", "",
-             "| | Older | Recent | Whole test |", "|---|---|---|---|",
-             *[f"| {k} | {fmt(v['older'])} | {fmt(v['recent'])} | {fmt(v['all'])} |" for k, v in res.items()], "",
-             f"Edge over SPY: in {roll['windows']} rolling 3-year windows the account's Sharpe was higher in "
-             f"{roll['sharpe_share'] * 100:.0f}% and its return in {roll['return_share'] * 100:.0f}%; block bootstrap "
-             f"(2,000 runs) of the Sharpe difference: 5th–95th percentile {boot['p5']:+.2f} to {boot['p95']:+.2f}, "
-             f"above zero in {boot['share_above_zero'] * 100:.0f}% of runs", "",
-             f"Signal trades: profit factor {pf_r:.2f} · their drawdown in this history {mc['history'] * 100:.1f}% of the "
-             f"account; in 2,000 random orders median {mc['median'] * 100:.1f}%, worst 5% {mc['worst_5pct'] * 100:.1f}%", "",
-             "Signal trades taken, average R: " + ", ".join(f"{k} {sum(v) / len(v):+.2f}R × {len(v)}" for k, v in sorted(by_setup.items())), "",
-             "Monthly returns of the whole account:", "",
-             "| Year | " + " | ".join(monthly.columns) + " |", "|" + "---|" * (len(monthly.columns) + 1),
-             *[f"| {y} | " + " | ".join("" if pd.isna(v) else f"{v * 100:+.1f}" for v in row) + " |" for y, row in monthly.iterrows()]]
-    text = "\n".join(lines)
-    print(text)
+    d = Data(a.stocks, a.crypto, a.etfs, a.members)
+    with ProcessPoolExecutor(4) as pool:
+        r = report(d, load_trades(d, COST_LEVELS, a.cache, pool), a.orders, pool)
+    print(text := markdown(r))
     if a.out:
-        Path(a.out).write_text(text + "\n", encoding="utf-8")
+        a.out.write_text(text + "\n", encoding="utf-8")
     if a.json:
-        step = max(1, len(acct) // 150)
-        pts = lambda e: [{"d": d.date().isoformat(), "v": round(float(v), 4)} for d, v in e.iloc[::step].items()]  # noqa: E731
-        out = {"generated": today.isoformat(), "point_in_time": bool(members), "start": str(index[0].date()),
-               "end": str(index[-1].date()), "recent_from": str(cut.date()), "beats_spy": beats,
-               "deflated_sharpe": round(dsr, 3), "psr": round(psr, 3), "trials": TRIALS,
-               "skipped_cash": run["skipped_cash"], "taken": len(run["taken"]),
-               "skipped_crypto_cap": run["skipped_crypto_cap"], "crypto_cap_pct": cap_pct,
-               "signals": {"profit_factor": None if pf_r is None else round(pf_r, 3), "monte_carlo": mc},
-               "edge": {"rolling": roll, "bootstrap": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in boot.items()}},
-               "rows": {k: v for k, v in res.items()}, "monthly": {int(y): {c: (None if pd.isna(v) else round(float(v), 4)) for c, v in row.items()}
-                                                                for y, row in monthly.iterrows()},
-               "curve": pts(acct), "spy_curve": pts(spy_eq)}
-        Path(a.json).write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+        a.json.write_text(json.dumps(r, indent=1, default=float), encoding="utf-8")
 
 
 if __name__ == "__main__":

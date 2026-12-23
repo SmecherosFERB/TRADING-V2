@@ -223,3 +223,21 @@ def test_pre_per_market_overrides_are_copied_to_crypto_once(tmp_path):
     db.put_overrides(conn, {"crypto_overrides.plan.exit_mode": "fixed"})   # a later choice is never overwritten
     db.migrate_market_overrides(conn)
     assert db.get_overrides(conn)["crypto_overrides.plan.exit_mode"] == "fixed"
+
+
+def test_the_core_book_takes_over_from_the_multi_asset_trend_once(tmp_path):
+    from app import alpaca_portfolios as ap
+    conn = db.connect(tmp_path / "t.db")
+    ap.ledger(conn)
+    conn.execute("INSERT INTO alpaca_portfolio VALUES ('trend_portfolio', 'SPY', 'stocks', 5, 'x')")
+    risk = "strategies.{}.risk.{}".format
+    db.put_overrides(conn, {"strategies.trend_portfolio.capital_pct": 20, "strategies.trend_portfolio.sma_days": 150,
+                            risk("pullback", "per_trade_pct"): 0.5, risk("pullback", "max_positions"): 4,
+                            risk("high52", "per_trade_pct"): 0.75, risk("high52", "max_positions"): 4})
+    db.migrate_core_book(conn)
+    assert db.get_overrides(conn) == {"strategies.core_book.capital_pct": 20, risk("high52", "per_trade_pct"): 0.75,
+                                      risk("high52", "max_positions"): 4}          # old Normal → the new default; own choices stay
+    assert ap.ledger(conn) == {("core_book", "SPY"): 5.0}
+    db.put_overrides(conn, {risk("pullback", "per_trade_pct"): 0.5, risk("pullback", "max_positions"): 4})
+    db.migrate_core_book(conn)                                                      # a later choice is never touched
+    assert db.get_overrides(conn)[risk("pullback", "max_positions")] == 4

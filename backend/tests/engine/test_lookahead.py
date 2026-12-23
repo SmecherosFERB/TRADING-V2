@@ -38,16 +38,14 @@ def _cut(closes, day):
     return {s: c.loc[:day] for s, c in closes.items()}
 
 
-def test_portfolio_picks_trend_and_brake_are_the_same_without_the_future():
+def test_portfolio_picks_and_brake_are_the_same_without_the_future():
     closes = _universe()
     bench = random_walk(420, seed=99, drift=0.0006, vol=0.01)["close"]
     days = pf.rebalance_days(bench.index, "monthly")[-6:-1]
     full_m = pf.momentum_schedule(closes, bench, days, 252, 21, 3, True, 0.0, vol_target=0.16, vol_lookback=126)
-    full_t = pf.trend_schedule(closes, days, 200)
     for d in days:
         cut, b = _cut(closes, d), bench.loc[:d]
         assert pf.momentum_schedule(cut, b, [d], 252, 21, 3, True, 0.0, vol_target=0.16, vol_lookback=126)[d] == full_m[d]
-        assert pf.trend_schedule(cut, [d], 200)[d] == full_t[d]
 
 
 def test_fast_crypto_trend_is_the_same_without_the_future():

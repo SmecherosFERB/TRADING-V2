@@ -20,6 +20,7 @@ from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.costs import cost_of
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
+from app.engine.portfolio_track import core_symbols
 from app.engine.positions import news_alerts, price_alerts
 from app.engine.regime_crypto import compute_crypto_regime
 from app.engine.regime_stocks import compute_stock_regime
@@ -548,9 +549,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
 
         tracked = {o["symbol"] for o in db.open_outcomes(ctx.conn) if o["market"] == market}
         tracked |= {p["symbol"] for p in db.list_positions(ctx.conn, "open") if p["market"] == market}
-        # the multi-asset trend's assets are downloaded with the market (never scanned for signals)
-        tp = get_param("strategies.trend_portfolio")
-        extras = {sym for sym, on in tp.get(f"assets_{market}", {}).items() if on} if tp.get("enabled") else set()
+        # the Core book's assets are downloaded with the market (never scanned for signals)
+        extras = set(core_symbols()[market]) if get_param("strategies.core_book.enabled") else set()
         bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked | extras), ctx, session)
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
         _check_quality(market, bars, set(benchmarks) | extras, session, run_id, ctx, summary)

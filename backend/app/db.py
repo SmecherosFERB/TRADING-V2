@@ -539,6 +539,29 @@ def migrate_tax_overrides(conn) -> None:
     set_meta(conn, "migrated.tax_overrides", True)
 
 
+def migrate_core_book(conn) -> None:
+    """Once (2026-12-23): the Core book takes over from the multi-asset trend: its on/off switch and capital share, and
+    what the app holds for it at Alpaca paper (the next rebalance trades only the difference). A saved "Normal" risk
+    profile (0.5% × 4 positions) becomes today's Normal (0.25% × 8): the same total risk."""
+    if get_meta(conn, "migrated.core_book"):
+        return
+    old = "strategies.trend_portfolio."
+    ov = get_overrides(conn)
+    for k in ("enabled", "capital_pct"):
+        if old + k in ov:
+            ov.setdefault(f"strategies.core_book.{k}", ov[old + k])
+    ov = {k: v for k, v in ov.items() if not k.startswith(old)}
+    for s in ("pullback", "high52", "momentum_burst"):
+        normal = {f"strategies.{s}.risk.per_trade_pct": 0.5, f"strategies.{s}.risk.max_positions": 4}
+        if all(ov.get(k) == v for k, v in normal.items()):
+            ov = {k: v for k, v in ov.items() if k not in normal}
+    _save_overrides(conn, ov)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'alpaca_portfolio'").fetchone():
+        conn.execute("UPDATE alpaca_portfolio SET key = 'core_book' WHERE key = 'trend_portfolio'")
+        conn.commit()
+    set_meta(conn, "migrated.core_book", True)
+
+
 def put_overrides(conn, flat: dict) -> dict:
     return _save_overrides(conn, {**get_overrides(conn), **flat})
 

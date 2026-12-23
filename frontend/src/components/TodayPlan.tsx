@@ -43,11 +43,11 @@ export function TodayPlan({ positions, signals, regime, portfolios }: {
         {due(mo.next_rebalance) ? <> — <b className="text-zinc-100">rebalance {short(mo.next_rebalance)}</b></> : `, next rebalance ${short(mo.next_rebalance)}`}</>)
     }
   }
-  const tr = portfolios?.trend
-  if (tr?.enabled && tr.available) {
-    const held = tr.assets.filter((a) => a.held)
-    lines.push(<>Multi-asset trend: {held.length} of {tr.assets.length} assets held ({held.map((a) => a.symbol).join(', ') || 'all cash'})
-      {due(tr.next_rebalance) ? <> — <b className="text-zinc-100">check {short(tr.next_rebalance)}</b></> : `, next check ${short(tr.next_rebalance)}`}</>)
+  const cb = portfolios?.core
+  if (cb?.enabled && cb.available) {
+    const held = cb.assets.filter((a) => a.held && a.symbol !== 'BIL')
+    lines.push(<>Core book: {held.map((a) => `${a.symbol} ${Math.round(a.weight * 100)}%`).join(', ') || 'all in T-bills'}
+      {due(cb.next_rebalance) ? <> — <b className="text-zinc-100">check {short(cb.next_rebalance)}</b></> : `, next check ${short(cb.next_rebalance)}`}</>)
   }
   const ct = portfolios?.crypto_trend
   if (ct?.enabled && ct.available) {

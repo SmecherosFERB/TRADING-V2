@@ -63,6 +63,7 @@ def momentum_portfolio() -> list[Field]:
         sec = f"Portfolio — {label}"
         out += [F(f"{p}.{m}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses (separate from the other strategies).", "float", 0, 100, "%", strategy=sid, section=sec),
                 F(f"{p}.{m}.holdings", name, "Holdings", "How many of the strongest symbols it holds, equal weight.", "int", 1, 50, strategy=sid, section=sec),
+                F(f"{p}.{m}.hold_buffer", name, "Hold buffer", "A holding is sold only once it falls this many places below the last one held; fewer trades for a small change in rank. 0 = off.", "int", 0, 50, strategy=sid, section=sec),
                 F(f"{p}.{m}.lookback_days", name, "Momentum lookback", "Rank by the return over this many trading days (stocks 252 ≈ 12 months; crypto 28 ≈ 4 weeks).", "int", 5, 504, "days", strategy=sid, section=sec),
                 F(f"{p}.{m}.skip_days", name, "Skip the last", "Leave out the most recent days of the return (stocks: the last month, a known reversal effect).", "int", 0, 63, "days", strategy=sid, section=sec),
                 F(f"{p}.{m}.rebalance", name, "Rebalance", "When the holdings are refreshed.", "choice", choices=("monthly", "weekly"), strategy=sid, section=sec),
@@ -82,18 +83,10 @@ def crypto_trend() -> list[Field]:
             F(f"{p}.assets.ETH", name, "Ethereum", "Include ETH.", "bool", strategy=sid, section="Coins")]
 
 
-def trend_portfolio() -> list[Field]:
-    sid, name, p = "trend_portfolio", "Multi-asset trend", "strategies.trend_portfolio"
-    labels = {"SPY": "US stocks (SPY)", "EFA": "International stocks (EFA)", "EEM": "Emerging markets (EEM)",
-              "TLT": "Long bonds (TLT)", "IEF": "Medium bonds (IEF)", "GLD": "Gold (GLD)", "DBC": "Commodities (DBC)",
-              "VNQ": "Real estate (VNQ)", "BTC": "Bitcoin", "ETH": "Ethereum"}
-    out = [F(f"{p}.enabled", name, "On", "Show what the trend portfolio holds and when it is checked.", "bool", strategy=sid, section="Strategy"),
-           F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses, split equally over the assets; an asset below its average leaves its share in cash.", "float", 0, 100, "%", strategy=sid, section="Portfolio"),
-           F(f"{p}.sma_days", name, "Trend average", "An asset is held only while it closes above its average of this many days (200 ≈ the classic 10-month average).", "int", 50, 400, "days", strategy=sid, section="Portfolio")]
-    for m in ("stocks", "crypto"):
-        for sym in (("SPY", "EFA", "EEM", "TLT", "IEF", "GLD", "DBC", "VNQ") if m == "stocks" else ("BTC", "ETH")):
-            out.append(F(f"{p}.assets_{m}.{sym}", name, labels[sym], "Include this asset.", "bool", strategy=sid, section="Assets"))
-    return out
+def core_book() -> list[Field]:
+    sid, name, p = "core_book", "Core book", "strategies.core_book"
+    return [F(f"{p}.enabled", name, "On", "Show what the Core book holds and when it is checked.", "bool", strategy=sid, section="Strategy"),
+            F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses. What it does not invest sits in T-bills (BIL). Tested: 30% passed, 50% did not.", "float", 0, 100, "%", strategy=sid, section="Portfolio")]
 
 
 SCHEMA: list[Field] = [
@@ -124,6 +117,7 @@ SCHEMA: list[Field] = [
     F("account.cash_check", "Trade plan", "Cash check", "A BUY is never worth more than your free cash: capital minus the portfolios' shares, open positions and today's higher-ranked BUYs. It is resized, or waits.", "bool"),
     F("account.crypto_cap", "Trade plan", "Crypto cap", "Coins move together with Bitcoin, so several crypto BUYs are close to one bet: crypto signal positions plus the crypto portfolios stay under the cap below; a crypto BUY above it is cut or waits.", "bool"),
     F("account.crypto_cap_pct", "Trade plan", "Crypto cap size", "All crypto together (signals + the crypto portfolios' shares) at most this % of capital.", "float", 5, 100, "%"),
+    F("account.rebalance_band_pct", "Trade plan", "No-trade band", "At a rebalance, a momentum or fast-trend holding within this % of its target size is left alone. Saves costs; 0 = always trade to the exact size.", "float", 0, 100, "%"),
     F("account.reserve_portfolios", "Trade plan", "Portfolios use their share", "Count the capital shares of the portfolios that are on as spent. Turn off if you only follow the daily signals.", "bool"),
     F("plan.reduced_risk_mult", "Trade plan", "Risk in a reduced regime", "Multiplier on your risk per trade when the regime allows only reduced (or no) entries.", "float", 0, 1, "×"),
     F("plan.min_atr_mult", "Trade plan", "Minimum stop distance", "Stop at least this many ATRs below entry.", "float", 0.5, 5, "ATR"),
@@ -179,7 +173,7 @@ SCHEMA: list[Field] = [
         F("crypto_overrides.setups.momentum_burst.min_return", "Setups", "Momentum burst min move (crypto)", "Minimum one-day gain (also scales with volatility).", "float", 0.01, 0.3),
     ]),
     *momentum_portfolio(),
-    *trend_portfolio(),
+    *core_book(),
     *crypto_trend(),
 ]
 BY_KEY = {f.key: f for f in SCHEMA}

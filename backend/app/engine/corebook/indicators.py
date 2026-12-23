@@ -21,14 +21,6 @@ def trend_score(closes: pd.DataFrame, lookbacks: tuple[int, ...]) -> pd.DataFram
     return total / len(lookbacks)
 
 
-def rsi(closes: pd.DataFrame, days: int) -> pd.DataFrame:
-    """Wilder's RSI."""
-    move = closes.diff()
-    up = move.clip(lower=0).ewm(alpha=1 / days, adjust=False, min_periods=days).mean()
-    down = (-move.clip(upper=0)).ewm(alpha=1 / days, adjust=False, min_periods=days).mean()
-    return (100 * up / (up + down)).where((up + down) > 0, 50.0).where(up.notna())
-
-
 def book_volatility(returns: np.ndarray, weights: np.ndarray) -> float:
     """Yearly volatility of fixed `weights` over the given daily returns (rows = days)."""
     if len(returns) < 2:

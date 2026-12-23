@@ -9,7 +9,7 @@ import { RiskProfile } from './RiskProfile'
 const field = (key: string, value: number) => ({ key, group: 'Risk', label: key, help: '', type: 'float', min: null, max: null, unit: '', value, default: value, overridden: false })
 const STRATS = ['pullback', 'high52', 'momentum_burst']
 
-function setup(risk = 0.5, open = 2.5, maxPos = 4, odd?: string) {
+function setup(risk = 0.25, open = 2.5, maxPos = 8, odd?: string) {
   vi.spyOn(api, 'getAdminSettings').mockResolvedValue(STRATS.flatMap((s) => [
     field(`strategies.${s}.risk.per_trade_pct`, s === odd ? 0.8 : risk), field(`strategies.${s}.risk.max_open_risk_pct`, open),
     field(`strategies.${s}.risk.max_positions`, maxPos)]) as never)
@@ -25,14 +25,14 @@ test('shows the matching profile and sets every signal strategy in one click', a
   await waitFor(() => expect(putA).toHaveBeenCalled())
   const patch = putA.mock.calls[0][0] as Record<string, number>
   for (const s of STRATS) {
-    expect(patch[`strategies.${s}.risk.per_trade_pct`]).toBe(0.25)
+    expect(patch[`strategies.${s}.risk.per_trade_pct`]).toBe(0.15)
     expect(patch[`strategies.${s}.risk.max_open_risk_pct`]).toBe(1.5)
-    expect(patch[`strategies.${s}.risk.max_positions`]).toBe(3)
+    expect(patch[`strategies.${s}.risk.max_positions`]).toBe(6)
   }
 })
 
 test('strategies with their own different numbers show as custom', async () => {
-  setup(0.5, 2.5, 4, 'high52')
+  setup(0.25, 2.5, 8, 'high52')
   expect(await screen.findByText(/Custom: your signal strategies have their own risk numbers/)).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: /Normal/ })).not.toBeChecked()
 })

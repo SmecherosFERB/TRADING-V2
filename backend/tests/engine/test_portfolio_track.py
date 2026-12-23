@@ -33,7 +33,7 @@ def world(tmp_path):
 def test_the_decision_of_the_last_completed_period_is_saved_once(world):
     store, conn = world
     added = pt.record_decisions(conn, store, "stocks", date(2024, 12, 4))
-    assert {r["key"] for r in added} == {"momentum_portfolio:stocks", "trend_portfolio"}
+    assert {r["key"] for r in added} == {"momentum_portfolio:stocks", "core_book"}
     rows = db.portfolio_decisions(conn, "momentum_portfolio:stocks")
     assert rows[0]["period_end"] == "2024-11-29" and rows[0]["decided_on"] == "2024-12-04"
     assert rows[0]["weights"] == {"AAA": 1.0}
@@ -65,7 +65,7 @@ def test_results_start_at_the_close_after_the_decision(world):
 
 def test_nothing_tracked_yet(world):
     store, conn = world
-    t = pt.track(conn, store)["trend_portfolio"]
+    t = pt.track(conn, store)["core_book"]
     assert t["started_on"] is None and t["points"] == []
 
 
@@ -100,3 +100,17 @@ def test_the_momentum_decision_applies_the_volatility_brake(tmp_path):
         assert list(w) == ["WILD"] and 0 < w["WILD"] < 0.5 and settings["vol_target_pct"] == 16
     finally:
         set_overrides({})
+
+
+def test_the_core_book_is_tracked_from_its_first_weekly_decision_next_to_spy(world):
+    store, conn = world
+    save(store, "stocks", "BIL", np.linspace(90, 92, 320))
+    pt.record_decisions(conn, store, "stocks", date(2024, 12, 4))
+    row = db.portfolio_decisions(conn, "core_book")[0]
+    assert row["period_end"] == "2024-11-29" and sum(row["weights"].values()) == pytest.approx(1)
+    assert {"SPY", "BIL"} <= set(row["weights"])
+    for sym, top in (("SPY", 600), ("TLT", 120), ("BIL", 92)):
+        save(store, "stocks", sym, [*np.linspace(top / 1.5, top, 320), top, top * 1.1], end="2024-12-06")
+    live = pt.track(conn, store)["core_book"]
+    assert live["benchmark"] == "SPY" and live["benchmark_return"] == pytest.approx(0.1)
+    assert live["total_return"] == pytest.approx(0.1, abs=0.002)             # all it holds rose 10%, minus costs

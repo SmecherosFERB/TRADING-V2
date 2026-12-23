@@ -259,7 +259,9 @@ export interface CryptoTrendAsset { symbol: string; close: number; held: boolean
   return_then: number | null; return_now: number; as_of: string }
 type BrakeResearch = { supported: boolean; target: number; max_dd: number; off_max_dd: number; older_sharpe: number; off_older_sharpe: number
   recent_sharpe: number; off_recent_sharpe: number }
-export interface TrendAsset { symbol: string; close: number; sma: number; above_now: boolean; held: boolean; weight: number; amount: number; qty: number; as_of: string }
+/** Core book asset; `trend` = the share of the 1/3/6/12-month returns that are positive (null for T-bills). */
+export interface CoreAsset { symbol: string; market: 'stocks' | 'crypto'; close: number; held: boolean; weight: number; weight_next: number
+  trend: number | null; amount: number; qty: number; as_of: string }
 export interface LivePortfolio {
   started_on: string | null; decisions: number; days: number; verdict: 'not_started' | 'too_early' | 'ahead' | 'behind'
   total_return: number | null; benchmark_return: number | null; max_drawdown: number | null; benchmark: string
@@ -283,8 +285,8 @@ export interface Portfolios {
     stocks_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
     crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
     stocks_brake_research?: BrakeResearch; crypto_brake_research?: BrakeResearch }
-  trend: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
-    assets: TrendAsset[]; capital_pct: number; sma_days: number; live?: LivePortfolio
+  core: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
+    assets: CoreAsset[]; capital_pct: number; band?: number; live?: LivePortfolio
     research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number } }
   crypto_trend?: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
     assets: CryptoTrendAsset[]; capital_pct: number; lookback_days: number; live?: LivePortfolio
@@ -349,18 +351,21 @@ export interface AccountEquity {
 /** GET /api/account/test: the whole-account backtest (scripts/account_lab.py; design 2026-12-12, U2). */
 export interface PeriodStats { cagr: number | null; vol: number | null; sharpe: number | null; sortino: number | null
   max_drawdown: number | null; worst_year: number | null; best_year: number | null; days: number }
+export interface SharpeRange { low: number; median: number; high: number }
 export interface AccountTest {
   generated: string; point_in_time: boolean; start: string; end: string; recent_from: string; beats_spy: boolean
   deflated_sharpe: number; psr: number; trials: number; skipped_cash: number; taken: number
   rows: Record<string, { older: PeriodStats; recent: PeriodStats; all: PeriodStats }>
   monthly: Record<string, Record<string, number | null>>
   curve: { d: string; v: number }[]; spy_curve: { d: string; v: number }[]
+  /** every number is the median over `n` random same-day signal orders; the ranges of the Sharpe and how often SPY was beaten */
+  orders?: { n: number; older: SharpeRange; recent: SharpeRange; beat_spy_older: number; beat_spy_recent: number; recent_return_above_spy: number }
   signals?: { profit_factor: number | null; monte_carlo: { runs: number; median: number; worst_5pct: number; history: number } }   // G4
   robustness?: { robust: boolean; beat: number; runs: number; worst_sharpe: number; worst_dd: number
     variants: { name: string; sharpe: number; max_dd: number; cagr: number; beats: boolean }[] }   // G9
   edge?: { rolling: { windows: number; sharpe_share: number; return_share: number; years: number }
     bootstrap: { runs: number; p5: number; median: number; p95: number; share_above_zero: number } }   // G11
-  cost_stress?: { multiple: number; beats_spy: boolean; sharpe_all: number; sharpe_recent: number; cagr: number; bootstrap_p5: number }[]   // G12
+  cost_stress?: { multiple: number; beats_spy: boolean; sharpe_all: number; sharpe_recent: number; cagr: number }[]   // G12
 }
 
 /** GET /api/journal/verify: the tamper-proof signal journal (design 2026-12-23, G1). */

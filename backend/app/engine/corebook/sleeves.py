@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from app.engine.corebook.indicators import book_volatility, rsi, trend_score, volatility
+from app.engine.corebook.indicators import book_volatility, trend_score, volatility
 
 TREND_ASSETS = ("SPY", "EFA", "EEM", "TLT", "IEF", "GLD", "DBC", "VNQ", "BTC", "ETH")
 COINS = ("BTC", "ETH")
@@ -49,12 +49,4 @@ def equity(closes: pd.DataFrame, target_vol: float = 0.15, vol_days: int = 21, s
     return _weekly(w.where(px > sma, w / 2).where(sma.notna(), 0.0).fillna(0.0))
 
 
-def dip(closes: pd.DataFrame, rsi_below: float = 10, sma_days: int = 200, exit_days: int = 5) -> pd.DataFrame:
-    px = closes[[s for s in ("SPY", "QQQ") if s in closes]]
-    buy = (rsi(px, 2) < rsi_below) & (px > px.rolling(sma_days).mean())
-    sell = px > px.rolling(exit_days).mean()
-    state = pd.DataFrame(np.nan, index=px.index, columns=px.columns).mask(sell, 0.0).mask(buy & ~sell, 1.0)
-    return state.ffill().fillna(0.0) / 2
-
-
-SLEEVES = {"trend": trend, "equity": equity, "dip": dip}
+SLEEVES = {"trend": trend, "equity": equity}

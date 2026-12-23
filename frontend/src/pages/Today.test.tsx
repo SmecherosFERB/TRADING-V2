@@ -72,17 +72,20 @@ test('explains when the market regime pauses longs and can show the blocked sign
 })
 
 
-test('the momentum and trend portfolios show what to hold, and a News button sits next to the signal filters', async () => {
+test('the momentum, core and trend portfolios show what to hold, and a News button sits next to the signal filters', async () => {
   vi.spyOn(api, 'getPortfolios').mockResolvedValue(PORTFOLIOS)
   setup()
   expect(await screen.findByRole('link', { name: /News/ })).toHaveAttribute('href', '/news')
   const holdings = await screen.findByRole('table', { name: 'Momentum Stocks holdings' })
   expect(within(holdings).getByText('NVDA')).toBeInTheDocument()
   expect(screen.getByText(/In cash: the market is below its 200-day average/)).toBeInTheDocument()   // crypto
-  expect(within(screen.getByRole('table', { name: 'Trend assets' })).getAllByText('Held')).toHaveLength(1)
-  expect(screen.getByText(/GLD is now above its average/)).toBeInTheDocument()
+  const core = screen.getByRole('table', { name: 'Core book assets' })
+  expect(within(core).getByRole('row', { name: /GLD ?Gold.*10\.0% 3 of 4 \$3,000/ })).toBeInTheDocument()
+  expect(within(core).getByRole('row', { name: /BIL ?T-bills.*50\.0% — \$15,000/ })).toBeInTheDocument()
+  expect(screen.getByText('Not held, trend down: TLT.')).toBeInTheDocument()
+  expect(screen.getByText('At today’s close the next check would change GLD to 15.0%.')).toBeInTheDocument()   // SPY: inside the band
   expect(screen.getAllByText('Not supported by our check').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('Supported by our check')).toHaveLength(2)        // momentum crypto, fast crypto trend
+  expect(screen.getAllByText('Supported by our check')).toHaveLength(3)        // momentum crypto, Core book, fast crypto trend
   const fast = screen.getByRole('table', { name: 'Fast crypto trend coins' })
   expect(within(fast).getAllByText('Held')).toHaveLength(1)                     // BTC; ETH in cash
   expect(screen.getByText(/ETH's 28-day return turned positive/)).toBeInTheDocument()
@@ -112,7 +115,7 @@ test('one row per stock: a second setup on the same symbol is listed inside the 
   ])
   vi.spyOn(api, 'getPortfolios').mockResolvedValue({ ...PORTFOLIOS, momentum: { ...PORTFOLIOS.momentum,
     stocks: { ...PORTFOLIOS.momentum.stocks, enabled: false }, crypto: { ...PORTFOLIOS.momentum.crypto, enabled: false } },
-    trend: { ...PORTFOLIOS.trend, enabled: false } })
+    core: { ...PORTFOLIOS.core, enabled: false } })
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
   const list = await screen.findByRole('list', { name: 'Signals list' })
   expect(within(list).getAllByRole('listitem')).toHaveLength(2)                // ETON once, NVDA

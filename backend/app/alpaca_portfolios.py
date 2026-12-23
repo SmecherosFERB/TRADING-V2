@@ -5,7 +5,8 @@
 - Each portfolio trades only its own ledger (what the app bought for it), so it never sells your signal positions
   and two portfolios holding the same symbol stay separate.
 - Orders go out once per new rebalance: between rebalances, price moves don't trigger trades. A failed order is
-  retried at the next run; orders under $10 are skipped.
+  retried at the next run; orders under $10 are skipped, and so is a change inside the no-trade band
+  (`account.rebalance_band_pct`; the Core book has its own band).
 - ETFs: fractional market orders, valid for the next session. Coins: Alpaca crypto ("BTC/USD"), good till cancelled;
   a coin Alpaca doesn't list is reported as an error and skipped.
 """
@@ -20,7 +21,7 @@ from app.config import get_param
 log = logging.getLogger(__name__)
 
 MIN_ORDER_USD = 10.0
-SHORT = {"momentum_portfolio:stocks": "mps", "momentum_portfolio:crypto": "mpc", "trend_portfolio": "tp", "crypto_trend": "ct"}
+SHORT = {"momentum_portfolio:stocks": "mps", "momentum_portfolio:crypto": "mpc", "core_book": "cb", "crypto_trend": "ct"}
 
 DDL = """CREATE TABLE IF NOT EXISTS alpaca_portfolio(key TEXT NOT NULL, symbol TEXT NOT NULL, market TEXT NOT NULL,
   qty REAL NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(key, symbol))"""
@@ -52,6 +53,8 @@ def plan_orders(targets: list[dict], ledger: dict[tuple[str, str], float], last_
                 delta = -held.get(sym, 0.0)            # dropped out: sell all the portfolio holds
             qty = float(_fmt_qty(abs(delta), market) or 0)
             if qty <= 0 or (price is not None and qty * price < MIN_ORDER_USD):
+                continue
+            if x and x["amount"] > 0 and held.get(sym, 0.0) > 0 and qty * price <= x.get("band_usd", 0.0):
                 continue
             o = {"symbol": f"{sym}/USD" if market == "crypto" else sym, "qty": _fmt_qty(qty, market),
                  "side": "buy" if delta > 0 else "sell", "type": "market",
@@ -103,13 +106,15 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
 
 def current_targets(conn, store) -> list[dict]:
     """What each enabled portfolio holds now, in money (the same numbers as the portfolio cards)."""
+    from app.engine.corebook.live import core_now
     from app.engine.portfolio_track import (
         PER_YEAR,
+        band,
+        core_inputs,
         crypto_trend_inputs,
         momentum_inputs,
-        trend_inputs,
     )
-    from app.engine.portfolios import crypto_trend_now, momentum_now, trend_now
+    from app.engine.portfolios import crypto_trend_now, momentum_now
 
     capital = float(db.get_settings(conn)["capital"])
     out: list[dict] = []
@@ -123,21 +128,20 @@ def current_targets(conn, store) -> list[dict]:
         r = momentum_now(universe, bench, {**mp[m], "per_year": PER_YEAR[m]}, capital)
         if r.get("available"):
             out += [{"key": f"momentum_portfolio:{m}", "symbol": h["symbol"], "market": m, "amount": h["amount"],
-                     "close": h["close"], "rebalanced_on": r["rebalanced_on"]} for h in r["holdings"]]
+                     "close": h["close"], "rebalanced_on": r["rebalanced_on"], "band_usd": band() * h["amount"]} for h in r["holdings"]]
             if not r["holdings"]:   # in cash: a rebalance to nothing still sells what it held
                 out.append({"key": f"momentum_portfolio:{m}", "symbol": "__CASH__", "market": m, "amount": 0.0,
                             "close": 1.0, "rebalanced_on": r["rebalanced_on"]})
-    tp = get_param("strategies.trend_portfolio")
-    if tp["enabled"]:
-        r = trend_now(trend_inputs(store), tp, capital)
-        crypto = {s for s, on in tp["assets_crypto"].items() if on}
-        if r.get("available"):
-            out += [{"key": "trend_portfolio", "symbol": a["symbol"], "market": "crypto" if a["symbol"] in crypto else "stocks",
-                     "amount": a["amount"], "close": a["close"], "rebalanced_on": r["rebalanced_on"]} for a in r["assets"]]
+    cb = get_param("strategies.core_book")
+    if cb["enabled"]:
+        r = core_now(core_inputs(store), cb["capital_pct"], capital)
+        if r["available"]:
+            out += [{"key": "core_book", "symbol": a["symbol"], "market": a["market"], "amount": a["amount"], "close": a["close"],
+                     "rebalanced_on": r["rebalanced_on"], "band_usd": r["band"] * r["budget"]} for a in r["assets"]]
     ct = get_param("strategies.crypto_trend")
     if ct["enabled"]:
         r = crypto_trend_now(crypto_trend_inputs(store), ct, capital)
         if r.get("available"):
             out += [{"key": "crypto_trend", "symbol": a["symbol"], "market": "crypto", "amount": a["amount"],
-                     "close": a["close"], "rebalanced_on": r["rebalanced_on"]} for a in r["assets"]]
+                     "close": a["close"], "rebalanced_on": r["rebalanced_on"], "band_usd": band() * a["amount"]} for a in r["assets"]]
     return out

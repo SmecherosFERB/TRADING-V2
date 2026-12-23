@@ -22,7 +22,7 @@ test('sells first, then buys, then what is paused and the portfolios — each li
     'Crypto: no new buys — market Risk-off',
     'Momentum (stocks): 2 holdings, next rebalance Dec 31',
     'Momentum (crypto): in cash (market filter), next rebalance Dec 13',
-    'Multi-asset trend: 1 of 3 assets held (SPY), next check Dec 31',
+    'Core book: SPY 40%, GLD 10%, next check Dec 11',
     'Fast crypto trend: BTC, next check Dec 13',
   ])
   expect(within(plan).getByRole('link', { name: 'ABSI' })).toHaveAttribute('href', '/positions')

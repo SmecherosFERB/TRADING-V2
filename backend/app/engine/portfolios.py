@@ -4,8 +4,9 @@ series; the app and the lab use the same code.
 - Momentum portfolio: at each rebalance day, hold the N symbols with the best return over `lookback` days, skipping
   the last `skip` days (Jegadeesh & Titman: 12 months minus the last one; crypto: about 4 weeks), equal weight;
   cash while the market benchmark is below its 200-day average (a guard against momentum crashes).
-- Multi-asset trend: at each month end, every asset with enough history gets an equal share; it is held only while
-  its close is above its `sma_days` average (≈ the 10-month average of Faber 2007), otherwise that share is cash.
+- Trading less (design 2026-12-23, G13): a momentum holding is kept while it still ranks within the top
+  `holdings + hold_buffer`, and a holding within a band around its target weight is not traded.
+- The Core book (trend across markets, volatility-managed stocks) has its own package, `app.engine.corebook`.
 - Volatility brake (Barroso & Santa-Clara 2015; design 2026-12-11): the momentum picks are scaled so the basket's
   recent volatility doesn't exceed a target; the rest is cash, never above 100%.
 - Fast crypto trend (Liu & Tsyvinski 2021): BTC and ETH, each held while its return over the last `lookback` days is
@@ -96,6 +97,19 @@ def momentum_schedule(closes: dict[str, pd.Series], bench: pd.Series | None, day
     return out
 
 
+WARM_UP = 26   # rebalances replayed before the current one, so the hold buffer knows what was held
+
+
+def momentum_weights(closes: dict[str, pd.Series], bench: pd.Series | None, days: list[pd.Timestamp], p: dict,
+                     per_year: int) -> dict[str, float]:
+    """The weights decided on the last of `days` under the settings `p`, with the hold buffer's path replayed."""
+    last = days[-1]
+    return momentum_schedule(closes, bench, days[-WARM_UP:], int(p["lookback_days"]), int(p["skip_days"]), int(p["holdings"]),
+                             p["market_filter"], p.get("min_price", 0), vol_target=float(p.get("vol_target_pct", 0) or 0) / 100,
+                             vol_lookback=int(p.get("vol_lookback_days", 126)), per_year=per_year,
+                             buffer=int(p.get("hold_buffer", 0) or 0))[last]
+
+
 def crypto_trend_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp], lookback: int = 28
                           ) -> dict[pd.Timestamp, dict[str, float]]:
     """Equal shares of the assets; each held only while its `lookback`-day return is positive."""
@@ -111,17 +125,6 @@ def crypto_trend_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp]
     return out
 
 
-def trend_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp], sma_days: int = 200
-                   ) -> dict[pd.Timestamp, dict[str, float]]:
-    out = {}
-    for d in days:
-        ready = {s: _upto(c, d) for s, c in closes.items()}
-        ready = {s: h for s, h in ready.items() if len(h) >= sma_days}
-        n = len(ready)
-        out[d] = {s: 1.0 / n for s, h in ready.items() if h.iloc[-1] > h.iloc[-sma_days:].mean()} if n else {}
-    return out
-
-
 def equal_weight_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp], min_history: int
                           ) -> dict[pd.Timestamp, dict[str, float]]:
     """Every symbol with `min_history` days of data, equal weight: the fair benchmark for a picker on this universe."""
@@ -133,10 +136,11 @@ def equal_weight_schedule(closes: dict[str, pd.Series], days: list[pd.Timestamp]
 
 
 def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict[str, float]], cost: float,
-                 band: float = 0.0) -> tuple[pd.Series, float]:
+                 band: float = 0.0, band_abs: float = 0.0) -> tuple[pd.Series, float]:
     """Equity (start 1.0) following the schedule: a decision at a day's close is traded at the next day's close, with
     `cost` per unit of traded value. Returns the equity and the total turnover (in units of equity).
-    `band` (G13): a holding that stays is left alone while its weight is within ±band × its target."""
+    A holding that stays is left alone while its weight is within `band` × its target (G13) or within `band_abs`; the
+    result is scaled down if it would be more than fully invested (no borrowing)."""
     px = pd.DataFrame(closes).sort_index().ffill()
     units: dict[str, float] = {}
     cash, turnover, pending = 1.0, 0.0, None
@@ -147,8 +151,11 @@ def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict
         if pending is not None and value > 0:
             target = {s: w for s, w in pending.items() if not math.isnan(prices.get(s, math.nan))}
             now = {s: q * prices[s] / value for s, q in units.items()}
-            if band > 0:
-                target = {s: (now[s] if s in now and abs(now[s] - w) <= band * w else w) for s, w in target.items()}
+            if band > 0 or band_abs > 0:
+                target = {s: (now[s] if s in now and abs(now[s] - w) <= max(band * w, band_abs) else w)
+                          for s, w in target.items()}
+                if (total := sum(target.values())) > 1:
+                    target = {s: w / total for s, w in target.items()}
             traded = sum(abs(target.get(s, 0.0) - now.get(s, 0.0)) for s in set(target) | set(now)) * value
             value -= traded * cost
             turnover += traded / (value + traded * cost)
@@ -195,15 +202,20 @@ def momentum_now(closes: dict[str, pd.Series], bench: pd.Series, p: dict, capita
     # the newest day is the end of its month / week only once that period is over: until then the last completed one
     last = days[-2] if days[-1] == idx[-1] and len(days) > 1 else days[-1]
     ok = market_ok(bench, last) if p["market_filter"] else None
-    picks = [] if ok is False else momentum_picks(closes, last, p["lookback_days"], p["skip_days"], p["holdings"],
-                                                  p.get("min_price", 0))
     per_year = int(p.get("per_year", 252))
+
+    def picked(on: list[pd.Timestamp]) -> list[tuple[str, float]]:
+        """What is held after the last of `on`, best first, with each one's return."""
+        kept = momentum_weights(closes, bench, on, p, per_year)
+        return [x for x in momentum_picks(closes, on[-1], p["lookback_days"], p["skip_days"], len(closes), p.get("min_price", 0))
+                if x[0] in kept]
+    done = days[:days.index(last) + 1]
+    picks = [] if ok is False else picked(done)
     target = float(p.get("vol_target_pct", 0) or 0) / 100
     exposure = vol_scale(closes, [s for s, _ in picks], last, int(p.get("vol_lookback_days", 126)), per_year, target)
     basket_vol = _basket_vol(closes, [s for s, _ in picks], last, int(p.get("vol_lookback_days", 126)), per_year)
     today_ok = market_ok(bench, idx[-1]) if p["market_filter"] else None
-    preview = [] if today_ok is False else momentum_picks(closes, idx[-1], p["lookback_days"], p["skip_days"],
-                                                          p["holdings"], p.get("min_price", 0))
+    preview = [] if today_ok is False else picked(done if idx[-1] == last else [*done, idx[-1]])
     amount = budget * exposure / int(p["holdings"])
 
     def row(sym, score):
@@ -251,28 +263,4 @@ def crypto_trend_now(closes: dict[str, pd.Series], p: dict, capital: float) -> d
                        "return_now": float(c.iloc[-1] / c.iloc[-1 - lb] - 1), "as_of": c.index[-1].date().isoformat()})
     return {"available": True, "budget": budget, "rebalanced_on": last.date().isoformat(),
             "next_rebalance": next_rebalance(last, "weekly").date().isoformat(), "assets": assets,
-            "invested": round(sum(a["amount"] for a in assets), 2)}
-
-
-def trend_now(closes: dict[str, pd.Series], p: dict, capital: float) -> dict:
-    """Each asset's state at the last month end (what is held) and today (what the next check would see)."""
-    budget = round(capital * float(p["capital_pct"]) / 100, 2)
-    sma_days = int(p["sma_days"])
-    ready = {s: c.dropna() for s, c in closes.items() if len(c.dropna()) >= sma_days}
-    if not ready:
-        return {"available": False, "budget": budget, "assets": []}
-    union = pd.DatetimeIndex(sorted(set().union(*[c.index for c in ready.values()])))
-    days = rebalance_days(union, "monthly")
-    last = days[-2] if days[-1] == union[-1] and len(days) > 1 else days[-1]  # the last COMPLETED month end
-    held = trend_schedule(ready, [last], sma_days)[last]
-    assets = []
-    for s, c in ready.items():
-        sma_now = float(c.iloc[-sma_days:].mean())
-        w = held.get(s, 0.0)
-        px = float(c.iloc[-1])
-        assets.append({"symbol": s, "close": px, "sma": sma_now, "above_now": bool(px > sma_now),
-                       "held": s in held, "weight": w, "amount": round(w * budget, 2),
-                       "qty": w * budget / px if px else 0.0, "as_of": c.index[-1].date().isoformat()})
-    return {"available": True, "budget": budget, "rebalanced_on": last.date().isoformat(),
-            "next_rebalance": next_rebalance(last, "monthly").date().isoformat(), "assets": assets,
             "invested": round(sum(a["amount"] for a in assets), 2)}

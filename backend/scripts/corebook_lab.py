@@ -28,7 +28,7 @@ MIN_SHARPE = 0.3
 def load(folder: Path, end: str) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Closes on SPY's days, the T-bill fund's daily return, and the risk-free daily return (^IRX)."""
     read = lambda n: pd.read_parquet(folder / f"{n}.parquet")["close"]   # noqa: E731
-    closes = {s: read(f"{s}-USD" if s in COINS else s) for s in (*TREND_ASSETS, "QQQ", "BIL", "IRX")}
+    closes = {s: read(f"{s}-USD" if s in COINS else s) for s in (*TREND_ASSETS, "BIL", "IRX")}
     px = book.align(closes).loc[:end]
     return px.drop(columns=["IRX", "BIL"]), px["BIL"].pct_change(fill_method=None).fillna(0.0), px["IRX"].ffill() / 100 / 252
 
@@ -61,16 +61,15 @@ def main() -> None:
         return st
 
     spy = row("SPY", px["SPY"] / px["SPY"].iloc[0])
-    kept = []
     for name, f in SLEEVES.items():
         r = simulate(px, f(px), cost, bills)
         st = row(name, r.equity, r.turnover)
-        if all(st[p]["sharpe"] > MIN_SHARPE and st[p]["dd"] > spy[p]["dd"] for p in periods):
-            kept.append(name)
-    print("kept by the rule:", kept or "none")
-    if kept:
-        r = simulate(px, book.targets(px, book.shares_of(kept)), cost, bills)
-        row("Core book", r.equity, r.turnover)
+        ok = all(st[p]["sharpe"] > MIN_SHARPE and st[p]["dd"] > spy[p]["dd"] for p in periods)
+        print(f"{'':14s} {'passes' if ok else 'fails'} rule 1")
+    w = book.targets(px)
+    r = simulate(px, w, cost, bills)
+    row("Core book", r.equity, r.turnover)
+    print(f"coins: {w[list(COINS)].sum(axis=1).loc[OLDER:].mean():.3f} of the book on average since {OLDER}")
 
 
 if __name__ == "__main__":

@@ -72,12 +72,12 @@ def portfolio_warnings(conn, store) -> dict[str, str]:
     from app.config import get_param
     from app.engine.portfolio_track import track
 
-    mp, tp, ct = (get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio"),
+    mp, cb, ct = (get_param("strategies.momentum_portfolio"), get_param("strategies.core_book"),
                   get_param("strategies.crypto_trend"))
     worst = {"momentum_portfolio:stocks": mp["research"]["stocks"]["max_dd"],
              "momentum_portfolio:crypto": mp["brake_research"]["crypto"]["max_dd"] if mp["crypto"].get("vol_target_pct")
              else mp["research"]["crypto"]["max_dd"],
-             "trend_portfolio": tp["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
+             "core_book": cb["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
     out = {}
     for key, live in track(conn, store).items():
         if (w := portfolio_warning(live, worst.get(key))) is not None:

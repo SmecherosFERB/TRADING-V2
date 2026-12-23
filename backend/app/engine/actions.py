@@ -10,6 +10,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from app.config import get_param, strategy_scope
+from app.engine.corebook.book import COIN_SHARE
 from app.engine.earnings_guard import earnings_check
 from app.engine.plan import resize
 
@@ -55,7 +56,7 @@ def portfolio_reserve_pct() -> float:
     pct = 0.0
     if mp["enabled"]:
         pct += sum(float(mp[m]["capital_pct"]) for m in ("stocks", "crypto") if mp["markets"].get(m, True))
-    for sid in ("trend_portfolio", "crypto_trend"):
+    for sid in ("core_book", "crypto_trend"):
         if get_param(f"strategies.{sid}.enabled"):
             pct += float(get_param(f"strategies.{sid}.capital_pct"))
     return pct
@@ -63,16 +64,13 @@ def portfolio_reserve_pct() -> float:
 
 def crypto_portfolio_pct() -> float:
     """The capital shares (%) the portfolios that are on hold in crypto: crypto momentum, the fast crypto trend, and the
-    multi-asset trend's share of its coins (design 2026-12-23, G2)."""
+    Core book's usual share of coins (design 2026-12-23, G2)."""
     mp = get_param("strategies.momentum_portfolio")
     pct = float(mp["crypto"]["capital_pct"]) if mp["enabled"] and mp["markets"].get("crypto", True) else 0.0
     if get_param("strategies.crypto_trend.enabled"):
         pct += float(get_param("strategies.crypto_trend.capital_pct"))
-    tp = get_param("strategies.trend_portfolio")
-    if tp["enabled"]:
-        coins = sum(1 for on in tp["assets_crypto"].values() if on)
-        total = coins + sum(1 for on in tp["assets_stocks"].values() if on)
-        pct += float(tp["capital_pct"]) * coins / total if total else 0.0
+    if get_param("strategies.core_book.enabled"):
+        pct += float(get_param("strategies.core_book.capital_pct")) * COIN_SHARE
     return pct
 
 

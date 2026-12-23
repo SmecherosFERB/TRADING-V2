@@ -3,14 +3,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.engine.corebook import book, simulate, sleeves
-from app.engine.corebook.indicators import rsi, trend_score
+from app.engine.corebook import book, live, simulate, sleeves
+from app.engine.corebook.indicators import trend_score
 
 
 def frame(n=700, seed=4):
     rng = np.random.default_rng(seed)
     ix = pd.bdate_range("2020-01-01", periods=n)
-    syms = [*sleeves.TREND_ASSETS, "QQQ"]
+    syms = list(sleeves.TREND_ASSETS)
     vol = [0.04 if s in sleeves.COINS else 0.011 for s in syms]
     return pd.DataFrame(100 * np.cumprod(1 + rng.normal(0.0004, vol, (n, len(syms))), axis=0), ix, syms)
 
@@ -51,14 +51,6 @@ def test_equity_shrinks_in_a_storm_and_halves_below_the_average():
     assert sleeves.equity(storm.to_frame("SPY")).iloc[-1, 0] < 0.2
 
 
-def test_dip_buys_a_sharp_fall_in_an_uptrend_and_sells_the_rebound():
-    up = list(np.linspace(100, 150, 250))
-    px = pd.DataFrame({"SPY": [*up, 148, 146, 144, 149, 152]}, pd.bdate_range("2020-01-01", periods=255))
-    w = sleeves.dip(px)["SPY"]
-    assert w.iloc[249] == 0 and w.iloc[252] == 0.5 and w.iloc[-1] == 0
-    assert rsi(px, 2)["SPY"].iloc[252] < 10
-
-
 def test_simulator_trades_the_next_close_charges_costs_and_pays_bills():
     ix = pd.bdate_range("2024-01-01", periods=4)
     px = pd.DataFrame({"A": [100.0, 110.0, 121.0, 121.0]}, ix)
@@ -75,8 +67,42 @@ def test_small_changes_are_left_alone_but_exits_always_trade():
     np.testing.assert_allclose(simulate.next_weights(now, np.array([0.31, 0.0, 0.40])), [0.30, 0.0, 0.40])
 
 
-def test_dropped_sleeves_hand_their_share_to_the_others():
-    s = book.shares_of(["trend", "equity"])
-    assert s == {"trend": pytest.approx(0.625), "equity": pytest.approx(0.375)}
-    w = book.targets(frame(), book.SHARES)
-    assert (w.sum(axis=1) <= 1 + 1e-9).all() and "BIL" not in w
+def test_the_book_never_exceeds_its_budget_and_leaves_bills_out_of_the_risky_weights():
+    w = book.targets(frame())
+    assert (w.sum(axis=1) <= 1 + 1e-9).all() and "BIL" not in w and sum(book.SHARES.values()) == 1
+
+
+# ---- live ------------------------------------------------------------------------------------------------------
+def closes_until(day: str) -> dict:
+    px = frame().set_axis(pd.bdate_range(end=day, periods=700))
+    return {**{s: px[s] for s in px}, "BIL": pd.Series(np.linspace(90, 92, 700), px.index)}
+
+
+def test_the_week_counts_at_fridays_close_not_before():
+    thursday, friday = pd.Timestamp("2024-12-12"), pd.Timestamp("2024-12-13")
+    assert live.decision_day(pd.bdate_range(end=thursday, periods=20)) == pd.Timestamp("2024-12-06")
+    assert live.decision_day(pd.bdate_range(end=friday, periods=20)) == friday
+    holy_thursday = pd.Timestamp("2024-03-28")                                    # Good Friday: the exchange is closed
+    assert live.decision_day(pd.bdate_range(end=holy_thursday, periods=20)) == holy_thursday
+
+
+def test_live_weights_are_the_backtests_and_the_rest_sits_in_bills():
+    closes = closes_until("2024-12-11")
+    day, w = live.weights_now(closes)
+    want = book.targets(book.align(closes)).loc[day]
+    assert day == pd.Timestamp("2024-12-06") and sum(w.values()) == pytest.approx(1)
+    assert {s: x for s, x in w.items() if s != "BIL"} == pytest.approx(want[want > 0].to_dict())
+    now = live.core_now(closes, capital_pct=30, capital=10000)
+    assert now["budget"] == 3000 and now["rebalanced_on"] == "2024-12-06" and now["next_rebalance"] == "2024-12-13"
+    assert sum(a["amount"] for a in now["assets"]) == pytest.approx(3000, abs=0.1) and now["assets"][-1]["symbol"] == "BIL"
+    btc = next(a for a in now["assets"] if a["symbol"] == "BTC")
+    assert btc["market"] == "crypto" and 0 <= btc["trend"] <= 1
+
+
+def test_a_missing_etf_or_too_little_history_does_not_break_the_card():
+    closes = closes_until("2024-12-11")
+    del closes["GLD"], closes["BIL"]
+    now = live.core_now(closes, 30, 10000)
+    assert now["available"] and "GLD" not in [a["symbol"] for a in now["assets"]]
+    assert live.core_now({s: c.iloc[-100:] for s, c in closes.items()}, 30, 10000) == {"available": False, "budget": 3000, "assets": []}
+    assert live.weights_now({}) is None

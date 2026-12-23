@@ -9,9 +9,9 @@ import { Card, CardHeader } from './ui'
 const SIGNAL_STRATEGIES = ['pullback', 'high52', 'momentum_burst'] as const
 
 const PROFILES = [
-  { id: 'careful', label: 'Careful', risk: 0.25, open: 1.5, positions: 3, text: 'Smaller trades, fewer at once. For learning or a nervous market.' },
-  { id: 'normal', label: 'Normal', risk: 0.5, open: 2.5, positions: 4, text: 'The default for each strategy.' },
-  { id: 'bold', label: 'Bold', risk: 0.75, open: 4, positions: 5, text: 'Bigger trades and more of them. Larger swings, both ways.' },
+  { id: 'careful', label: 'Careful', risk: 0.15, open: 1.5, positions: 6, text: 'Smaller trades, fewer at once. For learning or a nervous market.' },
+  { id: 'normal', label: 'Normal', risk: 0.25, open: 2.5, positions: 8, text: 'The default, and what the whole-account test uses.' },
+  { id: 'bold', label: 'Bold', risk: 0.4, open: 4, positions: 10, text: 'Bigger trades and more of them. Larger swings, both ways.' },
 ] as const
 
 const key = (s: string, k: string) => `strategies.${s}.risk.${k}`

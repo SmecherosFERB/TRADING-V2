@@ -139,6 +139,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     db.migrate_strategy_overrides(boot)  # after it: crypto exit copies are moved per strategy too
     db.migrate_earnings_overrides(boot)
     db.migrate_tax_overrides(boot)
+    db.migrate_core_book(boot)
     set_overrides(db.get_overrides(boot))
     db.prune_logs(boot)
     boot.close()
@@ -414,25 +415,26 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/portfolios")
     def portfolios(conn=Depends(get_conn)):
-        """The portfolio strategies today: momentum (stocks, crypto), the multi-asset trend and the fast crypto trend."""
+        """The portfolio strategies today: momentum (stocks, crypto), the Core book and the fast crypto trend."""
         import time as _time
 
-        from app.engine.portfolios import crypto_trend_now, momentum_now, trend_now
+        from app.engine.corebook.live import core_now
+        from app.engine.portfolios import crypto_trend_now, momentum_now
 
         capital = float(db.get_settings(conn)["capital"])
-        mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
+        mp, cb = get_param("strategies.momentum_portfolio"), get_param("strategies.core_book")
         ct = get_param("strategies.crypto_trend")
-        key = (capital, repr(mp), repr(tp), repr(ct), store.root.stat().st_mtime if store.root.exists() else 0)
+        key = (capital, repr(mp), repr(cb), repr(ct), store.root.stat().st_mtime if store.root.exists() else 0)
         hit = _portfolio_cache.get("v")
         if hit and hit[0] == key and _time.time() - hit[1] < 600:
             return hit[2]
 
         from app.engine.portfolio_track import (
             PER_YEAR,
+            core_inputs,
             crypto_trend_inputs,
             momentum_inputs,
             track,
-            trend_inputs,
         )
 
         live = track(conn, store)
@@ -450,14 +452,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
             momentum[f"{m}_brake_research"] = mp["brake_research"][m]
-        trend = ({**trend_now(trend_inputs(store), tp, capital), "enabled": True} if tp["enabled"]
-                 else {"available": False, "enabled": False, "assets": []})
-        trend.update(research=tp["research"], capital_pct=tp["capital_pct"], sma_days=tp["sma_days"], live=live["trend_portfolio"])
+        core = ({**core_now(core_inputs(store), cb["capital_pct"], capital), "enabled": True} if cb["enabled"]
+                else {"available": False, "enabled": False, "assets": []})
+        core.update(research=cb["research"], capital_pct=cb["capital_pct"], live=live["core_book"])
         fast = ({**crypto_trend_now(crypto_trend_inputs(store), ct, capital), "enabled": True} if ct["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
         fast.update(research=ct["research"], capital_pct=ct["capital_pct"], lookback_days=ct["lookback_days"],
                     live=live["crypto_trend"])
-        out = {"momentum": momentum, "trend": trend, "crypto_trend": fast}
+        out = {"momentum": momentum, "core": core, "crypto_trend": fast}
         _portfolio_cache["v"] = (key, _time.time(), out)
         return out
 
@@ -704,14 +706,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                         "health": {m: health[(sid, m)] for m in ("stocks", "crypto")},
                         "positions": positions_summary([p for p in closed_positions if p.get("setup") == sid])})
         live = track(conn, store)
-        mp, tp = get_param("strategies.momentum_portfolio"), get_param("strategies.trend_portfolio")
+        mp, cb = get_param("strategies.momentum_portfolio"), get_param("strategies.core_book")
         mr, ct = mp["research"], get_param("strategies.crypto_trend")
         worst = {"momentum_portfolio:stocks": mr["stocks"]["max_dd"],
                  "momentum_portfolio:crypto": mp["brake_research"]["crypto"]["max_dd"] if mp["crypto"].get("vol_target_pct") else mr["crypto"]["max_dd"],
-                 "trend_portfolio": tp["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
+                 "core_book": cb["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
         for key, name, on in (("momentum_portfolio:stocks", "Momentum portfolio — stocks", mp["enabled"] and mp["markets"]["stocks"]),
                               ("momentum_portfolio:crypto", "Momentum portfolio — crypto", mp["enabled"] and mp["markets"]["crypto"]),
-                              ("trend_portfolio", "Multi-asset trend", tp["enabled"]),
+                              ("core_book", "Core book", cb["enabled"]),
                               ("crypto_trend", "Fast crypto trend", get_param("strategies.crypto_trend.enabled"))):
             out.append({"id": key, "name": name, "kind": "portfolio", "enabled": bool(on), "live": live[key],
                         "verdict": live[key]["verdict"], "warning": portfolio_warning(live[key], worst.get(key))})

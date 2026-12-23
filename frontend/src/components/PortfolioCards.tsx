@@ -8,7 +8,7 @@ import { Badge, Card, CardHeader, Skeleton } from './ui'
 
 const ASSET_NAME: Record<string, string> = {
   SPY: 'US stocks', EFA: 'International stocks', EEM: 'Emerging markets', TLT: 'Long bonds', IEF: 'Medium bonds',
-  GLD: 'Gold', DBC: 'Commodities', VNQ: 'Real estate', BTC: 'Bitcoin', ETH: 'Ethereum',
+  GLD: 'Gold', DBC: 'Commodities', VNQ: 'Real estate', BIL: 'T-bills (interest)', BTC: 'Bitcoin', ETH: 'Ethereum',
 }
 const money = (x?: number) => (x == null ? '—' : `$${x.toLocaleString('en-US', { maximumFractionDigits: 0 })}`)
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`
@@ -95,38 +95,58 @@ export function MomentumPortfolioCard({ data }: { data?: Portfolios }) {
   )
 }
 
-export function TrendPortfolioCard({ data }: { data?: Portfolios }) {
+/** A weight as a bar, with a tick where the next check would put it at today's prices. */
+function WeightBar({ now, next }: { now: number; next: number }) {
+  const w = (x: number) => `${Math.min(100, x * 100 / 0.6)}%`                       // full width = 60% of the book
+  return (
+    <div className="relative h-1.5 w-full min-w-16 rounded-full bg-zinc-800" aria-hidden>
+      <div className="h-full rounded-full bg-accent" style={{ width: w(now) }} />
+      {Math.abs(next - now) >= 0.005 && <span className="absolute -top-0.5 h-2.5 w-0.5 rounded bg-zinc-200" style={{ left: w(next) }} />}
+    </div>
+  )
+}
+
+export function CoreBookCard({ data }: { data?: Portfolios }) {
   const q = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios, enabled: !data })
   const d = data ?? q.data
   if (!d) return <Skeleton className="h-48" />
-  const t = d.trend
+  const t = d.core
   if (!t.enabled) return null
   const r = t.research
-  const ev = `Sharpe ${r.older_sharpe.toFixed(2)} vs ${r.bh_older_sharpe.toFixed(2)} (older) and ${r.recent_sharpe.toFixed(2)} vs ${r.bh_recent_sharpe.toFixed(2)} (recent) for buy & hold; worst fall ${pct(r.max_dd)} vs ${pct(r.bh_max_dd)}.`
-  const changes = t.assets.filter((a) => a.above_now !== a.held)
+  const ev = `On its own: Sharpe above T-bills ${r.older_sharpe.toFixed(2)} (older) and ${r.recent_sharpe.toFixed(2)} (recent) vs ${r.bh_older_sharpe.toFixed(2)} and ${r.bh_recent_sharpe.toFixed(2)} for SPY; worst fall since 2007 ${pct(r.max_dd)} vs ${pct(r.bh_max_dd)}. It earns less than SPY; the whole account did better with it.`
+  const share = (x: number) => `${(x * 100).toFixed(1)}%`
+  const rows = t.assets.filter((a) => a.held || a.weight_next >= 0.005)
+  const out = t.assets.filter((a) => !rows.includes(a))
+  const band = t.band ?? 0
+  const changes = t.assets.filter((a) => a.symbol !== 'BIL' && (Math.abs(a.weight_next - a.weight) >= band || (a.held && a.weight_next === 0)))
   return (
     <Card>
-      <CardHeader title="Multi-asset trend"
-        sub={`Each asset is held only while it is above its ${t.sma_days}-day average, equal shares; checked monthly. ${t.capital_pct}% of capital (${money(t.budget)}).`}
+      <CardHeader title="Core book"
+        sub={`US stocks, bonds, gold, commodities and coins, sized by trend and by how calm they are; the rest earns T-bill interest. Checked weekly. ${t.capital_pct}% of capital (${money(t.budget)}).`}
         right={<Evidence supported={r.supported} title={ev} />} />
       {!t.available ? <p className="p-4 text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p> : (
         <div className="space-y-2 p-4">
           <p className="text-xs text-zinc-500">Held since {day(t.rebalanced_on)} · next check {day(t.next_rebalance)} · invested {money(t.invested)} of {money(t.budget)}</p>
           <LiveLine live={t.live} />
-          <table aria-label="Trend assets" className="w-full text-sm">
-            <tbody className="divide-y divide-zinc-800/60">{t.assets.map((a) => (
+          <table aria-label="Core book assets" className="w-full text-sm">
+            <thead className="text-xs text-zinc-500"><tr><th className="py-1 text-left font-medium">Hold</th>
+              <th className="hidden py-1 sm:table-cell"><span className="sr-only">Weight bar</span></th>
+              <th className="py-1 text-right font-medium">Weight</th><th className="py-1 text-right font-medium">Trend</th>
+              <th className="py-1 text-right font-medium">Amount</th></tr></thead>
+            <tbody className="divide-y divide-zinc-800/60">{rows.map((a) => (
               <tr key={a.symbol}>
                 <td className="py-1"><span className="font-medium text-zinc-100">{a.symbol}</span>
                   <span className="ml-1.5 text-xs text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}</span></td>
-                <td className="py-1">{a.held ? <Badge tone="green">Held</Badge> : <Badge tone="neutral">Cash</Badge>}</td>
-                <td className={clsx('num py-1 text-right text-xs', a.above_now ? 'text-emerald-300' : 'text-rose-300')}>
-                  {pct(a.close / a.sma - 1)} vs average</td>
+                <td className="hidden w-1/4 px-3 sm:table-cell"><WeightBar now={a.weight} next={a.weight_next} /></td>
+                <td className="num py-1 text-right">{share(a.weight)}</td>
+                <td className="num py-1 text-right text-xs text-zinc-400" title="How many of its 1, 3, 6 and 12-month returns are positive">
+                  {a.trend == null ? '—' : `${Math.round(a.trend * 4)} of 4`}</td>
                 <td className="num py-1 text-right">{a.held ? money(a.amount) : '—'}</td>
-                <td className="num py-1 text-right text-xs text-zinc-500">{fmtPrice(a.close)}</td>
               </tr>
             ))}</tbody>
           </table>
-          {changes.length > 0 && <p className="text-xs text-zinc-500">Since the last check: {changes.map((a) => `${a.symbol} is now ${a.above_now ? 'above' : 'below'} its average`).join(', ')} — that changes at the next check.</p>}
+          {out.length > 0 && <p className="text-xs text-zinc-500">Not held, trend down: {out.map((a) => a.symbol).join(', ')}.</p>}
+          {changes.length > 0 && <p className="text-xs text-zinc-500">At today’s close the next check would change {changes.map((a) => `${a.symbol} to ${share(a.weight_next)}`).join(', ')}.</p>}
         </div>
       )}
     </Card>
@@ -165,7 +185,7 @@ export function CryptoTrendCard({ data }: { data?: Portfolios }) {
             ))}</tbody>
           </table>
           {changes.length > 0 && <p className="text-xs text-zinc-500">Since the last check: {changes.map((a) => `${a.symbol}'s ${t.lookback_days}-day return turned ${a.return_now > 0 ? 'positive' : 'negative'}`).join(', ')}. That changes at the next check.</p>}
-          <p className="text-xs text-zinc-500">Its own budget, separate from the multi-asset trend (which may hold BTC/ETH too, on its 200-day rule).</p>
+          <p className="text-xs text-zinc-500">Its own budget, separate from the Core book (which may hold a little BTC/ETH too).</p>
         </div>
       )}
     </Card>

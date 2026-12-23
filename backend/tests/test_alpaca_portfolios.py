@@ -10,27 +10,35 @@ def t(key, sym, amount, close, market="stocks", on="2026-11-30"):
 
 
 def test_a_new_rebalance_buys_the_targets_and_sells_what_dropped_out():
-    targets = [t("trend_portfolio", "SPY", 6000, 600), t("trend_portfolio", "GLD", 3000, 300),
+    targets = [t("core_book", "SPY", 6000, 600), t("core_book", "GLD", 3000, 300),
                t("crypto_trend", "BTC", 5000, 100000, market="crypto", on="2026-12-20")]
-    ledger = {("trend_portfolio", "SPY"): 8.0, ("trend_portfolio", "TLT"): 20.0}
-    orders, done = ap.plan_orders(targets, ledger, last_sent={"trend_portfolio": "2026-10-31"})
+    ledger = {("core_book", "SPY"): 8.0, ("core_book", "TLT"): 20.0}
+    orders, done = ap.plan_orders(targets, ledger, last_sent={"core_book": "2026-10-31"})
     by = {(o["key"], o["symbol"]): o for o in orders}
-    assert by[("trend_portfolio", "SPY")]["order"] == {"symbol": "SPY", "qty": "2", "side": "buy", "type": "market",
-                                                       "time_in_force": "day", "client_order_id": "tv2pf-tp-SPY-2026-11-30"}
-    assert by[("trend_portfolio", "GLD")]["delta"] == 10.0
-    assert by[("trend_portfolio", "TLT")]["order"]["side"] == "sell" and by[("trend_portfolio", "TLT")]["order"]["qty"] == "20"
+    assert by[("core_book", "SPY")]["order"] == {"symbol": "SPY", "qty": "2", "side": "buy", "type": "market",
+                                                       "time_in_force": "day", "client_order_id": "tv2pf-cb-SPY-2026-11-30"}
+    assert by[("core_book", "GLD")]["delta"] == 10.0
+    assert by[("core_book", "TLT")]["order"]["side"] == "sell" and by[("core_book", "TLT")]["order"]["qty"] == "20"
     btc = by[("crypto_trend", "BTC")]["order"]
     assert btc["symbol"] == "BTC/USD" and btc["qty"] == "0.05" and btc["time_in_force"] == "gtc"
-    assert done == {"trend_portfolio": "2026-11-30", "crypto_trend": "2026-12-20"}
+    assert done == {"core_book": "2026-11-30", "crypto_trend": "2026-12-20"}
 
 
 def test_nothing_is_sent_between_rebalances_or_for_dust():
-    targets = [t("trend_portfolio", "SPY", 6000, 612)]                      # price moved since: no new rebalance
-    orders, done = ap.plan_orders(targets, {("trend_portfolio", "SPY"): 10.0}, last_sent={"trend_portfolio": "2026-11-30"})
+    targets = [t("core_book", "SPY", 6000, 612)]                      # price moved since: no new rebalance
+    orders, done = ap.plan_orders(targets, {("core_book", "SPY"): 10.0}, last_sent={"core_book": "2026-11-30"})
     assert orders == [] and done == {}
-    tiny = [t("trend_portfolio", "SPY", 6004, 600, on="2026-12-31")]        # $4 difference: under the $10 minimum
-    orders, done = ap.plan_orders(tiny, {("trend_portfolio", "SPY"): 10.0}, last_sent={})
-    assert orders == [] and done == {"trend_portfolio": "2026-12-31"}
+    tiny = [t("core_book", "SPY", 6004, 600, on="2026-12-31")]        # $4 difference: under the $10 minimum
+    orders, done = ap.plan_orders(tiny, {("core_book", "SPY"): 10.0}, last_sent={})
+    assert orders == [] and done == {"core_book": "2026-12-31"}
+
+
+def test_a_small_drift_is_left_alone_but_entries_and_exits_always_trade():
+    def plan(amount, held):
+        x = t("core_book", "SPY", amount, 600) | {"band_usd": 500.0}
+        return [o["delta"] for o in ap.plan_orders([x], {("core_book", "SPY"): held} if held else {}, {})[0]]
+    assert plan(6400, 10.0) == [] and plan(6600, 10.0) == [1.0]
+    assert plan(300, 0) == [0.5] and plan(0, 0.5) == [-0.5]
 
 
 class FakeClient:
@@ -47,15 +55,15 @@ class FakeClient:
 
 def test_sending_updates_the_ledger_and_retries_only_what_failed(tmp_path):
     conn = db.connect(tmp_path / "t.db")
-    targets = [t("trend_portfolio", "SPY", 6000, 600), t("crypto_trend", "DOGE", 1000, 0.5, market="crypto", on="2026-12-20")]
+    targets = [t("core_book", "SPY", 6000, 600), t("crypto_trend", "DOGE", 1000, 0.5, market="crypto", on="2026-12-20")]
     fake = FakeClient(refuse={"DOGE/USD"})
     res = ap.send_rebalances(conn, fake, targets)
     assert [r["status"] for r in res] == ["sent", "error"] and res[1]["reason"] == "asset not found"
-    assert ap.ledger(conn)[("trend_portfolio", "SPY")] == 10.0 and ("crypto_trend", "DOGE") not in ap.ledger(conn)
+    assert ap.ledger(conn)[("core_book", "SPY")] == 10.0 and ("crypto_trend", "DOGE") not in ap.ledger(conn)
     again = ap.send_rebalances(conn, FakeClient(), targets)                 # next run: SPY done, DOGE retried
     assert [(r["symbol"], r["status"]) for r in again] == [("DOGE", "sent")]
     assert ap.send_rebalances(conn, FakeClient(), targets) == []            # both done: nothing more
-    assert ap.last_sent(conn) == {"trend_portfolio": "2026-11-30", "crypto_trend": "2026-12-20"}
+    assert ap.last_sent(conn) == {"core_book": "2026-11-30", "crypto_trend": "2026-12-20"}
 
 
 def test_the_app_sends_the_portfolios_rebalance_through_the_api_and_shows_the_ledger(tmp_path, monkeypatch):

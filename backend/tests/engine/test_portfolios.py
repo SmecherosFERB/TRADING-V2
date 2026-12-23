@@ -1,4 +1,4 @@
-"""Portfolio strategies: momentum (cross-sectional) and multi-asset trend (design 2026-12-10)."""
+"""Portfolio strategies: momentum (cross-sectional) and the fast crypto trend."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -39,15 +39,6 @@ def test_market_filter_moves_the_momentum_portfolio_to_cash():
     assert sched[days[-1]] == {"A": 1.0}
 
 
-def test_trend_holds_an_asset_only_above_its_average_with_equal_shares():
-    n = 300
-    closes = {"UP": series(np.linspace(50, 150, n)), "DOWN": series(np.linspace(150, 50, n)),
-              "YOUNG": series([np.nan] * 250 + list(np.linspace(10, 20, 50)))}   # not enough history yet: not counted
-    days = pf.rebalance_days(closes["UP"].index, "monthly")
-    w = pf.trend_schedule(closes, days, sma_days=200)[days[-1]]
-    assert w == {"UP": 0.5}                                               # DOWN's half stays in cash
-
-
 def test_run_schedule_trades_the_day_after_the_decision_with_costs():
     a = series([100, 100, 110, 121, 121])                                  # +10% on day 2 and day 3
     days = list(a.index)
@@ -81,11 +72,25 @@ def test_today_uses_the_last_completed_month_not_the_unfinished_one():
     assert now["holdings"][0]["symbol"] == "A" and now["holdings"][0]["amount"] == 2000
 
 
-def test_trend_today_uses_the_last_completed_month_too():
-    closes = {"UP": series(np.linspace(50, 150, 240), start="2024-01-01"),                     # ends 2024-11-29
-              "COIN": series(np.linspace(10, 30, 340), start="2024-01-01", freq="D")}          # ends 2024-12-05
-    now = pf.trend_now(closes, {"capital_pct": 30, "sma_days": 200}, 10000)
-    assert now["rebalanced_on"] == "2024-11-30" and now["next_rebalance"] == "2024-12-31"
+def test_a_live_holding_is_kept_while_it_ranks_within_the_buffer():
+    idx = pd.date_range("2024-01-01", "2024-12-04", freq="B")
+    n = len(idx)
+    first = pd.Series(np.linspace(100, 200, n), idx)
+    rival = pd.Series(np.r_[np.linspace(100, 150, n - 30), np.linspace(152, 230, 30)], idx)      # overtakes in November
+    p = {"capital_pct": 20, "holdings": 1, "lookback_days": 100, "skip_days": 0, "rebalance": "monthly", "market_filter": False}
+    held = lambda buffer: [h["symbol"] for h in pf.momentum_now({"A": first, "B": rival}, first, {**p, "hold_buffer": buffer}, 10000)["holdings"]]  # noqa: E731
+    assert held(0) == ["B"] and held(1) == ["A"]
+
+
+def test_the_no_trade_band_never_borrows_money():
+    ix = pd.bdate_range("2024-01-01", periods=5)
+    closes = {"A": pd.Series([100, 100, 118, 118, 236.0], ix), "B": pd.Series([100.0] * 5, ix)}
+    eq, _ = pf.run_schedule(closes, {ix[0]: {"A": 0.5, "B": 0.5}, ix[2]: {"A": 0.5, "B": 0.5}}, cost=0.0, band=0.2)
+    assert eq.iloc[-1] <= 2 * eq.iloc[-2]
+    solo = {"A": closes["A"], "B": closes["B"]}
+    eq, _ = pf.run_schedule(solo, {ix[0]: {"A": 0.5}, ix[2]: {"A": 0.5, "B": 0.5}}, cost=0.0, band=0.2)
+    drift = 0.59 / 1.09                                                     # A drifted to 54%: kept, then scaled to fit
+    assert eq.iloc[-1] / eq.iloc[-2] == pytest.approx(1 + drift / (drift + 0.5))
 
 
 # --- volatility brake and fast crypto trend (design 2026-12-11) --------------------------------------------------

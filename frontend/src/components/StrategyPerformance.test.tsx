@@ -48,7 +48,7 @@ test('a strategy paused by the health check says so, with its live and backtest 
     { id: 'pullback', name: 'Trend pullback', kind: 'signals', enabled: true, verdict: 'losing',
       live: { n: 40, wins: 5, win_rate: 0.125, expectancy: -0.5, avg_r: 1, total_r: -20, max_drawdown_r: -20, open: 0, first_signal: '2026-11-02', points: [] },
       health: { stocks: h('paused', -0.5, 40), crypto: h('too_early', null, 0) } },
-    { id: 'trend_portfolio', name: 'Multi-asset trend', kind: 'portfolio', enabled: true, verdict: 'behind', warning: 'Warning: behind its benchmark …',
+    { id: 'core_book', name: 'Core book', kind: 'portfolio', enabled: true, verdict: 'behind', warning: 'Warning: behind its benchmark …',
       live: { started_on: '2026-01-02', decisions: 11, days: 340, verdict: 'behind', total_return: -0.2, benchmark_return: 0.1, max_drawdown: -0.25,
         benchmark: 'equal-weight buy & hold', points: [], benchmark_points: [], holdings: {} } }] })
   render(<QueryClientProvider client={new QueryClient()}><StrategyPerformance /></QueryClientProvider>)

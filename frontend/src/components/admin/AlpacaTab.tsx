@@ -12,7 +12,7 @@ const TONE: Record<AlpacaResult['status'], 'green' | 'neutral' | 'red' | 'amber'
 
 /** Alpaca paper trading: the stock BUYs as real orders on the user's free paper account (no real money). */
 const PF_NAME: Record<string, string> = {
-  trend_portfolio: 'Multi-asset trend', crypto_trend: 'Fast crypto trend',
+  core_book: 'Core book', crypto_trend: 'Fast crypto trend',
   'momentum_portfolio:crypto': 'Momentum — crypto', 'momentum_portfolio:stocks': 'Momentum — stocks',
 }
 
@@ -78,7 +78,7 @@ export function AlpacaTab() {
       </Card>
       <Card>
         <CardHeader title="Portfolios on Alpaca"
-          sub={st.trade_portfolios ? 'Each new rebalance of the multi-asset trend and the crypto portfolios is sent after the run that makes it. Each portfolio trades only what it bought itself.' : 'Off: turn on “Trade the portfolios too” below to give the portfolios real paper fills as well.'}
+          sub={st.trade_portfolios ? 'Each new rebalance of the Core book and the crypto portfolios is sent after the run that makes it. Each portfolio trades only what it bought itself.' : 'Off: turn on “Trade the portfolios too” below to give the portfolios real paper fills as well.'}
           right={<Button size="sm" variant="secondary" onClick={() => pf.mutate()} disabled={pf.isPending}>Send rebalances now</Button>} />
         {!st.portfolios?.holdings.length ? <p className="p-4 text-sm text-zinc-500">Nothing bought for the portfolios yet.</p> : (
           <table aria-label="Portfolio holdings at Alpaca" className="w-full text-sm">

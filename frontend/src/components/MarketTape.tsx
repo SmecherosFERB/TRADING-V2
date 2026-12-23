@@ -34,11 +34,11 @@ function useItems(): Item[] {
     if (r) items.push({ key: `regime-${m}`, to: '/', tone: r.entries === 'yes' ? 'gain' : r.entries === 'no' ? 'loss' : 'muted',
       label: `${MARKET_LABEL[m]} ${r.zone} ${Math.round(r.score)}`, parts: [MARKET_LABEL[m], r.zone, String(Math.round(r.score))] })
   }
-  const trend = portfolios.data?.trend
-  for (const a of trend?.enabled && trend.available ? trend.assets : []) {
-    items.push({ key: `trend-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
-      label: `${a.symbol} trend ${a.held ? 'held' : 'cash'} ${a.above_now ? '▲' : '▼'}`,
-      parts: [a.symbol, a.held ? 'trend held' : 'trend cash', a.above_now ? '▲' : '▼'] })
+  const core = portfolios.data?.core
+  for (const a of core?.enabled && core.available ? core.assets.filter((x) => x.symbol !== 'BIL') : []) {
+    const up = a.weight_next > 0 ? '▲' : '▼'
+    items.push({ key: `core-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
+      label: `${a.symbol} core ${a.held ? 'held' : 'out'} ${up}`, parts: [a.symbol, a.held ? 'core held' : 'core out', up] })
   }
   const fast = portfolios.data?.crypto_trend
   for (const a of fast?.enabled && fast.available ? fast.assets : []) {
@@ -67,7 +67,7 @@ function Entry({ it, hidden }: { it: Item; hidden?: boolean }) {
 }
 
 /** An exchange-style ticker of what matters today: sells on your positions, BUY/SHORT signals, market state and the
- *  multi-asset trend. Pauses on hover or focus; still with reduced motion. */
+ *  Core book. Pauses on hover or focus; still with reduced motion. */
 export function MarketTape() {
   const items = useItems()
   if (!items.length) return null

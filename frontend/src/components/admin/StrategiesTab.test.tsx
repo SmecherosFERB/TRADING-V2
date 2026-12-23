@@ -13,7 +13,7 @@ const f = (key: string, value: unknown, strategy?: string, section?: string, typ
   key, group: strategy ?? 'General', label: key.split('.').slice(-2).join(' '), help: '', type, min: null, max: null, unit: '',
   value, default: value, overridden: false, strategy, section } as unknown as AdminField)
 
-function fields(trendShare = 30): AdminField[] {
+function fields(coreShare = 30): AdminField[] {
   const sig = (s: string, crypto: boolean) => [
     f(`strategies.${s}.enabled`, true, s, 'Strategy', 'bool'), f(`strategies.${s}.markets.stocks`, true, s, 'Strategy', 'bool'),
     f(`strategies.${s}.markets.crypto`, crypto, s, 'Strategy', 'bool'), f(`strategies.${s}.risk.per_trade_pct`, 0.5, s, 'Risk & size'),
@@ -28,10 +28,8 @@ function fields(trendShare = 30): AdminField[] {
     f(`${mp}.stocks.rebalance`, 'monthly', 'momentum_portfolio', 'Portfolio — stocks', 'choice'),
     f(`${mp}.crypto.capital_pct`, 10, 'momentum_portfolio', 'Portfolio — crypto'), f(`${mp}.crypto.holdings`, 5, 'momentum_portfolio', 'Portfolio — crypto', 'int'),
     f(`${mp}.crypto.rebalance`, 'weekly', 'momentum_portfolio', 'Portfolio — crypto', 'choice'),
-    f('strategies.trend_portfolio.enabled', true, 'trend_portfolio', 'Strategy', 'bool'),
-    f('strategies.trend_portfolio.capital_pct', trendShare, 'trend_portfolio', 'Portfolio'),
-    f('strategies.trend_portfolio.sma_days', 200, 'trend_portfolio', 'Portfolio', 'int'),
-    f('strategies.trend_portfolio.assets_stocks.SPY', true, 'trend_portfolio', 'Assets', 'bool'),
+    f('strategies.core_book.enabled', true, 'core_book', 'Strategy', 'bool'),
+    f('strategies.core_book.capital_pct', coreShare, 'core_book', 'Portfolio'),
     f(`${mp}.crypto.vol_target_pct`, 60, 'momentum_portfolio', 'Portfolio — crypto'),
     f('strategies.crypto_trend.enabled', true, 'crypto_trend', 'Strategy', 'bool'),
     f('strategies.crypto_trend.capital_pct', 10, 'crypto_trend', 'Portfolio'),
@@ -41,17 +39,17 @@ function fields(trendShare = 30): AdminField[] {
   ]
 }
 
-function setup(trendShare = 30) {
-  vi.spyOn(api, 'getAdminSettings').mockResolvedValue(fields(trendShare))
+function setup(coreShare = 30) {
+  vi.spyOn(api, 'getAdminSettings').mockResolvedValue(fields(coreShare))
   vi.spyOn(api, 'getPortfolios').mockResolvedValue(PORTFOLIOS)
-  const put = vi.spyOn(api, 'putAdminSettings').mockImplementation(async () => fields(trendShare))
+  const put = vi.spyOn(api, 'putAdminSettings').mockImplementation(async () => fields(coreShare))
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StrategiesTab /></MemoryRouter></ToastProvider></QueryClientProvider>)
   return put
 }
 
 test('every strategy has its own card with its switch, numbers and our test result', async () => {
   setup()
-  for (const name of ['Trend pullback', '52-week high breakout', 'Momentum burst', 'Momentum portfolio', 'Multi-asset trend', 'Fast crypto trend'])
+  for (const name of ['Trend pullback', '52-week high breakout', 'Momentum burst', 'Momentum portfolio', 'Core book', 'Fast crypto trend'])
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
   expect(screen.getByText(/^stocks · 0.5% per trade · max 2.5% open · 4 positions/)).toBeInTheDocument()   // pullback: stocks only
   expect(screen.getByText(/stocks 25% · 10 holdings · monthly \| crypto 10% · 5 holdings · weekly · brake 60%/)).toBeInTheDocument()
@@ -59,8 +57,8 @@ test('every strategy has its own card with its switch, numbers and our test resu
   expect(screen.getByText('75% of capital')).toBeInTheDocument()                          // 25 + 10 + 30 + 10 (fast crypto)
   expect(screen.getByText('≤ 7.5% at risk')).toBeInTheDocument()                          // 3 × 2.5%
   expect(screen.getByText('Crypto supported · stocks not')).toBeInTheDocument()            // momentum: half passed
-  expect(screen.getAllByText('Not supported by our check')).toHaveLength(1)                 // the trend
-  expect(screen.getAllByText('Supported by our check')).toHaveLength(3)                     // pullback, momentum burst, fast crypto trend
+  expect(screen.getByText('30% of capital · 10 markets + T-bills · weekly')).toBeInTheDocument()
+  expect(screen.getAllByText('Supported by our check')).toHaveLength(4)                     // pullback, momentum burst, Core book, fast crypto trend
   expect(screen.getByText('Crypto supported · stocks off')).toBeInTheDocument()            // 52-week high (double-cost check)
 })
 

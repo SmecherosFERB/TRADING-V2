@@ -1,12 +1,10 @@
 """Portfolio strategies lab: the pre-registered checks of docs/superpowers/specs/2026-12-10-strategies-design.md.
 
-Usage:  uv run python scripts/portfolios_lab.py --stocks <bars dir> --etfs <bars dir> [--out report.md]
+Usage:  uv run python scripts/portfolios_lab.py --stocks <bars dir> [--out report.md]
 
 - Momentum portfolio (stocks, crypto): "supported" if its return after costs beats the equal-weight universe (same
   rebalance) in BOTH periods. The caches hold today's members (survivorship), so the universe, not the index, is the
   fair benchmark.
-- Multi-asset trend: "supported" if, against equal-weight buy-and-hold of the same assets (rebalanced monthly), its
-  Sharpe ratio is higher in BOTH periods AND its maximum drawdown over the whole test is smaller.
 - Volatility brake (docs/superpowers/specs/2026-12-11-vol-brake-crypto-trend-design.md), each market: braked vs
   unbraked momentum; "supported" if the whole-test max drawdown is smaller AND the Sharpe is higher in BOTH periods.
 - Fast crypto trend (same spec): 28-day BTC/ETH trend vs equal-weight buy-and-hold (weekly); "supported" if its Sharpe
@@ -146,51 +144,19 @@ def fast_crypto(store: BarStore, cut: pd.Timestamp) -> tuple[dict, list[str]]:
     return {"supported": ok, "trend": s_t, "buy_hold": s_b, "info": {k: v for k, v in res.items() if k != FAST_LOOKBACK}}, lines
 
 
-def trend(stores: dict[str, BarStore], cut: pd.Timestamp) -> tuple[dict, list[str]]:
-    p = get_param("strategies.trend_portfolio")
-    closes = {}
-    for market, syms in (("stocks", p["assets_stocks"]), ("crypto", p["assets_crypto"])):
-        for sym, on in syms.items():
-            b = stores[market].load(market, sym) if on else None
-            if b is not None:
-                closes[sym] = clean(b)["close"]
-    idx = closes["SPY"].index
-    days = [d for d in pf.rebalance_days(idx, "monthly") if d >= idx[0] + pd.Timedelta(days=int(p["sma_days"] * 1.5))]
-    cost = cost_of("stocks")
-    sched = pf.trend_schedule(closes, days, p["sma_days"])
-    bh = pf.equal_weight_schedule(closes, days, min_history=p["sma_days"])
-    eq_t, turn = pf.run_schedule(closes, sched, cost)
-    eq_b, _ = pf.run_schedule(closes, bh, cost)
-    start = days[0]
-    eq_t, eq_b = eq_t[eq_t.index >= start], eq_b[eq_b.index >= start]
-    s_t, s_b = pf.split_stats(eq_t, cut), pf.split_stats(eq_b, cut)
-    ok = (all(s_t[k]["sharpe"] is not None and s_b[k]["sharpe"] is not None and s_t[k]["sharpe"] > s_b[k]["sharpe"]
-              for k in ("older", "recent")) and s_t["all"]["max_drawdown"] > s_b["all"]["max_drawdown"])
-    years = (eq_t.index[-1] - eq_t.index[0]).days / 365.25
-    lines = ["### Multi-asset trend",
-             f"{', '.join(closes)} · close above the {p['sma_days']}-day average · monthly · cost {cost:g} · "
-             f"{eq_t.index[0].date()} → {eq_t.index[-1].date()} · turnover {turn / years:.1f}× a year",
-             f"**Supported by the pre-registered rule: {ok}**", "",
-             *table([("Multi-asset trend", s_t), ("Equal-weight buy & hold of the same assets (the rule's benchmark)", s_b)]), ""]
-    return {"supported": ok, "trend": s_t, "buy_hold": s_b, "start": str(eq_t.index[0].date())}, lines
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--stocks", required=True, help="bars dir with stocks/ and crypto/ (the research cache)")
-    ap.add_argument("--etfs", required=True, help="bars dir with stocks/<ETF>.parquet")
     ap.add_argument("--out", default=None)
     ap.add_argument("--json", default=None)
     a = ap.parse_args()
-    cache, etfs = BarStore(Path(a.stocks)), BarStore(Path(a.etfs))
+    cache = BarStore(Path(a.stocks))
     today = date.today()
     cut = pd.Timestamp(date(today.year - int(get_param("validation.recent_years")), today.month, min(today.day, 28)))
     res, lines = {}, [f"Recent period from {cut.date()}", ""]
     for market in ("stocks", "crypto"):
         r, ls = momentum(cache, market, cut)
         res[f"momentum_{market}"], lines = r, lines + ls
-    r, ls = trend({"stocks": etfs, "crypto": cache}, cut)
-    res["trend"], lines = r, lines + ls
     for market in ("stocks", "crypto"):
         r, ls = brake(cache, market, cut)
         res[f"brake_{market}"], lines = r, lines + ls

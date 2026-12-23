@@ -1,0 +1,57 @@
+"""The Core book today: what it holds since the last completed week, and what it would hold at the newest close."""
+from __future__ import annotations
+
+import pandas as pd
+
+from app.engine.corebook.book import BILLS, MIN_DAYS, align, targets
+from app.engine.corebook.indicators import trend_score
+from app.engine.corebook.simulate import BAND
+from app.engine.corebook.sleeves import COINS, LOOKBACKS, week_ends
+
+
+def week_is_over(day: pd.Timestamp) -> bool:
+    """No New York trading day is left in `day`'s week: after Friday's close the week counts at once."""
+    from app.store import _nyse
+
+    sunday = day.to_period("W-SUN").end_time.normalize()
+    return _nyse().schedule(start_date=(day + pd.Timedelta(days=1)).date(), end_date=sunday.date()).empty
+
+
+def decision_day(index: pd.DatetimeIndex) -> pd.Timestamp:
+    """The last day of the last completed week."""
+    ends = week_ends(index)
+    return ends[-1] if len(ends) < 2 or week_is_over(ends[-1]) else ends[-2]
+
+
+def weights_now(closes: dict[str, pd.Series]) -> tuple[pd.Timestamp, dict[str, float]] | None:
+    """(decision day, weights with T-bills, summing to 1), or None without a year of SPY prices."""
+    if "SPY" not in closes or len(closes["SPY"].dropna()) < MIN_DAYS:
+        return None
+    px = align(closes)
+    day = decision_day(px.index)
+    w = {s: float(x) for s, x in targets(px).loc[day].items() if x > 0}
+    return day, {**w, BILLS: max(0.0, 1 - sum(w.values()))}
+
+
+def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float) -> dict:
+    budget = round(capital * capital_pct / 100, 2)
+    decided = weights_now(closes)
+    if decided is None:
+        return {"available": False, "budget": budget, "assets": []}
+    day, held = decided
+    px = align(closes)
+    today = targets(px).iloc[-1]
+    scores = trend_score(px, LOOKBACKS).iloc[-1]
+    assets = []
+    for s in px.columns:
+        c = closes[s].dropna()
+        price, w = float(c.iloc[-1]), held.get(s, 0.0)
+        next_w = 1 - float(today.sum()) if s == BILLS else float(today.get(s, 0.0))
+        score = None if s == BILLS or pd.isna(scores[s]) else float(scores[s])
+        assets.append({"symbol": s, "market": "crypto" if s in COINS else "stocks", "close": price, "held": w > 0,
+                       "weight": w, "weight_next": max(0.0, next_w), "trend": score, "amount": round(w * budget, 2),
+                       "qty": w * budget / price if price else 0.0, "as_of": c.index[-1].date().isoformat()})
+    assets.sort(key=lambda a: (a["symbol"] == BILLS, -a["weight"], a["symbol"]))
+    nxt = (day.to_period("W-SUN") + 1).end_time.normalize() - pd.Timedelta(days=2)
+    return {"available": True, "budget": budget, "rebalanced_on": day.date().isoformat(), "next_rebalance": nxt.date().isoformat(),
+            "band": BAND, "assets": assets, "invested": round(sum(a["amount"] for a in assets if a["symbol"] != BILLS), 2)}

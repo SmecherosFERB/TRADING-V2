@@ -5,7 +5,7 @@ built on **free data only**. Every day after the close it:
 
 1. scores the **market regime** (stocks and crypto): 0–100 score, maximum exposure, whether new entries are allowed;
 2. scans for 3 daily setups — **trend pullback**, **52-week high breakout**, **momentum burst** — and shows two portfolios,
-   the **momentum portfolio** and the **multi-asset trend** (see *Strategies*);
+   the **momentum portfolio** and the **Core book** (see *Strategies*);
 3. attaches **historical odds** to each signal ("Time Machine": every occurrence in the last 10 years + 10,000 Monte Carlo simulations);
 4. builds a **trade plan**: entry, stop, 2R/3R targets, position size from your capital and risk;
 5. **tracks every signal automatically** to its outcome — the *Stats* page shows the real accuracy.
@@ -169,22 +169,28 @@ stay on your server (the secret is never shown again in the page) and are used o
 
 ## Does the whole app beat holding SPY? (whole-account test)
 
-The honest bottom line, on **Stats → Whole-account test** ([results](docs/research/2026-12-12-account-test.md),
-[rules fixed in advance](docs/superpowers/specs/2026-12-12-upgrade-program-design.md)):
+The honest bottom line, on **Stats → Whole-account test** (rules fixed in advance:
+[the test](docs/superpowers/specs/2026-12-12-upgrade-program-design.md),
+[the Core book rounds](docs/superpowers/specs/2026-12-23-core-book-design.md)):
 
-| 2017-12 → 2026-12 | A year | Sharpe | Sharpe, last 3 years | Worst drop |
-|---|---|---|---|---|
-| **Whole account, as configured (since 2026-12-13)** | +21.6% | 1.44 | 1.16 | −21.9% |
-| Before the 2026-12-13 changes | +14.4% | 0.95 | 0.94 | −23.4% |
-| SPY, buy and hold | +13.8% | 0.77 | 1.14 | −33.7% |
-| 60% SPY / 40% bonds | +8.7% | 0.80 | 1.19 | −21.2% |
+| 2017-12 → 2026-12 | A year | Sharpe | Sharpe, last 3 years | Return, last 3 years | Worst drop |
+|---|---|---|---|---|---|
+| **Whole account, as configured now** | +17.4% | 1.45 | **1.26** | +14.3% | −21.5% |
+| Before the Core book round (typical order) | +18.1% | | 0.94 | | −21.1% |
+| SPY, buy and hold | +13.8% | 0.77 | 1.09 | +17.5% | −33.7% |
+| 60% SPY / 40% bonds | +8.7% | 0.80 | 1.11 | +11.0% | −21.2% |
 
-- **The 2026-12-13 changes** ([rules and results](docs/superpowers/specs/2026-12-13-strategy-improvements-design.md)),
-  two pre-registered decisions only: the 52-week high is off for stocks (its edge was negative with double costs),
-  and stock momentum is off, its 25% kept as free cash for the daily signals (whole-account Sharpe 1.09 → 1.44).
-- **Verdict now: beats SPY by our rule** (higher Sharpe in both periods, smaller worst drop) — but only just in the
-  last 3 years (Sharpe 1.16 vs 1.14, return +16.4% vs +18.4%). Deflated Sharpe 0.99 after 70 variants. Without crypto
-  momentum, whose coin list is still today's, it would have been +17.2% a year.
+- **Correction (2026-12-23).** Earlier versions of this page claimed Sharpe 1.10 to 1.16 for the last 3 years. That was
+  one lucky run: most signals find no free cash, and the test took them in alphabetical order. Every number is now the
+  middle of 40 replays with a random order. Measured that way the old configuration did **not** beat SPY recently.
+- **What changed:** the **Core book** replaced the multi-asset trend, each signal strategy holds 8 positions of 0.25%
+  risk instead of 4 of 0.5%, and portfolios skip tiny trades. This passed a rule written down before the run; four
+  of the six variants tried in those two rounds failed theirs.
+- **Verdict now: beats SPY by our rule** (higher Sharpe in both periods, smaller worst drop), also with doubled costs,
+  not with tripled ones. **In plain return SPY was ahead in the last 3 years**: the account's advantage is a smoother
+  ride, not more money in a strong stock market.
+- **Luck still matters:** over the 40 orders the recent Sharpe ran from 0.74 to 1.70.
+- **Robust to nearby settings:** all 8 neighbours tried still pass.
 - **Survivorship was flattering the stock tests:** every stock test uses the stocks that really were in the S&P 500 on
   each day ([hanshof/sp500_constituents](https://github.com/hanshof/sp500_constituents)); free data covers 89% of
   member-weeks.
@@ -197,15 +203,9 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   the database refuses edits and deletes. Stats → "Signal journal — intact", with a CSV download.
 - **Automatic look-ahead test:** every setup's signals and plans, and every portfolio rule, must be identical whether
   the price history stops on the day or runs on (part of the test suite).
-- **Monte Carlo:** the signal trades shuffled 2,000 times — worst drop −13.0% in history, −15.9% in the worst 5% of
-  orders; profit factor 1.37. On the Stats card.
-- **Is the edge luck?** In 73 rolling 3-year windows the account beat SPY's Sharpe in 99% (return: 96%); a block
-  bootstrap puts its Sharpe lead at +0.06 to +1.29 (90% range) — unlikely to be luck, within this history.
-- **Costs decide the recent edge:** with trading costs doubled (0.2% stocks / 0.4% crypto a round trip) the account
-  still leads over the whole test (Sharpe 1.34 vs 0.77) but no longer beats SPY in the last 3 years (0.98 vs 1.09).
-  The go-live checklist therefore requires your costs (currency conversion included) to stay at the tested 0.1% / 0.2%.
-- **Robust to nearby settings:** with each main portfolio setting moved about 25% either way (8 runs), all 8 still
-  beat SPY (Sharpe 1.38–1.53) — the result isn't tied to the exact numbers chosen.
+- **Monte Carlo, luck and cost checks:** on the Stats card, recomputed with each whole-account test: shuffled signal
+  trades, rolling 3-year windows against SPY, a block bootstrap of the Sharpe lead, and two and three times the costs.
+  The go-live checklist still asks that your costs (currency conversion included) stay at 0.1% stocks / 0.2% crypto.
 - **Price cap on BUYs** (limit / stop-limit at entry + 0.25R): tested, **not adopted** — gapped trades did better
   than the rest before 2024 (+0.135R) and slightly worse since (−0.046R); available as a setting, off.
 - **Tax per market:** separate stock and crypto rates (Settings → Costs) for the after-tax estimate.
@@ -218,7 +218,7 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   Binance). A gap above 1% (stocks) / 2% (crypto) is flagged on Health and pushed — signals on a wrong price are
   false.
 - **The portfolios trade on Alpaca paper too** (Admin → Connections → "Trade the portfolios too"): each new
-  rebalance of the multi-asset trend and the crypto portfolios goes to your paper account after the run that makes it —
+  rebalance of the Core book and the crypto portfolios goes to your paper account after the run that makes it —
   ETFs as fractional orders, coins as Alpaca crypto orders. Each portfolio trades only its own ledger (never your
   signal positions); a refused order is retried at the next run. So about half the capital gets real fills, not only
   the daily signals.
@@ -239,7 +239,7 @@ What the app now does about it:
 - Re-run everything on your own data:
 
 ```bash
-cd backend && uv run python scripts/account_lab.py --stocks <member bars> --crypto <bars> --etfs <etf bars> --members sp_500_historical_components.csv --json app/research/account_test.json
+cd backend && uv run python scripts/account_lab.py --stocks <member bars> --crypto <bars> --etfs <etf bars> --members sp_500_historical_components.csv --cache trades.pkl --json app/research/account_test.json
 ```
 
 ## Strategies
@@ -255,11 +255,11 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 
 | Strategy | Kind | Default | Our check (after costs) |
 |---|---|---|---|
-| **Trend pullback** | daily signals | stocks only, 0.5% per trade, max 2.5% open, 4 positions | stocks +0.10R / +0.17R per trade (older / recent); crypto ≈ 0 recently, so off |
+| **Trend pullback** | daily signals | stocks only, 0.25% per trade, max 2.5% open, 8 positions | stocks +0.10R / +0.17R per trade (older / recent); crypto ≈ 0 recently, so off |
 | **52-week high breakout** | daily signals | stocks + crypto, same risk | stocks +0.06R / +0.19R; crypto +0.74R / +0.36R |
 | **Momentum burst** | daily signals | stocks + crypto, same risk | stocks +0.23R / +0.16R; crypto +0.55R / +0.34R |
 | **Momentum portfolio** | portfolio | stocks: 25% of capital, 10 holdings, 12-month return skipping the last month, monthly. Crypto: 10%, 5 holdings, 4-week return, weekly. Cash while SPY / BTC is below its 200-day average | crypto **supported** (beat the equal-weight universe in both periods, but fell up to −77%); stocks **not supported** (behind the universe in the older years) |
-| **Multi-asset trend** | portfolio | 30% of capital, equal shares of SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC and ETH, each held only above its 200-day average, checked monthly | **not supported** by its rule: it cut the worst fall from −37.5% to −16%, but its recent Sharpe was below buy & hold |
+| **Core book** | portfolio | 30% of capital, checked weekly. 62.5% trend: SPY, EFA, EEM, TLT, IEF, GLD, DBC, VNQ, BTC, ETH, each held more the more of its 1, 3, 6 and 12-month returns are positive and the calmer it is, aimed at 12% volatility. 37.5% US stocks: SPY cut back when volatile, halved below its 200-day average. Idle money in T-bills (BIL) | **supported**: worst fall since 2007 −17% vs −55% for SPY; on its own it earns less than SPY, inside the account it raised the recent Sharpe |
 | **Fast crypto trend** | portfolio | 10% of capital, equal shares of BTC and ETH, each held only while its 28-day return is positive, checked weekly | **supported**: Sharpe 1.35 / 0.95 vs 0.88 / 0.28 for buy & hold (older / recent), worst fall −74.5% vs −87.8% — still deep, so it's small |
 
 - **Volatility brake on the momentum portfolio** (Barroso & Santa-Clara 2015): at each rebalance the picks are scaled
@@ -271,7 +271,7 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
   - After each run, every portfolio's decision for its last completed rebalance period is saved once, dated the day
     the app made it, and **never rewritten**, not even after a settings change.
   - It's marked to market as if bought at the next close after that day, so no past price goes in, next to its
-    benchmark (SPY, BTC, or equal-weight buy & hold for the two trend portfolios).
+    benchmark (SPY, BTC, or equal-weight buy & hold for the fast crypto trend).
   - Each portfolio card shows "Live since …: +x% vs SPY +y%".
 - **Stats → Strategies — live results:** every strategy side by side.
   - Daily signals: their automatically tracked trades in R (closed/open, win rate, R per trade, total R, worst run)
@@ -279,11 +279,11 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
   - Portfolios: their live return next to the benchmark, with a small chart.
   - Each gets a verdict only once there is enough to judge: 20 closed trades, or 3 months for a portfolio. Until then
     it says "Too early to judge".
-- **On Today:** the momentum, multi-asset trend and fast crypto trend cards show what to hold, in money and units, with the next rebalance date.
+- **On Today:** the momentum, Core book and fast crypto trend cards show what to hold, in money and units, with the next rebalance date.
   "Your plan for today" says when a rebalance is due.
-- **Daily downloads:** the trend ETFs are downloaded with the daily stocks run, but never scanned for signals.
+- **Daily downloads:** the Core book's ETFs are downloaded with the daily stocks run, but never scanned for signals.
 - **Removed:** VCP, the news gap, the shorts, break & retest, the oversold bounce and the crypto core trend (BTC/ETH are
-  now in the multi-asset trend). Their old signals keep their names in the history.
+  now in the Core book). The multi-asset trend gave way to the Core book on 2026-12-23. Their old signals keep their names in the history.
 
 ## Easier daily use
 
@@ -316,9 +316,9 @@ does, our test result and a **Settings** drawer holding only its settings, plus 
 
   | Profile | Risk per trade | Open-risk limit | Positions |
   |---|---|---|---|
-  | Careful | 0.25% | 1.5% | 3 |
-  | Normal | 0.5% | 2.5% | 4 |
-  | Bold | 0.75% | 4% | 5 |
+  | Careful | 0.15% | 1.5% | 6 |
+  | Normal | 0.25% | 2.5% | 8 |
+  | Bold | 0.4% | 4% | 10 |
 
   Any other mix shows as "Custom".
 - **Admin → Advanced settings:** the single numbers (and everything advanced) stay here, with a search box and a "Changed only"

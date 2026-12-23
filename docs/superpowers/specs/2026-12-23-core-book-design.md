@@ -69,3 +69,39 @@ of half the size. All against **B** (now the baseline), same amended rule, 40 or
 - **S30:** S + the Core book instead of the multi-asset trend at 30% (stock bursts stay on).
 - **S50:** S + the Core book at 50%.
 Several pass → the highest median recent Sharpe at doubled costs. Trials 78 → 81. No further variants after this.
+
+## Round 2 results (median of 40 orders, against B)
+| | Older | Recent (range) | A year (recent) | Worst drop | Older ×2 | Recent ×2 | Paired wins | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| S | 1.50 | 1.15 (0.21–1.41) | +18.2% | −20.8% | 1.42 | 0.97 | 47 / 55 / 60 / 55% | rejected |
+| **S30** | 1.55 | 1.26 (0.74–1.67) | +17.6% (+14.3%) | −21.6% | 1.41 | 1.16 | 68 / 75 / 60 / 72% | **adopted** |
+| S50 | 1.43 | 1.27 | | | | | older 30% | rejected |
+
+## In the app
+- The Core book replaces the multi-asset trend at 30% (`app/engine/corebook`: indicators → sleeves → book → simulate /
+  live). The `dip` sleeve and the old trend code are deleted.
+- 8 positions × 0.25% per signal strategy; no-trade band 20%; crypto hold buffer 2. The live decision, the live
+  tracking and the Alpaca paper orders follow the same buffer and bands as the backtest.
+- **Fix while wiring:** with the band, holdings that had grown could add up to more than 100% (a small loan) in
+  `run_schedule`. Now scaled to 100%. The table below is after the fix; the verdict does not change.
+
+## The app as configured now (`scripts/account_lab.py`, 81 trials)
+| 2017-12-29 → 2026-12-03 | A year | Sharpe older | Sharpe recent | Return recent | Worst drop |
+|---|---|---|---|---|---|
+| Whole account, median of 40 orders | +17.4% | 1.54 (1.26–1.74) | 1.26 (0.74–1.70) | +14.3% | −21.5% |
+| Costs ×2 | +15.4% | 1.39 | 1.15 | +12.6% | −22.6% |
+| Costs ×3 | +14.0% | 1.28 | 0.97 (below SPY) | | |
+| SPY | +13.8% | 0.66 | 1.09 | +17.5% | −33.7% |
+| Core book alone | +8.5% | 0.73 | 1.14 | +11.6% | −17.0% |
+
+- Recent Sharpe above SPY's in 92% of the orders, but recent **return** above SPY's in only 12%.
+- Neighbours, for information only: Core book 20/40%, band 10/30%, buffer 1/3, 6 or 10 positions: all 8 still beat SPY
+  by the rule at the usual costs; at doubled costs 7 of 8.
+- Above T-bills the Core book alone has a lower Sharpe than SPY (0.46 / 0.71 vs 0.56 / 0.82). It earns its place inside
+  the account, where its falls come at other times than the signals' losses.
+
+## Limits
+- All of it is the same history the choices were made on. The deflated Sharpe (0.98 after 81 trials) allows for the
+  number of tries, not for a market that behaves differently from now on.
+- The coin list of crypto momentum is today's, so its past is flattered. ETF prices for the crisis check were seen before.
+- Same-day signal luck stays: one real account is one draw from the range above.
