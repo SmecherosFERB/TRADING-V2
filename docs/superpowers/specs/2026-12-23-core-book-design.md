@@ -94,7 +94,7 @@ Several pass → the highest median recent Sharpe at doubled costs. Trials 78 �
 | SPY | +13.8% | 0.66 | 1.09 | +17.5% | −33.7% |
 | Core book alone | +8.5% | 0.73 | 1.14 | +11.6% | −17.0% |
 
-- Recent Sharpe above SPY's in 92% of the orders, but recent **return** above SPY's in only 12%.
+- Recent Sharpe above SPY's in 37 of the 40 orders, but recent **return** above SPY's in only 5.
 - Neighbours, for information only: Core book 20/40%, band 10/30%, buffer 1/3, 6 or 10 positions: all 8 still beat SPY
   by the rule at the usual costs; at doubled costs 7 of 8.
 - Above T-bills the Core book alone has a lower Sharpe than SPY (0.46 / 0.71 vs 0.56 / 0.82). It earns its place inside
@@ -105,3 +105,9 @@ Several pass → the highest median recent Sharpe at doubled costs. Trials 78 �
   number of tries, not for a market that behaves differently from now on.
 - The coin list of crypto momentum is today's, so its past is flattered. ETF prices for the crisis check were seen before.
 - Same-day signal luck stays: one real account is one draw from the range above.
+
+## Re-check of an older decision (fixed before the run)
+Stock momentum was switched off on 2026-12-13 because of the whole-account test, which then used one alphabetical
+order. The same question again with 40 orders, against the app as configured now:
+- **M:** stock momentum on, at its 25%. Switched back on only if it passes the amended rule 2. If it fails, it stays
+  off. This is a re-check, not a new idea; it still counts as a trial (81 → 82).
