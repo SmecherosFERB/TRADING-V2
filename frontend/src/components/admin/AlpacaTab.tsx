@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import clsx from 'clsx'
-import { getAlpacaStatus, sendAlpacaBuys, syncAlpacaFills } from '../../lib/api'
+import { getAlpacaStatus, sendAlpacaBuys, sendAlpacaPortfolios, syncAlpacaFills } from '../../lib/api'
 import type { AlpacaResult } from '../../lib/types'
 import { fmtPrice } from '../../lib/format'
 import { Badge, Button, Card, CardHeader, EmptyState, Skeleton, Stat } from '../ui'
@@ -11,6 +11,11 @@ const usd = (x?: number) => (x == null ? '—' : `${x < 0 ? '−' : ''}$${Math.a
 const TONE: Record<AlpacaResult['status'], 'green' | 'neutral' | 'red' | 'amber'> = { sent: 'green', 'already sent': 'neutral', skipped: 'amber', error: 'red' }
 
 /** Alpaca paper trading: the stock BUYs as real orders on the user's free paper account (no real money). */
+const PF_NAME: Record<string, string> = {
+  trend_portfolio: 'Multi-asset trend', crypto_trend: 'Fast crypto trend',
+  'momentum_portfolio:crypto': 'Momentum — crypto', 'momentum_portfolio:stocks': 'Momentum — stocks',
+}
+
 export function AlpacaTab() {
   const q = useQuery({ queryKey: ['alpaca'], queryFn: getAlpacaStatus, refetchInterval: 60_000 })
   const qc = useQueryClient()
@@ -30,6 +35,16 @@ export function AlpacaTab() {
     onSuccess: (d) => {
       for (const k of ['alpaca', 'positions']) qc.invalidateQueries({ queryKey: [k] })
       toast(d.opened || d.closed ? `Fills read: ${d.opened} position${d.opened === 1 ? '' : 's'} opened, ${d.closed} closed` : 'No new fills')
+    },
+    onError: (e) => toast((e as Error).message, 'error'),
+  })
+  const pf = useMutation({
+    mutationFn: sendAlpacaPortfolios,
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ['alpaca'] })
+      const ok = d.results.filter((r) => r.status === 'sent').length
+      const bad = d.results.filter((r) => r.status === 'error')
+      toast(d.results.length ? `${ok} portfolio order${ok === 1 ? '' : 's'} sent${bad.length ? `, ${bad.length} refused (${bad.map((r) => r.symbol).join(', ')})` : ''}` : 'No new rebalance to send', bad.length ? 'error' : 'ok')
     },
     onError: (e) => toast((e as Error).message, 'error'),
   })
@@ -59,6 +74,22 @@ export function AlpacaTab() {
             <Stat label="Buying power" value={usd(st.account?.buying_power)} />
             <Stat label="Account" value={st.account?.status ?? '—'} hint="paper money" />
           </div>
+        )}
+      </Card>
+      <Card>
+        <CardHeader title="Portfolios on Alpaca"
+          sub={st.trade_portfolios ? 'Each new rebalance of the multi-asset trend and the crypto portfolios is sent after the run that makes it. Each portfolio trades only what it bought itself.' : 'Off: turn on “Trade the portfolios too” below to give the portfolios real paper fills as well.'}
+          right={<Button size="sm" variant="secondary" onClick={() => pf.mutate()} disabled={pf.isPending}>Send rebalances now</Button>} />
+        {!st.portfolios?.holdings.length ? <p className="p-4 text-sm text-zinc-500">Nothing bought for the portfolios yet.</p> : (
+          <table aria-label="Portfolio holdings at Alpaca" className="w-full text-sm">
+            <thead className="text-xs text-zinc-400"><tr><th className="px-4 py-1.5 text-left font-medium">Portfolio</th><th className="px-2 py-1.5 text-left font-medium">Symbol</th>
+              <th className="px-2 py-1.5 text-right font-medium">Units</th><th className="px-4 py-1.5 text-right font-medium">Rebalance sent</th></tr></thead>
+            <tbody className="divide-y divide-zinc-800/70">{st.portfolios.holdings.map((h) => (
+              <tr key={h.key + h.symbol}><td className="px-4 py-1.5 text-zinc-300">{PF_NAME[h.key] ?? h.key}</td>
+                <td className="px-2 py-1.5 font-medium text-zinc-100">{h.symbol}</td><td className="num px-2 py-1.5 text-right">{h.qty}</td>
+                <td className="num px-4 py-1.5 text-right text-zinc-400">{st.portfolios?.last_sent[h.key] ?? '—'}</td></tr>
+            ))}</tbody>
+          </table>
         )}
       </Card>
       <Card>

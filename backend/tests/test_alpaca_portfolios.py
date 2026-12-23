@@ -1,0 +1,93 @@
+"""Portfolio rebalances to Alpaca paper (2026-12-23, G7): each portfolio trades only its own ledger, once per rebalance."""
+
+
+from app import alpaca_portfolios as ap
+from app import db
+
+
+def t(key, sym, amount, close, market="stocks", on="2026-11-30"):
+    return {"key": key, "symbol": sym, "market": market, "amount": amount, "close": close, "rebalanced_on": on}
+
+
+def test_a_new_rebalance_buys_the_targets_and_sells_what_dropped_out():
+    targets = [t("trend_portfolio", "SPY", 6000, 600), t("trend_portfolio", "GLD", 3000, 300),
+               t("crypto_trend", "BTC", 5000, 100000, market="crypto", on="2026-12-20")]
+    ledger = {("trend_portfolio", "SPY"): 8.0, ("trend_portfolio", "TLT"): 20.0}
+    orders, done = ap.plan_orders(targets, ledger, last_sent={"trend_portfolio": "2026-10-31"})
+    by = {(o["key"], o["symbol"]): o for o in orders}
+    assert by[("trend_portfolio", "SPY")]["order"] == {"symbol": "SPY", "qty": "2", "side": "buy", "type": "market",
+                                                       "time_in_force": "day", "client_order_id": "tv2pf-tp-SPY-2026-11-30"}
+    assert by[("trend_portfolio", "GLD")]["delta"] == 10.0
+    assert by[("trend_portfolio", "TLT")]["order"]["side"] == "sell" and by[("trend_portfolio", "TLT")]["order"]["qty"] == "20"
+    btc = by[("crypto_trend", "BTC")]["order"]
+    assert btc["symbol"] == "BTC/USD" and btc["qty"] == "0.05" and btc["time_in_force"] == "gtc"
+    assert done == {"trend_portfolio": "2026-11-30", "crypto_trend": "2026-12-20"}
+
+
+def test_nothing_is_sent_between_rebalances_or_for_dust():
+    targets = [t("trend_portfolio", "SPY", 6000, 612)]                      # price moved since: no new rebalance
+    orders, done = ap.plan_orders(targets, {("trend_portfolio", "SPY"): 10.0}, last_sent={"trend_portfolio": "2026-11-30"})
+    assert orders == [] and done == {}
+    tiny = [t("trend_portfolio", "SPY", 6004, 600, on="2026-12-31")]        # $4 difference: under the $10 minimum
+    orders, done = ap.plan_orders(tiny, {("trend_portfolio", "SPY"): 10.0}, last_sent={})
+    assert orders == [] and done == {"trend_portfolio": "2026-12-31"}
+
+
+class FakeClient:
+    def __init__(self, refuse=()):
+        self.orders, self.refuse = [], set(refuse)
+
+    def submit(self, order):
+        from app.alpaca import AlpacaError
+        if order["symbol"] in self.refuse:
+            raise AlpacaError(422, "asset not found")
+        self.orders.append(order)
+        return {"id": f"o{len(self.orders)}", "status": "accepted"}
+
+
+def test_sending_updates_the_ledger_and_retries_only_what_failed(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    targets = [t("trend_portfolio", "SPY", 6000, 600), t("crypto_trend", "DOGE", 1000, 0.5, market="crypto", on="2026-12-20")]
+    fake = FakeClient(refuse={"DOGE/USD"})
+    res = ap.send_rebalances(conn, fake, targets)
+    assert [r["status"] for r in res] == ["sent", "error"] and res[1]["reason"] == "asset not found"
+    assert ap.ledger(conn)[("trend_portfolio", "SPY")] == 10.0 and ("crypto_trend", "DOGE") not in ap.ledger(conn)
+    again = ap.send_rebalances(conn, FakeClient(), targets)                 # next run: SPY done, DOGE retried
+    assert [(r["symbol"], r["status"]) for r in again] == [("DOGE", "sent")]
+    assert ap.send_rebalances(conn, FakeClient(), targets) == []            # both done: nothing more
+    assert ap.last_sent(conn) == {"trend_portfolio": "2026-11-30", "crypto_trend": "2026-12-20"}
+
+
+def test_the_app_sends_the_portfolios_rebalance_through_the_api_and_shows_the_ledger(tmp_path, monkeypatch):
+    import numpy as np
+    import pandas as pd
+    from fastapi.testclient import TestClient
+
+    from app.api import create_app
+    from app.scheduler import Runner
+    from app.store import BarStore
+
+    store = BarStore(tmp_path / "bars")
+    for sym, top in (("BTC", 90000.0), ("ETH", 3000.0)):
+        c = np.linspace(top / 2, top, 120)
+        idx = pd.date_range(end="2026-12-22", periods=120, freq="D", name="date")
+        store.save("crypto", sym, pd.DataFrame({"open": c, "high": c, "low": c, "close": c, "volume": 1e7}, index=idx))
+    sent = []
+
+    class Fake:
+        def submit(self, order):
+            sent.append(order)
+            return {"id": "x"}
+
+    monkeypatch.setattr("app.alpaca.client_from_settings", lambda: Fake())
+    client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
+    db.put_settings(db.connect(tmp_path / "trading.db"), {"capital": 20000})
+    res = client.post("/api/alpaca/portfolios/send").json()["results"]
+    fast = [r for r in res if r["key"] == "crypto_trend"]
+    assert {r["symbol"] for r in fast} == {"BTC", "ETH"} and all(r["status"] == "sent" for r in fast)
+    assert {o["symbol"] for o in sent} >= {"BTC/USD", "ETH/USD"}
+    assert client.post("/api/alpaca/portfolios/send").json()["results"] == []           # same rebalance: once only
+    monkeypatch.setattr("app.alpaca.client_from_settings", lambda: None)
+    st = client.get("/api/alpaca/status").json()
+    assert any(h["key"] == "crypto_trend" and h["symbol"] == "BTC" for h in st["portfolios"]["holdings"])
+    assert st["portfolios"]["last_sent"]["crypto_trend"]

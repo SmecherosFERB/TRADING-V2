@@ -319,6 +319,8 @@ export interface AlpacaStatus {
   orders: { id: string; client_order_id: string; symbol: string; qty: string; side: string; type: string; status: string; stop_price: string | null; filled_avg_price: string | null; submitted_at: string }[]
   sent: AlpacaResult[]
   slippage?: AlpacaSlippage
+  trade_portfolios?: boolean
+  portfolios?: { holdings: { key: string; symbol: string; qty: number }[]; last_sent: Record<string, string> }   // G7
 }
 /** Synced paper fills vs the plan's entry (design 2026-12-12, U6). */
 export interface AlpacaSlippage { n: number; avg_pct: number | null; avg_r: number | null; suggested_cost: number | null }

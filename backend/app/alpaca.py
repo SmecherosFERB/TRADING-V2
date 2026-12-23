@@ -259,6 +259,16 @@ def after_stocks_run(conn) -> None:
     log.info("Alpaca: sent %s; errors %s", sent or "none", errors or "none")
 
 
+def portfolio_ledger_from(db_path: Path) -> dict:
+    from app.alpaca_portfolios import last_sent, ledger
+    conn = db.connect(db_path)
+    try:
+        return {"holdings": [{"key": k, "symbol": s, "qty": q} for (k, s), q in sorted(ledger(conn).items())],
+                "last_sent": last_sent(conn)}
+    finally:
+        conn.close()
+
+
 def slippage_summary_from(db_path: Path) -> dict:
     conn = db.connect(db_path)
     try:
@@ -267,7 +277,21 @@ def slippage_summary_from(db_path: Path) -> dict:
         conn.close()
 
 
-def make_alpaca_router(db_path: Path) -> APIRouter:
+def after_run_portfolios(conn, store) -> list[dict]:
+    """After any run: send new portfolio rebalances when "Trade the portfolios too" is on (2026-12-23, G7)."""
+    if not get_param("alpaca.portfolios"):
+        return []
+    client = client_from_settings()
+    if client is None:
+        return []
+    from app.alpaca_portfolios import current_targets, send_rebalances
+    res = send_rebalances(conn, client, current_targets(conn, store))
+    if res:
+        log.info("Alpaca portfolios: %s", ", ".join(f"{r['side']} {r['qty']} {r['symbol']} ({r['status']})" for r in res))
+    return res
+
+
+def make_alpaca_router(db_path: Path, store=None) -> APIRouter:
     r = APIRouter(prefix="/api/alpaca", tags=["alpaca"])
 
     @r.get("/status")
@@ -281,7 +305,8 @@ def make_alpaca_router(db_path: Path) -> APIRouter:
             conn.close()
         out = {"enabled": enabled, "configured": configured, "auto": bool(get_param("alpaca.auto")), "paper": True,
                "account": None, "positions": [], "orders": [], "sent": sent, "error": None,
-               "slippage": slippage_summary_from(db_path)}
+               "slippage": slippage_summary_from(db_path), "portfolios": portfolio_ledger_from(db_path),
+               "trade_portfolios": bool(get_param("alpaca.portfolios"))}
         client = client_from_settings()
         if client is None:
             return out
@@ -309,6 +334,18 @@ def make_alpaca_router(db_path: Path) -> APIRouter:
             return sync_fills(conn, client) | {"slippage": slippage_summary(conn)}
         except AlpacaError as e:
             raise HTTPException(502, e.message) from e
+        finally:
+            conn.close()
+
+    @r.post("/portfolios/send")
+    def send_portfolios():
+        client = client_from_settings()
+        if client is None:
+            raise HTTPException(400, "Turn on Alpaca and add your paper keys in Admin → Connections first")
+        from app.alpaca_portfolios import current_targets, send_rebalances
+        conn = db.connect(db_path)
+        try:
+            return {"results": send_rebalances(conn, client, current_targets(conn, store))}
         finally:
             conn.close()
 

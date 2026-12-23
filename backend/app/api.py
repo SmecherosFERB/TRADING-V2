@@ -735,7 +735,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     from app.alpaca import make_alpaca_router
     from app.pro.api import make_pro_router
 
-    app.include_router(make_alpaca_router(db_path))  # Alpaca paper trading of the stock BUYs
+    app.include_router(make_alpaca_router(db_path, store))  # Alpaca paper trading: stock BUYs and the portfolios
 
     app.include_router(make_pro_router(data / "crypto_pro.db"))  # Crypto Pro: its own database, nothing shared
 

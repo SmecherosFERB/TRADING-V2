@@ -37,6 +37,7 @@ export const getHealth = () => req<Health>('/health')
 export const getPortfolioRisk = () => req<PortfolioRisk>('/portfolio/risk')
 export const getAlpacaStatus = () => req<AlpacaStatus>('/alpaca/status')
 export const sendAlpacaBuys = () => req<{ results: AlpacaResult[] }>('/alpaca/send', { method: 'POST' })
+export const sendAlpacaPortfolios = () => req<{ results: { key: string; symbol: string; side: string; qty: string; status: string; reason?: string }[] }>('/alpaca/portfolios/send', { method: 'POST' })
 export const syncAlpacaFills = () => req<{ opened: number; closed: number; slippage: AlpacaSlippage }>('/alpaca/sync', { method: 'POST' })
 const proBot = (bot: string) => `/pro/bots/${encodeURIComponent(bot)}`
 export const getProBrain = (bot: string) => req<ProBrain>(`${proBot(bot)}/brain`)

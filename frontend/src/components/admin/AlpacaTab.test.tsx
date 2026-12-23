@@ -45,3 +45,13 @@ test('fills and slippage: measured fills, and a suggested cost only after 30', a
   expect(screen.getByText('after 30 fills (12 so far)')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Read fills now' })).toBeInTheDocument()
 })
+
+test('portfolios on Alpaca: the ledger per portfolio and a send button', async () => {
+  vi.spyOn(api, 'getAlpacaStatus').mockResolvedValue({ ...base, trade_portfolios: true,
+    portfolios: { holdings: [{ key: 'crypto_trend', symbol: 'BTC', qty: 0.05 }], last_sent: { crypto_trend: '2026-12-20' } } })
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><AlpacaTab /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  const table = await screen.findByRole('table', { name: 'Portfolio holdings at Alpaca' })
+  expect(within(table).getByText('Fast crypto trend')).toBeInTheDocument()
+  expect(within(table).getByText('2026-12-20')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Send rebalances now' })).toBeInTheDocument()
+})

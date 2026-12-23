@@ -208,6 +208,11 @@ The honest bottom line, on **Stats → Whole-account test** ([results](docs/rese
   second, independent source (stocks: Stooq, or Alpaca's free IEX data with your paper keys; crypto: Yahoo vs
   Binance). A gap above 1% (stocks) / 2% (crypto) is flagged on Health and pushed — signals on a wrong price are
   false.
+- **The portfolios trade on Alpaca paper too** (Admin → Connections → "Trade the portfolios too"): each new
+  rebalance of the multi-asset trend and the crypto portfolios goes to your paper account after the run that makes it —
+  ETFs as fractional orders, coins as Alpaca crypto orders. Each portfolio trades only its own ledger (never your
+  signal positions); a refused order is retried at the next run. So about half the capital gets real fills, not only
+  the daily signals.
 
 What the app now does about it:
 - **One cash budget:** a BUY is never worth more than your free cash (capital − the portfolios' shares − open

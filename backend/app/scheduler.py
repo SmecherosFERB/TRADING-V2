@@ -42,6 +42,12 @@ class Runner:
                     after_run(ctx.conn, market, summary, error)   # phone alert, when a topic is set (never fails the run)
                 except Exception:  # noqa: BLE001
                     log.exception("alert failed")
+            try:
+                from app.alpaca import after_run_portfolios
+
+                after_run_portfolios(ctx.conn, ctx.store)   # portfolio rebalances on Alpaca paper, when on
+            except Exception:  # noqa: BLE001 - never fails the run
+                log.exception("Alpaca: sending the portfolio rebalances failed")
             if market == "stocks":
                 try:
                     from app.alpaca import after_stocks_run
