@@ -69,3 +69,17 @@ history −13.0% of the account; in 2,000 random orders median −10.2%, worst 5
 
 **Whole account as configured:** +21.6% a year, Sharpe 1.44, max drawdown −21.9% vs SPY +13.8%, 0.77, −33.7%; beats
 SPY by the 2026-12-12 rule (recent Sharpe 1.10 vs 1.09 — only just). Deflated Sharpe 0.99 with 71 trials.
+
+## G8. Go-live checklist (added 2026-12-23, criteria fixed before the code)
+The app says "Ready for small real money" only when **all** required items hold, measured from your own data:
+1. **Paper trading on:** Alpaca on, sending automatically, portfolios too.
+2. **Time:** at least 90 days since the first paper fill.
+3. **Fills:** at least 30 synced paper fills.
+4. **Slippage:** average entry slippage measured (≥ 30 fills) and, doubled for the round trip, not above the stock
+   cost setting (commissions + slippage + currency).
+5. **Live results:** at least 30 closed live-tracked signal trades, with an average above 0R.
+6. **Health:** no signal strategy paused by the health check and no portfolio warning.
+7. **Record:** the signal journal is intact.
+8. **Data:** the last run of each market neither stale nor with disputed prices.
+Information only (not required): tax rates set; crypto cap on/off. "Small real money" means an amount you can afford
+to lose entirely; the app never moves real money itself.
