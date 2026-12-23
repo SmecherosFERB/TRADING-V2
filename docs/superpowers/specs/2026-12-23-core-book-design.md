@@ -117,3 +117,7 @@ order. The same question again with 40 orders, against the app as configured now
 **Result: M rejected, stock momentum stays off.** Sharpe older / recent 1.19 / 1.06 against 1.54 / 1.26 without it
 (costs ×2: 1.11 / 0.98 against 1.39 / 1.15), worst drop −24.2% against −21.5%, better in 0–17% of the paired orders.
 Its recent return was higher (+17.0% against +14.3% a year), for more risk.
+
+## The three risk profiles (information, fixed before the run)
+Careful, Normal and Bold as the app sets them, 40 orders. Nothing is chosen from this: Normal stays the default
+whatever the result, and it isn't counted as a trial. It is shown next to the buttons, drawdown included.
