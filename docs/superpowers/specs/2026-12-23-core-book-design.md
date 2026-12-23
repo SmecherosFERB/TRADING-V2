@@ -48,3 +48,24 @@ From now on a variant is compared over **40 random same-day orders**, the same o
 adopted it must pass rule 2 on the **median** Sharpe of the 40 orders (both periods, both cost levels, worst drop at
 most 1 point deeper on the median) AND have the higher Sharpe in at least 60% of the paired orders in each of the four
 cells. This also applies to G13's variant B, which passed its single-run rule.
+
+## Round 1 results (median of 40 orders; `scripts/variant_lab.py`)
+| | Older | Recent (range) | A year | Worst drop | Older, costs ×2 | Recent, costs ×2 | Verdict |
+|---|---|---|---|---|---|---|---|
+| As configured | 1.44 | **0.94** (0.31–1.71) | +18.1% | −21.1% | 1.33 | 0.79 | |
+| B: band + hold buffer | 1.48 | 1.07 | +19.8% | −21.4% | 1.38 | 0.90 | **adopted** (70–78% paired wins) |
+| V1: Core 30%, bursts off | 1.61 | 0.89 | +22.0% | −28.9% | 1.49 | 0.78 | rejected |
+| V2: Core 50%, bursts off | 1.45 | 1.15 | +19.6% | −24.3% | 1.34 | 1.02 | rejected (older wins 55%, drop) |
+| Bursts off alone (info) | 1.60 | 0.82 | +23.0% | −28.2% | 1.50 | 0.69 | |
+
+**Correction:** the single run behind the earlier headline (recent Sharpe 1.10 vs SPY 1.09; G9, G11, G12) was a lucky
+order. The typical account did not beat SPY in the last 3 years (0.94 vs 1.09). V1's deeper drop comes from
+switching the stock bursts off, not from the Core book: crypto signals then take their cash.
+
+## Round 2, the last one (fixed before any run)
+The spread 0.31–1.71 says the signal part is a few big bets. Breadth: the same total risk over twice as many positions
+of half the size. All against **B** (now the baseline), same amended rule, 40 orders:
+- **S:** 8 positions × 0.25% risk per strategy (was 4 × 0.5%); total open risk unchanged at 2.5%.
+- **S30:** S + the Core book instead of the multi-asset trend at 30% (stock bursts stay on).
+- **S50:** S + the Core book at 50%.
+Several pass → the highest median recent Sharpe at doubled costs. Trials 78 → 81. No further variants after this.

@@ -159,6 +159,18 @@ def fmt(s: dict) -> str:
     return f"{f(s['cagr'])} a year · Sharpe {f(s['sharpe'], False)} · max DD {f(s['max_drawdown'])}"
 
 
+def core_book(etfs: BarStore, crypto: BarStore) -> pd.Series:
+    """The Core book's equity from the same price files as the other sleeves (design 2026-12-23-core-book)."""
+    from app.engine.corebook import book, simulate
+    from app.engine.corebook.sleeves import COINS, TREND_ASSETS
+
+    closes = {**load(etfs, "stocks", [s for s in (*TREND_ASSETS, book.BILLS) if s not in COINS]), **load(crypto, "crypto", COINS)}
+    px = book.align(closes)
+    bills = px.pop(book.BILLS).pct_change(fill_method=None)
+    cost = {s: cost_of("crypto" if s in COINS else "stocks") for s in px}
+    return simulate.simulate(px, book.targets(px, book.shares_of(["trend", "equity"])), cost, bills).equity
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--stocks", required=True)
@@ -172,6 +184,8 @@ def main() -> None:
                          "C stock momentum off, its share held in SPY")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="G9 (2026-12-23): override one setting for this run, e.g. strategies.trend_portfolio.sma_days=150")
+    ap.add_argument("--core-pct", type=float, default=0.0,
+                    help="Core book (2026-12-23): replaces the multi-asset trend, at this %% of the account")
     ap.add_argument("--crypto-cap", type=float, default=None,
                     help="G2 (2026-12-23): cap on crypto signals + crypto portfolios, %% of the account (default: the setting)")
     a = ap.parse_args()
@@ -190,6 +204,9 @@ def main() -> None:
         _, w = sl.pop("Momentum stocks")
         if a.variant == "C":
             sl["SPY core"] = (spy / spy.iloc[0], w)
+    if a.core_pct:
+        sl.pop("Multi-asset trend", None)
+        sl["Core book"] = (core_book(etfs, crypto), a.core_pct / 100)
     start = max(start, pd.Timestamp(TEST_START))
     end = min(min(eq.index[-1] for eq, _ in sl.values()), spy.index[-1])
     index = spy.index[(spy.index >= start) & (spy.index <= end)]

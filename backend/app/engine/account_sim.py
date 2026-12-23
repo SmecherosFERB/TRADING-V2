@@ -11,6 +11,8 @@
 """
 from __future__ import annotations
 
+import random
+
 import pandas as pd
 
 MIN_FRACTION = 0.25
@@ -19,16 +21,24 @@ MIN_FRACTION = 0.25
 def simulate_account(sleeves: dict[str, tuple[pd.Series, float]], trades: list[dict], index: pd.DatetimeIndex,
                      risk_pct: float = 0.005, max_positions: int = 4, max_open_risk_pct: float = 0.025,
                      max_position_pct: float = 0.25, cash_check: bool = True, crypto_cap: float | None = None,
-                     crypto_reserved: float = 0.0) -> dict:
+                     crypto_reserved: float = 0.0, seed: int | None = None) -> dict:
     """`sleeves`: name → (daily returns on `index`, target share). `trades`: dicts with symbol, setup, signal_date,
-    exit_date (dates), r and risk_frac (stop distance ÷ entry). Starts with 1.0."""
+    exit_date (dates), r and risk_frac (stop distance ÷ entry). Starts with 1.0.
+
+    Same-day signals compete for the free cash. Without a `seed` they are taken alphabetically; with one, in a random
+    order that depends only on the seed and the trade, so two variants run with the same seed meet the same luck."""
     index = pd.DatetimeIndex(index)
     rets = {k: r.reindex(index).fillna(0.0) for k, (r, _) in sleeves.items()}
     weights = {k: w for k, (_, w) in sleeves.items()}
     value = {k: w for k, w in weights.items()}
     cash = 1.0 - sum(weights.values())
     by_day: dict = {}
-    for t in sorted(trades, key=lambda x: (x["signal_date"], x["symbol"], x.get("setup", ""))):
+    def order(x: dict) -> tuple:
+        name = (x["symbol"], x.get("setup", ""))
+        return (x["signal_date"], *name) if seed is None else (
+            x["signal_date"], random.Random(f"{seed}|{x['signal_date']}|{name}").random(), *name)
+
+    for t in sorted(trades, key=order):
         by_day.setdefault(pd.Timestamp(t["signal_date"]), []).append(t)
     open_: list[dict] = []
     taken: list[dict] = []

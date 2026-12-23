@@ -63,3 +63,14 @@ def test_the_crypto_cap_limits_crypto_trades_after_the_crypto_portfolios_and_lea
     assert capped["skipped_crypto_cap"] == 0
     free = simulate_account({}, trades, IDX, risk_pct=0.005)
     assert all(t["size"] == 1.0 for t in free["taken"])
+
+
+def test_a_seed_shuffles_only_the_order_within_a_day_and_is_repeatable():
+    idx = pd.bdate_range("2024-01-01", periods=30)
+    day = idx[2].date()
+    trades = [{"symbol": s, "setup": "x", "signal_date": day, "exit_date": idx[9].date(), "r": 1.0, "risk_frac": 0.05}
+              for s in "ABCDEFGH"]
+    late = {**trades[0], "symbol": "AAA", "signal_date": idx[4].date()}
+    pick = lambda seed: [t["symbol"] for t in simulate_account({}, [*trades, late], idx, max_positions=2, seed=seed)["taken"]]   # noqa: E731
+    assert pick(None) == ["A", "B"] and pick(3) == pick(3)
+    assert len({tuple(pick(s)) for s in range(10)}) > 3 and all("AAA" not in pick(s) for s in range(10))
