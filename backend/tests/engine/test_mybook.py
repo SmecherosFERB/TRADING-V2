@@ -1,0 +1,109 @@
+"""The portfolios' trades you place yourself: the list, what you confirmed, and what it is worth."""
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from app import db
+from app.engine import mybook
+from app.store import BarStore
+
+
+def bars(*closes, end="2026-12-22"):
+    c = [float(x) for x in closes]
+    idx = pd.bdate_range(end=end, periods=len(c), name="date")
+    return pd.DataFrame({"open": c, "high": c, "low": c, "close": c, "volume": 1e6}, index=idx)
+
+
+def fill(symbol, side, qty, price, key="core_book"):
+    return {"key": key, "symbol": symbol, "side": side, "qty": qty, "price": price}
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    conn, store = db.connect(tmp_path / "t.db"), BarStore(tmp_path / "bars")
+    db.put_settings(conn, {"capital": 10000})
+    store.save("stocks", "SPY", bars(590, 600))
+    store.save("stocks", "BIL", bars(91, 91))
+    plan = {"weights": {"SPY": 0.6, "BIL": 0.4}, "on": "2026-12-18"}
+
+    def targets(conn, store, capital):
+        return [{"key": "core_book", "symbol": s, "market": "stocks", "amount": w * capital, "band_usd": 0.025 * capital,
+                 "close": float(store.load("stocks", s)["close"].iloc[-1]), "rebalanced_on": plan["on"]} for s, w in plan["weights"].items()]
+    monkeypatch.setattr(mybook, "current_targets", targets)
+    return conn, store, plan
+
+
+def test_the_list_empties_once_you_confirm_and_comes_back_with_the_next_check(world):
+    conn, store, plan = world
+    todo = {o["symbol"]: o for o in mybook.orders(conn, store)}
+    assert todo["SPY"]["side"] == "buy" and todo["SPY"]["qty"] == 10 and todo["SPY"]["amount"] == 6000
+    assert mybook.record(conn, store, [fill("SPY", "buy", 10, 601), fill("BIL", "buy", 43, 91)], date(2026, 12, 21)) == 2
+    assert mybook.orders(conn, store) == []
+    plan.update(weights={"BIL": 1.0}, on="2026-12-24")
+    after = mybook.orders(conn, store)
+    assert [(o["side"], o["symbol"]) for o in after] == [("sell", "SPY"), ("buy", "BIL")]      # the sale pays for the purchase
+    assert after[0]["qty"] == 10 and after[0]["price"] == 600
+
+
+def test_live_prices_size_the_trades(world):
+    conn, store, _ = world
+    o = {x["symbol"]: x for x in mybook.orders(conn, store, {("stocks", "SPY"): {"price": 500.0, "at": "now"}})}
+    assert o["SPY"]["qty"] == 12 and o["SPY"]["live_at"] == "now" and o["BIL"]["live_at"] is None
+
+
+def test_profit_is_put_to_work_and_an_undo_takes_it_back(world):
+    conn, store, _ = world
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 500)], date(2026, 12, 21))
+    assert mybook.profit(conn, store) == 1000 and mybook.capital_now(conn, store) == 11000
+    assert mybook.undo(conn) == 1 and mybook.capital_now(conn, store) == 10000
+
+
+def test_only_what_is_on_the_list_and_in_the_portfolio_can_be_confirmed(world):
+    conn, store, plan = world
+    with pytest.raises(ValueError, match="not on the list"):
+        mybook.record(conn, store, [fill("TSLA", "buy", 1, 100)], date(2026, 12, 21))
+    with pytest.raises(ValueError, match="You hold 0 SPY"):
+        mybook.record(conn, store, [fill("SPY", "sell", 1, 600)], date(2026, 12, 21))
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 600)], date(2026, 12, 21))
+    with pytest.raises(ValueError, match="not on the list"):                                   # a second click
+        mybook.record(conn, store, [fill("SPY", "buy", 10, 600)], date(2026, 12, 21))
+
+
+def test_t_bill_interest_counts_as_profit_and_a_split_only_changes_the_shares(world):
+    conn, store, _ = world
+    mybook.record(conn, store, [fill("BIL", "buy", 40, 91.3), fill("SPY", "buy", 10, 600)], date(2026, 12, 1))
+    mybook.rescale(conn, "stocks", "BIL", 0.9967, date(2026, 12, 2))                           # the monthly payout
+    assert mybook.profit(conn, store) == pytest.approx(40 * (91 - 91.3 * 0.9967))
+    mybook.rescale(conn, "stocks", "SPY", 0.5, date(2026, 12, 2))
+    store.save("stocks", "SPY", bars(295, 300))
+    assert mybook.holdings(mybook.trades(conn))[("core_book", "SPY")] == 20
+    mybook.rescale(conn, "stocks", "SPY", 0.5, date(2026, 12, 1))                              # bought that day: already at the new price
+    assert mybook.holdings(mybook.trades(conn))[("core_book", "SPY")] == 20
+
+
+def test_the_account_value_holds_the_portfolios_and_lists_each_holding_once(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.api import create_app
+    from app.scheduler import Runner
+
+    client = TestClient(create_app(data_dir=tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
+    conn, store = db.connect(tmp_path / "trading.db"), BarStore(tmp_path / "bars")
+    db.put_settings(conn, {"capital": 10000})
+    store.save("stocks", "SPY", bars(600, 600, 610, 620))
+    store.save("crypto", "BTC", bars(100, 100, 100, 100))
+    monkeypatch.setattr(mybook, "current_targets", lambda conn, store, capital: [
+        {"key": k, "symbol": s, "market": m, "amount": 5000, "close": c, "rebalanced_on": "2026-12-18"}
+        for k, s, m, c in (("core_book", "SPY", "stocks", 600), ("crypto_trend", "BTC", "crypto", 100))])
+    monkeypatch.setattr("app.providers.live.last_prices", lambda symbols: {})
+    assert len(client.get("/api/portfolios/trades").json()["orders"]) == 2
+    body = {"traded_on": "2026-12-18", "fills": [fill("SPY", "buy", 5, 600), fill("BTC", "buy", 2, 90, "crypto_trend")]}
+    assert client.post("/api/portfolios/trades", json=body).json() == {"recorded": 2}
+    assert client.post("/api/portfolios/trades", json=body).status_code == 409
+    d = client.get("/api/account/equity").json()
+    assert d["value"] == 10120 and d["positions_open"] == 2 and d["open_pnl"] == 120 and d["realized_pnl"] == 0
+    assert {(c["symbol"], c["portfolio"], c["total"]) for c in d["contributions"]} == {("SPY", "Core book", 100), ("BTC", "Fast crypto trend", 20)}
+    assert client.get("/api/portfolios/trades").json()["holdings"][0]["value"] == 3100
+    assert client.delete("/api/portfolios/trades/last").json() == {"removed": 2}
+    assert client.get("/api/account/equity").json()["value"] == 10000

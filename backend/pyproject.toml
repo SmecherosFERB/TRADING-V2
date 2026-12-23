@@ -29,6 +29,7 @@ research = [
 package = false
 
 [tool.pytest.ini_options]
+markers = ["shipped: tests of the defaults as shipped (signal strategies without money)"]
 testpaths = ["tests"]
 pythonpath = ["."]
 filterwarnings = ["ignore:Using `httpx` with:Warning"]

@@ -97,6 +97,19 @@ class ClosePosition(BaseModel):
     closed_at: date
 
 
+class PortfolioFill(BaseModel):
+    key: str
+    symbol: str
+    side: Literal["buy", "sell"]
+    qty: float = Field(gt=0, allow_inf_nan=False)
+    price: float = Field(gt=0, allow_inf_nan=False)
+
+
+class PortfolioFills(BaseModel):
+    fills: list[PortfolioFill] = Field(min_length=1, max_length=100)
+    traded_on: date
+
+
 class SettingsPatch(BaseModel):
     capital: float | None = Field(default=None, gt=0)
     risk_pct: float | None = Field(default=None, gt=0, le=5)
@@ -276,9 +289,15 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             bars = store.load(p["market"], p["symbol"])
             if bars is not None and not bars.empty:
                 closes[p["id"]] = pd.Series(bars["close"].to_numpy(), index=bars.index.date)
-        out = account_curve(positions, closes, capital, today=datetime.now(UTC).date())
+        from app.engine import mybook
+        placed = mybook.trades(conn)                       # the portfolios' trades you confirmed count too
+        book = mybook.as_positions(placed)
+        out = account_curve(positions + book, closes | mybook.closes_for(placed, store), capital, today=datetime.now(UTC).date())
+        out["contributions"] = mybook.grouped(out["contributions"], book)
+        sold = sum(c["total"] for c in out["contributions"] if c["status"] == "closed")
+        out["realized_pnl"], out["open_pnl"] = round(sold, 2), round(out["total_pnl"] - sold, 2)
         open_ = [p for p in positions if p["status"] == "open"]
-        out["positions_open"] = len(open_)
+        out["positions_open"] = len(open_) + len(mybook.holdings(placed))
         # after-tax estimate on realised profit, each market at its own rate (U5; per market 2026-12-23 G3)
         rates = {m: float(get_param(f"account.tax_pct_{m}") or 0) / 100 for m in ("stocks", "crypto")}
         realised = {m: sum(c["total"] for c in out["contributions"] if c["status"] == "closed" and c["market"] == m)
@@ -419,9 +438,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         import time as _time
 
         from app.engine.corebook.live import core_now
+        from app.engine.mybook import capital_now
         from app.engine.portfolios import crypto_trend_now, momentum_now
 
-        capital = float(db.get_settings(conn)["capital"])
+        capital = capital_now(conn, store)
         mp, cb = get_param("strategies.momentum_portfolio"), get_param("strategies.core_book")
         ct = get_param("strategies.crypto_trend")
         key = (capital, repr(mp), repr(cb), repr(ct), store.root.stat().st_mtime if store.root.exists() else 0)
@@ -462,6 +482,33 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         out = {"momentum": momentum, "core": core, "crypto_trend": fast}
         _portfolio_cache["v"] = (key, _time.time(), out)
         return out
+
+    @app.get("/api/portfolios/trades")
+    def portfolio_trades(live: bool = True, conn=Depends(get_conn)):
+        """The trades the portfolios ask for now, priced live, and what you confirmed you hold."""
+        from app.engine import mybook
+        from app.providers.live import last_prices
+
+        prices = last_prices(mybook.wanted_symbols(conn, store)) if live else {}
+        return {"orders": mybook.orders(conn, store, prices), "holdings": mybook.held_now(conn, store),
+                "capital": round(mybook.capital_now(conn, store), 2)}
+
+    @app.post("/api/portfolios/trades")
+    def portfolio_trades_placed(body: PortfolioFills, conn=Depends(get_conn)):
+        from app.engine import mybook
+
+        if body.traded_on > datetime.now(UTC).date() + timedelta(days=1):
+            raise HTTPException(422, "The date cannot be in the future")
+        try:
+            return {"recorded": mybook.record(conn, store, [f.model_dump() for f in body.fills], body.traded_on)}
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.delete("/api/portfolios/trades/last")
+    def portfolio_trades_undo(conn=Depends(get_conn)):
+        from app.engine import mybook
+
+        return {"removed": mybook.undo(conn)}
 
     @app.get("/api/events")
     def events_list(symbol: str | None = None, market: Literal["stocks", "crypto"] | None = None,
@@ -678,12 +725,13 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         """Every strategy's live results side by side: the daily signals' tracked trades (in R) and your own closed
         positions per strategy, and the portfolios' live record since their first saved decision."""
         from app.engine.health import portfolio_warning, signal_health
-        from app.engine.portfolio_track import TOO_EARLY_DAYS, track
+        from app.engine.portfolio_track import TOO_EARLY_DAYS, live_account, track
         from app.engine.positions import positions_summary
 
         min_trades = 20
         names = {"pullback": "Trend pullback", "high52": "52-week high breakout", "momentum_burst": "Momentum burst"}
-        health = signal_health(conn)
+        from app.engine.chance import scoreboard
+        health, chance = signal_health(conn), scoreboard(conn)
         closed_positions = db.list_positions(conn, "closed")
         out = []
         for sid, name in names.items():
@@ -704,12 +752,14 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             out.append({"id": sid, "name": name, "kind": "signals", "enabled": bool(get_param(f"strategies.{sid}.enabled")),
                         "live": live, "verdict": verdict,
                         "health": {m: health[(sid, m)] for m in ("stocks", "crypto")},
+                        "money": bool(get_param(f"strategies.{sid}.money")),
+                        "chance": {m: chance[(sid, m)] for m in ("stocks", "crypto")},
                         "positions": positions_summary([p for p in closed_positions if p.get("setup") == sid])})
         live = track(conn, store)
         mp, cb = get_param("strategies.momentum_portfolio"), get_param("strategies.core_book")
         mr, ct = mp["research"], get_param("strategies.crypto_trend")
         worst = {"momentum_portfolio:stocks": mr["stocks"]["max_dd"],
-                 "momentum_portfolio:crypto": mp["brake_research"]["crypto"]["max_dd"] if mp["crypto"].get("vol_target_pct") else mr["crypto"]["max_dd"],
+                 "momentum_portfolio:crypto": mr["crypto"]["max_dd"],
                  "core_book": cb["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
         for key, name, on in (("momentum_portfolio:stocks", "Momentum portfolio — stocks", mp["enabled"] and mp["markets"]["stocks"]),
                               ("momentum_portfolio:crypto", "Momentum portfolio — crypto", mp["enabled"] and mp["markets"]["crypto"]),
@@ -717,7 +767,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                               ("crypto_trend", "Fast crypto trend", get_param("strategies.crypto_trend.enabled"))):
             out.append({"id": key, "name": name, "kind": "portfolio", "enabled": bool(on), "live": live[key],
                         "verdict": live[key]["verdict"], "warning": portfolio_warning(live[key], worst.get(key))})
-        return {"strategies": out, "min_trades": min_trades, "min_days": TOO_EARLY_DAYS}
+        return {"strategies": out, "account": live_account(conn, store), "min_trades": min_trades, "min_days": TOO_EARLY_DAYS}
 
     @app.get("/api/runs")
     def runs(conn=Depends(get_conn)):

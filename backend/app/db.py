@@ -363,14 +363,18 @@ def update_outcome(conn, signal_id: int, o: TradeOutcome) -> None:
 
 
 def rescale_open_signals(conn, market: str, symbol: str, factor: float) -> int:
-    """After a split/re-adjustment, move still-tracked signals' price levels to the new scale."""
+    """After a split or dividend re-adjustment, move still-tracked signals' price levels to the new scale (the number of
+    shares only changes in a split)."""
+    from app.store import is_split
+
+    shares = factor if is_split(factor) else 1.0
     ids = [r["id"] for r in conn.execute(
         "SELECT s.id FROM signals s JOIN outcomes o ON o.signal_id = s.id "
         "WHERE s.market=? AND s.symbol=? AND o.state IN ('pending', 'open')", (market, symbol))]
     for sid in ids:
         conn.execute("UPDATE signals SET entry=entry*?, stop=stop*?, target_2r=target_2r*?, "
                      "target_3r=target_3r*?, qty=qty/? WHERE id=?",
-                     (factor, factor, factor, factor, factor, sid))
+                     (factor, factor, factor, factor, shares, sid))
     conn.commit()
     return len(ids)
 
@@ -792,7 +796,15 @@ def dismiss_alert(conn, position_id: int, alert_id: int) -> bool:
 
 
 def rescale_open_positions(conn, market: str, symbol: str, factor: float) -> int:
-    """After a split/re-adjustment, move open positions to the new price scale (prices × factor, qty ÷ factor)."""
+    """After a split, move open positions to the new price scale (prices × factor, qty ÷ factor). A dividend only lowers
+    the entry (the payout is profit) and the first stop with it: your shares, stop and target stay what they are."""
+    from app.store import is_split
+
+    if not is_split(factor):
+        n = conn.execute("UPDATE positions SET entry=entry*?, initial_stop=initial_stop*? WHERE market=? AND symbol=? AND status='open'",
+                         (factor, factor, market, symbol)).rowcount
+        conn.commit()
+        return n
     n = conn.execute("UPDATE positions SET entry=entry*?, stop=stop*?, initial_stop=initial_stop*?, "
                      "target=target*?, qty=qty/? WHERE market=? AND symbol=? AND status='open'",
                      (factor, factor, factor, factor, factor, market, symbol)).rowcount

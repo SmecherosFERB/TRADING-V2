@@ -13,47 +13,65 @@ from app.config import get_param
 
 CLOSED = ("target", "stop", "expired", "trail")
 MIN_DAYS, MIN_FILLS, MIN_TRADES = 90, 30, 30
+MIN_PORTFOLIO_FILLS = 15        # the portfolios trade a dozen assets and only when a weight moves
 
 
 def readiness(conn, store, today: date) -> dict:
     from app.alpaca import slippage_summary
+    from app.alpaca_portfolios import costs
+    from app.alpaca_portfolios import fills as portfolio_fills
+    from app.engine.actions import STRATEGY_NAMES
     from app.engine.costs import cost_of
     from app.engine.health import signal_health
+    from app.engine.portfolio_track import live_account
 
     items = []
 
     def add(id_, label, ok, detail, required=True):
         items.append({"id": id_, "label": label, "ok": bool(ok), "detail": detail, "required": required})
 
+    # who has the money decides what has to be proven: as shipped only the portfolios do
+    signals = any(get_param(f"strategies.{sid}.enabled") and get_param(f"strategies.{sid}.money") for sid in STRATEGY_NAMES)
+    min_fills = MIN_FILLS if signals else MIN_PORTFOLIO_FILLS
+
     keys = bool(get_param("alpaca.key_id")) and bool(get_param("alpaca.secret"))
-    on = {k: bool(get_param(f"alpaca.{k}")) for k in ("enabled", "auto", "portfolios")}
-    missing = [n for k, n in (("enabled", "Alpaca on"), ("auto", "send automatically"), ("portfolios", "trade the portfolios too")) if not on[k]]
-    add("paper_on", "Paper trading on for signals and portfolios", keys and not missing,
+    needed = [("enabled", "Alpaca on"), ("portfolios", "trade the portfolios too")] + ([("auto", "send automatically")] if signals else [])
+    missing = [n for k, n in needed if not get_param(f"alpaca.{k}")]
+    add("paper_on", f"Paper trading on for {'signals and portfolios' if signals else 'the portfolios'}", keys and not missing,
         "all on" if keys and not missing else ", ".join((["paper keys"] if not keys else []) + missing) + " — in Admin → Connections")
 
-    fills = [f for f in (json.loads(r[0]).get("fill") for r in conn.execute("SELECT json FROM alpaca_orders")) if f]
-    if fills:
-        first = min(date.fromisoformat(str(f["filled_at"])[:10]) for f in fills)
+    own = [f for f in (json.loads(r[0]).get("fill") for r in conn.execute("SELECT json FROM alpaca_orders")) if f] if signals else []
+    filled = [str(f["filled_at"])[:10] for f in own + portfolio_fills(conn) if f.get("filled_at")]
+    if filled:
+        first = date.fromisoformat(min(filled))
         days = (today - first).days
         add("time", f"At least {MIN_DAYS} days on paper", days >= MIN_DAYS, f"{days} days since the first fill ({first})")
     else:
         add("time", f"At least {MIN_DAYS} days on paper", False, "no paper fill yet")
-    add("fills", f"At least {MIN_FILLS} paper fills", len(fills) >= MIN_FILLS, f"{len(fills)} of {MIN_FILLS}")
+    add("fills", f"At least {min_fills} paper fills", len(filled) >= min_fills, f"{len(filled)} of {min_fills}")
 
-    s = slippage_summary(conn)
-    if s["n"] >= MIN_FILLS and s["avg_pct"] is not None:
-        rt = 2 * max(0.0, s["avg_pct"]) / 100
+    s = slippage_summary(conn) if signals else {"n": 0, "avg_pct": None}
+    p = costs(conn)["stocks"]
+    n = s["n"] + p["n"]
+    if n >= min_fills:
+        rt = 2 * max(0.0, ((s["avg_pct"] or 0) * s["n"] + (p["avg_pct"] or 0) * p["n"]) / n) / 100
         add("slippage", "Real slippage within your cost setting", rt <= cost_of("stocks"),
             f"round trip {rt * 100:.2f}% vs {cost_of('stocks') * 100:.2f}% in the settings")
     else:
-        add("slippage", "Real slippage within your cost setting", False, f"measured after {MIN_FILLS} fills ({s['n']} so far)")
+        add("slippage", "Real slippage within your cost setting", False, f"measured after {min_fills} stock and ETF fills ({n} so far)")
 
-    rs = [float(r["r"]) for r in db.closed_outcomes(conn) if not r["vetoed"] and r["state"] in CLOSED and r["r"] is not None]
-    avg = sum(rs) / len(rs) if rs else None
-    if len(rs) >= MIN_TRADES:
-        add("live", "Live signal results above zero", avg > 0, f"{len(rs)} closed live trades, {avg:+.2f}R a trade")
+    if signals:
+        rs = [float(r["r"]) for r in db.closed_outcomes(conn) if not r["vetoed"] and r["state"] in CLOSED and r["r"] is not None]
+        if len(rs) >= MIN_TRADES:
+            avg = sum(rs) / len(rs)
+            add("live", "Live signal results above zero", avg > 0, f"{len(rs)} closed live trades, {avg:+.2f}R a trade")
+        else:
+            add("live", "Live signal results above zero", False, f"{len(rs)} of {MIN_TRADES} closed live trades")
     else:
-        add("live", "Live signal results above zero", False, f"{len(rs)} of {MIN_TRADES} closed live trades")
+        acc = live_account(conn, store)
+        add("live", "Live portfolio results above zero", acc["days"] >= MIN_DAYS and (acc["total_return"] or 0) > 0,
+            f"{acc['total_return'] * 100:+.1f}% in {acc['days']} days" + (f" (needs {MIN_DAYS})" if acc["days"] < MIN_DAYS else "")
+            if acc["total_return"] is not None else "starts with the first saved decision")
 
     from app.engine.health import portfolio_warnings
     tested = {"stocks": 0.001, "crypto": 0.002}   # the costs of the whole-account test

@@ -1,0 +1,172 @@
+"""The portfolios in your own hands: which trades each rebalance asks for, and what you really hold.
+
+The app works out the orders from the targets of every portfolio and what you confirmed you bought before. Confirming
+records them at your prices; that makes the next list exact, and your account's value real. Nothing is sent anywhere.
+"""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+import pandas as pd
+
+from app import db
+from app.alpaca_portfolios import current_targets, plan_orders
+from app.store import BarStore, is_split
+
+NAMES = {"core_book": "Core book", "crypto_trend": "Fast crypto trend", "momentum_portfolio:stocks": "Momentum, stocks",
+         "momentum_portfolio:crypto": "Momentum, crypto"}
+DDL = """CREATE TABLE IF NOT EXISTS my_portfolio_trades(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, key TEXT NOT NULL,
+  symbol TEXT NOT NULL, market TEXT NOT NULL, qty REAL NOT NULL, price REAL NOT NULL, traded_on TEXT NOT NULL,
+  rebalance TEXT NOT NULL)"""
+
+
+def trades(conn) -> list[dict]:
+    conn.execute(DDL)
+    return [dict(r) for r in conn.execute("SELECT * FROM my_portfolio_trades ORDER BY traded_on, id")]
+
+
+def holdings(rows: list[dict]) -> dict[tuple[str, str], float]:
+    out: dict[tuple[str, str], float] = {}
+    for t in rows:
+        out[(t["key"], t["symbol"])] = out.get((t["key"], t["symbol"]), 0.0) + t["qty"]
+    return {k: q for k, q in out.items() if abs(q) > 1e-9}
+
+
+def _done(rows: list[dict]) -> dict[str, str]:
+    """Portfolio → the last rebalance you traded."""
+    out: dict[str, str] = {}
+    for t in rows:
+        out[t["key"]] = max(out.get(t["key"], ""), t["rebalance"])
+    return out
+
+
+def _last_close(store: BarStore, market: str, symbol: str) -> float | None:
+    b = store.load(market, symbol)
+    return None if b is None or b.empty else float(b["close"].dropna().iloc[-1])
+
+
+def profit(conn, store: BarStore) -> float:
+    """What the recorded portfolio trades have made so far, at the last stored closes."""
+    rows, out = trades(conn), 0.0
+    last: dict[tuple[str, str], float | None] = {}
+    for t in rows:
+        k = (t["market"], t["symbol"])
+        if k not in last:
+            last[k] = _last_close(store, *k)
+        out += t["qty"] * ((last[k] or t["price"]) - t["price"])
+    return out
+
+
+def capital_now(conn, store: BarStore) -> float:
+    """What the portfolios are sized on: your capital setting plus what they have made, so profits are put to work and
+    losses shrink the next trades (as in the backtests)."""
+    return max(0.0, float(db.get_settings(conn)["capital"]) + profit(conn, store))
+
+
+def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = None) -> list[dict]:
+    """The trades still to place, sells first. `live` prices replace the last close when given."""
+    rows, live = trades(conn), live or {}
+    targets = current_targets(conn, store, capital_now(conn, store))
+    on = {t["key"]: t["rebalanced_on"] for t in targets}
+    priced = [t | {"close": live.get((t["market"], t["symbol"]), {}).get("price") or t["close"]} for t in targets]
+    out = []
+    for o in plan_orders(priced, holdings(rows), _done(rows))[0]:
+        k = (o["market"], o["symbol"])
+        price = o["planned"] or live.get(k, {}).get("price") or _last_close(store, *k)
+        out.append({"key": o["key"], "portfolio": NAMES[o["key"]], "symbol": o["symbol"], "market": o["market"],
+                    "side": o["order"]["side"], "qty": abs(o["delta"]), "price": price,
+                    "amount": round(abs(o["delta"]) * price, 2) if price else None, "rebalance": on[o["key"]],
+                    "live_at": live.get(k, {}).get("at")})
+    return out
+
+
+def wanted_symbols(conn, store: BarStore) -> list[tuple[str, str]]:
+    """Every symbol a list of orders could name, for the live prices."""
+    held = {(t["market"], t["symbol"]) for t in trades(conn)}
+    asked = {(t["market"], t["symbol"]) for t in current_targets(conn, store, capital_now(conn, store)) if t["amount"] > 0}
+    return sorted(asked | held)
+
+
+def record(conn, store: BarStore, fills: list[dict], traded_on: date) -> int:
+    """Save the trades you placed, at your quantity and price. Returns how many."""
+    rows = trades(conn)
+    done, held = _done(rows), holdings(rows)
+    targets = current_targets(conn, store, capital_now(conn, store))
+    on = {t["key"]: t["rebalanced_on"] for t in targets}
+    market = {(t["key"], t["symbol"]): t["market"] for t in [*rows, *targets]}
+    batch = datetime.now(UTC).isoformat()
+    lines = []
+    for f in fills:
+        k = (f["key"], f["symbol"])
+        if k not in market or f["key"] not in on or done.get(f["key"]) == on[f["key"]]:
+            raise ValueError(f"{f['symbol']} is not on the list of trades any more: reload the page")
+        if f["side"] == "sell" and f["qty"] > held.get(k, 0.0) * 1.000001:
+            raise ValueError(f"You hold {held.get(k, 0.0):g} {f['symbol']} in this portfolio, less than the {f['qty']:g} sold")
+        lines.append((batch, *k, market[k], f["qty"] if f["side"] == "buy" else -f["qty"], f["price"], traded_on.isoformat(), on[f["key"]]))
+    conn.executemany("INSERT INTO my_portfolio_trades(batch, key, symbol, market, qty, price, traded_on, rebalance)"
+                     " VALUES (?,?,?,?,?,?,?,?)", lines)
+    conn.commit()
+    return len(lines)
+
+
+def undo(conn) -> int:
+    """Take back the last confirmed list. Returns how many trades were removed."""
+    conn.execute(DDL)
+    n = conn.execute("DELETE FROM my_portfolio_trades WHERE batch = (SELECT max(batch) FROM my_portfolio_trades)").rowcount
+    conn.commit()
+    return n
+
+
+def rescale(conn, market: str, symbol: str, factor: float, day: date) -> None:
+    """Keep the trades from before `day` on the price history's new scale: a dividend lowers what you paid (that is how it counts as
+    profit, T-bill interest included); a split also changes the number of shares."""
+    conn.execute(DDL)
+    conn.execute("UPDATE my_portfolio_trades SET price=price*?, qty=qty/? WHERE market=? AND symbol=? AND traded_on < ?",
+                 (factor, factor if is_split(factor) else 1.0, market, symbol, day.isoformat()))
+    conn.commit()
+
+
+def as_positions(rows: list[dict]) -> list[dict]:
+    """The trades in the shape the account curve reads: a sale is the mirror of a purchase, so the profit adds up."""
+    left = holdings(rows)
+    return [{"id": -t["id"], "symbol": t["symbol"], "market": t["market"], "direction": "long" if t["qty"] > 0 else "short",
+             "opened_at": t["traded_on"], "entry": t["price"], "qty": abs(t["qty"]), "status": "open",
+             "group": (t["key"], t["symbol"]), "held": (t["key"], t["symbol"]) in left} for t in rows]
+
+
+def grouped(contributions: list[dict], positions: list[dict]) -> list[dict]:
+    """One line per holding instead of one per trade."""
+    group = {p["id"]: p for p in positions if p.get("group")}
+    out, seen = [], {}
+    for c in contributions:
+        p = group.get(c["id"])
+        if p is None:
+            out.append(c)
+        elif p["group"] in seen:
+            line = seen[p["group"]]
+            line["day_change"], line["total"] = round(line["day_change"] + c["day_change"], 2), round(line["total"] + c["total"], 2)
+        else:
+            seen[p["group"]] = line = c | {"status": "open" if p["held"] else "closed", "portfolio": NAMES[p["group"][0]]}
+            out.append(line)
+    return sorted(out, key=lambda x: (-abs(x["day_change"]), -abs(x["total"])))
+
+
+def held_now(conn, store: BarStore) -> list[dict]:
+    rows = trades(conn)
+    out = []
+    for (key, symbol), qty in sorted(holdings(rows).items()):
+        market = next(t["market"] for t in rows if t["symbol"] == symbol and t["key"] == key)
+        price = _last_close(store, market, symbol)
+        out.append({"key": key, "portfolio": NAMES[key], "symbol": symbol, "market": market, "qty": round(qty, 6),
+                    "value": None if price is None else round(qty * price, 2)})
+    return out
+
+
+def closes_for(rows: list[dict], store: BarStore) -> dict[int, pd.Series]:
+    series: dict[tuple[str, str], pd.Series | None] = {}
+    for t in rows:
+        k = (t["market"], t["symbol"])
+        if k not in series:
+            b = store.load(*k)
+            series[k] = None if b is None or b.empty else pd.Series(b["close"].to_numpy(), index=b.index.date)
+    return {-t["id"]: s for t in rows if (s := series[(t["market"], t["symbol"])]) is not None}

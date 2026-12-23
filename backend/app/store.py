@@ -17,7 +17,12 @@ NY = ZoneInfo("America/New_York")
 UTC = ZoneInfo("UTC")
 CLOSE_GRACE = timedelta(minutes=15)
 OVERLAP_DAYS = 5
-ADJUST_TOLERANCE = 0.005  # overlap closes differing by more than this => vendor re-adjusted history
+# overlap closes off by more than this on the oldest shared days (one corrected close is not enough) => vendor
+# re-adjusted history. Stocks: small enough to see a T-bill fund's
+# monthly 0.3% payout (at 0.5% every dividend below it left a false drop in the history, and BIL never earned anything);
+# coins have no dividends, and two exchanges' closes differ by more than that.
+ADJUST_TOLERANCE = {"stocks": 0.001, "crypto": 0.005}
+ANY_JUMP = 0.005         # a single shared close this far off is enough to download everything again
 
 Fetch = Callable[[date | None], tuple[pd.DataFrame, str]]
 
@@ -46,16 +51,23 @@ def drop_incomplete(df: pd.DataFrame, market: Market, now: datetime) -> pd.DataF
     return df[df.index <= cutoff]
 
 
-def _adjustment_factor(cached: pd.DataFrame | None, fresh: pd.DataFrame) -> float | None:
-    """Median fresh/cached close ratio on overlapping days, if history was re-adjusted."""
+def is_split(factor: float) -> bool:
+    """A re-adjustment this large changes the number of shares; a smaller one is a dividend."""
+    return not 0.8 < factor < 1.25
+
+
+def _adjustment_factor(cached: pd.DataFrame | None, fresh: pd.DataFrame, market: str = "stocks") -> float | None:
+    """New/old price scale of the history before the overlap, if it was re-adjusted (a payout inside the overlap only
+    moves the days before it, so the oldest shared days count)."""
     if cached is None or cached.empty or fresh.empty:
         return None
     common = cached.index.intersection(fresh.index)
     if len(common) == 0:
         return None
     ratio = fresh.loc[common, "close"] / cached.loc[common, "close"]
-    if ((ratio - 1).abs() > ADJUST_TOLERANCE).any():
-        return float(ratio.median())
+    old = float(ratio.iloc[:3].median())
+    if abs(old - 1) > ADJUST_TOLERANCE[market] or ((ratio - 1).abs() > ANY_JUMP).any():
+        return old
     return None
 
 
@@ -72,6 +84,8 @@ class BarStore:
         self.adjustments: dict[tuple[str, str], float] = {}
         # (market, symbol) -> where the last update got its bars ("yahoo", "stooq", …, or "up to date")
         self.last_source: dict[tuple[str, str], str] = {}
+        # histories to download again in full at the next update (the old bars stay until the new ones are here)
+        self.stale_history: set[tuple[str, str]] = set()
 
     def path(self, market: Market, symbol: str) -> Path:
         return self.root / market / f"{_safe(symbol)}.parquet"
@@ -101,17 +115,20 @@ class BarStore:
         returned as is (no request): re-runs and catch-ups cost nothing."""
         with self._lock(f"{market}:{symbol}"):
             cached = self.load(market, symbol)
-            if session is not None and cached is not None and not cached.empty and cached.index[-1].date() >= session:
+            again = (market, symbol) in self.stale_history
+            if not again and session is not None and cached is not None and not cached.empty and cached.index[-1].date() >= session:
                 self.last_source[(market, symbol)] = "up to date"
                 return cached
             start = None
             if cached is not None and not cached.empty:
                 start = (cached.index[-1] - pd.Timedelta(days=OVERLAP_DAYS)).date()
             fresh, source = fetch(start)
-            factor = _adjustment_factor(cached, fresh)
-            if factor is not None:
+            factor = _adjustment_factor(cached, fresh, market)
+            if factor is not None or again:
                 fresh, source = fetch(None)
                 cached = None
+                self.stale_history.discard((market, symbol))
+            if factor is not None:
                 self.adjustments[(market, symbol)] = factor
             if cached is not None and not cached.empty:
                 merged = pd.concat([cached, fresh])

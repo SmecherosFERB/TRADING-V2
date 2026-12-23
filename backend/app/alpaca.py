@@ -267,11 +267,11 @@ def after_stocks_run(conn) -> None:
 
 
 def portfolio_ledger_from(db_path: Path) -> dict:
-    from app.alpaca_portfolios import last_sent, ledger
+    from app.alpaca_portfolios import costs, fills, last_sent, ledger
     conn = db.connect(db_path)
     try:
         return {"holdings": [{"key": k, "symbol": s, "qty": q} for (k, s), q in sorted(ledger(conn).items())],
-                "last_sent": last_sent(conn)}
+                "last_sent": last_sent(conn), "fills": fills(conn)[:30], "costs": costs(conn)}
     finally:
         conn.close()
 
@@ -291,7 +291,11 @@ def after_run_portfolios(conn, store) -> list[dict]:
     client = client_from_settings()
     if client is None:
         return []
-    from app.alpaca_portfolios import current_targets, send_rebalances
+    from app.alpaca_portfolios import current_targets, send_rebalances, sync_orders
+    try:
+        sync_orders(conn, client, store)
+    except requests.RequestException as e:
+        log.warning("Alpaca portfolio fills not read: %s", e.__class__.__name__)
     res = send_rebalances(conn, client, current_targets(conn, store))
     if res:
         log.info("Alpaca portfolios: %s", ", ".join(f"{r['side']} {r['qty']} {r['symbol']} ({r['status']})" for r in res))
@@ -338,7 +342,8 @@ def make_alpaca_router(db_path: Path, store=None) -> APIRouter:
             raise HTTPException(400, "Turn on Alpaca and add your paper keys in Admin → Connections first")
         conn = db.connect(db_path)
         try:
-            return sync_fills(conn, client) | {"slippage": slippage_summary(conn)}
+            from app.alpaca_portfolios import sync_orders
+            return sync_fills(conn, client) | {"slippage": slippage_summary(conn), "portfolio_orders": sync_orders(conn, client, store)}
         except AlpacaError as e:
             raise HTTPException(502, e.message) from e
         finally:

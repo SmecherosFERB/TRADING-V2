@@ -141,3 +141,48 @@ def test_a_crypto_exit_sells_what_is_really_there_after_the_fee(tmp_path):
     ap.send_rebalances(conn, client, [t("crypto_trend", "ETH", 0, 2000, market="crypto", on="2026-12-20")])
     assert [(o["side"], float(o["qty"])) for o in client.orders] == [("buy", 1.0), ("sell", 0.9975)]      # rounded down
     assert ap.ledger(conn) == {}
+
+
+class Broker(FakeClient):
+    """Remembers orders; `fill` decides what became of them."""
+
+    def __init__(self):
+        super().__init__()
+        self.state = {}
+
+    def order_by_client_id(self, cid):
+        return self.state.get(cid, {"status": "accepted"})
+
+
+def test_sells_go_first_so_the_buys_have_the_cash():
+    orders, _ = ap.plan_orders([t("core_book", "GLD", 3000, 300), t("core_book", "SPY", 0, 600)], {("core_book", "SPY"): 5.0}, {})
+    assert [(o["order"]["side"], o["symbol"]) for o in orders] == [("sell", "SPY"), ("buy", "GLD")]
+
+
+def test_the_ledger_follows_what_was_really_filled_and_the_cost_is_measured_at_the_open(tmp_path):
+    import pandas as pd
+
+    from app.store import BarStore
+
+    conn, store, client = db.connect(tmp_path / "t.db"), BarStore(tmp_path / "bars"), Broker()
+    ap.send_rebalances(conn, client, [t("core_book", "SPY", 6000, 600), t("core_book", "GLD", 3000, 300)])
+    assert ap.sync_orders(conn, client, store) == 0 and ap.fills(conn) == []                 # still waiting for the open
+    client.state = {"tv2pf-cb-SPY-2026-11-30": {"status": "filled", "filled_qty": "10", "filled_avg_price": "606.06", "filled_at": "2026-12-01T14:30:01Z"},
+                    "tv2pf-cb-GLD-2026-11-30": {"status": "expired", "filled_qty": "4", "filled_avg_price": "301", "filled_at": "2026-12-01T14:31:00Z"}}
+    assert ap.sync_orders(conn, client, store) == 2
+    assert ap.ledger(conn) == {("core_book", "SPY"): 10.0, ("core_book", "GLD"): 4.0}
+    assert ap.costs(conn)["stocks"]["n"] == 0                                                # the day's bar is not there yet
+    idx = pd.DatetimeIndex(["2026-11-30", "2026-12-01"], name="date")
+    store.save("stocks", "SPY", pd.DataFrame({"open": [599.0, 606.0], "high": 610.0, "low": 590.0, "close": 600.0, "volume": 1e6}, index=idx))
+    assert ap.sync_orders(conn, client, store) == 0
+    assert ap.costs(conn)["stocks"] == {"n": 1, "avg_pct": 0.0099}                           # against the open, not Monday's close
+
+
+def test_a_sell_that_did_not_happen_goes_back_into_the_ledger(tmp_path):
+    conn, client = db.connect(tmp_path / "t.db"), Broker()
+    ap.send_rebalances(conn, client, [t("core_book", "SPY", 6000, 600)])
+    ap.send_rebalances(conn, client, [t("core_book", "SPY", 0, 600, on="2026-12-07")])
+    assert ap.ledger(conn) == {}
+    client.state = {"tv2pf-cb-SPY-2026-12-07": {"status": "canceled", "filled_qty": "0"}}
+    ap.sync_orders(conn, client, None)
+    assert ap.ledger(conn) == {("core_book", "SPY"): 10.0}

@@ -2,6 +2,8 @@
 import json
 from datetime import date, timedelta
 
+import pytest
+
 from app import db
 from app.config import set_overrides
 from app.engine.readiness import readiness
@@ -51,6 +53,25 @@ def test_everything_in_place_is_ready(tmp_path):
     by = {i["id"]: i for i in r["items"]}
     assert by["time"]["ok"] and by["fills"]["ok"] and by["slippage"]["ok"] and by["live"]["ok"], by
     assert r["ready"] is True and r["passed"] == r["required"]
+
+
+@pytest.mark.shipped
+def test_with_money_only_on_the_portfolios_their_own_record_is_what_counts(tmp_path, monkeypatch):
+    from app import alpaca_portfolios as ap
+    conn, store = setup_db(tmp_path)
+    acc = {"days": 40, "total_return": 0.02}
+    monkeypatch.setattr("app.engine.portfolio_track.live_account", lambda conn, store: acc)
+    set_overrides({"alpaca.enabled": True, "alpaca.portfolios": True, "alpaca.key_id": "K", "alpaca.secret": "S"})
+    conn.execute(ap.DDL_ORDERS)
+    for i in range(15):
+        conn.execute("INSERT INTO alpaca_portfolio_orders(client_order_id, key, symbol, market, side, qty, planned, sent_at, status, filled_qty,"
+                     " price, filled_at, reference) VALUES (?,'core_book','SPY','stocks','buy',1,600,'x','filled',1,600.12,?,600)",
+                     (f"o{i}", (date(2026, 9, 1) + timedelta(days=i)).isoformat()))
+    by = {i["id"]: i for i in readiness(conn, store, today=date(2026, 12, 23))["items"]}
+    assert by["paper_on"]["ok"] and by["fills"]["detail"] == "15 of 15" and by["slippage"]["ok"]
+    assert by["live"]["label"] == "Live portfolio results above zero" and by["live"]["detail"] == "+2.0% in 40 days (needs 90)"
+    acc["days"] = 91
+    assert readiness(conn, store, today=date(2026, 12, 23))["ready"] is True
 
 
 def test_the_checklist_is_served_by_the_api(tmp_path):

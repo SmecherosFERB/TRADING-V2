@@ -2,6 +2,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 
 from app.store import BarStore, drop_incomplete, last_completed_session
 from tests.factories import make_bars
@@ -88,6 +89,32 @@ def test_split_in_overlap_triggers_full_refetch_and_records_factor(tmp_path):
     assert calls[0] is not None and calls[-1] is None
     assert out["close"].iloc[0] == adjusted["close"].iloc[0]
     assert abs(store.adjustments[("stocks", "AAA")] - 0.25) < 1e-9
+
+
+def test_a_small_dividend_readjusts_the_whole_history(tmp_path):
+    """A T-bill fund pays 0.3% a month: if the old bars keep their scale, the history shows a loss instead of interest."""
+    store = BarStore(tmp_path)
+    old = make_bars([91.0 + 0.012 * i for i in range(40)], start="2026-01-01")
+    store.save("stocks", "BIL", old.iloc[:39])
+    paid = old.copy()
+    paid.loc[paid.index[:37], ["open", "high", "low", "close"]] *= 0.9967           # the payout falls inside the overlap
+    out = store.update("stocks", "BIL", lambda start: (paid if start is None else paid[paid.index >= pd.Timestamp(start)], "yahoo"),
+                       now=datetime(2026, 12, 1, 18, 0, tzinfo=NY))
+    assert out["close"].tolist() == paid["close"].tolist()
+    assert store.adjustments[("stocks", "BIL")] == pytest.approx(0.9967)
+
+
+def test_a_history_marked_stale_is_downloaded_again_in_full(tmp_path):
+    store = BarStore(tmp_path)
+    good = make_bars([100.0] * 30, start="2026-01-01")
+    bad = good.copy()
+    bad.iloc[:10] *= 1.02
+    store.save("stocks", "SPY", bad)
+    store.stale_history.add(("stocks", "SPY"))
+    last = good.index[-1].date()
+    fetch = lambda start: (good if start is None else good[good.index >= pd.Timestamp(start)], "yahoo")  # noqa: E731
+    out = store.update("stocks", "SPY", fetch, now=datetime(2026, 12, 1, 18, 0, tzinfo=NY), session=last)
+    assert out["close"].iloc[0] == 100 and not store.stale_history and not store.adjustments
 
 
 def test_no_refetch_when_overlap_matches(tmp_path):

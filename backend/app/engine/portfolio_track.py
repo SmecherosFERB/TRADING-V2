@@ -130,44 +130,59 @@ def _downsample(eq: pd.Series, n: int = 120) -> list[dict]:
     return [{"date": d.date().isoformat(), "value": round(float(v), 5)} for d, v in pts.items()]
 
 
+def _market(key: str) -> str:
+    return {"core_book": "stocks", "crypto_trend": "crypto"}.get(key) or key.split(":")[1]
+
+
+def is_on(key: str) -> bool:
+    if key in ("core_book", "crypto_trend"):
+        return bool(get_param(f"strategies.{key}.enabled"))
+    mp = get_param("strategies.momentum_portfolio")
+    return bool(mp["enabled"] and mp["markets"].get(key.split(":")[1], True))
+
+
+def _equities(store: BarStore, key: str, rows: list[dict]) -> tuple[pd.Series, pd.Series]:
+    """(the portfolio, its benchmark) in daily values since the first saved decision."""
+    market = _market(key)
+    schedule = {pd.Timestamp(r["decided_on"]): r["weights"] for r in rows}
+    syms = set().union(*[set(r["weights"]) for r in rows])
+    cost = cost_of(market)
+    if key == "core_book":   # coins only trade on the ETFs' days here, as in the backtest
+        closes = core_inputs(store)
+        closes = {s: c.dropna() for s, c in book.align(closes).items()} if "SPY" in closes else closes
+    elif key == "crypto_trend":
+        closes = {s: c for s, c in crypto_trend_inputs(store).items() if s in syms or s in rows[0]["settings"].get("assets", [])}
+    else:
+        closes = load_closes(store, market, sorted(syms | {BENCH[market]}))
+    start = pd.Timestamp(rows[0]["decided_on"])
+    held = {s: c for s, c in closes.items() if s in syms}
+    bands = {"band_abs": BAND} if key == "core_book" else {"band": band()}
+    if not held:  # every decision so far was cash
+        held = {BENCH[market]: closes[BENCH[market]]} if BENCH[market] in closes else {}
+    eq, _ = pf.run_schedule(held, schedule, cost, **bands) if held else (pd.Series(dtype=float), 0.0)
+    if key == "crypto_trend":
+        assets = {s: c for s, c in closes.items() if s in rows[0]["settings"].get("assets", [])}
+        first = [s for s, c in assets.items() if not c.loc[:start].dropna().empty]
+        beq, _ = pf.run_schedule(assets, {start: {s: 1 / len(first) for s in first}}, cost) if first else (pd.Series(dtype=float), 0)
+    else:
+        b = closes.get(BENCH[market])
+        beq = (b / b.loc[:start].dropna().iloc[-1]) if b is not None and not b.loc[:start].dropna().empty else pd.Series(dtype=float)
+    return eq[eq.index >= start] if len(eq) else eq, beq[beq.index >= start] if len(beq) else beq
+
+
 def track(conn, store: BarStore) -> dict[str, dict]:
     """Live results per portfolio since its first saved decision, next to its benchmark."""
     out = {}
     for key in KEYS:
         rows = db.portfolio_decisions(conn, key)
-        market = {"core_book": "stocks", "crypto_trend": "crypto"}.get(key) or key.split(":")[1]
-        bench_name = "equal-weight buy & hold" if key == "crypto_trend" else BENCH[market]
         empty = {"started_on": None, "decisions": 0, "points": [], "benchmark_points": [], "total_return": None,
                  "benchmark_return": None, "max_drawdown": None, "days": 0, "verdict": "not_started",
-                 "benchmark": bench_name, "holdings": {}}
+                 "benchmark": "equal-weight buy & hold" if key == "crypto_trend" else BENCH[_market(key)], "holdings": {}}
         if not rows:
             out[key] = empty
             continue
-        schedule = {pd.Timestamp(r["decided_on"]): r["weights"] for r in rows}
-        syms = set().union(*[set(r["weights"]) for r in rows])
-        cost = cost_of(market)
-        if key == "core_book":   # coins only trade on the ETFs' days here, as in the backtest
-            closes = core_inputs(store)
-            closes = {s: c.dropna() for s, c in book.align(closes).items()} if "SPY" in closes else closes
-        elif key == "crypto_trend":
-            closes = {s: c for s, c in crypto_trend_inputs(store).items() if s in syms or s in rows[0]["settings"].get("assets", [])}
-        else:
-            closes = load_closes(store, market, sorted(syms | {BENCH[market]}))
+        eq, beq = _equities(store, key, rows)
         start = pd.Timestamp(rows[0]["decided_on"])
-        held = {s: c for s, c in closes.items() if s in syms}
-        bands = {"band_abs": BAND} if key == "core_book" else {"band": band()}
-        if not held:  # every decision so far was cash
-            held = {BENCH[market]: closes[BENCH[market]]} if BENCH[market] in closes else {}
-        eq, _ = pf.run_schedule(held, schedule, cost, **bands) if held else (pd.Series(dtype=float), 0.0)
-        eq = eq[eq.index >= start]
-        if key == "crypto_trend":
-            assets = {s: c for s, c in closes.items() if s in rows[0]["settings"].get("assets", [])}
-            first = [s for s, c in assets.items() if not c.loc[:start].dropna().empty]
-            beq, _ = pf.run_schedule(assets, {start: {s: 1 / len(first) for s in first}}, cost) if first else (pd.Series(dtype=float), 0)
-        else:
-            b = closes.get(BENCH[market])
-            beq = (b / b.loc[:start].dropna().iloc[-1]) if b is not None and not b.loc[:start].dropna().empty else pd.Series(dtype=float)
-        beq = beq[beq.index >= start] if len(beq) else beq
         days = (eq.index[-1] - start).days if len(eq) else 0
         ret = float(eq.iloc[-1] / eq.iloc[0] - 1) if len(eq) else None
         bret = float(beq.iloc[-1] / beq.iloc[0] - 1) if len(beq) else None
@@ -180,3 +195,39 @@ def track(conn, store: BarStore) -> dict[str, dict]:
                     "days": days, "verdict": verdict, "holdings": rows[-1]["weights"],
                     "last_decision": {"period_end": rows[-1]["period_end"], "decided_on": rows[-1]["decided_on"]}}
     return out
+
+
+def _share(key: str, rows: list[dict], days: pd.DatetimeIndex) -> pd.Series:
+    """The part of the capital this portfolio had each day, as saved with its decisions. A portfolio switched off since
+    counts until its next decision was due."""
+    s = pd.Series({pd.Timestamp(r["decided_on"]): float(r["settings"].get("capital_pct") or 0) / 100 for r in rows})
+    s = s.reindex(days.union(s.index)).ffill().reindex(days).fillna(0.0)
+    if not is_on(key):
+        s[days > pd.Timestamp(rows[-1]["decided_on"]) + pd.Timedelta(days=40 if key.endswith("stocks") else 8)] = 0.0
+    return s
+
+
+def live_account(conn, store: BarStore) -> dict:
+    """All portfolios together, each at the share of the capital it had that day, next to SPY; what no portfolio held is
+    counted as cash without interest. This is the record that shows whether the whole thing makes money."""
+    parts = {k: rows for k in KEYS if (rows := db.portfolio_decisions(conn, k))}
+    spy = load_closes(store, "stocks", ["SPY"]).get("SPY")
+    empty = {"started_on": None, "days": 0, "total_return": None, "benchmark_return": None, "max_drawdown": None,
+             "benchmark": "SPY", "points": [], "benchmark_points": [], "verdict": "not_started"}
+    curves = {k: eq for k, rows in parts.items() if len(eq := _equities(store, k, rows)[0])}
+    if not curves or spy is None:
+        return empty
+    start = min(c.index[0] for c in curves.values())
+    days = pd.DatetimeIndex(sorted(set().union(*[c.index for c in curves.values()])))
+    ret = pd.Series(0.0, index=days)
+    for k, c in curves.items():
+        r = c.reindex(days).ffill().pct_change().fillna(0.0)
+        ret = ret + r * _share(k, parts[k], days).shift(1).fillna(0.0)
+    eq = (1 + ret).cumprod()
+    base = spy.loc[:start].dropna()
+    beq = (spy / base.iloc[-1]).reindex(days).ffill().fillna(1.0) if len(base) else pd.Series(1.0, index=days)
+    n = (days[-1] - start).days
+    total, bench = float(eq.iloc[-1] - 1), float(beq.iloc[-1] - 1)
+    return {**empty, "started_on": start.date().isoformat(), "days": n, "total_return": total, "benchmark_return": bench,
+            "max_drawdown": float((eq / eq.cummax() - 1).min()), "points": _downsample(eq), "benchmark_points": _downsample(beq),
+            "verdict": "too_early" if n < TOO_EARLY_DAYS else "ahead" if total > bench else "behind"}

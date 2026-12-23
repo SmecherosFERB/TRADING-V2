@@ -35,10 +35,11 @@ from app.engine.costs import cost_of  # noqa: E402
 from app.engine.cryptobook.universe import eligible  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.store import BarStore  # noqa: E402
+from scripts import edge_stats  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
 
 TEST_START = "2017-12-29"   # fixed window (the first rebalance of the stock momentum sleeve) so every run compares
-TRIALS = 82   # every variant tried since 2026-12-12, the Core book rounds and the stock-momentum re-check included
+TRIALS = 101  # every variant tried since 2026-12-12, the four rounds of the new-edges program included
 COST_LEVELS = (1.0, 2.0, 3.0)
 CRYPTO_SHARE = {"Momentum crypto": 1.0, "Fast crypto trend": 1.0, "Core book": COIN_SHARE}   # how much of a sleeve is coins
 SIGNALS = ("pullback", "high52", "momentum_burst")
@@ -247,7 +248,7 @@ def world(d: Data, trades: list[dict]) -> World:
     return World(
         parts={k: (equity_on(eq, index).pct_change().fillna(0.0), w) for k, (eq, w) in sl.items()},
         trades=[t for t in trades if pd.Timestamp(t["signal_date"]) >= start
-                and get_param(f"strategies.{t['setup']}.markets.{t['market']}")],
+                and all(get_param(f"strategies.{t['setup']}.{x}") for x in ("enabled", "money", f"markets.{t['market']}"))],
         index=index, spy=spy, cut=pd.Timestamp(cutoff_for(date.today(), int(get_param("validation.recent_years")))),
         limits={"risk_pct": risk["per_trade_pct"] / 100, "max_positions": risk["max_positions"],
                 "max_open_risk_pct": risk["max_open_risk_pct"] / 100,
@@ -272,6 +273,7 @@ def cost_row(job: tuple[Data, float, list[dict], int]) -> dict:
     d, times, trades, orders = job
     set_overrides(costs(times))
     w = world(d, trades)
+    orders = orders if w.trades else 1
     acct = typical([periods(w.replay(seed)["equity"], w.cut) for seed in range(orders)])
     return {"multiple": int(times), "beats_spy": beats(acct, periods(hold(w.spy, w.index), w.cut)), "cagr": acct["all"]["cagr"],
             "sharpe_older": acct["older"]["sharpe"], "sharpe_all": acct["all"]["sharpe"], "sharpe_recent": acct["recent"]["sharpe"],
@@ -302,6 +304,7 @@ def report(d: Data, trades: dict[float, list[dict]], orders: int, pool) -> dict:
     """The app as configured, replayed in `orders` random same-day signal orders; what app/research serves."""
     set_overrides({})
     w = world(d, trades[1.0])
+    orders = orders if w.trades else 1                                  # no signal has money: the order can't matter
     runs = [w.replay(seed) for seed in range(orders)]
     stats = [periods(r["equity"], w.cut) for r in runs]
     acct, spy_eq = typical(stats), hold(w.spy, w.index)
@@ -312,6 +315,7 @@ def report(d: Data, trades: dict[float, list[dict]], orders: int, pool) -> dict:
             "60/40 SPY/IEF": periods(sixty_forty(BarStore(Path(d.etfs)), w.spy, w.index), w.cut)}
     rows |= {f"{k} sleeve alone": periods((1 + r).cumprod(), w.cut) for k, (r, _) in w.parts.items()}
     span = lambda p: {k: f(s[p]["sharpe"] for s in stats) for k, f in (("low", min), ("median", median), ("high", max))}  # noqa: E731
+    bills = edge_stats.bill_returns(Path(d.etfs))
     rets, spy_rets = eq.pct_change().dropna(), spy_eq.pct_change().dropna()
     monthly = ps.monthly_table(eq)
     step = max(1, len(eq) // 150)
@@ -329,6 +333,8 @@ def report(d: Data, trades: dict[float, list[dict]], orders: int, pool) -> dict:
         "edge": {"rolling": ps.rolling_vs(eq, spy_eq, years=3),
                  "bootstrap": {k: (round(v, 4) if isinstance(v, float) else v)
                                for k, v in ps.bootstrap_sharpe_diff(rets, spy_rets, runs=2000, block=21, seed=7).items()}},
+        "above_bills": {k: {p: round(v["sharpe"], 3) for p, v in edge_stats.parts(r, bills, 252).items()}
+                        for k, r in (("account", rets), ("spy", spy_rets), ("core", w.parts["Core book"][0].iloc[1:]))},
         "cost_stress": list(pool.map(cost_row, [(d, k, trades[k], orders) for k in COST_LEVELS if k > 1])),
         "rows": rows,
         "monthly": {int(y): {c: (None if pd.isna(v) else round(float(v), 4)) for c, v in row.items()} for y, row in monthly.iterrows()},

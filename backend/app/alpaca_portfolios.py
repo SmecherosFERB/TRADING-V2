@@ -8,7 +8,9 @@
   retried at the next run; orders under $10 are skipped, and so is a change inside the no-trade band
   (`account.rebalance_band_pct`; the Core book has its own band).
 - ETFs: fractional market orders, valid for the next session. Coins: Alpaca crypto ("BTC/USD"), good till cancelled;
-  a coin Alpaca doesn't list is reported as an error and skipped.
+  a coin Alpaca doesn't list is reported as an error and skipped. Sells go before buys, so they free the cash.
+- After every run the orders are read back: what an order really filled corrects the ledger, and its price next to the
+  market's (the day's open for ETFs, the close the order was sized with for coins) is the real cost of trading.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from datetime import UTC, datetime
 
 from app import db
 from app.config import get_param
+from app.store import NY, is_split
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +29,9 @@ SHORT = {"momentum_portfolio:stocks": "mps", "momentum_portfolio:crypto": "mpc",
 
 DDL = """CREATE TABLE IF NOT EXISTS alpaca_portfolio(key TEXT NOT NULL, symbol TEXT NOT NULL, market TEXT NOT NULL,
   qty REAL NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(key, symbol))"""
+DDL_ORDERS = """CREATE TABLE IF NOT EXISTS alpaca_portfolio_orders(client_order_id TEXT PRIMARY KEY, key TEXT NOT NULL,
+  symbol TEXT NOT NULL, market TEXT NOT NULL, side TEXT NOT NULL, qty REAL NOT NULL, planned REAL, sent_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'sent', filled_qty REAL, price REAL, filled_at TEXT, reference REAL)"""
 
 
 def _fmt_qty(q: float, market: str) -> str:
@@ -61,13 +67,22 @@ def plan_orders(targets: list[dict], ledger: dict[tuple[str, str], float], last_
                  "side": "buy" if delta > 0 else "sell", "type": "market",
                  "time_in_force": "gtc" if market == "crypto" else "day",
                  "client_order_id": f"tv2pf-{SHORT.get(key, key)}-{sym}-{on}"}
-            orders.append({"key": key, "symbol": sym, "market": market, "delta": qty if delta > 0 else -qty, "order": o})
-    return orders, new
+            orders.append({"key": key, "symbol": sym, "market": market, "delta": qty if delta > 0 else -qty,
+                           "planned": price, "order": o})
+    return sorted(orders, key=lambda o: o["delta"] > 0), new
 
 
 def ledger(conn) -> dict[tuple[str, str], float]:
     conn.execute(DDL)
     return {(r[0], r[1]): float(r[2]) for r in conn.execute("SELECT key, symbol, qty FROM alpaca_portfolio")}
+
+
+def rescale(conn, market: str, symbol: str, factor: float) -> None:
+    """A split changes how many shares the ledger holds."""
+    if is_split(factor):
+        conn.execute(DDL)
+        conn.execute("UPDATE alpaca_portfolio SET qty=qty/? WHERE market=? AND symbol=?", (factor, market, symbol))
+        conn.commit()
 
 
 def last_sent(conn) -> dict[str, str]:
@@ -104,6 +119,7 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
     """Send the orders; update the ledger for each accepted one; mark a portfolio sent once all its orders went."""
     from app.alpaca import AlpacaError
 
+    conn.execute(DDL_ORDERS)
     orders, new = plan_orders(targets, ledger(conn), last_sent(conn))
     results, failed = [], set()
     coins = _coins(client) if any(o["market"] == "crypto" and o["delta"] < 0 for o in orders) else {}
@@ -130,6 +146,9 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
         cur = ledger(conn).get((o["key"], o["symbol"]), 0.0) + (qty if o["delta"] > 0 else -qty - short)
         conn.execute("INSERT OR REPLACE INTO alpaca_portfolio(key, symbol, market, qty, updated_at) VALUES (?,?,?,?,?)",
                      (o["key"], o["symbol"], o["market"], round(cur, 8), now))
+        conn.execute("INSERT OR IGNORE INTO alpaca_portfolio_orders(client_order_id, key, symbol, market, side, qty, planned, sent_at)"
+                     " VALUES (?,?,?,?,?,?,?,?)", (o["order"]["client_order_id"], o["key"], o["symbol"], o["market"],
+                                                 o["order"]["side"], qty, o["planned"], now))
         results.append(base | {"status": status, "qty": f"{qty:g}" if status != "sent" else base["qty"]})
     for key, on in new.items():
         if key not in failed:
@@ -139,8 +158,74 @@ def send_rebalances(conn, client, targets: list[dict]) -> list[dict]:
     return results
 
 
-def current_targets(conn, store) -> list[dict]:
-    """What each enabled portfolio holds now, in money (the same numbers as the portfolio cards)."""
+def sync_orders(conn, client, store) -> int:
+    """Read back the orders still in flight. An order that ended with less than it asked for corrects the ledger (the
+    next rebalance then trades from what is really held). Returns how many orders ended."""
+    from app.alpaca import AlpacaError
+
+    conn.execute(DDL_ORDERS)
+    ended = 0
+    for o in [dict(r) for r in conn.execute("SELECT * FROM alpaca_portfolio_orders WHERE status='sent'")]:
+        try:
+            got = client.order_by_client_id(o["client_order_id"])
+        except AlpacaError as e:
+            log.warning("Alpaca: order %s not read: %s", o["client_order_id"], e.message)
+            continue
+        if got.get("status") != "filled" and got.get("status") not in DEAD:
+            continue
+        filled = float(got.get("filled_qty") or 0)
+        if (missing := o["qty"] - filled) > 1e-9:
+            conn.execute("UPDATE alpaca_portfolio SET qty = qty + ? WHERE key=? AND symbol=?",
+                         (missing if o["side"] == "sell" else -missing, o["key"], o["symbol"]))
+            if o["side"] == "sell":        # sold out in the ledger, but it was not sold
+                conn.execute("INSERT OR IGNORE INTO alpaca_portfolio(key, symbol, market, qty, updated_at) VALUES (?,?,?,?,?)",
+                             (o["key"], o["symbol"], o["market"], missing, datetime.now(UTC).isoformat()))
+        conn.execute("UPDATE alpaca_portfolio_orders SET status=?, filled_qty=?, price=?, filled_at=? WHERE client_order_id=?",
+                     (got["status"], filled, float(got["filled_avg_price"]) if got.get("filled_avg_price") else None,
+                      got.get("filled_at"), o["client_order_id"]))
+        ended += 1
+    for o in [dict(r) for r in conn.execute("SELECT * FROM alpaca_portfolio_orders WHERE price IS NOT NULL AND reference IS NULL")]:
+        if (ref := _reference(o, store)) is not None:
+            conn.execute("UPDATE alpaca_portfolio_orders SET reference=? WHERE client_order_id=?", (ref, o["client_order_id"]))
+    conn.execute("DELETE FROM alpaca_portfolio WHERE abs(qty) < 1e-9")
+    conn.commit()
+    return ended
+
+
+def _reference(o: dict, store) -> float | None:
+    """The market's price for a filled order: a day order sent after the close fills at the next open."""
+    if o["market"] == "crypto":
+        return o["planned"]
+    bars = store.load("stocks", o["symbol"]) if store is not None else None
+    day = datetime.fromisoformat(str(o["filled_at"]).replace("Z", "+00:00")).astimezone(NY).date().isoformat()
+    if bars is None or day not in bars.index.strftime("%Y-%m-%d"):
+        return None                                    # today's bar arrives with the next stocks run
+    return float(bars.loc[day, "open"])
+
+
+def fills(conn) -> list[dict]:
+    """The filled portfolio orders, newest first; `cost_pct` is what the fill cost next to the market's price (either side)."""
+    conn.execute(DDL_ORDERS)
+    out = []
+    for r in conn.execute("SELECT * FROM alpaca_portfolio_orders WHERE filled_qty > 0 ORDER BY filled_at DESC"):
+        o = dict(r)
+        sign = 1 if o["side"] == "buy" else -1
+        o["cost_pct"] = round(sign * (o["price"] / o["reference"] - 1) * 100, 4) if o["price"] and o["reference"] else None
+        out.append(o)
+    return out
+
+
+def costs(conn) -> dict[str, dict]:
+    """Average cost of one trade per market, in % (a round trip is twice that; Alpaca's crypto fee comes on top)."""
+    out = {}
+    for m in ("stocks", "crypto"):
+        c = [f["cost_pct"] for f in fills(conn) if f["market"] == m and f["cost_pct"] is not None]
+        out[m] = {"n": len(c), "avg_pct": round(sum(c) / len(c), 4) if c else None}
+    return out
+
+
+def current_targets(conn, store, capital: float | None = None) -> list[dict]:
+    """What each enabled portfolio holds now, in money, on `capital` (your capital setting when not given)."""
     from app.engine.corebook.live import core_now
     from app.engine.portfolio_track import (
         PER_YEAR,
@@ -151,7 +236,7 @@ def current_targets(conn, store) -> list[dict]:
     )
     from app.engine.portfolios import crypto_trend_now, momentum_now
 
-    capital = float(db.get_settings(conn)["capital"])
+    capital = float(db.get_settings(conn)["capital"]) if capital is None else capital
     out: list[dict] = []
     mp = get_param("strategies.momentum_portfolio")
     for m in ("stocks", "crypto"):

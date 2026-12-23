@@ -14,8 +14,9 @@ from types import ModuleType, SimpleNamespace
 
 import pandas as pd
 
-from app import db
+from app import alpaca_portfolios, db
 from app.config import get_param, strategy_scope
+from app.engine import mybook
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.costs import cost_of
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
@@ -551,6 +552,10 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         tracked |= {p["symbol"] for p in db.list_positions(ctx.conn, "open") if p["market"] == market}
         # the Core book's assets are downloaded with the market (never scanned for signals)
         extras = set(core_symbols()[market]) if get_param("strategies.core_book.enabled") else set()
+        again = f"{market}_dividends_redone"             # once: histories saved while small dividends were missed
+        if market == "stocks" and not db.get_meta(ctx.conn, again):
+            ctx.store.stale_history |= {(market, s) for s in extras | set(benchmarks)}
+            db.set_meta(ctx.conn, again, session.isoformat())
         bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked | extras), ctx, session)
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
         _check_quality(market, bars, set(benchmarks) | extras, session, run_id, ctx, summary)
@@ -560,6 +565,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             if mk == market:
                 db.rescale_open_signals(ctx.conn, mk, sym, factor)
                 db.rescale_open_positions(ctx.conn, mk, sym, factor)
+                mybook.rescale(ctx.conn, mk, sym, factor, session)
+                alpaca_portfolios.rescale(ctx.conn, mk, sym, factor)
                 ctx.store.adjustments.pop((mk, sym))
 
         regime = _regime(market, bars, universe, ctx, session)
@@ -634,6 +641,12 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         _save_names(market, ctx, sorted({item["cand"].symbol for item in shortlist}))
         costs = {"stocks": cost_of("stocks"), "crypto": cost_of("crypto")}
         summary["outcomes_updated"] = update_outcomes(ctx.conn, ctx.store, costs)
+        try:   # the signals next to random picks of the same day (informational, never fails the run)
+            from app.engine.chance import update as update_chance
+
+            summary["compared_with_chance"] = update_chance(ctx.conn, ctx.store, market)
+        except Exception:  # noqa: BLE001
+            log.exception("comparison with chance failed")
         summary["position_alerts"] = _check_positions(market, ctx, session)
         summary["earnings_refreshed"] = _refresh_waiting_earnings(market, ctx, session)
         try:  # live tracking of the portfolio strategies: save the new rebalance decisions (never rewritten)

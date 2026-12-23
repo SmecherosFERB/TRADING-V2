@@ -76,6 +76,14 @@ def free_cash(positions: list[dict], capital: float) -> float:
     return capital - reserve - held
 
 
+def watch_only(key: str | None) -> str | None:
+    """Why a strategy's signals get no money (its "Put money on it" switch is off), or None."""
+    if key is None or get_param(f"strategies.{key}.money"):
+        return None
+    return (f"Watch only: {STRATEGY_NAMES[key]} has not beaten random picks bought on the same day, so the app puts no money "
+            f"on it. It is still tracked. (Admin → Strategies → Put money on it)")
+
+
 class _Book:
     """One strategy's own budget: only its own open positions and today's BUYs count."""
 
@@ -102,7 +110,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                  paused: dict[tuple[str, str], str] | None = None) -> list[dict]:
     """`after`: signals allocated only once `signals` have been (e.g. an older signal opened on its own page must
     not take budget from today's BUYs). Every signal strategy has its own limits (design 2026-12-10); a stock is
-    never bought twice, whichever strategy holds it."""
+    never bought twice, whichever strategy holds it. Strategies without money (`watch_only`) never get a BUY."""
     capital = float(settings["capital"])
     today = today or datetime.now(ZoneInfo("America/New_York")).date()
     cash_on = bool(get_param("account.cash_check"))
@@ -139,6 +147,8 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                    "reasons": ["The buy order is no longer valid (triggered or expired)"]}
         elif guard and guard[0] == "skip":
             res = {"action": "skip", "qty": 0, "risk_amount": 0.0, "reasons": [guard[1]]}
+        elif base in ("buy", "buy_half", "short", "short_half") and (why := watch_only(key)):
+            res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [why]}
         elif paused and (key, s["market"]) in paused and base in ("buy", "buy_half", "short", "short_half"):
             res = {"action": "wait", "qty": 0, "risk_amount": 0.0, "reasons": [paused[(key, s["market"])]]}
         elif base in ("buy", "buy_half", "short", "short_half"):
@@ -209,5 +219,5 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
             reasons = list(s.get("reasons") or [])
             # the reduced-entry regime alone would give BUY ½, so it is never the blocking reason of a WAIT
             res["reasons"] = note + ([r for r in reasons if not r.startswith("Market regime allows only reduced")] or reasons)
-        result[s["id"]] = res
+        result[s["id"]] = res | ({"watch_only": True} if res["action"] == "wait" and watch_only(key) else {})
     return [{**s, "action_now": result[s["id"]]} for s in [*signals, *(after or [])]]

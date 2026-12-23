@@ -93,6 +93,16 @@ def test_rescale_open_signal_levels(tmp_path):
     assert db.get_signal(conn, closed)["entry"] == 100.0
 
 
+def test_a_dividend_lowers_what_a_position_cost_and_nothing_you_have_to_act_on(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    sid = db.upsert_signal(conn, db.start_run(conn, "stocks", date(2026, 12, 1)), make_signal("AAA"))
+    pid = db.add_position(conn, db.get_signal(conn, sid), 100.0, 10, date(2026, 12, 2), None, "")
+    before = db.get_position(conn, pid)
+    db.rescale_open_positions(conn, "stocks", "AAA", 0.997)
+    p = db.get_position(conn, pid)
+    assert p["entry"] == 99.7 and p["qty"] == 10 and p["stop"] == before["stop"]
+
+
 def test_migration_adds_columns_to_phase1_db(tmp_path):
     import sqlite3
 

@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 
 from app.config import set_overrides
@@ -7,6 +9,24 @@ from app.config import set_overrides
 def _reset_overrides():
     set_overrides({})
     yield
+    set_overrides({})
+
+
+@pytest.fixture(autouse=True)
+def _signals_with_money(request, monkeypatch):
+    """As shipped, the portfolios hold all the money and the signal strategies get none. Most tests are about what
+    happens when signals do trade: they run with the allocation of before 2026-12-23. Tests of the defaults themselves
+    are marked `shipped`."""
+    if "shipped" in request.keywords:
+        return
+    from app import config
+
+    base = copy.deepcopy(config.load_defaults())
+    for s in ("pullback", "high52", "momentum_burst"):
+        base["strategies"][s]["money"] = True
+    base["strategies"]["core_book"]["capital_pct"] = 30
+    base["strategies"]["momentum_portfolio"]["markets"]["crypto"] = True
+    monkeypatch.setattr(config, "load_defaults", lambda: base)
     set_overrides({})
 
 

@@ -1,8 +1,7 @@
 """Do the signals beat random entries? (round 3 of the new-edges program; the rule is in the spec)
 
-Every trade meets 20 random twins: other stocks or coins in the list on the same day, entered at the next open (after a buy
-stop: the open after its fill), with the
-same stop in multiples of their own average daily range, the same exit rule and costs.
+Every trade meets 20 random twins: other stocks or coins in the list on the same day, entered at the next open
+(after a buy stop: the open after its fill), with the same stop in multiples of their own average daily range, the same exit rule and costs.
 
 Usage:  uv run python scripts/twin_lab.py --stocks DIR --old DIR --crypto DIR --members CSV [--json out.json]
 """
@@ -10,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -22,6 +20,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from app.config import strategy_scope  # noqa: E402
+from app.engine.chance import weekly_t  # noqa: E402
 from app.engine.odds import _params, _trades, exit_kwargs, simulate_from_levels, trade_rules  # noqa: E402
 from app.engine.setups.base import clean  # noqa: E402
 from app.indicators import atr  # noqa: E402
@@ -111,12 +110,6 @@ class Market:
         for n, r in (x for xs in pool.map(twins_of, jobs, chunksize=8) for x in xs):
             got.setdefault(n, []).append(r)
         return pd.DataFrame([{**rows[n], "twin": float(np.mean(v))} for n, v in got.items()])
-
-
-def weekly_t(d: pd.DataFrame) -> tuple[float, int]:
-    """t of (trade − twins) with every calendar week as one observation."""
-    w = (d["r"] - d["twin"]).groupby(d["day"].dt.to_period("W")).mean()
-    return (float(w.mean() / (w.std() / math.sqrt(len(w)))), len(w)) if len(w) > 2 else (0.0, len(w))
 
 
 def show(name: str, d: pd.DataFrame) -> dict:

@@ -37,6 +37,7 @@ def signal_strategy(sid: str, name: str, entry: list[Field]) -> list[Field]:
     p, own = f"strategies.{sid}", {"group": name, "strategy": sid}
     return [
         F(f"{p}.enabled", name, "On", f"Scan for {name} signals.", "bool", strategy=sid, section="Strategy"),
+        F(f"{p}.money", name, "Put money on it", "Off: its signals are shown and tracked, but never become a BUY. All three are off since 2026-12-23: over 36,000 past stock trades they did worse than random stocks bought the same day, and on crypto the difference could be luck. The live comparison is on the Stats page. The portfolios hold all the capital, so lower the Core book's share too if you switch this on.", "bool", strategy=sid, section="Strategy"),
         F(f"{p}.markets.stocks", name, "US stocks", "Look for this setup on stocks.", "bool", strategy=sid, section="Strategy"),
         F(f"{p}.markets.crypto", name, "Crypto", "Look for this setup on crypto.", "bool", strategy=sid, section="Strategy"),
         *[Field(**{**asdict(f), **own, "section": "Entry rules"}) for f in entry],
@@ -86,7 +87,7 @@ def crypto_trend() -> list[Field]:
 def core_book() -> list[Field]:
     sid, name, p = "core_book", "Core book", "strategies.core_book"
     return [F(f"{p}.enabled", name, "On", "Show what the Core book holds and when it is checked.", "bool", strategy=sid, section="Strategy"),
-            F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses. What it does not invest sits in T-bills (BIL). Tested: 30% passed, 50% did not.", "float", 0, 100, "%", strategy=sid, section="Portfolio")]
+            F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses. What it does not invest sits in T-bills (BIL). Tested in the whole account: 80% beat 40% and 60%; the last 10% came from the signals when they lost their money.", "float", 0, 100, "%", strategy=sid, section="Portfolio")]
 
 
 SCHEMA: list[Field] = [

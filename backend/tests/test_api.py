@@ -422,7 +422,7 @@ def test_portfolios_endpoint_gives_each_strategy_its_holdings_in_money(setup):
     ms = d["momentum"]["stocks"]
     assert ms["budget"] == 25000 and [h["symbol"] for h in ms["holdings"]] == ["CCC", "BBB"]
     assert ms["holdings"][0]["amount"] == 12500 and "TLT" not in [h["symbol"] for h in ms["holdings"]]
-    assert d["momentum"]["stocks_research"]["supported"] is False and d["momentum"]["crypto_research"]["supported"] is True
+    assert d["momentum"]["stocks_research"]["supported"] is False and d["momentum"]["crypto_research"]["supported"] is False
     tr = d["core"]
     held = {a["symbol"]: a for a in tr["assets"]}
     assert tr["budget"] == 30000 and held["SPY"]["held"] and not held["TLT"]["held"] and held["BTC"]["held"]
@@ -494,12 +494,12 @@ def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup
 def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     client, *_ = setup
     d = client.get("/api/account/test").json()
-    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 82   # after the Core book rounds
-    assert d["signals"]["profit_factor"] > 1 and d["signals"]["monte_carlo"]["runs"] == 2000
-    assert d["robustness"]["runs"] == 8 and d["robustness"]["robust"] is True   # G9
-    assert d["orders"]["n"] == 40 and d["orders"]["recent"]["low"] < d["rows"]["Whole account (as configured)"]["recent"]["sharpe"]
+    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 101   # after the new-edges program
+    assert d["taken"] == 0 and d["signals"]["profit_factor"] is None and d["orders"]["n"] == 1      # no signal has money
+    assert d["robustness"]["runs"] == 9 and d["robustness"]["robust"] is True   # G9
+    assert d["above_bills"]["account"]["recent"] > d["above_bills"]["spy"]["recent"]
     assert d["edge"]["rolling"]["windows"] > 60 and d["edge"]["bootstrap"]["runs"] == 2000   # G11
-    assert [c["multiple"] for c in d["cost_stress"]] == [2, 3] and [c["beats_spy"] for c in d["cost_stress"]] == [True, False]   # G12
+    assert [c["multiple"] for c in d["cost_stress"]] == [2, 3] and [c["beats_spy"] for c in d["cost_stress"]] == [True, True]   # G12
     assert d["start"] == "2017-12-29"
     assert {"Whole account (as configured)", "SPY buy & hold"} <= set(d["rows"])
     assert d["rows"]["SPY buy & hold"]["all"]["cagr"] > 0 and len(d["curve"]) > 50

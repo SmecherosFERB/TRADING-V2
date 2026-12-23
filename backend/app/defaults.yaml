@@ -115,7 +115,9 @@ risk:                    # general fallback; every signal strategy has its own v
 strategies:
   pullback:
     enabled: true
+    money: false         # watch only: no better than random stocks bought the same day (`chance`, scripts/twin_lab.py)
     markets: {stocks: true, crypto: false}   # crypto off: recent expectancy ≈ 0 (strategy lab 2026-12-04)
+    chance: {stocks: {n: 22377, signal_r: 0.075, random_r: 0.102, t: -3.7}, crypto: null}
     risk: {per_trade_pct: 0.25, max_open_risk_pct: 2.5, max_positions: 8, max_per_sector: 4}
     earnings: {skip_days: 5, half_days: 10}
     # health check (design 2026-12-12, U4): backtest expectancy per trade, recent period (stocks: point-in-time members)
@@ -125,21 +127,25 @@ strategies:
       plan: {exit_mode: trail_ema20}
   high52:
     enabled: true
+    money: false
     markets: {stocks: false, crypto: true}   # stocks off: its edge did not survive double costs (D1, 2026-12-13)
+    chance: {stocks: null, crypto: {n: 323, signal_r: 0.594, random_r: 0.337, t: 0.8}}
     risk: {per_trade_pct: 0.25, max_open_risk_pct: 2.5, max_positions: 8, max_per_sector: 4}
     earnings: {skip_days: 5, half_days: 10}
     # health check (design 2026-12-12, U4): backtest expectancy per trade, recent period (stocks: point-in-time members)
-    health: {pause: true, backtest_r: {stocks: 0.035, crypto: 0.36}}
+    health: {pause: true, backtest_r: {stocks: 0.035, crypto: 0.045}}   # crypto on coins as they were, dead ones included
     plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
     crypto:
       plan: {exit_mode: trail_ema20}
   momentum_burst:
     enabled: true
+    money: false
     markets: {stocks: true, crypto: true}
+    chance: {stocks: {n: 14106, signal_r: 0.079, random_r: 0.099, t: -2.2}, crypto: {n: 4883, signal_r: 0.309, random_r: 0.195, t: 0.7}}
     risk: {per_trade_pct: 0.25, max_open_risk_pct: 2.5, max_positions: 8, max_per_sector: 4}
     earnings: {skip_days: 5, half_days: 10}
     # health check (design 2026-12-12, U4): backtest expectancy per trade, recent period (stocks: point-in-time members)
-    health: {pause: true, backtest_r: {stocks: 0.038, crypto: 0.34}}
+    health: {pause: true, backtest_r: {stocks: 0.047, crypto: 0.081}}
     plan: {exit_mode: partial_trail, trail_max_bars: 40, chandelier_atr: 3.0}
     crypto:
       plan: {exit_mode: trail_ema20}
@@ -147,7 +153,9 @@ strategies:
     enabled: true
     # stocks off by default (2026-12-13; re-checked 2026-12-23 over 40 random signal orders): with its 25% kept as cash
     # for the signal strategies the account's Sharpe is higher in both periods (1.19 → 1.54 older, 1.06 → 1.26 recent)
-    markets: {stocks: false, crypto: true}
+    # crypto off since 2026-12-23: its profit came from ranking today's surviving coins; on the coins that existed at the
+    # time, dead ones included, it lost money (specs/2026-12-23-new-edges-program.md, C0)
+    markets: {stocks: false, crypto: false}
     # vol_target_pct: volatility brake (design 2026-12-11; 0 = off): stocks tested at 16 → not supported, off; crypto 60 → supported
     stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10,
              vol_target_pct: 0, vol_lookback_days: 126, hold_buffer: 0}
@@ -156,7 +164,8 @@ strategies:
     research:              # scripts/portfolios_lab.py 2026-12-10 (pre-registered; recent = since 2023-12-10)
       # stocks: point-in-time S&P 500 members (scripts/survivorship_lab.py 2026-12-12); on today's list it was 0.138 / 0.571
       stocks: {supported: false, older_cagr: -0.008, recent_cagr: 0.117, universe_older_cagr: 0.096, universe_recent_cagr: 0.135, max_dd: -0.476, point_in_time: true}
-      crypto: {supported: true, older_cagr: 1.193, recent_cagr: 0.071, universe_older_cagr: 0.640, universe_recent_cagr: -0.111, max_dd: -0.768}
+      # crypto: scripts/crypto_lab.py 2026-12-23 on 604 coins, dead ones included; next to it Bitcoin held (it had said +119% / +7%)
+      crypto: {supported: false, older_cagr: 0.240, recent_cagr: -0.349, universe_older_cagr: 0.423, universe_recent_cagr: 0.109, max_dd: -0.795, point_in_time: true}
     brake_research:        # scripts/portfolios_lab.py 2026-12-11: braked vs unbraked (pre-registered)
       stocks: {supported: false, target: 16, max_dd: -0.262, off_max_dd: -0.510, older_sharpe: 0.46, off_older_sharpe: 0.61, recent_sharpe: 1.37, off_recent_sharpe: 1.16}
       crypto: {supported: true, target: 60, max_dd: -0.600, off_max_dd: -0.768, older_sharpe: 1.43, off_older_sharpe: 1.42, recent_sharpe: 0.54, off_recent_sharpe: 0.49}
@@ -169,7 +178,7 @@ strategies:
                max_dd: -0.745, bh_max_dd: -0.878, cagr: 0.615, bh_cagr: 0.281}   # scripts/portfolios_lab.py 2026-12-11
   core_book:               # app/engine/corebook: trend across 10 markets + volatility-managed SPY, idle money in T-bills
     enabled: true          # replaced the multi-asset trend (design and tests: specs/2026-12-23-core-book-design.md)
-    capital_pct: 30
+    capital_pct: 90        # 30 → 90 on 2026-12-23: every other use of the money did worse (new-edges program, rounds 2 and 3)
     # scripts/corebook_lab.py 2026-12-23. Sharpe above T-bills; bh = SPY; falls since 2007; a year since 2018. On its own
     # it earns less than SPY with a third of the fall; it is here because the whole account did better with it.
     research: {supported: true, older_sharpe: 0.46, recent_sharpe: 0.71, bh_older_sharpe: 0.56, bh_recent_sharpe: 0.82,

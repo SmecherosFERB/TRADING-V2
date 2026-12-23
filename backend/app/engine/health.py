@@ -75,8 +75,7 @@ def portfolio_warnings(conn, store) -> dict[str, str]:
     mp, cb, ct = (get_param("strategies.momentum_portfolio"), get_param("strategies.core_book"),
                   get_param("strategies.crypto_trend"))
     worst = {"momentum_portfolio:stocks": mp["research"]["stocks"]["max_dd"],
-             "momentum_portfolio:crypto": mp["brake_research"]["crypto"]["max_dd"] if mp["crypto"].get("vol_target_pct")
-             else mp["research"]["crypto"]["max_dd"],
+             "momentum_portfolio:crypto": mp["research"]["crypto"]["max_dd"],
              "core_book": cb["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
     out = {}
     for key, live in track(conn, store).items():
