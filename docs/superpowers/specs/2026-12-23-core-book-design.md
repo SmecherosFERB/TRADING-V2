@@ -29,3 +29,22 @@ Sharpe here = excess over T-bills (^IRX). Costs as the app charges them (`cost_o
    **Adopt** a variant only if its account Sharpe is higher than as configured in BOTH periods, at the configured AND
    at doubled costs, and its worst drop is at most 1 point deeper. Both pass → the higher recent Sharpe at doubled costs.
 3. Trials: 73 → 78 (3 sleeves, 2 variants). If nothing passes, nothing is replaced, and that is reported.
+
+## Rule 1 results
+| Costs as set | Crisis check | Older | Recent | Kept |
+|---|---|---|---|---|
+| SPY | 0.44, −55% | 0.56, −34% | 0.82, −19% | |
+| trend | 0.90, −13% | 0.37, −23% | 0.60, −13% | yes |
+| equity | 0.58, −24% | 0.53, −15% | 0.72, −11% | yes |
+| dip | 0.35, −14% | **0.14**, −10% | 0.45, −6% | **no** |
+
+(Excess Sharpe, worst drop.) At doubled costs trend's older Sharpe is 0.27. Core book = trend 62.5% + equity 37.5%.
+
+## Amendment before any whole-account result of V1/V2 was seen (stricter only)
+G13 exposed a flaw in the whole-account test: about 88% of the signals are skipped for lack of cash and same-day
+signals are taken in **alphabetical order**, so any small change reshuffles which trades get in. The same stock
+momentum strategy scored +0.02R or +0.10R a trade depending on unrelated portfolio settings. One run is a lottery ticket.
+From now on a variant is compared over **40 random same-day orders**, the same orders for every variant. To be
+adopted it must pass rule 2 on the **median** Sharpe of the 40 orders (both periods, both cost levels, worst drop at
+most 1 point deeper on the median) AND have the higher Sharpe in at least 60% of the paired orders in each of the four
+cells. This also applies to G13's variant B, which passed its single-run rule.
