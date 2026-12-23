@@ -486,22 +486,29 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     @app.get("/api/portfolios/trades")
     def portfolio_trades(live: bool = True, conn=Depends(get_conn)):
         """The trades the portfolios ask for now, priced live, and what you confirmed you hold."""
-        from app.engine import mybook
+        from app.engine import funds, mybook
         from app.providers.live import last_prices
 
-        prices = last_prices(mybook.wanted_symbols(conn, store)) if live else {}
-        return {"orders": mybook.orders(conn, store, prices), "holdings": mybook.held_now(conn, store),
+        if funds.european() and funds.missing(store):              # just switched on: don't wait for the next run
+            funds.refresh(store)
+        try:
+            prices = last_prices(mybook.wanted_symbols(conn, store)) if live else {}
+            orders, waiting = mybook.orders(conn, store, prices), None
+        except funds.NoFundPrice as e:
+            orders, waiting = [], str(e)
+        return {"orders": orders, "waiting": waiting, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
                 "capital": round(mybook.capital_now(conn, store), 2)}
 
     @app.post("/api/portfolios/trades")
     def portfolio_trades_placed(body: PortfolioFills, conn=Depends(get_conn)):
         from app.engine import mybook
+        from app.engine.funds import NoFundPrice
 
         if body.traded_on > datetime.now(UTC).date() + timedelta(days=1):
             raise HTTPException(422, "The date cannot be in the future")
         try:
             return {"recorded": mybook.record(conn, store, [f.model_dump() for f in body.fills], body.traded_on)}
-        except ValueError as e:
+        except (ValueError, NoFundPrice) as e:
             raise HTTPException(409, str(e)) from e
 
     @app.delete("/api/portfolios/trades/last")

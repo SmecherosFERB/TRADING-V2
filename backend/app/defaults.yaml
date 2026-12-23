@@ -1,6 +1,7 @@
 # All tunable numbers. Crypto-specific values go under crypto_overrides with the same path.
 account:
   capital: 10000
+  funds: us  # us | european: which ETFs the Core book's list names (EU and UK brokers don't sell US ETFs to retail clients)
   rebalance_band_pct: 20  # G13: leave a holding alone while within ±this % of its target weight (0 = exact)
   # whole-account test = fractional; with whole shares $10,000 loses 7% of the stock trades and keeps 81% of the size
   fractional_shares: false

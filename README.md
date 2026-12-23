@@ -83,6 +83,11 @@ the amount. Place them with your broker, correct quantity or price if yours diff
 account value, open profit and the next trades then follow what you really hold ("Take back" undoes the last list).
 Portfolios are checked weekly, and most weeks there is little or nothing to do.
 
+**In the EU or the UK?** Brokers there [don't sell US-listed ETFs](https://www.interactivebrokers.com/support/faq/content/priips-overview-1117389637)
+(SPY, IEF, BIL…) to private clients. Set *Admin → Settings → Trade plan → Funds you can buy* to **european** and the list names funds they
+do sell, with the ISIN code: the same decisions and the same money per market, in US dollar lines from London. In a 2019–2026 replay the Core
+book made 10.2% a year with them and 10.8% with the US funds, with the same kind of drops (`scripts/european_funds_lab.py`).
+
 ### Signals: BUY, WAIT, SKIP — and SELL
 
 By default signals are **watch only**. If you put money on a strategy (*Admin → Strategies*), its signals work like this:

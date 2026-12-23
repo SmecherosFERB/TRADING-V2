@@ -476,3 +476,17 @@ the US funds, only what is bought changes.
   begins in 2024; EFA stands in for it before.
 - **Offered as a setting without a warning if** the book earns at most 1 point a year less than with the US funds and its worst drop is at
   most 3 points deeper. Otherwise it is offered with the measured gap written next to it: it is still the only version such an account can buy.
+
+## Results 14: the Core book in European funds (22:03 UTC): offered without a warning
+| 2019-03 → 2026-12 | A year | Worst drop | Sharpe above T-bills |
+|---|---|---|---|
+| US funds, 0.05% a side | +10.75% | −16.6% | 0.80 |
+| US funds, 0.10% a side | +10.46% | −17.0% | 0.78 |
+| **European funds, 0.10% a side** | **+10.20%** | −17.0% | 0.78 |
+
+- 0.55 points a year less, half of it from the higher cost assumed, with a worst drop 0.4 points deeper: inside both limits.
+- **Two departures from the plan above.** VUAA replaces CSPX (same index, more trading, $142 a share instead of $793, which matters without
+  fractional shares); with CSPX the result was +10.16%. The cost of trading the T-bill fund wasn't charged on either side; at 0.03% it is
+  at most 0.2 points a year, which still passes.
+- Setting `account.funds` (Admin → Settings → Trade plan). Prices are kept apart from the US stocks. A change takes effect at the next weekly check.
+  Reproduce with `scripts/european_funds_lab.py`.

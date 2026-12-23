@@ -11,6 +11,7 @@ import pandas as pd
 
 from app import db
 from app.alpaca_portfolios import current_targets, plan_orders
+from app.engine.funds import EUROPEAN, stands_for, to_buy
 from app.store import BarStore, is_split
 
 NAMES = {"core_book": "Core book", "crypto_trend": "Fast crypto trend", "momentum_portfolio:stocks": "Momentum, stocks",
@@ -75,11 +76,16 @@ def _saved_check(conn, key: str, on: str, parts: dict[str, float], setting: floa
     return c if same else None
 
 
+def _targets(conn, store: BarStore, capital: float) -> list[dict]:
+    """What each portfolio holds now, in the funds you can buy."""
+    return to_buy(current_targets(conn, store, capital), store)
+
+
 def decide(conn, store: BarStore) -> None:
     """After a run: write down which trades each new check asks for, at the closing prices it was made with. Without this a
     price move in the middle of the week could add a trade to the list, or take one away, although the check is weekly."""
     capital, setting = capital_now(conn, store), float(db.get_settings(conn)["capital"])
-    targets, rows = current_targets(conn, store, capital), trades(conn)
+    targets, rows = _targets(conn, store, capital), trades(conn)
     planned, new = plan_orders(targets, holdings(rows), _done(rows))
     for key, on in new.items():
         parts = _parts(targets, key, capital)
@@ -101,28 +107,31 @@ def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = Non
     """The trades still to place, sells first. `live` prices replace the last close when given."""
     rows, live = trades(conn), live or {}
     capital = capital_now(conn, store)
-    targets = current_targets(conn, store, capital)
+    targets = _targets(conn, store, capital)
     on = {t["key"]: t["rebalanced_on"] for t in targets}
     decided = _decided(conn, targets, capital)
+    where = {(t["key"], t["symbol"]): t["market"] for t in rows}         # a holding that left the plan
     priced = [t | {"close": live.get((t["market"], t["symbol"]), {}).get("price") or t["close"]}
               | ({"band_usd": 0.0} if t["symbol"] in decided.get(t["key"], ()) else {}) for t in targets]
     out = []
     for o in plan_orders(priced, holdings(rows), _done(rows))[0]:
         if o["key"] in decided and o["symbol"] not in decided[o["key"]]:
             continue
-        k = (o["market"], o["symbol"])
+        k = (where.get((o["key"], o["symbol"]), o["market"]), o["symbol"])
+        us = stands_for(o["symbol"]) if k[0] == "europe" else None
         price = o["planned"] or live.get(k, {}).get("price") or _last_close(store, *k)
-        out.append({"key": o["key"], "portfolio": NAMES[o["key"]], "symbol": o["symbol"], "market": o["market"],
+        out.append({"key": o["key"], "portfolio": NAMES[o["key"]], "symbol": o["symbol"], "market": k[0],
                     "side": o["order"]["side"], "qty": abs(o["delta"]), "price": price,
                     "amount": round(abs(o["delta"]) * price, 2) if price else None, "rebalance": on[o["key"]],
-                    "live_at": live.get(k, {}).get("at")})
+                    "live_at": live.get(k, {}).get("at"), "stands_for": us, "name": EUROPEAN[us].name if us else None,
+                    "isin": EUROPEAN[us].isin if us else None})
     return out
 
 
 def wanted_symbols(conn, store: BarStore) -> list[tuple[str, str]]:
     """Every symbol a list of orders could name, for the live prices."""
     held = {(t["market"], t["symbol"]) for t in trades(conn)}
-    asked = {(t["market"], t["symbol"]) for t in current_targets(conn, store, capital_now(conn, store)) if t["amount"] > 0}
+    asked = {(t["market"], t["symbol"]) for t in _targets(conn, store, capital_now(conn, store)) if t["amount"] > 0}
     return sorted(asked | held)
 
 
@@ -130,7 +139,7 @@ def record(conn, store: BarStore, fills: list[dict], traded_on: date) -> int:
     """Save the trades you placed, at your quantity and price. Returns how many."""
     rows = trades(conn)
     done, held = _done(rows), holdings(rows)
-    targets = current_targets(conn, store, capital_now(conn, store))
+    targets = _targets(conn, store, capital_now(conn, store))
     on = {t["key"]: t["rebalanced_on"] for t in targets}
     market = {(t["key"], t["symbol"]): t["market"] for t in [*rows, *targets]}
     batch = datetime.now(UTC).isoformat()
@@ -169,7 +178,7 @@ def rescale(conn, market: str, symbol: str, factor: float, day: date) -> None:
 def as_positions(rows: list[dict]) -> list[dict]:
     """The trades in the shape the account curve reads: a sale is the mirror of a purchase, so the profit adds up."""
     left = holdings(rows)
-    return [{"id": -t["id"], "symbol": t["symbol"], "market": t["market"], "direction": "long" if t["qty"] > 0 else "short",
+    return [{"id": -t["id"], "symbol": t["symbol"], "market": "stocks" if t["market"] == "europe" else t["market"], "direction": "long" if t["qty"] > 0 else "short",
              "opened_at": t["traded_on"], "entry": t["price"], "qty": abs(t["qty"]), "status": "open",
              "group": (t["key"], t["symbol"]), "held": (t["key"], t["symbol"]) in left} for t in rows]
 

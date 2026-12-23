@@ -21,7 +21,7 @@ OVERLAP_DAYS = 5
 # re-adjusted history. Stocks: small enough to see a T-bill fund's
 # monthly 0.3% payout (at 0.5% every dividend below it left a false drop in the history, and BIL never earned anything);
 # coins have no dividends, and two exchanges' closes differ by more than that.
-ADJUST_TOLERANCE = {"stocks": 0.001, "crypto": 0.005}
+ADJUST_TOLERANCE = {"stocks": 0.001, "europe": 0.001, "crypto": 0.005}
 ANY_JUMP = 0.005         # a single shared close this far off is enough to download everything again
 
 Fetch = Callable[[date | None], tuple[pd.DataFrame, str]]

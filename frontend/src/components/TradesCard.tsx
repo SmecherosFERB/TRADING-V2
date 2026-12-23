@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Link } from 'react-router'
 import { Check } from 'lucide-react'
 import { getPortfolioTrades, placePortfolioTrades, undoPortfolioTrades } from '../lib/api'
 import type { PortfolioOrder } from '../lib/types'
@@ -32,6 +33,7 @@ export function TradesCard() {
     onError: (e) => toast((e as Error).message, 'error'),
   })
   const d = q.data
+  if (d?.waiting) return <Card className="px-4 py-3 text-sm text-zinc-300">The list of trades is waiting for prices: {d.waiting}.</Card>
   if (!d || (!d.orders.length && !d.holdings.length)) return null
   const orders = draft?.orders ?? d.orders        // the list stays still while you type
   const start = () => setDraft({ orders: d.orders, day: todayLocal(), on: Object.fromEntries(d.orders.map((o) => [id(o), true])),
@@ -73,7 +75,8 @@ export function TradesCard() {
                 className="size-4 accent-[var(--color-accent)]" onChange={(e) => setDraft({ ...draft, on: { ...draft.on, [id(o)]: e.target.checked } })} /></td>}
               <td className="px-4 py-2"><span className={clsx('font-semibold', o.side === 'buy' ? 'text-emerald-300' : 'text-rose-300')}>{o.side === 'buy' ? 'Buy' : 'Sell'}</span>
                 {' '}<span className="font-semibold text-zinc-100">{o.symbol}</span>
-                <span className="ml-1.5 hidden text-xs text-zinc-500 sm:inline">{ASSET_NAME[o.symbol] ?? ''}</span></td>
+                <span className="ml-1.5 hidden text-xs text-zinc-500 sm:inline">{ASSET_NAME[o.stands_for ?? o.symbol] ?? ''}</span>
+                {o.name && <span className="block text-xs text-zinc-500">{o.name}, <span className="num select-all">{o.isin}</span></span>}</td>
               <td className="hidden px-2 py-2 text-xs text-zinc-400 sm:table-cell">{o.portfolio}</td>
               {draft ? (<>
                 <td className="px-2 py-1.5 text-right"><input aria-label={`Units of ${o.symbol} for ${o.portfolio}`} inputMode="decimal" className={input} value={draft.qty[id(o)]}
@@ -99,7 +102,10 @@ export function TradesCard() {
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <p className="text-xs text-zinc-500">ETFs trade 9:30–16:00 New York time, coins any time. Nothing is sent to a broker from here.</p>{last}
+          <p className="max-w-3xl text-xs text-zinc-500">{d.funds === 'european'
+            ? 'European funds in US dollars, London Stock Exchange, 8:00–16:30 London time; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'
+            : <>ETFs trade 9:30–16:00 New York time, coins any time. Broker in the EU or the UK? It won’t sell you these funds: <Link to="/admin?tab=settings" className="text-accent underline-offset-2 hover:underline">switch to European ones</Link>.</>}
+            {' '}Nothing is sent to a broker from here.</p>{last}
         </div>
       )}
     </Card>

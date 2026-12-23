@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import * as api from '../lib/api'
 import type { PortfolioOrder, PortfolioTrades } from '../lib/types'
@@ -14,7 +15,7 @@ function setup(d: Partial<PortfolioTrades>) {
   vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue({ orders: [], holdings: [], capital: 10000, ...d })
   const place = vi.spyOn(api, 'placePortfolioTrades').mockResolvedValue({ recorded: 1 })
   const undo = vi.spyOn(api, 'undoPortfolioTrades').mockResolvedValue({ removed: 2 })
-  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><TradesCard /></ToastProvider></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><TradesCard /></ToastProvider></MemoryRouter></QueryClientProvider>)
   return { place, undo }
 }
 
@@ -24,6 +25,23 @@ test('lists what to trade with units, live price and amount', async () => {
   expect(rows[1]).toHaveTextContent(/Sell GLD.*Core book.*2.*400.*\$800/)
   expect(rows[2]).toHaveTextContent(/Buy SPY.*4\.5.*700.*\$3,150/)
   expect(screen.getByText(/sized on \$10,000 at live prices/)).toBeInTheDocument()
+})
+
+test('names the European fund, its code and whose place it takes', async () => {
+  setup({ funds: 'european', orders: [{ ...o('VUAA', 'buy', 40, 140), market: 'europe', stands_for: 'SPY', name: 'Vanguard S&P 500 (Acc)', isin: 'IE00BFMXXD54' }] })
+  expect(await screen.findByText('IE00BFMXXD54')).toBeInTheDocument()
+  expect(screen.getByText('US stocks')).toBeInTheDocument()
+  expect(screen.getByText(/London Stock Exchange/)).toBeInTheDocument()
+})
+
+test('tells a European reader where to switch, and waits instead of listing wrong prices', async () => {
+  setup({ funds: 'us', orders: [o('SPY', 'buy', 4.5, 700)] })
+  expect(await screen.findByRole('link', { name: 'switch to European ones' })).toHaveAttribute('href', '/admin?tab=settings')
+})
+
+test('shows why the list is not there yet', async () => {
+  setup({ waiting: 'VUAA has no price yet; it comes with the next stocks run' })
+  expect(await screen.findByText(/waiting for prices: VUAA has no price yet/)).toBeInTheDocument()
 })
 
 test('confirms only the ticked trades, at your own price', async () => {

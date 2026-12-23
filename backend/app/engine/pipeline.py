@@ -16,7 +16,7 @@ import pandas as pd
 
 from app import alpaca_portfolios, db
 from app.config import get_param, strategy_scope
-from app.engine import mybook
+from app.engine import funds, mybook
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.costs import cost_of
 from app.engine.lookups import look_up
@@ -483,6 +483,11 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             db.set_meta(ctx.conn, again, session.isoformat())
         bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked | extras), ctx, session)
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
+        if market == "stocks" and funds.european():
+            if failed_funds := funds.refresh(ctx.store, ctx.now):
+                summary["funds_without_new_prices"] = failed_funds
+            for sym, factor in funds.adjustments(ctx.store):
+                mybook.rescale(ctx.conn, funds.MARKET, sym, factor, session)
         _check_quality(market, bars, set(benchmarks) | extras, session, run_id, ctx, summary)
         _check_stale(market, benchmarks[0], session, ctx, summary)
         _crosscheck(market, benchmarks[0], ctx, summary)

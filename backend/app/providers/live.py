@@ -17,7 +17,7 @@ _cache: dict[tuple[str, str], tuple[float, dict]] = {}
 
 
 def _yahoo(market: str, symbol: str) -> dict:
-    name = f"{symbol}-USD" if market == "crypto" else symbol.replace(".", "-")
+    name = {"crypto": f"{symbol}-USD", "europe": f"{symbol}.L"}.get(market, symbol.replace(".", "-"))
     r = http.get(YAHOO_CHART.format(sym=name), params={"interval": "1d", "range": "1d"}, headers={"User-Agent": "Mozilla/5.0"},
                  timeout=TIMEOUT, retries=0)
     meta = r.json()["chart"]["result"][0]["meta"]
