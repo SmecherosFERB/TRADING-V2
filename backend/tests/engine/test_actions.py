@@ -121,7 +121,7 @@ def test_buy_that_rounds_to_zero_shares_waits_and_uses_no_slot():
     tiny = {"capital": 100, "risk_pct": 1.0}                          # 1 $ risk / 5 $ per share → 0 shares
     out = apply_limits([sig(1, "A", 80), sig(2, "B", 75, entry=10.0, stop=9.5)], [pos(f"P{i}", qty=0.01, sector=f"S{i}") for i in range(7)], tiny)
     a = act(out, 1)
-    assert a["action"] == "wait" and a["reasons"] == ["Size rounds to 0 shares at your capital and risk settings"]
+    assert a["action"] == "wait" and a["reasons"][0].startswith("Size rounds to 0 shares at your capital and risk settings")
     assert act(out, 2)["action"] == "buy"                              # the last slot went to B, not to A's 0 shares
 
 
@@ -320,3 +320,14 @@ def test_the_crypto_cap_cuts_crypto_buys_after_the_crypto_portfolios_and_never_t
         assert act(out, 3)["action"] == "buy" and act(out, 3)["qty"] == 10              # stocks untouched
     finally:
         set_overrides({})
+
+
+def test_fractional_shares_let_a_small_account_buy_an_expensive_stock():
+    from app.engine.plan import size_position
+    pricey = {**esig(1, "A", None), "entry": 1000.0, "stop": 900.0}                # $25 of risk ÷ $100 a share
+    out = act(apply_limits([pricey], [], SETTINGS, today=MON), 1)
+    assert out["action"] == "wait" and "turn on Fractional shares" in out["reasons"][0]
+    set_overrides({"account.fractional_shares": True})
+    out = act(apply_limits([pricey], [], SETTINGS, today=MON), 1)
+    assert out["action"] == "buy" and out["qty"] == 0.25 and out["risk_amount"] == 25.0
+    assert size_position(100, 93, 10000, 0.25, 100, "stocks")[0] == 3.571          # rounded down, never above the risk

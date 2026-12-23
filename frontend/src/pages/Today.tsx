@@ -91,9 +91,11 @@ export default function Today() {
       </div>
       {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.core.enabled || portfolios.data.crypto_trend?.enabled) && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <MomentumPortfolioCard data={portfolios.data} />
           <CoreBookCard data={portfolios.data} />
-          <CryptoTrendCard data={portfolios.data} />
+          <div className="grid gap-4">
+            <MomentumPortfolioCard data={portfolios.data} />
+            <CryptoTrendCard data={portfolios.data} />
+          </div>
         </div>
       )}
       <Card>

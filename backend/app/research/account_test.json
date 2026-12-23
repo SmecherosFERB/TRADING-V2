@@ -5,8 +5,8 @@
  "end": "2026-12-03",
  "recent_from": "2023-12-23",
  "beats_spy": true,
- "trials": 81,
- "deflated_sharpe": 0.979,
+ "trials": 82,
+ "deflated_sharpe": 0.978,
  "psr": 1.0,
  "orders": {
   "n": 40,
@@ -1721,7 +1721,6 @@
     "sharpe": 1.4569,
     "max_dd": -0.2154,
     "cagr": 0.1727,
-    "sharpe_recent": 1.2663,
     "beats": true
    },
    {
@@ -1729,7 +1728,6 @@
     "sharpe": 1.3923,
     "max_dd": -0.2106,
     "cagr": 0.1728,
-    "sharpe_recent": 1.2682,
     "beats": true
    },
    {
@@ -1737,7 +1735,6 @@
     "sharpe": 1.4337,
     "max_dd": -0.2149,
     "cagr": 0.1725,
-    "sharpe_recent": 1.2212,
     "beats": true
    },
    {
@@ -1745,7 +1742,6 @@
     "sharpe": 1.4423,
     "max_dd": -0.2179,
     "cagr": 0.1769,
-    "sharpe_recent": 1.2892,
     "beats": true
    },
    {
@@ -1753,7 +1749,6 @@
     "sharpe": 1.4209,
     "max_dd": -0.215,
     "cagr": 0.1714,
-    "sharpe_recent": 1.3037,
     "beats": true
    },
    {
@@ -1761,7 +1756,6 @@
     "sharpe": 1.4388,
     "max_dd": -0.215,
     "cagr": 0.1768,
-    "sharpe_recent": 1.2828,
     "beats": true
    },
    {
@@ -1769,7 +1763,6 @@
     "sharpe": 1.4411,
     "max_dd": -0.2161,
     "cagr": 0.1811,
-    "sharpe_recent": 1.2212,
     "beats": true
    },
    {
@@ -1777,7 +1770,6 @@
     "sharpe": 1.447,
     "max_dd": -0.2086,
     "cagr": 0.1726,
-    "sharpe_recent": 1.2753,
     "beats": true
    }
   ]

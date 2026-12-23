@@ -30,7 +30,7 @@ export function fmtMoney(x: Num): string {
 
 export function fmtQty(x: Num, market: string): string {
   if (x === null || x === undefined) return '—'
-  return market === 'crypto' ? nf({ maximumFractionDigits: 6 }).format(x) : nf({ maximumFractionDigits: 0 }).format(x)
+  return market === 'crypto' ? nf({ maximumFractionDigits: 6 }).format(x) : nf({ maximumFractionDigits: 3 }).format(x)   // stocks: whole, or fractional shares
 }
 
 /** Today's date (YYYY-MM-DD) in the user's own time zone — `toISOString()` would give the UTC date. */

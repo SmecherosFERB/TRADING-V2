@@ -2,6 +2,8 @@
 account:
   capital: 10000
   rebalance_band_pct: 20  # G13: leave a holding alone while within ±this % of its target weight (0 = exact)
+  # whole-account test = fractional; with whole shares $10,000 loses 7% of the stock trades and keeps 81% of the size
+  fractional_shares: false
   # one cash budget across all strategies (design 2026-12-12, U1): a long BUY never needs more than the free cash
   # = capital − the shares of the portfolios that are on (if reserve_portfolios) − open positions − today's BUYs
   cash_check: true
@@ -143,8 +145,8 @@ strategies:
       plan: {exit_mode: trail_ema20}
   momentum_portfolio:      # hold the strongest symbols of the last months, rebalance on a schedule
     enabled: true
-    # stocks off by default (D2, 2026-12-13): its 25% kept as cash for the signal strategies raised the whole account's
-    # Sharpe in both periods (1.07 → 1.58 older, 1.12 → 1.16 recent); stock momentum lost money on point-in-time data
+    # stocks off by default (2026-12-13; re-checked 2026-12-23 over 40 random signal orders): with its 25% kept as cash
+    # for the signal strategies the account's Sharpe is higher in both periods (1.19 → 1.54 older, 1.06 → 1.26 recent)
     markets: {stocks: false, crypto: true}
     # vol_target_pct: volatility brake (design 2026-12-11; 0 = off): stocks tested at 16 → not supported, off; crypto 60 → supported
     stocks: {capital_pct: 25, holdings: 10, lookback_days: 252, skip_days: 21, rebalance: monthly, market_filter: true, min_price: 10,

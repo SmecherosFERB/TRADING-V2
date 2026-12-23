@@ -5,14 +5,13 @@ order, so following every instruction can never exceed them.
 """
 from __future__ import annotations
 
-import math
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from app.config import get_param, strategy_scope
 from app.engine.corebook.book import COIN_SHARE
 from app.engine.earnings_guard import earnings_check
-from app.engine.plan import resize
+from app.engine.plan import floor_qty, resize
 
 DERIVED = {"confirmed": "buy", "watch": "wait", "no_buy": "skip"}
 LIVE_STATES = (None, "pending")
@@ -29,10 +28,6 @@ def open_risk(positions: list[dict]) -> float:
 
 def sector_of(market: str, sector: str | None) -> str | None:
     return "Crypto" if market == "crypto" else (sector or None)
-
-
-def _floor_qty(qty: float, market: str) -> float:
-    return math.floor(qty) if market == "stocks" else math.floor(qty * 1e6) / 1e6
 
 
 def _rank(s: dict) -> tuple:
@@ -133,7 +128,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
         note = []
         if guard and guard[0] == "half":  # earnings while the trade is likely open: half the size
             per_unit = abs(float(s["entry"]) - float(s["stop"]))
-            qty = _floor_qty(now["qty"] / 2, s["market"])
+            qty = floor_qty(now["qty"] / 2, s["market"])
             now = {**now, "qty": qty, "risk_amount": round(qty * per_unit, 2)}
             base = {"buy": "buy_half", "short": "short_half"}.get(base, base)
             note = [guard[1]]
@@ -153,6 +148,8 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                 wait = f"Already holding {s['symbol']}"
             elif not now["qty"]:
                 wait = "Size rounds to 0 shares at your capital and risk settings"
+                if s["market"] == "stocks" and not get_param("account.fractional_shares"):
+                    wait += " (if your broker sells parts of a share, turn on Fractional shares in Settings)"
             elif (s["market"], s["symbol"]) in buying:
                 wait = f"Already buying {s['symbol']} from a higher-scored setup"
             elif bk.count >= lim["max_positions"]:
@@ -163,7 +160,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                 per_unit = abs(float(s["entry"]) - float(s["stop"]))
                 remaining = max(0.0, bk.budget - bk.used)
                 if res["risk_amount"] > remaining and per_unit > 0:
-                    qty = _floor_qty(remaining / per_unit, s["market"])
+                    qty = floor_qty(remaining / per_unit, s["market"])
                     if qty < MIN_FRACTION * now["qty"]:
                         reserved = bk.used - bk.already_open
                         wait = (f"{bk.label + ' limit' if bk.label else 'Portfolio limit'}: "
@@ -177,7 +174,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
             long_ = base in ("buy", "buy_half")
             if not wait and long_ and cash_on and res["qty"] * float(s["entry"]) > cash:
                 per_unit = abs(float(s["entry"]) - float(s["stop"]))
-                qty = _floor_qty(max(0.0, cash) / float(s["entry"]), s["market"])
+                qty = floor_qty(max(0.0, cash) / float(s["entry"]), s["market"])
                 if qty < MIN_FRACTION * now["qty"] or qty <= 0:
                     wait = (f"Not enough free cash: ${max(0.0, cash):,.0f} left of ${capital:,.0f} "
                             f"(portfolios {reserve_pct:g}% of capital, open positions ${held_value:,.0f}, "
@@ -188,7 +185,7 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
                                                          f"portfolios and open positions)"])
             if not wait and cap_on and s["market"] == "crypto" and res["qty"] * float(s["entry"]) > crypto_room:
                 per_unit = abs(float(s["entry"]) - float(s["stop"]))
-                qty = _floor_qty(max(0.0, crypto_room) / float(s["entry"]), s["market"])
+                qty = floor_qty(max(0.0, crypto_room) / float(s["entry"]), s["market"])
                 if qty < MIN_FRACTION * now["qty"] or qty <= 0:
                     wait = (f"Crypto cap: ${max(0.0, crypto_room):,.0f} of room left — crypto signals and crypto portfolios "
                             f"together stay under {get_param('account.crypto_cap_pct'):g}% of capital, since coins move "

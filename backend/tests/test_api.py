@@ -494,7 +494,7 @@ def test_signal_page_sizes_with_the_strategys_own_risk_like_the_buy_action(setup
 def test_the_whole_account_test_result_is_served_for_the_stats_page(setup):
     client, *_ = setup
     d = client.get("/api/account/test").json()
-    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 81   # after the Core book rounds
+    assert d["point_in_time"] is True and d["beats_spy"] is True and d["trials"] == 82   # after the Core book rounds
     assert d["signals"]["profit_factor"] > 1 and d["signals"]["monte_carlo"]["runs"] == 2000
     assert d["robustness"]["runs"] == 8 and d["robustness"]["robust"] is True   # G9
     assert d["orders"]["n"] == 40 and d["orders"]["recent"]["low"] < d["rows"]["Whole account (as configured)"]["recent"]["sharpe"]

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from bisect import bisect_right
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import date
@@ -35,7 +36,7 @@ from app.store import BarStore  # noqa: E402
 from scripts.strategy_lab import cutoff_for, run_lab  # noqa: E402
 
 TEST_START = "2017-12-29"   # fixed window (the first rebalance of the stock momentum sleeve) so every run compares
-TRIALS = 81   # every variant tried since 2026-12-12, the 8 of the Core book rounds included
+TRIALS = 82   # every variant tried since 2026-12-12, the Core book rounds and the stock-momentum re-check included
 COST_LEVELS = (1.0, 2.0, 3.0)
 CRYPTO_SHARE = {"Momentum crypto": 1.0, "Fast crypto trend": 1.0, "Core book": COIN_SHARE}   # how much of a sleeve is coins
 SIGNALS = ("pullback", "high52", "momentum_burst")
@@ -64,9 +65,7 @@ class Members:
         self.sets = [frozenset(t.replace(".", "-") for t in x.split(",")) for x in df["tickers"]]
 
     def on(self, day) -> frozenset:
-        ts = pd.Timestamp(day)
-        i = max(0, sum(1 for d in self.dates if d <= ts) - 1) if ts < self.dates[-1] else len(self.dates) - 1
-        return self.sets[i]
+        return self.sets[max(0, bisect_right(self.dates, pd.Timestamp(day)) - 1)]
 
     def ever_since(self, start) -> set:
         """Every stock that was a member on any day from `start` on (the list in force then, and every later one)."""
@@ -315,6 +314,17 @@ def report(d: Data, trades: dict[float, list[dict]], orders: int, pool) -> dict:
         "curve": pts(eq), "spy_curve": pts(spy_eq)}
 
 
+def neighbours(variants: Path, spy: dict) -> dict:
+    """How many nearby settings (a variant_lab --json file) still beat SPY at the usual costs (G9)."""
+    runs = {k: v["x1"] for k, v in json.loads(variants.read_text())["variants"].items() if v["adopt"] is not None}
+    rows = [{"name": k, "sharpe": v["all"], "max_dd": v["dd"], "cagr": v["cagr"], "beats": beats(
+        {"older": {"sharpe": v["older"]}, "recent": {"sharpe": v["recent"]}, "all": {"max_drawdown": v["dd"]}}, spy)}
+            for k, v in runs.items()]
+    n = sum(r["beats"] for r in rows)
+    return {"robust": n >= 0.75 * len(rows), "beat": n, "runs": len(rows), "worst_sharpe": min(r["sharpe"] for r in rows),
+            "worst_dd": min(r["max_dd"] for r in rows), "variants": rows}
+
+
 def markdown(r: dict) -> str:
     o = r["orders"]
     rng = lambda x: f"{x['median']:.2f} ({x['low']:.2f}–{x['high']:.2f})"   # noqa: E731
@@ -337,12 +347,15 @@ def main() -> None:
         ap.add_argument(f"--{x}", required=True)
     ap.add_argument("--orders", type=int, default=40)
     ap.add_argument("--cache", type=Path, help="keep the trades here between calls")
+    ap.add_argument("--neighbours", type=Path, help="variant_lab --json of nearby settings, for the robustness line")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()
     d = Data(a.stocks, a.crypto, a.etfs, a.members)
     with ProcessPoolExecutor(4) as pool:
         r = report(d, load_trades(d, COST_LEVELS, a.cache, pool), a.orders, pool)
+    if a.neighbours:
+        r["robustness"] = neighbours(a.neighbours, r["rows"]["SPY buy & hold"])
     print(text := markdown(r))
     if a.out:
         a.out.write_text(text + "\n", encoding="utf-8")

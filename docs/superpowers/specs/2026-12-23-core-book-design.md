@@ -101,7 +101,7 @@ Several pass → the highest median recent Sharpe at doubled costs. Trials 78 �
   the account, where its falls come at other times than the signals' losses.
 
 ## Limits
-- All of it is the same history the choices were made on. The deflated Sharpe (0.98 after 81 trials) allows for the
+- All of it is the same history the choices were made on. The deflated Sharpe (0.98 after 82 trials) allows for the
   number of tries, not for a market that behaves differently from now on.
 - The coin list of crypto momentum is today's, so its past is flattered. ETF prices for the crisis check were seen before.
 - Same-day signal luck stays: one real account is one draw from the range above.
@@ -111,3 +111,7 @@ Stock momentum was switched off on 2026-12-13 because of the whole-account test,
 order. The same question again with 40 orders, against the app as configured now:
 - **M:** stock momentum on, at its 25%. Switched back on only if it passes the amended rule 2. If it fails, it stays
   off. This is a re-check, not a new idea; it still counts as a trial (81 → 82).
+
+**Result: M rejected, stock momentum stays off.** Sharpe older / recent 1.19 / 1.06 against 1.54 / 1.26 without it
+(costs ×2: 1.11 / 0.98 against 1.39 / 1.15), worst drop −24.2% against −21.5%, better in 0–17% of the paired orders.
+Its recent return was higher (+17.0% against +14.3% a year), for more risk.

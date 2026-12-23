@@ -24,6 +24,13 @@ def compute_stop(entry: float, structure: float, atr: float, direction: str = "l
     return stop
 
 
+def floor_qty(qty: float, market: Market) -> float:
+    """What can be ordered: whole shares, or 1/1,000 of a share if the broker sells parts; coins to 6 decimals."""
+    if market == "stocks":
+        return math.floor(qty * 1e3) / 1e3 if get_param("account.fractional_shares") else math.floor(qty)
+    return math.floor(qty * 1e6) / 1e6
+
+
 def size_position(entry: float, stop: float, capital: float, risk_pct: float,
                   exposure_ceiling: float, market: Market) -> tuple[float, float, float]:
     per_unit = abs(entry - stop)
@@ -32,7 +39,7 @@ def size_position(entry: float, stop: float, capital: float, risk_pct: float,
     qty = capital * risk_pct / 100 / per_unit
     cap_value = min(capital * exposure_ceiling / 100, capital * get_param("plan.max_position_pct") / 100)
     qty = min(qty, cap_value / entry)
-    qty = math.floor(qty) if market == "stocks" else math.floor(qty * 1e6) / 1e6
+    qty = floor_qty(qty, market)
     return qty, round(qty * per_unit, 2), round(qty * entry, 2)
 
 

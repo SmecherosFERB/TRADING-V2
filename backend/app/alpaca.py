@@ -104,7 +104,7 @@ def _skip_reason(s: dict) -> str | None:
     if a.get("action") not in BUY_ACTIONS:
         return f"Not a BUY ({a.get('action')})"
     if float(a.get("qty") or 0) < 1:
-        return "Less than one whole share"
+        return "Less than one whole share (Alpaca needs whole shares for orders with a stop and target)"
     return None
 
 
