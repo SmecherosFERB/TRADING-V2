@@ -464,7 +464,7 @@ trial's waiting list and is checked on the unseen months. Trials go from 106 to 
   market). Betting on the reversal now would be a rule made from its own result, so it is not tested here.
 - What it means for I2: its edge comes from earlier in the day, and it can fade the same way. The trial is the place to see that.
 
-## Round 9: the Core book for someone who can't buy US funds (written 21:56 UTC, before the replay)
+## Round 9: the Core book for someone who can't buy US funds (written 21:50 UTC, before the replay)
 Brokers in the EU and the UK don't sell US-listed ETFs to retail clients (no KID document, PRIIPs rules). For such an account
 the list "Trades to place" can't be bought as written. This is not a new strategy, so it adds no trial: the signals stay those of
 the US funds, only what is bought changes.
@@ -477,7 +477,7 @@ the US funds, only what is bought changes.
 - **Offered as a setting without a warning if** the book earns at most 1 point a year less than with the US funds and its worst drop is at
   most 3 points deeper. Otherwise it is offered with the measured gap written next to it: it is still the only version such an account can buy.
 
-## Results 14: the Core book in European funds (22:03 UTC): offered without a warning
+## Results 14: the Core book in European funds (21:51 UTC): offered without a warning
 | 2019-03 → 2026-12 | A year | Worst drop | Sharpe above T-bills |
 |---|---|---|---|
 | US funds, 0.05% a side | +10.75% | −16.6% | 0.80 |
