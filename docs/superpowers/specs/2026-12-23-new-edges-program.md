@@ -449,3 +449,17 @@ are, none left out; SPY, QQQ, IWM, DIA and SMH alone were seen before, so I3 is 
 Costs per side: 0.5 bp SPY, QQQ, IWM, DIA, TLT, GLD; 1 bp SMH, XLE, USO; 1.5 bp EEM; then ×2.
 **Pass:** Rule 1, and at least 7 of the 10 markets above zero after costs on their own. A pass is not adopted: it joins the
 trial's waiting list and is checked on the unseen months. Trials go from 106 to 109.
+
+## Results 13: ten markets (21:18 UTC): all three fail
+| | Older / recent | t | ×2 costs | Markets above zero alone | |
+|---|---|---|---|---|---|
+| I3 the I2 rule on ten ETFs | 0.65 / −0.38 | 2.3 | −0.12 / −1.18 | 9 of 10 | fail |
+| I4 last half hour | 0.34 / −4.08 | 0.1 | −0.68 / −5.93 | 5 of 10 | fail |
+| I5 last half hour, big days | 0.69 / −2.57 | 2.0 | 0.10 / −3.61 | 8 of 10 | fail |
+
+- Before costs the effect is real in all three (Sharpe 1.1 to 1.3): how markets work, not one lucky ticker. But it is 1 or 2
+  basis points a day and costs eat it. Only SPY and QQQ move enough for their spread, and only QQQ still does.
+- **The last half hour has turned.** From 2024 to 2026 it went *against* the day in SPY, QQQ, IWM, DIA, SMH, XLE and USO
+  (−1 to −14 bp a day), after 15 years with it. It was checked for data errors (all minutes present, same picture in every
+  market). Betting on the reversal now would be a rule made from its own result, so it is not tested here.
+- What it means for I2: its edge comes from earlier in the day, and it can fade the same way. The trial is the place to see that.
