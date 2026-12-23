@@ -96,6 +96,25 @@ def test_the_flow_position_known_live_is_the_one_in_the_full_history(world):
         assert t.flow_target(dict(c.loc[d])) == pytest.approx(full[d], abs=1e-9), d
 
 
+def test_todays_dividend_counts_in_the_flow_position(world):
+    """The stored history gets a dividend only after the close; ten minutes before it the drop still looks like a loss."""
+    idx = pd.DatetimeIndex(_nyse().schedule(start_date="2025-06-02", end_date="2026-12-23").index).tz_localize(None)
+    rng = np.random.default_rng(2)
+    c = pd.DataFrame({s: 100 * np.cumprod(1 + rng.normal(0, v, len(idx))) for s, v in (("SPY", 0.01), ("IEF", 0.004))}, idx)
+    for s in c:
+        past = c[s].iloc[:-1]
+        world[1].save("stocks", s, pd.DataFrame({k: past for k in ("open", "high", "low", "close")} | {"volume": 1.0}))
+    day, now = idx[-1].date(), dict(c.iloc[-1])
+    plain = Trial(*world, at(day, "15:50"), Fake()).flow_target(now)
+    paid = Fake()
+    paid.paid[("IEF", day)] = 0.5
+    got = Trial(*world, at(day, "15:50"), paid).flow_target(now | {"IEF": now["IEF"] - 0.5 * now["IEF"] / c["IEF"].iloc[-2]})
+    ex = now["IEF"] - 0.5 * now["IEF"] / c["IEF"].iloc[-2]
+    before = c["IEF"].iloc[-2]
+    assert ex / (before - 0.5) == pytest.approx(now["IEF"] / before)            # the same total return
+    assert got == pytest.approx(plain, abs=1e-12)
+
+
 def test_places_in_the_month():
     left, first = month_place(pd.DatetimeIndex(["2026-12-22", "2026-12-23"]), pd.bdate_range("2026-12-01", "2026-12-31"))
     assert list(left) == [8, 7] and list(first) == [16, 17]

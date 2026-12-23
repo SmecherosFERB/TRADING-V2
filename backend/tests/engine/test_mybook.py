@@ -118,3 +118,29 @@ def test_the_phone_alert_names_new_trades_once_per_check(world):
     plan.update(weights={"BIL": 1.0}, on="2026-12-24")
     text = run_message("stocks", [], 0, None, None, trades=new_trades(conn, store))
     assert text == "US stocks run done. Portfolio trades to place: sell SPY; buy BIL. Open the app for the details."
+
+
+def test_a_weekly_check_that_asks_for_nothing_stays_that_way_when_prices_move(world):
+    conn, store, plan = world
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 600), fill("BIL", "buy", 43.956, 91)], date(2026, 12, 21))
+    plan.update(on="2026-12-24")
+    mybook.decide(conn, store)                                              # the run after the check: all inside the band
+    assert mybook.orders(conn, store) == []
+    crash = {("stocks", "SPY"): {"price": 540.0, "at": "now"}}
+    assert mybook.orders(conn, store, crash) == []
+    store.save("stocks", "SPY", bars(600, 540))
+    assert mybook.orders(conn, store) == []
+    mybook.undo(conn)                                                       # not bought after all: the list is needed again
+    assert {o["symbol"] for o in mybook.orders(conn, store)} == {"SPY", "BIL"}
+
+
+def test_a_trade_that_was_asked_for_stays_on_the_list_until_the_next_check(world):
+    conn, store, plan = world
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 600), fill("BIL", "buy", 43.956, 91)], date(2026, 12, 21))
+    plan.update(weights={"SPY": 0.57, "BIL": 0.43}, on="2026-12-24")        # 3% less: just over the 2.5% band
+    mybook.decide(conn, store)
+    assert {(o["side"], o["symbol"]) for o in mybook.orders(conn, store)} == {("sell", "SPY"), ("buy", "BIL")}
+    cheaper = {("stocks", "SPY"): {"price": 588.0, "at": "now"}}            # now inside the band, still asked for
+    assert {(o["side"], o["symbol"]) for o in mybook.orders(conn, store, cheaper)} == {("sell", "SPY"), ("buy", "BIL")}
+    db.put_settings(conn, {"capital": 20000})                               # a new amount to invest: a new list
+    assert {(o["side"], o["symbol"]) for o in mybook.orders(conn, store)} == {("buy", "SPY"), ("buy", "BIL")}

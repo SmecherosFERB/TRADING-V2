@@ -63,14 +63,53 @@ def capital_now(conn, store: BarStore) -> float:
     return max(0.0, float(db.get_settings(conn)["capital"]) + profit(conn, store))
 
 
+def _parts(targets: list[dict], key: str, capital: float) -> dict[str, float]:
+    """Each symbol's part of the capital: changes only with a new check or with your settings."""
+    return {t["symbol"]: round(t["amount"] / capital, 5) if capital else 0.0 for t in targets if t["key"] == key}
+
+
+def _saved_check(conn, key: str, on: str, parts: dict[str, float], setting: float) -> dict | None:
+    c = db.get_meta(conn, f"my_check.{key}") or {}
+    same = (c.get("on") == on and c["capital"] == setting and c["parts"].keys() == parts.keys()
+            and all(abs(c["parts"][s] - p) < 0.002 for s, p in parts.items()))
+    return c if same else None
+
+
+def decide(conn, store: BarStore) -> None:
+    """After a run: write down which trades each new check asks for, at the closing prices it was made with. Without this a
+    price move in the middle of the week could add a trade to the list, or take one away, although the check is weekly."""
+    capital, setting = capital_now(conn, store), float(db.get_settings(conn)["capital"])
+    targets, rows = current_targets(conn, store, capital), trades(conn)
+    planned, new = plan_orders(targets, holdings(rows), _done(rows))
+    for key, on in new.items():
+        parts = _parts(targets, key, capital)
+        if _saved_check(conn, key, on, parts, setting) is None:
+            db.set_meta(conn, f"my_check.{key}", {"on": on, "parts": parts, "capital": setting,
+                                                             "trade": [o["symbol"] for o in planned if o["key"] == key]})
+
+
+def _decided(conn, targets: list[dict], capital: float) -> dict[str, set[str]]:
+    """Portfolio → the symbols its newest check trades. Left out when the check or your settings have changed since."""
+    out, setting = {}, float(db.get_settings(conn)["capital"])
+    for key, on in {t["key"]: t["rebalanced_on"] for t in targets}.items():
+        if (c := _saved_check(conn, key, on, _parts(targets, key, capital), setting)) is not None:
+            out[key] = set(c["trade"])
+    return out
+
+
 def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = None) -> list[dict]:
     """The trades still to place, sells first. `live` prices replace the last close when given."""
     rows, live = trades(conn), live or {}
-    targets = current_targets(conn, store, capital_now(conn, store))
+    capital = capital_now(conn, store)
+    targets = current_targets(conn, store, capital)
     on = {t["key"]: t["rebalanced_on"] for t in targets}
-    priced = [t | {"close": live.get((t["market"], t["symbol"]), {}).get("price") or t["close"]} for t in targets]
+    decided = _decided(conn, targets, capital)
+    priced = [t | {"close": live.get((t["market"], t["symbol"]), {}).get("price") or t["close"]}
+              | ({"band_usd": 0.0} if t["symbol"] in decided.get(t["key"], ()) else {}) for t in targets]
     out = []
     for o in plan_orders(priced, holdings(rows), _done(rows))[0]:
+        if o["key"] in decided and o["symbol"] not in decided[o["key"]]:
+            continue
         k = (o["market"], o["symbol"])
         price = o["planned"] or live.get(k, {}).get("price") or _last_close(store, *k)
         out.append({"key": o["key"], "portfolio": NAMES[o["key"]], "symbol": o["symbol"], "market": o["market"],
@@ -112,6 +151,7 @@ def record(conn, store: BarStore, fills: list[dict], traded_on: date) -> int:
 def undo(conn) -> int:
     """Take back the last confirmed list. Returns how many trades were removed."""
     conn.execute(DDL)
+    conn.execute("DELETE FROM settings WHERE key LIKE 'meta.my_check.%'")          # decided with those trades in hand
     n = conn.execute("DELETE FROM my_portfolio_trades WHERE batch = (SELECT max(batch) FROM my_portfolio_trades)").rowcount
     conn.commit()
     return n

@@ -580,6 +580,10 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             summary["portfolio_decisions"] = [d["key"] for d in record_decisions(ctx.conn, ctx.store, market, session)]
         except Exception:  # noqa: BLE001 - never fails the run
             log.exception("portfolio decisions could not be saved")
+        try:
+            mybook.decide(ctx.conn, ctx.store)
+        except Exception:  # noqa: BLE001 - the list then goes by today's prices
+            log.exception("the trades to place could not be saved")
         db.finish_run(ctx.conn, run_id, "ok", summary)
         log.info("run finished: %s", summary)
         db.prune_logs(ctx.conn)

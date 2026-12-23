@@ -96,7 +96,8 @@ class Trial:
         return {"position": pos, **q}
 
     def flow_target(self, q: dict[str, float]) -> float:
-        """The position with today's prices standing in for today's closes."""
+        """The position with today's prices standing in for today's closes. Dividends that the stored history doesn't have
+        yet are taken off the older prices, so the day a fund pays isn't read as a loss."""
         c = {}
         for s in (STOCK, BOND):
             b = self.store.load("stocks", s)
@@ -106,8 +107,11 @@ class Trial:
             missing = [t.tz_localize(None) for t in _nyse().schedule(start_date=past.index[-1] + timedelta(days=1), end_date=self.day).index if t.date() < self.day]
             if len(missing) > 5:
                 raise NoPrice(f"{s}: the stored prices end on {past.index[-1].date()}")
-            closes = [self.feed.close(s, t.date()) for t in missing]
-            c[s] = pd.concat([past, pd.Series([*closes, q[s]], [*missing, pd.Timestamp(self.day)])])
+            c[s] = past
+            for t in [*missing, pd.Timestamp(self.day)]:
+                price = q[s] if t.date() == self.day else self.feed.close(s, t.date())
+                kept = 1 - self.feed.dividend(s, t.date()) / float(c[s].iloc[-1])
+                c[s] = pd.concat([c[s] * kept, pd.Series([price], [t])])
         d = pd.DataFrame(c).dropna()
         r = d.pct_change().dropna()
         month_end = self.day + timedelta(days=40)
