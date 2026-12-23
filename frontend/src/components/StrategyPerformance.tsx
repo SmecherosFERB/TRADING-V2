@@ -4,7 +4,9 @@ import { getStrategyPerformance } from '../lib/api'
 import type { Chance, LivePortfolio, StrategyPerf } from '../lib/types'
 import { Badge, Card, CardHeader, Skeleton } from './ui'
 
-const pct = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`)
+const pct = (x: number | null | undefined) => (x == null ? '—' : Math.abs(x) < 0.0005 ? '0.0%' : `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`)
+/** Green or red, but plain for what rounds to nothing. */
+const tint = (x: number | null | undefined) => (x == null || Math.abs(x) < 0.0005 ? 'text-zinc-300' : x > 0 ? 'text-emerald-300' : 'text-rose-300')
 const r = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}R`)
 const day = (d?: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 
@@ -13,6 +15,9 @@ const VERDICT: Record<StrategyPerf['verdict'], { label: string; tone: 'green' | 
   making_money: { label: 'Making money', tone: 'green' }, losing: { label: 'Losing money', tone: 'red' },
   ahead: { label: 'Ahead of its benchmark', tone: 'green' }, behind: { label: 'Behind its benchmark', tone: 'red' },
 }
+
+/** Signals without money can't make or lose any; whether they beat random picks is said below the badge. */
+const UNFUNDED: Partial<Record<StrategyPerf['verdict'], string>> = { too_early: 'Too early to judge', making_money: 'Up on paper', losing: 'Down on paper' }
 
 /** A tiny line of the live results (cumulative R, or value), with the benchmark dashed for portfolios. */
 export function MiniLine({ values, bench, label }: { values: number[]; bench?: number[]; label: string }) {
@@ -37,8 +42,8 @@ function Row({ s }: { s: StrategyPerf }) {
       <tr className={clsx(!s.enabled && 'opacity-60')}>
         <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
           <div className="text-xs text-zinc-500">portfolio · since {day(l.started_on)}</div></td>
-        <td className="px-3 py-2 text-xs text-zinc-400">{l.decisions} rebalance{l.decisions === 1 ? '' : 's'} · {l.days} days</td>
-        <td className="num px-3 py-2 text-right"><span className={clsx((l.total_return ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{pct(l.total_return)}</span>
+        <td className="px-3 py-2 text-xs text-zinc-400">{l.decisions} rebalance{l.decisions === 1 ? '' : 's'} · {l.days} {l.days === 1 ? 'day' : 'days'}</td>
+        <td className="num px-3 py-2 text-right"><span className={tint(l.total_return)}>{pct(l.total_return)}</span>
           <div className="text-xs text-zinc-500">{l.benchmark} {pct(l.benchmark_return)}</div></td>
         <td className="num px-3 py-2 text-right text-zinc-300">{pct(l.max_drawdown)}</td>
         <td className="px-3 py-2 text-xs text-zinc-600">—</td>
@@ -63,8 +68,9 @@ function Row({ s }: { s: StrategyPerf }) {
       </>)}
       <td className="num px-3 py-2 text-xs text-zinc-400">{s.positions?.n ? <>{s.positions.n} · <span className={s.positions.total_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{s.positions.total_pnl >= 0 ? '+' : '−'}${Math.abs(s.positions.total_pnl).toFixed(0)}</span></> : '—'}</td>
       <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={[0, ...l.points.map((p) => p.cum_r)]} /></td>
-      <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge>
-        {s.money === false && <Badge tone="neutral" className="ml-1.5">Watch only</Badge>}
+      <td className="px-3 py-2">{s.money === false
+        ? <><Badge tone="neutral">Watch only</Badge>{UNFUNDED[s.verdict] && <Badge tone="neutral" className="ml-1.5">{UNFUNDED[s.verdict]}</Badge>}</>
+        : <Badge tone={v.tone}>{v.label}</Badge>}
         <ChanceLines s={s} />
         <HealthLine s={s} /></td>
     </tr>
@@ -93,13 +99,13 @@ function ChanceLines({ s }: { s: StrategyPerf }) {
 function AccountLine({ l }: { l: LivePortfolio }) {
   if (!l.started_on || l.total_return == null) return <p className="px-4 pb-3 text-sm text-zinc-400">The record of the whole account starts with the first saved portfolio decision.</p>
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-zinc-800/80 px-4 pb-4">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-zinc-800/80 px-4 py-4">
       <div><div className="text-xs text-zinc-400">All portfolios together, live since {day(l.started_on)}</div>
-        <div className="num mt-0.5 text-2xl font-light text-zinc-50"><span className={clsx(l.total_return >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{pct(l.total_return)}</span>
+        <div className="num mt-0.5 text-2xl font-light text-zinc-50"><span className={tint(l.total_return)}>{pct(l.total_return)}</span>
           <span className="ml-3 text-sm text-zinc-400">SPY {pct(l.benchmark_return)}</span></div></div>
       <MiniLine label="Whole account live results" values={l.points.map((p) => p.value)} bench={l.benchmark_points.map((p) => p.value)} />
       <div className="text-xs text-zinc-400">Worst drop <span className="num text-zinc-200">{pct(l.max_drawdown)}</span><br />
-        {l.verdict === 'too_early' ? `${l.days} days: too early to judge` : l.verdict === 'ahead' ? 'Ahead of SPY' : 'Behind SPY'}</div>
+        {l.verdict === 'too_early' ? `${l.days} ${l.days === 1 ? 'day' : 'days'}: too early to judge` : l.verdict === 'ahead' ? 'Ahead of SPY' : 'Behind SPY'}</div>
     </div>
   )
 }

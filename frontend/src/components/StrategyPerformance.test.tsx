@@ -68,6 +68,8 @@ test('signals next to random picks, and all portfolios together next to SPY', as
   expect(await screen.findByText('Stocks, backtest: +0.08R a trade, random picks +0.10R (live: 12 of 100 trades)')).toBeInTheDocument()
   expect(screen.getByText(/Crypto, live: \+0\.31R a trade, random picks \+0\.05R: it beats chance\. You could put money on it/)).toBeInTheDocument()
   expect(screen.getByText('Watch only')).toBeInTheDocument()
+  expect(screen.getByText('Up on paper')).toBeInTheDocument()   // no money on it, so it can't be making any
+  expect(screen.queryByText('Making money')).not.toBeInTheDocument()
   expect(screen.getByText('+6.1%')).toBeInTheDocument()
   expect(screen.getByText('SPY +4.5%')).toBeInTheDocument()
 })

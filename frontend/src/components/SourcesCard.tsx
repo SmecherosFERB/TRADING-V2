@@ -8,6 +8,13 @@ const SOURCE_LABEL: Record<string, string> = {
   yahoo: 'Yahoo Finance', stooq: 'Stooq', binance: 'Binance', binance_mirror: 'Binance (mirror)',
   tradingview: 'TradingView scanner', static: 'Static stock list', coingecko: 'CoinGecko',
   coingecko_global: 'CoinGecko (dominance)', breadth_csv: 'Breadth (public CSV)', uptrend_csv: 'Uptrend ratio (public CSV)',
+  yahoo_live: 'Yahoo live prices', binance_live: 'Binance live prices', yahoo_intraday: 'Yahoo half-hour bars',
+  yahoo_news: 'Yahoo news', google_news: 'Google News', google_news_dilution: 'Google News (share offerings)',
+  google_news_dated: 'Google News (past dates)', stocktwits: 'StockTwits', nasdaq_filings: 'SEC filings (Nasdaq)',
+  nasdaq_insiders: 'Insider trades (Nasdaq)', nasdaq_short_interest: 'Short interest (Nasdaq)',
+  nasdaq_earnings: 'Earnings dates (Nasdaq)', tradingview_earnings: 'Earnings dates (TradingView)',
+  tradingview_profile: 'Company profile (TradingView)', news_finviz: 'Finviz news', news_hn: 'Hacker News',
+  news_reddit: 'Reddit', news_stocktwits: 'StockTwits feed',
   cboe: 'CBOE (VIX)', fred: 'FRED (VIX fallback)', yahoo_vix: 'Yahoo (VIX fallback)', binance_funding: 'Binance funding', okx_funding: 'OKX funding',
 }
 

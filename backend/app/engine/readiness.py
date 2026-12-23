@@ -70,7 +70,7 @@ def readiness(conn, store, today: date) -> dict:
     else:
         acc = live_account(conn, store)
         add("live", "Live portfolio results above zero", acc["days"] >= MIN_DAYS and (acc["total_return"] or 0) > 0,
-            f"{acc['total_return'] * 100:+.1f}% in {acc['days']} days" + (f" (needs {MIN_DAYS})" if acc["days"] < MIN_DAYS else "")
+            f"{acc['total_return'] * 100:+.1f}% in {acc['days']} day{'' if acc['days'] == 1 else 's'}".replace("-0.0%", "0.0%").replace("+0.0%", "0.0%") + (f" (needs {MIN_DAYS})" if acc["days"] < MIN_DAYS else "")
             if acc["total_return"] is not None else "starts with the first saved decision")
 
     from app.engine.health import portfolio_warnings
