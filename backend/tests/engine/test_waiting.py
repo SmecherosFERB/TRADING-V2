@@ -53,3 +53,22 @@ def test_waits_for_a_symbol_that_was_never_downloaded(store):
 def test_waits_when_a_weekly_check_was_missed(store):
     late = pt.waiting(store, datetime(2026, 12, 28, 12, tzinfo=UTC))
     assert "2026-12-22" in late["core_book"] and "2026-12-21" in late["crypto_trend"]
+
+
+def test_waits_when_one_fund_or_coin_stopped_updating(store):
+    """SPY is new, gold isn't: decided on the old price, the trades would be wrong without a word."""
+    at = datetime(2026, 12, 23, 15, tzinfo=UTC)
+    store.save("stocks", "GLD" if "GLD" in pt.core_symbols()["stocks"] else "DBC", bars(300, "2026-12-15"))
+    store.save("crypto", "ETH", bars(400, "2026-12-10", "D"))
+    late = pt.waiting(store, at)
+    assert "2026-12-15" in late["core_book"] and "ETH (2026-12-10)" in late["core_book"] and "ETH (2026-12-10)" in late["crypto_trend"]
+    assert pt.decision(store, "core_book") is None and pt.decision(store, "crypto_trend") is None
+
+
+def test_on_friday_evening_the_core_book_takes_the_coins_of_thursday(store):
+    for x in pt.core_symbols()["stocks"]:
+        store.save("stocks", x, bars(300, "2026-12-18"))
+    for x in ("BTC", "ETH"):
+        store.save("crypto", x, bars(400, "2026-12-17", "D"))
+    assert "core_book" not in pt.waiting(store, datetime(2026, 12, 18, 21, 30, tzinfo=UTC))
+    assert pt.decision(store, "core_book")[0] == "2026-12-18"

@@ -69,16 +69,30 @@ def crypto_trend_inputs(store: BarStore) -> dict[str, pd.Series]:
     return load_closes(store, "crypto", [s for s, on in ct["assets"].items() if on])
 
 
+def _chosen_from(key: str) -> list[tuple[str, str]]:
+    if key == "core_book":
+        return [(m, s) for m, syms in core_symbols().items() for s in syms]
+    if key == "crypto_trend":
+        return [("crypto", s) for s, on in get_param("strategies.crypto_trend")["assets"].items() if on]
+    return []
+
+
 def missing_prices(store: BarStore, key: str) -> list[str]:
     """Symbols a portfolio chooses from that have no price history yet (first download, or right after an update that
     added some). Decided without them, its weights would be wrong."""
-    if key == "core_book":
-        wanted = [(m, s) for m, syms in core_symbols().items() for s in syms]
-    elif key == "crypto_trend":
-        wanted = [("crypto", s) for s, on in get_param("strategies.crypto_trend")["assets"].items() if on]
-    else:
-        return []
-    return [s for m, s in wanted if not store.path(m, s).exists()]
+    return [s for m, s in _chosen_from(key) if not store.path(m, s).exists()]
+
+
+def old_prices(store: BarStore, key: str, check: date) -> list[str]:
+    """Symbols whose newest price is from before the weekly check, with its date: one failed download is enough to change every
+    weight. On a Friday evening the Core book takes the coins' Thursday close, because their Friday isn't over yet."""
+    out = []
+    for m, s in _chosen_from(key):
+        b = store.load(m, s)
+        needed = check - timedelta(days=1) if key == "core_book" and m == "crypto" else check
+        if b is not None and (last := b.index[-1].date()) < needed:
+            out.append(f"{s} ({last})")
+    return out
 
 
 def _last_check(key: str, now: datetime) -> date:
@@ -96,16 +110,15 @@ def waiting(store: BarStore, now: datetime | None = None) -> dict[str, str]:
     """Weekly portfolio → why its trades can't be listed yet. Until a run has fetched every price, up to and including the last
     weekly check, the list would be wrong or out of date."""
     now, out = now or datetime.now(UTC), {}
-    coin = next((s for s, on in get_param("strategies.crypto_trend")["assets"].items() if on), None)
-    for key, name, market, lead in (("core_book", "Core book", "stocks", "SPY"), ("crypto_trend", "Fast crypto trend", "crypto", coin)):
+    for key, name in (("core_book", "Core book"), ("crypto_trend", "Fast crypto trend")):
         if not is_on(key):
             continue
         if gone := missing_prices(store, key):
             out[key] = f"{name}: no prices yet for {', '.join(gone)}"
             continue
-        bars = store.load(market, lead) if lead else None
-        if bars is not None and bars.index[-1].date() < _last_check(key, now):
-            out[key] = f"{name}: the newest prices are from {bars.index[-1].date()}, before the last weekly check"
+        if old := old_prices(store, key, _last_check(key, now)):
+            shown = ", ".join(old[:3]) + (f" and {len(old) - 3} more" if len(old) > 3 else "")
+            out[key] = f"{name}: prices from before the last weekly check for {shown}"
     return out
 
 
@@ -122,7 +135,7 @@ def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | 
     if key == "core_book":
         cb = get_param("strategies.core_book")
         d = weights_now(core_inputs(store)) if cb["enabled"] else None
-        return None if d is None else (d[0].date().isoformat(), d[1], {"capital_pct": cb["capital_pct"], "assets": sorted(d[1])})
+        return None if d is None or old_prices(store, key, d[0].date()) else (d[0].date().isoformat(), d[1], {"capital_pct": cb["capital_pct"], "assets": sorted(d[1])})
     if key == "crypto_trend":
         ct = get_param("strategies.crypto_trend")
         lb = int(ct["lookback_days"])
@@ -131,6 +144,8 @@ def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | 
             return None
         union = pd.DatetimeIndex(sorted(set().union(*[c.index for c in ready.values()])))
         last = _last_completed(pf.rebalance_days(union, "weekly"), union[-1])
+        if old_prices(store, key, last.date()):
+            return None
         w = pf.crypto_trend_schedule(ready, [last], lb)[last]
         return last.date().isoformat(), w, {"capital_pct": ct["capital_pct"], "lookback_days": lb, "assets": sorted(ready)}
     market = key.split(":")[1]
