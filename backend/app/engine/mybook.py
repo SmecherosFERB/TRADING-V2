@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 
 from app import db
-from app.alpaca_portfolios import BILLS, current_targets, plan_orders
+from app.alpaca_portfolios import BILLS, current_targets, plan_orders, whole_value
 from app.config import get_param
 from app.engine.funds import EUROPEAN, believable, stands_for, to_buy
 from app.engine.portfolio_track import WILD
@@ -105,7 +105,7 @@ def _whole(targets: list[dict]) -> list[dict]:
                 break
             amount[s], spent = amount[s] - price[s], spent - price[s]
         for s in bills & amount.keys():
-            amount[s] = max(0.0, budget - spent) // price[s] * price[s] if price[s] else 0.0
+            amount[s] = whole_value(max(0.0, budget - spent), price[s])
         out += [t | {"amount": amount[t["symbol"]]} for t in sorted(mine, key=lambda t: t["symbol"] in bills)]
     return out
 

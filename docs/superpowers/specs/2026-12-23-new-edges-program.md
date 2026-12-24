@@ -819,3 +819,7 @@ Settings, watchlists and the position were kept, the trade list was right for it
 night-time first run, because of the blanked day described above; the new one fetched the day again and lists 72 on the watch list. Not tested: building the Docker image itself.
 
 `orjson` is no longer installed (four known holes without a fixed version). It was only an optional speed-up inside `ccxt`; the three backup exchanges were checked without it.
+
+## One T-bill share too few (01:36 UTC)
+Seen on tonight's real European list with whole shares: $175 left over although a T-bill share costs $123. The number of shares was worked out twice, and 24 shares' money divided by the price can come out as
+23.9999, which was cut to 23. It happened at many prices and always left money idle, never overspent. All three places now use one helper; `tests/engine/test_whole_shares.py` tries 2,300 price and size pairs.

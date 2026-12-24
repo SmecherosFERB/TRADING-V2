@@ -40,6 +40,11 @@ def _fmt_qty(q: float, market: str) -> str:
     return f"{q:.6f}".rstrip("0").rstrip(".") if market == "crypto" else f"{q:.4f}".rstrip("0").rstrip(".")
 
 
+def whole_value(amount: float, price: float) -> float:
+    """What the whole shares that fit in `amount` cost. 24 shares' money divided by the price can come out as 23.9999999."""
+    return math.floor(amount / price + 1e-6) * price if price else 0.0
+
+
 def ready_targets(conn, store) -> list[dict]:
     """The targets of the portfolios whose prices are all there (see `waiting`)."""
     from app.engine.portfolio_track import waiting
@@ -62,9 +67,9 @@ def _settle(want: dict[str, dict], held: dict[str, float], whole: bool) -> dict[
     if total > budget > 0:
         after = {s: a * budget / total for s, a in after.items()}
         if whole:
-            after = {s: a if want[s]["market"] == "crypto" else a // want[s]["close"] * want[s]["close"] for s, a in after.items()}
+            after = {s: a if want[s]["market"] == "crypto" else whole_value(a, want[s]["close"]) for s, a in after.items()}
     rest = max(0.0, budget - sum(after.values()))
-    after[bills] = rest // want[bills]["close"] * want[bills]["close"] if whole else rest
+    after[bills] = whole_value(rest, want[bills]["close"]) if whole else rest
     # when nothing else trades, T-bills keep their own band, so a few dollars of drift don't ask for an order
     return {s: x | {"amount": after[s], "band_usd": x.get("band_usd", 0.0) if alone else 0.0} for s, x in want.items()}
 
