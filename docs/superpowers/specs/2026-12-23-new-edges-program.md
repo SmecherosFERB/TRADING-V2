@@ -788,3 +788,12 @@ account since 2018 is a little better with it (+13.4% a year against +12.6%), bu
 SPY's yearly figure in the lab changed by 0.1 points between two runs. Cause: from midnight UTC Yahoo leaves the close of the day that just ended empty for hours (open, high, low and volume are there).
 The filler for missing days skipped "today" by New York date, so from 02:00 to 07:00 in Romania a first start or a full re-download lost the newest day. The header of the same answer holds the official close;
 it is now used when it belongs to that day, without a second download. Stored prices were never affected.
+
+## Round 19: the trend part spread over ten industries, 1927–1986 (written 01:17 UTC, 24 December, before downloading the file)
+Round 17 tested the trend rule on one market. The app spreads it over ten. Kenneth French's ten US industry portfolios (daily, value-weighted, from 1926) take the places of the ten funds, with the rule
+exactly as in the code: same look-backs, volatility targets, 30% limit, weekly check and 2.5% band.
+
+- Compared with holding the ten in equal parts, set back every month at the same cost.
+- **Passes** if in 1927–1956 **and** 1957–1986, at 0.05% a side: Sharpe above T-bills not below holding's, and a worst drop of at most two thirds of holding's. 0.25% is shown too.
+- **Limits, said beforehand:** industries move together far more than stocks, bonds and gold do, so this is a hard test of spreading and no test of bonds or gold.
+- Nothing is switched on or off by it and no variant is chosen, so the count stays 123. A fail is a third mark against the trend part and is written in the README; a pass is written the same way.
