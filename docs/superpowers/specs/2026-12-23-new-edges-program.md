@@ -861,3 +861,32 @@ The Core book's two weak spots, by its own results: bonds held through years whe
 **Information, nothing is chosen from it** (2007-06 → 2026-12, today's book):
 - **O1, open or close:** every test trades at the *next close*; the list says "New York opens at 16:30" and most people will trade then. What does the book earn when it trades at the next open instead?
 - **O2, late:** the same trades placed 1, 2, 5 and 10 trading days after the day the test assumes.
+
+## Results 25: round 20 (19:25 UTC): K1 and K2 both fail; the hour of trading doesn't matter, the week does
+A year, Sharpe above T-bills, worst drop (`scripts/corebook_macro_lab.py`):
+
+| | 1987–2007 | 2007–2017 | 2018–2026 | 40 years |
+|---|---|---|---|---|
+| Today, 0.05% | +10.2%, 0.707, −16.9% | +6.8%, 0.746, −11.9% | +6.9%, 0.482, −15.2% | +8.6%, 0.663 |
+| K1 bonds only when they pay, 0.05% | +10.2%, 0.707, −16.9% | +6.8%, 0.749, −11.5% | +7.1%, 0.489, −17.9% | +8.6%, 0.663 |
+| K2 half only in a slowdown, 0.05% | +10.7%, 0.753, −16.9% | +7.5%, 0.813, −11.9% | +6.8%, **0.460**, −16.9% | +9.0%, 0.695 |
+| Today / K1 / K2, 0.10%, Sharpe | 0.679 / 0.678 / 0.728 | 0.716 / 0.718 / 0.785 | 0.452 / 0.458 / 0.432 | 0.634 / 0.634 / 0.669 |
+
+- **K1 does nothing:** the trend rule was already out of bonds in most of those months, and the room went to others that fell in 2022 (worst drop 2.7 points deeper).
+- **K2 helps for thirty years and hurts since 2018,** when stocks fell twice (2018, 2022) with unemployment low. It misses the rule in one period of three, so it is not adopted.
+- **O1:** traded at the next open instead of the next close: +7.0% a year, 0.633, −15.1% against +6.9%, 0.628, −15.2%. **No difference.**
+- **O2:** one or two days later than that: +7.5% and +7.7% (luck, not a rule). **A week late: the same return and a worst drop of −19.2%; two weeks late: +6.3% and −23.2%.** The page now says it next to the list.
+- Found on the way: FRED hangs up on programs that call themselves "Mozilla", which ours did, so the third source for the VIX had never worked. Fixed.
+
+## Round 21: a better stock fund in the equity part (written 19:30 UTC, 24 December, before downloading the portfolios or any price of the funds)
+Six stock-picking versions failed in round 4 against the same 500 stocks in equal parts, with 50 names a month to trade. One fund does the same job for 0.15% a year, holds large companies by size, and needs no
+trading by the user. The question here is only: **which fund should the equity part (37.5% of the Core book) hold?**
+
+- **M: large US stocks with the best last year** (Jegadeesh & Titman 1993; fund MTUM). **Q: large US stocks with the highest operating profits** (Novy-Marx 2013; fund QUAL).
+- **Data:** Kenneth French's daily value-weighted portfolios: *Big, high prior 12–2* from 1926 and *Big, high operating profitability* from 1963. Charged 0.75% a year: 0.15% fee and 0.60% for the trading inside
+  the fund, which French leaves out. The real funds from their first full month (MTUM 2013-05, QUAL 2013-08) on, with their own prices.
+- The rule (volatility, 200-day average) runs on the fund's own prices. The trend part keeps SPY. Weekly check, 2.5% band, simulator, periods and costs as in round 20. Without coins.
+- **Known beforehand:** momentum's long record until 1993 is in the paper, 2009 was terrible for it, and I believe MTUM and QUAL are both near SPY since 2013, with a good 2024 for MTUM. No number of the book was seen.
+- **Adopted only if** (a) in the book, Sharpe above T-bills is higher than today's in **all three** periods (1987–2007, 2007–2017, 2018–2026) at both costs, worst drop at most 1.5 points deeper in each, gain over the 40 years ≥ 0.03;
+  (b) with the real fund alone from 2013 to now, the equity part has at least the Sharpe it has with SPY; (c) M only: the equity rule on 1927–1956 and 1957–1986 with the portfolio is not below the same rule on all stocks.
+  If both pass, the one with the higher Sharpe in its worst period. Trials 125 → 127.

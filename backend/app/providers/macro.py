@@ -5,6 +5,7 @@ import io
 from datetime import date, timedelta
 
 import pandas as pd
+from requests.utils import default_user_agent
 
 from app.providers import http
 from app.providers.base import first_ok, record_failure, record_success
@@ -16,6 +17,7 @@ UPTREND_URL = (
 )
 CBOE_VIX = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
 FRED_VIX = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
+FRED_HEADERS = {"User-Agent": default_user_agent()}   # it hangs up on a program that calls itself Mozilla
 COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global"
 BINANCE_FUNDING = "https://fapi.binance.com/fapi/v1/premiumIndex"
 OKX_FUNDING = "https://www.okx.com/api/v5/public/funding-rate"
@@ -51,8 +53,8 @@ def fetch_vix() -> pd.Series:
         s.index = pd.DatetimeIndex(pd.to_datetime(df["DATE"]), name="date")
         return s.dropna().sort_index()
 
-    def fred():                                       # often doesn't answer at all: never wait long
-        df = _csv(FRED_VIX, timeout=10, retries=0)
+    def fred():
+        df = _csv(FRED_VIX, timeout=10, retries=0, headers=FRED_HEADERS)
         date_col, val_col = df.columns[0], df.columns[1]
         s = pd.to_numeric(df[val_col], errors="coerce")
         s.index = pd.DatetimeIndex(pd.to_datetime(df[date_col]), name="date")

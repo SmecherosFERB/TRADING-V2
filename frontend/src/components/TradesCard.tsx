@@ -146,7 +146,7 @@ export function TradesCard() {
           <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'
             ? 'European funds in US dollars, London Stock Exchange; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'
             : <>Coins trade any time. Broker in the EU or the UK? It won’t sell you these funds: <Link to="/admin?tab=settings" className="text-accent underline-offset-2 hover:underline">switch to European ones</Link>.</>}
-            {' '}Nothing is sent to a broker from here.<FeeLine fees={d.fees} /></p>{last}
+            {' '}The hour doesn’t matter, and a day or two late cost nothing in the past; a week late made the worst drop 4 points deeper. Nothing is sent to a broker from here.<FeeLine fees={d.fees} /></p>{last}
         </div>
       )}
     </Card>
