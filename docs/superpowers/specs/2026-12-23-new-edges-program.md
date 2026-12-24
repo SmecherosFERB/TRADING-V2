@@ -703,3 +703,8 @@ as round 5 (without the ten best days ≥ 0.3; three of four nearby settings ≥
 16 September, 28 October, 9 December). Six trades prove nothing either way, so this cannot turn the fail into a pass. It only decides whether F2 is worth **watching** live on the Trial page, outside
 the bundle and its verdict: yes if the six together made money after costs **and** three of four nearby settings (from 15:00; from the close; until 13:30; QQQ) keep a Sharpe of 0.5 over all
 years; otherwise it is dropped.
+
+## Results 20: Fed days on six unseen meetings: a small loss, dropped
+SPY from 14:00 the day before to 13:55 on the day (5-minute prices from Twelve Data, not stored): 29 April −0.10%, 17 June −0.23%, 29 July −0.67%, 16 September +0.33%, 28 October +0.24%,
+9 December −0.02%. Together **−0.57% after costs**. The nearby settings all held (0.71 to 0.94, QQQ 0.69), but the first condition fails, so F2 is not watched and no code for it goes into the app.
+Starting at the close the day before looked best of all in the old data (0.94); on these six meetings it lost as well.
