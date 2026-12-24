@@ -964,6 +964,17 @@ harness makes no edge of its own.
 - **A detail that costs money:** about twenty trades a day at 40× is a turnover of 800 times the balance a day, each way. No
   plausible signal pays for that.
 
+## Everything at once, or in six parts? (assumptions written 22:20 UTC, 24 December, before any output)
+
+A newcomer sees nine buys on the first day and asks this. It is a question about nerves, not a strategy: nothing is adopted or dropped, so it doesn't
+count among the versions tried. Same data as "What to expect": monthly returns above T-bills of the Core book since June 1987, without coins.
+
+- Every month of the history is a start. All at once: the whole sum from the first day. In parts: a sixth at the start of each of six months, the rest in
+  T-bills. Both are compared after twelve months, above T-bills, per $10,000. Costs are the same for both and are left out.
+- Shown: how often "at once" ended ahead, the average difference, and the worst of all twelve-month results of each. As they were, without the quarter
+  taken off the gain; the share is also given with it, to see whether the answer depends on it.
+- The app shows the result to someone who holds nothing yet, whichever way it comes out, in one or two sentences. It does not choose for them.
+
 ## Six hours on using the app with your own money (December 24, 18:51 – December 25, 00:51 UTC)
 
 No new edge came out of rounds 20–22, so most of the time went into what a person needs to run the plan for years without losing track of it.
