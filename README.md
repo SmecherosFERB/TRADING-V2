@@ -39,8 +39,27 @@ services:
       - ./data:/data
     environment:
       TZ: Europe/Bucharest
+    logging: &logs   # without this Docker keeps every log line forever
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    restart: unless-stopped
+
+  # only if you use Crypto Pro and want its bots to trade (on paper) while no browser is open
+  crypto-pro-brain:
+    build:
+      context: https://github.com/SmecherosFERB/TRADING-V2.git#claude/youthful-fermat-24c0bv:brain
+    environment:
+      TV2_URL: http://trading:8000
+      TZ: Europe/Bucharest
+    volumes:
+      - ./data/brain:/auth:ro   # its key, when the app has a password
+    depends_on:
+      - trading
+    logging: *logs
     restart: unless-stopped
 ```
+
+Both containers restart by themselves after a reboot. `trading` reports "healthy" once the app answers.
 
 ### Without Docker
 

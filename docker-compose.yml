@@ -1,3 +1,10 @@
+# container logs: Docker keeps them forever unless told otherwise (the app's own log is in Admin → Logs, for 30 days)
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   trading:
     build: .
@@ -7,6 +14,7 @@ services:
       - ./data:/data
     environment:
       TZ: Europe/Bucharest
+    logging: *logs
     restart: unless-stopped
 
   # Crypto Pro always-on brain: runs the Crypto Pro page 24/7 in a headless browser so its paper trading never stops.
@@ -20,4 +28,5 @@ services:
       - ./data/brain:/auth:ro   # its key, when the app has a password
     depends_on:
       - trading
+    logging: *logs
     restart: unless-stopped
