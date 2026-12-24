@@ -648,3 +648,16 @@ After the mistakes of round 13 the same question for the trial: does the app do 
 - One flaw found: a past session without its first prices stopped the Nasdaq strategy for the next 14 sessions. It is now left out of the average (at least 10 sessions must be there).
 - **What it also shows:** since the end of 2023 fund rebalancing and calm markets earned about what T-bills pay. The bundle's recent profit is the Nasdaq strategy's, with some help from the coins.
   The page says so. The rule for the verdict in December 2027 stays as written.
+
+## Round 14: half rule, half market (written 00:37 UTC, 24 December, before any run)
+**Why.** The Core book steps aside in bad years and lags in good ones; plain 60/40 does the opposite. Two ways to be wrong at different times are usually better held together
+than chosen between. **Known beforehand:** I have seen what each half did in every period, so this is not a test on unseen data; only the mix is new.
+
+- **A1:** half the Core book's weights as today, half 60% SPY / 40% IEF (long bonds before IEF existed). **A2:** half the Core book, half SPY. Same weekly check, same 2.5% band, same
+  simulator. Trials 115 → 117.
+- Periods: 1987–2007, 2007–2017, 2018–2026, at 0.05% and 0.10% a side, without coins; then the whole account (90% in the mix, 10% in the coin rule), 2017-12 on, older and recent.
+- **Rule D, becomes the default:** Sharpe above T-bills higher than today's in each of the three periods at both costs, and a worst drop at most 1.5 points deeper in each; and the same in the
+  whole account, older and recent. If both pass, the one with the higher Sharpe in its worst period.
+- **Rule O, offered as a choice ("Growth"), never the default:** more a year than today's book in each of the three periods at both costs; Sharpe above SPY's in each; a worst drop at most
+  three quarters of SPY's in each; and the same three in the whole account. If both pass, the one that earns more.
+- If neither rule passes, nothing is built, and I write down what the mix would have done.
