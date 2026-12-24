@@ -306,7 +306,7 @@ at live prices, the moment their rules decide, for a year.
 - **Tax per market:** separate stock and crypto rates (Settings → Costs) for the after-tax estimate.
 - **Crypto cap** (all crypto ≤ a share of capital): tested, **not adopted** by its rule (the worst drop was 0.03
   points larger), available in Settings → Trade plan.
-- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button; each piece of news once, alerts from the night in the morning, and an alert that can't go out is sent later) and a
+- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button; each piece of news once, trades you have not confirmed once more two sessions later, alerts from the night in the morning, and an alert that can't go out is sent later) and a
   **stale-data alarm**: a run whose newest benchmark bar is too old is flagged on Health and pushed to your phone.
 - **Price cross-check:** after each run the benchmark's and your open positions' last 5 closes are compared with a
   second, independent source (stocks: Stooq, or Alpaca's free IEX data with your paper keys; crypto: Yahoo vs

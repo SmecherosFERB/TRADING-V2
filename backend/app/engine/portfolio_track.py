@@ -217,7 +217,7 @@ def _downsample(eq: pd.Series, n: int = 120) -> list[dict]:
     return [{"date": d.date().isoformat(), "value": round(float(v), 5)} for d, v in pts.items()]
 
 
-def _market(key: str) -> str:
+def market_of(key: str) -> str:
     return {"core_book": "stocks", "crypto_trend": "crypto"}.get(key) or key.split(":")[1]
 
 
@@ -230,7 +230,7 @@ def is_on(key: str) -> bool:
 
 def _equities(store: BarStore, key: str, rows: list[dict]) -> tuple[pd.Series, pd.Series]:
     """(the portfolio, its benchmark) in daily values since the first saved decision."""
-    market = _market(key)
+    market = market_of(key)
     schedule = {pd.Timestamp(r["decided_on"]): r["weights"] for r in rows}
     syms = set().union(*[set(r["weights"]) for r in rows])
     cost = cost_of(market)
@@ -264,7 +264,7 @@ def track(conn, store: BarStore) -> dict[str, dict]:
         rows = db.portfolio_decisions(conn, key)
         empty = {"started_on": None, "decisions": 0, "points": [], "benchmark_points": [], "total_return": None,
                  "benchmark_return": None, "max_drawdown": None, "days": 0, "verdict": "not_started",
-                 "benchmark": "equal-weight buy & hold" if key == "crypto_trend" else BENCH[_market(key)], "holdings": {}}
+                 "benchmark": "equal-weight buy & hold" if key == "crypto_trend" else BENCH[market_of(key)], "holdings": {}}
         if not rows:
             out[key] = empty
             continue

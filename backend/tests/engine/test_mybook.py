@@ -137,6 +137,23 @@ def test_the_phone_alert_names_new_trades_once_per_check(world, monkeypatch):
     assert text == "US stocks run done. Portfolio trades to place: sell SPY; buy BIL. Open the app for the details."
 
 
+def test_trades_you_forgot_are_told_once_more_two_sessions_later(world, monkeypatch):
+    from app.alerts import forgotten_trades, new_trades
+    monkeypatch.setattr("app.engine.portfolio_track.checked_next", lambda *a: {})
+    monkeypatch.setattr("app.engine.portfolio_track.waiting", lambda *a: {})
+    monkeypatch.setattr("app.alerts.opening", lambda *a: "")
+    conn, store, plan = world
+    monday, tuesday = datetime(2026, 12, 21, 22, tzinfo=UTC), datetime(2026, 12, 22, 22, tzinfo=UTC)
+    new_trades(conn, store, monday)
+    assert forgotten_trades(conn, store, tuesday) is None                   # never confirmed a trade here: only looking
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 600), fill("BIL", "buy", 43, 91)], date(2026, 12, 14))
+    plan.update(weights={"BIL": 1.0}, on="2026-12-24")
+    after = [datetime(2026, 12, d, 22, tzinfo=UTC) for d in (26, 28, 29, 30)]     # Saturday, Monday, Tuesday, Wednesday
+    assert forgotten_trades(conn, store, after[2]) is None                  # not told yet, so not forgotten either
+    assert new_trades(conn, store, after[0]) == "sell SPY; buy BIL"
+    assert [forgotten_trades(conn, store, t) for t in after] == [None, None, "sell SPY; buy BIL", None]
+
+
 def test_a_weekly_check_that_asks_for_nothing_stays_that_way_when_prices_move(world):
     conn, store, plan = world
     mybook.record(conn, store, [fill("SPY", "buy", 10, 600), fill("BIL", "buy", 43.956, 91)], date(2026, 12, 21))

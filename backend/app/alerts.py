@@ -20,6 +20,7 @@ from app.config import get_param
 log = logging.getLogger(__name__)
 MAX_BEHIND = {"stocks": 3, "crypto": 2}
 OUTBOX = "alerts.outbox"
+REMIND = 2                     # sessions after the check
 KEEP, STUCK = timedelta(hours=24), timedelta(hours=4)
 LABEL = {"stocks": "US stocks", "crypto": "Crypto"}
 
@@ -38,15 +39,17 @@ def is_stale(last_bar: date, session: date, market: str) -> bool:
 
 
 def run_message(market: str, buys: list[str], sells: int, stale: str | None, error: str | None,
-                mismatch: list[str] | None = None, trades: str | None = None) -> str | None:
+                mismatch: list[str] | None = None, trades: str | None = None, forgotten: str | None = None) -> str | None:
     """The one push after a run, or None when there is nothing worth a notification."""
     parts = []
     if error:
         parts.append(f"{LABEL[market]} run FAILED: {error}.")
-    elif buys or sells or stale or mismatch or trades:
+    elif buys or sells or stale or mismatch or trades or forgotten:
         parts.append(f"{LABEL[market]} run done.")
     if trades:
         parts.append(f"Portfolio trades to place: {trades}.")
+    if forgotten:
+        parts.append(f"Still on your list: {forgotten}. Placed them already? Confirm them on the page Today.")
     if buys:
         parts.append(f"BUY: {', '.join(buys)}.")
     if sells:
@@ -97,9 +100,35 @@ def new_trades(conn, store, now: datetime | None = None) -> str | None:
         return None
     db.set_meta(conn, "alerts.trades", told | {o["key"]: o["rebalance"] for o in fresh})
     conn.commit()
-    sides = [(side, sorted({o["symbol"] for o in fresh if o["side"] == side})) for side in ("sell", "buy")]
+    return _named(fresh, now)
+
+
+def _named(orders: list[dict], now: datetime) -> str:
+    sides = [(side, sorted({o["symbol"] for o in orders if o["side"] == side})) for side in ("sell", "buy")]
     text = "; ".join(f"{side} {', '.join(symbols)}" for side, symbols in sides if symbols)
-    return text + (opening(now) if any(o["market"] != "crypto" for o in fresh) else "")
+    return text + (opening(now) if any(o["market"] != "crypto" for o in orders) else "")
+
+
+def forgotten_trades(conn, store, now: datetime | None = None) -> str | None:
+    """Told trades that are still on the list two sessions after their check, once per check. In the past a day or two late cost
+    nothing, a week late made the worst drop 4 points deeper. Only for those who confirm their trades in the app."""
+    from app import db
+    from app.engine.mybook import orders, trades
+    from app.engine.portfolio_track import market_of, waiting
+    from app.store import last_completed_session
+    if not trades(conn):
+        return None
+    now = now or datetime.now(UTC)
+    told, reminded, late = db.get_meta(conn, "alerts.trades") or {}, db.get_meta(conn, "alerts.reminded") or {}, waiting(store, now)
+    old = []
+    for o in orders(conn, store):
+        k, on, market = o["key"], o["rebalance"], market_of(o["key"])
+        if k not in late and told.get(k) == on and reminded.get(k) != on and sessions_behind(date.fromisoformat(on), last_completed_session(market, now), market) >= REMIND:
+            old.append(o)
+    if not old:
+        return None
+    db.set_meta(conn, "alerts.reminded", reminded | {o["key"]: o["rebalance"] for o in old})
+    return _named(old, now)
 
 
 def quiet(now: datetime) -> bool:
@@ -152,7 +181,7 @@ def after_run(conn, market: str, summary: dict | None, error: str | None, store=
         if _new(conn, f"failed.{market}", day):                  # one a day; the hourly retries go on in silence
             deliver(conn, now, run_message(market, [], 0, None, error), "high", session)
         return
-    buys, trades = [], None
+    buys, trades, forgotten = [], None, None
     try:
         from app.engine.actions import apply_limits
         from app.engine.health import paused
@@ -169,13 +198,14 @@ def after_run(conn, market: str, summary: dict | None, error: str | None, store=
     if store is not None:
         try:
             trades = new_trades(conn, store, now)
+            forgotten = forgotten_trades(conn, store, now)
         except Exception:  # noqa: BLE001
             log.exception("alert: could not list the portfolio trades")
     s = summary or {}
     stale, mismatch = s.get("stale_data"), s.get("source_mismatch")
     stale = stale if stale and _new(conn, f"stale.{market}", day) else None
     mismatch = mismatch if mismatch and _new(conn, f"mismatch.{market}", day) else None
-    msg = run_message(market, buys, int(s.get("position_alerts") or 0), stale, None, mismatch, trades)
+    msg = run_message(market, buys, int(s.get("position_alerts") or 0), stale, None, mismatch, trades, forgotten)
     if db.get_meta(conn, f"alerts.told.failed.{market}"):
         db.set_meta(conn, f"alerts.told.failed.{market}", None)
         msg = msg or f"{LABEL[market]} run works again."
