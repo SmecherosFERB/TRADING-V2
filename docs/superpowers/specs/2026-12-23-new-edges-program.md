@@ -812,3 +812,10 @@ A year, Sharpe above T-bills, worst drop (`scripts/trend_industries_lab.py`):
   the gain is also an illusion of the data: small shares traded late, so yesterday's index return leaked into today's.
 - **What stands:** three marks against the trend part (13b, 17, 19), none of them large. It lowers the worst drop everywhere it was tried; it does not add return. Round 18 showed that swapping weight away
   from it was worse in 1987–2017, where bonds and gold are in the test. It stays, described as protection.
+
+## Updating an old installation (01:32 UTC)
+The version of 12 December was started on an empty folder, given settings, a watchlist and an open position, and then replaced by today's with the image's own install (Python 3.12, `uv sync --frozen --no-dev`).
+Settings, watchlists and the position were kept, the trade list was right for its $25,000 at once, and every page opened without errors on a phone and a desktop size. The old version had found **no** stock signal in its
+night-time first run, because of the blanked day described above; the new one fetched the day again and lists 72 on the watch list. Not tested: building the Docker image itself.
+
+`orjson` is no longer installed (four known holes without a fixed version). It was only an optional speed-up inside `ccxt`; the three backup exchanges were checked without it.
