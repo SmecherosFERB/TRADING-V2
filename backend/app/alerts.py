@@ -219,3 +219,17 @@ def stuck(conn, now: datetime | None = None, session=None) -> None:
         if now - datetime.fromisoformat(r["started_at"]) > STUCK and _new(conn, f"stuck.{r['market']}", r["id"]):
             log.error("the %s run #%d has been running since %s: restart the app", r["market"], r["id"], r["started_at"])
             deliver(conn, now, f"{LABEL[r['market']]} run has been running for more than {STUCK.seconds // 3600} hours and is probably stuck. Restart the app.", "high", session)
+
+
+NO_BACKUP = timedelta(days=3)
+
+
+def no_backup(conn, data, why: str, now: datetime | None = None, session=None) -> None:
+    """The daily backup has failed for days (a full disk, a damaged database): told once, until one works again."""
+    from app import backup
+    now = now or datetime.now(UTC)
+    last = next((b for b in backup.listed(data) if b["kind"] == "daily"), None)
+    if last and now - datetime.fromisoformat(last["at"]) < NO_BACKUP or not _new(conn, "no_backup", last["name"] if last else "none yet"):
+        return
+    since = f"since {datetime.fromisoformat(last['at']).astimezone():%b %-d}" if last else "yet"
+    deliver(conn, now, f"No daily backup {since}: {why[:200]}. Look at Admin → Health.", "high", session)

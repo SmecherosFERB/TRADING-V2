@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 from collections.abc import Callable
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -153,12 +154,17 @@ def _alerts_job(conn_factory: Callable) -> None:
         conn.close()
 
 
-def _backup_job(data) -> None:
-    from app import backup
+def _backup_job(data, conn_factory: Callable) -> None:
+    from app import alerts, backup
     try:
         backup.daily(data, datetime.now(UTC))
-    except Exception:  # noqa: BLE001 - tried again in an hour; Admin → Health shows how old the last one is
+    except Exception as e:  # noqa: BLE001 - tried again in an hour; Admin → Health shows how old the last one is
         log.exception("the daily backup failed")
+        try:
+            with closing(conn_factory()) as conn:
+                alerts.no_backup(conn, data, str(e))
+        except Exception:  # noqa: BLE001
+            log.exception("the alert about the backup could not be sent")
 
 
 def setup_scheduler(runner: Runner, conn_factory: Callable, store=None) -> BackgroundScheduler:
@@ -174,7 +180,7 @@ def setup_scheduler(runner: Runner, conn_factory: Callable, store=None) -> Backg
     sched.add_job(_alerts_job, IntervalTrigger(minutes=10), args=[conn_factory], id="alerts")
     if store is not None:
         if os.environ.get("TV2_DEMO") != "1":
-            sched.add_job(_backup_job, IntervalTrigger(hours=1), args=[store.root.parent], id="backup",
+            sched.add_job(_backup_job, IntervalTrigger(hours=1), args=[store.root.parent, conn_factory], id="backup",
                           next_run_time=datetime.now(UTC) + timedelta(minutes=2))
         # every minute of the New York day (short days included), and once the coins' day has been downloaded
         ny = "America/New_York"

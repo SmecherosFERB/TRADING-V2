@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -143,7 +144,10 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
 
     @r.post("/backups")
     def make_backup():
-        return {"name": backup.make(db_path.parent, datetime.now(UTC)).name}
+        try:
+            return {"name": backup.make(db_path.parent, datetime.now(UTC)).name}
+        except (sqlite3.DatabaseError, OSError) as e:
+            raise HTTPException(500, str(e)) from e
 
     @r.get("/backups/{name}")
     def download_backup(name: str):

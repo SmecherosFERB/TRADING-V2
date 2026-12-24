@@ -157,3 +157,26 @@ def test_a_run_that_never_ends_is_told_once(conn):
     for h in (5, 6):
         alerts.stuck(conn, now + timedelta(hours=h), ntfy)
     assert len(ntfy.sent) == 1 and "probably stuck" in ntfy.sent[0][1]
+
+
+def test_three_days_without_a_backup_are_told_once(conn, tmp_path):
+    from app import backup
+    ntfy = FakeNtfy()
+    set_overrides({"alerts.ntfy_topic": "t", "alerts.quiet": False})
+    now = datetime(2026, 12, 24, 12, tzinfo=UTC)
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "backups" / backup.name_of(now, "daily")).write_bytes(b"x")
+    alerts.no_backup(conn, tmp_path, "No space left on device", now + timedelta(days=2), ntfy)
+    assert ntfy.sent == []
+    for h in (0, 1, 30):
+        alerts.no_backup(conn, tmp_path, "No space left on device", now + timedelta(days=3, hours=h), ntfy)
+    assert len(ntfy.sent) == 1 and "No daily backup since Dec 24: No space left on device" in ntfy.sent[0][1]
+
+
+def test_a_failed_backup_job_reports_and_does_not_raise(conn, tmp_path, monkeypatch):
+    from app import backup, scheduler
+    told = []
+    monkeypatch.setattr(backup, "daily", lambda data, now: (_ for _ in ()).throw(OSError("disk full")))
+    monkeypatch.setattr(alerts, "no_backup", lambda c, data, why: told.append(why))
+    scheduler._backup_job(tmp_path, lambda: conn)
+    assert told == ["disk full"]
