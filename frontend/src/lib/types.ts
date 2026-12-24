@@ -129,7 +129,7 @@ export interface Run {
   summary: Record<string, unknown> | null
 }
 export interface Source { name: string; ok: boolean; last_success: string | null; last_error: string | null }
-export interface RunsInfo { runs: Run[]; running: Record<Market, boolean>; sources: Source[] }
+export interface RunsInfo { runs: Run[]; running: Record<Market, boolean>; progress?: Partial<Record<Market, { done: number; total: number }>>; sources: Source[] }
 
 export interface Settings {
   capital: number

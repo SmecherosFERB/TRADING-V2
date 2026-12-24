@@ -5,6 +5,7 @@ import { TodayPlan } from '../components/TodayPlan'
 import { ActionNeededCard } from '../components/ActionNeededCard'
 import { actionOf, isWatchOnly } from '../components/ActionBadge'
 import { TradesCard } from '../components/TradesCard'
+import { FirstRunCard } from '../components/FirstRunCard'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
@@ -75,6 +76,10 @@ export default function Today() {
   const shown = folded ? rows.slice(0, FOLD) : rows
   const watching = (signals.data ?? []).filter(isWatchOnly).length
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
+  const ran = (m: Market) => runs.data?.runs.some((r) => r.market === m && r.status === 'ok')
+  const busy = runs.data?.running.stocks || runs.data?.running.crypto
+  // one market that keeps failing must not hide what the other one found
+  const fresh = signals.data && regime.isSuccess && !(regime.data?.stocks && regime.data.crypto) && !(ran('stocks') && ran('crypto')) && (busy || !signals.data.length)
   const toggle = (s: Chip) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
   const paused = (['stocks', 'crypto'] as const).flatMap((m) => {
     const r = regime.data?.[m]
@@ -83,6 +88,7 @@ export default function Today() {
     return [{ market: m, regime: r, blocked }]
   })
 
+  if (fresh && runs.data) return <div><h1 className="sr-only">Today</h1><FirstRunCard runs={runs.data} /></div>
   return (
     <div className="space-y-6">
       <h1 className="sr-only">Today</h1>

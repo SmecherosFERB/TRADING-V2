@@ -963,3 +963,24 @@ harness makes no edge of its own.
   preset and the README say it too. No bot or setting was changed.
 - **A detail that costs money:** about twenty trades a day at 40× is a turnover of 800 times the balance a day, each way. No
   plausible signal pays for that.
+
+## Six hours on using the app with your own money (December 24, 18:51 – December 25, 00:51 UTC)
+
+No new edge came out of rounds 20–22, so most of the time went into what a person needs to run the plan for years without losing track of it.
+
+- **Your data.** Once a day everything except prices is saved to `backups/` and can be downloaded and restored (Admin, Health). Secrets are left out.
+  The files are on the same disk as the app: a copy elsewhere is the owner's to make.
+- **Money added or taken out** is entered with its date. It is neither profit nor loss, the trades are sized on the new amount, and the curve is compared
+  with the same payments put in SPY. The payment and the capital are saved together or not at all.
+- **Trades and profit by year**, with a CSV of every trade. The prices are the ones you entered: the app's own prices follow dividends and splits, which is
+  right for returns and wrong for records. A part of a holding that was sold now counts as realised; before, only a holding sold in full did.
+- **Phone alerts** wait and are sent later when ntfy is down, are never sent twice, and keep quiet at night. A run that hangs is noticed; trades still on
+  the list two sessions after a check are told once more.
+- **Access.** An optional password for the whole app. Changes asked for by another website in the user's browser are refused.
+- **Alpaca paper.** Stops and targets outlive the first day, missed entries are cancelled, old exits are still seen.
+- **What to expect** from a starting sum and a monthly deposit, and a setting that keeps a part of the plan always in SPY (off unless chosen).
+- **First start.** A new installation shows how far the first download is instead of "nothing to do today", and a page that is open when a run ends shows
+  the new results without a reload.
+- **Pages.** Stats split into the plan and the daily signals; holdings with names, shares of the account and cash; labels and contrast for screen readers;
+  browser tests for money, backups, the password and every page's width.
+- **Containers.** Logs are capped, the image has a health check, and the README's Dockge example has the Crypto Pro brain.

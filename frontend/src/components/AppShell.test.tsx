@@ -43,3 +43,19 @@ test('Crypto Pro switched off in Admin: no menu link and its app is not loaded',
   expect(screen.queryByRole('link', { name: /Crypto Pro/ })).not.toBeInTheDocument()
   expect(screen.queryByTitle('Crypto Pro app')).not.toBeInTheDocument()
 })
+
+
+test('a run that ends while the page is open brings its new signals and trades', async () => {
+  vi.spyOn(api, 'getHealth').mockResolvedValue({ ok: true, demo: false })
+  const run = (id: number, status: 'ok' | 'running') => ({ id, market: 'stocks' as const, status, summary: {}, started_at: '', finished_at: null, session_date: '2026-12-23' })
+  const idle = { stocks: false, crypto: false }
+  const runs = vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [run(2, 'running'), run(1, 'ok')], running: { ...idle, stocks: true }, sources: [] })
+  const qc = new QueryClient()
+  qc.setQueryData(['signals'], [])
+  render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><AppShell /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  await screen.findByText('Running stocks…')
+  expect(qc.getQueryState(['signals'])?.isInvalidated).toBe(false)
+  runs.mockResolvedValue({ runs: [run(2, 'ok'), run(1, 'ok')], running: idle, sources: [] })
+  await qc.refetchQueries({ queryKey: ['runs'] })
+  await vi.waitFor(() => expect(qc.getQueryState(['signals'])?.isInvalidated).toBe(true))
+})

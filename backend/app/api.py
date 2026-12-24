@@ -769,7 +769,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     @app.get("/api/runs")
     def runs(conn=Depends(get_conn)):
-        return {"runs": db.recent_runs(conn), "running": run_ctl.running(),
+        from app.engine.pipeline import PROGRESS
+        running = run_ctl.running()
+        return {"runs": db.recent_runs(conn), "running": running, "progress": {m: p for m, p in PROGRESS.items() if running.get(m)},
                 "sources": [dataclasses.asdict(s) for s in source_status()]}
 
     @app.post("/api/runs/{market}", status_code=202)

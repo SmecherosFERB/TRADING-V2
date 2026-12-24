@@ -118,6 +118,9 @@ def _skip_reason(e: Exception) -> str:
     return text[:300]
 
 
+PROGRESS: dict[str, dict] = {}         # market → how many symbols of the current download are done; for the page
+
+
 def _update_bars(market: Market, symbols: list[str], ctx: Context, session=None
                  ) -> tuple[dict[str, pd.DataFrame], list[str], dict]:
     """Bars for every symbol: up-to-date caches cost no request, failures get one slower retry pass, and the
@@ -136,6 +139,7 @@ def _update_bars(market: Market, symbols: list[str], ctx: Context, session=None
             futs = {ex.submit(contextvars.copy_context().run, one, s): s for s in todo}
             for f in as_completed(futs):
                 sym = futs[f]
+                PROGRESS[market]["done"] = min(PROGRESS[market]["done"] + 1, len(symbols))
                 try:
                     df = f.result()
                 except Exception as e:  # noqa: BLE001
@@ -151,6 +155,7 @@ def _update_bars(market: Market, symbols: list[str], ctx: Context, session=None
                 else:
                     reasons.pop(sym, None)
 
+    PROGRESS[market] = {"done": 0, "total": len(symbols)}
     run(symbols, workers)
     retry = sorted(reasons)
     if retry:
@@ -466,6 +471,7 @@ def run_market(market: Market, ctx: Context) -> dict:
 def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
     summary: dict = {"session_date": session.isoformat()}
     log.info("run started: %s session %s", market, session)
+    PROGRESS.pop(market, None)
     try:
         settings = db.get_settings(ctx.conn)
         watchlist = settings.get(f"watchlist_{market}", [])

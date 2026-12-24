@@ -632,6 +632,7 @@ def test_skipped_list_is_capped(tmp_path, monkeypatch):
 
     _, failed, report = pl._update_bars("stocks", ["A", "B", "C"], ctx(tmp_path, fetch=down), _date(2026, 12, 1))
     assert failed == ["A", "B", "C"] and len(report["skipped"]) == 2 and report["skipped_count"] == 3
+    assert pl.PROGRESS["stocks"] == {"done": 3, "total": 3}      # the retry doesn't count twice
 
 
 def test_run_refreshes_the_earnings_date_of_orders_still_waiting(tmp_path):

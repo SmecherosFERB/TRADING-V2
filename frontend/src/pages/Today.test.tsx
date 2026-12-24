@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import * as api from '../lib/api'
 import type { Signal } from '../lib/types'
 import Today from './Today'
+import { ToastProvider } from '../components/Toast'
 import { PORTFOLIOS } from '../test/portfolios'
 
 vi.mock('../components/Sparkline', () => ({ Sparkline: () => <div /> }))
@@ -145,4 +146,16 @@ test('a long list of watch-only signals is folded, one with a real signal is not
   vi.spyOn(api, 'getSignals').mockResolvedValue([sig(99, 'REAL', 'confirmed'), ...Array.from({ length: 30 }, (_, i) => watch(i + 1))])
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
   expect((await screen.findAllByText('W30')).length).toBeGreaterThan(0)
+})
+
+
+test('a new installation shows the first download, not an empty plan, until both markets are done', async () => {
+  vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: null })
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
+  vi.spyOn(api, 'getSignals').mockResolvedValue([sig(1, 'SOL', 'no_buy')])
+  const done = { id: 1, market: 'crypto' as const, status: 'ok' as const, summary: {}, started_at: '', finished_at: '', session_date: '2026-12-23' }
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [done], running: { stocks: true, crypto: false }, progress: { stocks: { done: 5, total: 10 } }, sources: [] })
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><Today /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(await screen.findByRole('region', { name: 'First download' })).toHaveTextContent('5 of 10')
+  expect(screen.queryByText(/Nothing to do today/)).toBeNull()
 })

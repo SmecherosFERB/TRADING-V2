@@ -1,8 +1,8 @@
 import { NavLink, useLocation, useOutlet } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, BarChart3, Briefcase, FlaskConical, LayoutDashboard, Moon, ShieldCheck, Sun, Zap } from 'lucide-react'
 import { getHealth, getProEnabled, getRuns } from '../lib/api'
 import { Freshness } from './Freshness'
@@ -25,6 +25,14 @@ export function AppShell() {
     queryKey: ['runs'], queryFn: getRuns, refetchOnWindowFocus: true,
     refetchInterval: (q) => (q.state.data && (q.state.data.running.stocks || q.state.data.running.crypto) ? 3000 : 30000),
   })
+  const qc = useQueryClient()
+  const finished = runs.data && Math.max(0, ...runs.data.runs.filter((r) => r.status === 'ok').map((r) => r.id))
+  const seen = useRef<number | undefined>(undefined)
+  useEffect(() => {                        // a run ended while this page was open: its signals, trades and prices are new
+    if (finished === undefined) return
+    if (seen.current !== undefined && finished !== seen.current) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'runs' })
+    seen.current = finished
+  }, [finished, qc])
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: Infinity })
   // Admin → Connections can switch Crypto Pro off: no menu link, its app is not loaded
   const proOn = useQuery({ queryKey: ['pro-enabled'], queryFn: getProEnabled, refetchInterval: 60_000 }).data?.enabled !== false
