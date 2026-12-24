@@ -71,7 +71,7 @@ export function PlanBlock({ s }: { s: Signal }) {
             <span aria-hidden className={clsx('absolute left-0 top-1/2 size-3 -translate-y-1/2 rounded-full ring-4 ring-zinc-900', r.dot)} />
             <span className="w-24 shrink-0 text-xs text-zinc-400">{r.label}</span>
             <span className={clsx('num text-lg font-semibold', r.text)}>{fmtPrice(r.price)}</span>
-            <span className="num ml-auto truncate text-right text-xs text-zinc-500">{r.note}</span>
+            <span className="num ml-auto min-w-0 text-right text-xs text-zinc-500">{r.note}</span>
           </li>
         ))}
       </ol>

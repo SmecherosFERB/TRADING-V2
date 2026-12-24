@@ -46,7 +46,7 @@ export default function SignalDetail() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start gap-3">
-        <Link to="/" className={buttonClass('ghost', 'sm', 'mt-1 w-9 px-0 text-zinc-400')} aria-label="Back" title="Back"><ArrowLeft className="size-5" /></Link>
+        <Link to="/" className={buttonClass('ghost', 'sm', 'mt-1 w-9 px-0! text-zinc-400')} aria-label="Back" title="Back"><ArrowLeft className="size-5" /></Link>
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight text-zinc-50">{s.symbol}{s.name && <span className="ml-2 align-middle text-sm font-normal text-zinc-400">({s.name})</span>}</h1>
           <p className="mt-0.5 text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup}, {MARKET_LABEL[s.market]}, found {fmtDate(s.signal_date)}</p>
@@ -62,7 +62,7 @@ export default function SignalDetail() {
           </a>
         </div>
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <Card className="p-2 sm:p-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 pb-2 pt-1 text-xs text-zinc-400">
             <span className="font-medium text-zinc-200">Daily chart, last 250 days</span>
@@ -76,7 +76,7 @@ export default function SignalDetail() {
         </Card>
         <div className="lg:sticky lg:top-20"><PlanBlock s={s} /></div>
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <WarningsCard warnings={s.insights?.warnings ?? []} />
           <OddsCard symbol={s.odds_symbol} setup={s.odds_setup}

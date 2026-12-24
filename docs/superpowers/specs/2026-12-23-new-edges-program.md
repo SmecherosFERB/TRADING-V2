@@ -828,3 +828,17 @@ Seen on tonight's real European list with whole shares: $175 left over although 
 Running the tests on a clean copy with the image's Python 3.12 (they normally run on 3.13, on this disk) showed that the saved list of 1,801 US stocks, the backup for the TradingView list, had been left out of git
 since 2 December by the `data/` line in `.gitignore`. It mattered only on a very first start with
 TradingView down (no stock list, tried again every hour): later runs fall back to the symbols already stored. The line now names only the app's own data folders and the list is in the repository.
+
+## One hour on the daily use of the app (December 24, 17:50–18:50 UTC)
+No new strategy tests in this hour; what was found by using the app on a live short trading day:
+
+- **An open page never noticed a finished run.** Left open (a phone, a second tab), it kept yesterday's signals, trades and SELL alerts until it was reloaded. `Freshness.tsx` reads everything again when a run
+  finishes, except the forms. Seen live: the page opened at 18:23 changed by itself seconds after the 18:23:53 end of the run.
+- **A failed load looked like "nothing to do".** The trades card and the SELL alerts were simply left out. Now a banner says so, tries again every 20 seconds and goes away by itself.
+- **A purchase at today's price was compared with yesterday's close**, which showed a profit or loss that never happened (−$27 on a $8,970 list) and changed the next trades' size a little. Until that day's
+  close arrives a trade is worth what was paid: portfolios, signals and the account curve.
+- **Trading hours came from a fixed text.** New York closed at 13:00 on December 24; London stays closed on Monday the 28th as well. `engine/hours.py` reads both calendars; the page and the phone alert show the next opening.
+- **Trades listed hours before a new weekly check** could be reversed the same evening. The page advises waiting and the alert waits.
+- **The live short day went as designed:** both closing decisions at 12:50 New York, the day valued after the 13:00 close, and the Core book's December 24 check saved in the first run after it: US stocks 13% → 37%,
+  T-bills 32% → 10%, gold back with 3%. It buys at the close of December 28 in the live record.
+- `e2e/pages.e2e.ts` opens every page with demo data at phone and desktop width and fails when a card runs past the margin (the signal page did).
