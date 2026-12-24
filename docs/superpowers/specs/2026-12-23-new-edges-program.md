@@ -718,3 +718,12 @@ Cboe publishes daily values of its strategy indices without a key. The fear prem
 - **Rule 1** as before (Sharpe above T-bills at least 0.5 older and recent, at least 0.3 in both at ×2, t ≥ 3), from 2002-08 (the T-bill data of these tests); after the papers: from 2016.
 - **And it must be more than hidden stocks:** the return left after taking out its usual share of SPY's daily moves (one regression over all years) has t ≥ 2 at ×1 costs.
 - Whatever passes goes to Rule 2 (10% and 20% of the account, from the Core book). Trials 120 → 122.
+
+## Results 21: round 16, selling insurance: both fail
+| | From | Older | Recent | t | A year (recent) | Worst drop | Left without its stock part |
+|---|---|---|---|---|---|---|---|
+| O1 PUT | 2007 | 0.39 | 0.71 | 1.9 | +6.6% (+11.7%) | −37.3% | −0.4% a year, t −0.3 |
+| O2 CNDR | 2002 | 0.10 | 0.16 | 0.5 | +2.2% (+5.2%) | −23.4% | −0.5% a year, t −0.4 |
+| SPY | 2007 | 0.50 | 0.80 | 2.4 | +10.6% (+17.2%) | −55.2% | |
+
+Cboe gives daily values of PUT only from 2007, so its test starts there and not in 2002. Selling puts was 60% of the stock market and nothing on top. Dropped, no account test.
