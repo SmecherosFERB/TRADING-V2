@@ -19,6 +19,21 @@ from app.store import NY, _nyse, last_completed_session
 log = logging.getLogger(__name__)
 
 
+def give_memory_back() -> None:
+    """A run holds years of prices for 1,800 stocks; afterwards Python and Arrow would keep that memory for themselves."""
+    import ctypes
+    import gc
+
+    import pyarrow as pa
+
+    gc.collect()
+    pa.default_memory_pool().release_unused()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):                # not Linux with glibc
+        pass
+
+
 class Runner:
     def __init__(self, ctx_factory: Callable, work: Callable[[str], object] | None = None):
         self.ctx_factory = ctx_factory
@@ -58,6 +73,8 @@ class Runner:
                     log.exception("Alpaca: sending the BUYs failed")
         finally:
             ctx.conn.close()
+            del ctx, summary
+            give_memory_back()
 
     def start(self, market: Market) -> bool:
         lock = self._locks[market]
