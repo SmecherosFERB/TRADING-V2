@@ -1,4 +1,4 @@
-"""Round 14: half the Core book, half simply the market. Usage: uv run python scripts/corebook_mix_lab.py --etfs DIR --crypto DIR"""
+"""Rounds 14 and 18: half the Core book, half simply the market (A1, A2); the shares of its two parts swapped (X1). Usage: uv run python scripts/corebook_mix_lab.py --etfs DIR --crypto DIR"""
 from __future__ import annotations
 
 import argparse
@@ -19,11 +19,13 @@ from scripts.account_lab import BAND, load  # noqa: E402
 from scripts.corebook_history_lab import new_prices, old_prices, stats  # noqa: E402
 from scripts.corebook_wider_lab import START  # noqa: E402
 
-MIXES = {"today": None, "A1 half 60/40": {"SPY": 0.6, "IEF": 0.4}, "A2 half SPY": {"SPY": 1.0}}
+MIXES = {"today": None, "A1 half 60/40": {"SPY": 0.6, "IEF": 0.4}, "A2 half SPY": {"SPY": 1.0}, "X1 less trend": "swapped"}
 RECENT = "2023-12-23"
 
 
-def mixed(px: pd.DataFrame, hold: dict[str, float] | None) -> pd.DataFrame:
+def mixed(px: pd.DataFrame, hold: dict[str, float] | str | None) -> pd.DataFrame:
+    if hold == "swapped":
+        return targets(px, {"trend": 0.375, "equity": 0.625})
     w = targets(px)
     if hold is None:
         return w

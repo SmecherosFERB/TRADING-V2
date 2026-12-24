@@ -779,3 +779,12 @@ A year, Sharpe above T-bills, worst drop (`scripts/corebook_1926_lab.py`; by cal
 Round 17 gives a reason from outside the usual data. One variant, no search: **X1** swaps the two shares, trend 37.5% and equity 62.5% (today 62.5% and 37.5%). It becomes the default only by round 14's
 Rule D: Sharpe above T-bills higher than today's in 1987–2007, 2007–2017 and 2018–2026 at 0.05% and 0.10% a side, a worst drop at most 1.5 points deeper in each, and both also in the whole account, older
 and recent, at ×1 and ×2 costs. Otherwise the shares stay. Trials 122 → 123.
+
+## Results 23: round 18: X1 fails, the shares stay
+Sharpe above T-bills (worst drop) at 0.05%: 1987–2007 0.60 (−20.1%) against today's 0.71 (−16.9%); 2007–2017 0.70 (−15.3%) against 0.75 (−11.9%); 2018–2026 0.55 (−14.8%) against 0.48 (−15.2%). The whole
+account since 2018 is a little better with it (+13.4% a year against +12.6%), but Rule D asks for all periods. Better lately and worse before is what fitting to the last years looks like.
+
+## The day Yahoo blanks at night (01:01 UTC)
+SPY's yearly figure in the lab changed by 0.1 points between two runs. Cause: from midnight UTC Yahoo leaves the close of the day that just ended empty for hours (open, high, low and volume are there).
+The filler for missing days skipped "today" by New York date, so from 02:00 to 07:00 in Romania a first start or a full re-download lost the newest day. The header of the same answer holds the official close;
+it is now used when it belongs to that day, without a second download. Stored prices were never affected.

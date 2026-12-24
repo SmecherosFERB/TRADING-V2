@@ -57,6 +57,21 @@ def parse_yahoo_chart(payload: dict) -> pd.DataFrame:
     return _finish(df.dropna(subset=["close"]))
 
 
+def put_last_close(payload: dict) -> None:
+    """After midnight UTC Yahoo blanks the close of the day that just ended, for hours. Its header still has it: used when it is
+    from that same day. On the last day the adjusted price is the price itself."""
+    res = payload["chart"]["result"][0]
+    ts, meta, closes = res.get("timestamp") or [], res["meta"], res["indicators"]["quote"][0].get("close") or []
+    price, at = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    if not ts or len(closes) != len(ts) or closes[-1] is not None or not price or not at:
+        return
+    opened, seen = (datetime.fromtimestamp(t + meta.get("gmtoffset", 0), UTC).date() for t in (ts[-1], at))
+    if opened == seen and res["indicators"]["quote"][0]["open"][-1] is not None:
+        closes[-1] = price
+        if adj := res["indicators"].get("adjclose"):
+            adj[0]["adjclose"][-1] = price
+
+
 def recent_holes(payload: dict, today: date) -> list[date]:
     """Recent sessions Yahoo lists without a price: its daily bar of the day before is sometimes empty for hours."""
     res = payload["chart"]["result"][0]
@@ -103,6 +118,7 @@ def fetch_yahoo_chart(yahoo_sym: str, start: date) -> pd.DataFrame:
         retries=1,  # Stooq is the backup: hand over quickly when Yahoo rate-limits
     )
     payload = r.json()
+    put_last_close(payload)
     df = parse_yahoo_chart(payload)
     holes = recent_holes(payload, datetime.now(ZoneInfo("America/New_York")).date())
     if holes and len(df):
