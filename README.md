@@ -569,6 +569,7 @@ first, and the secrets stored now stay.
 The app has no login: anyone on your network can open it. If others share the network, or the app is reachable from outside, set a password under
 *Admin → Connections → Password*. Every page then asks for it once per device, for 90 days; five wrong tries mean a wait of five minutes. The Crypto Pro
 brain keeps running with its own key (`data/brain/token`, mounted read-only in `docker-compose.yml`), which opens Crypto Pro and nothing else.
+With or without a password, a button press that comes from another website is refused; a reverse proxy must pass the `Host` header on (most do).
 Put HTTPS in front of the app (a reverse proxy, or a VPN such as Tailscale) before you open it to the internet: without it the password travels in clear.
 
 Forgotten? On the server, then restart the app:

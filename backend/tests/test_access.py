@@ -137,3 +137,19 @@ def test_a_forgotten_password_is_removed_on_the_server(site, monkeypatch, capsys
     monkeypatch.setenv("TV2_DATA_DIR", str(data))
     access.main(["remove"])
     assert re.search("removed", capsys.readouterr().out) and make().get("/api/settings").status_code == 200
+
+
+@pytest.mark.parametrize("headers, status", [
+    ({}, 200),                                                                          # a program, the brain
+    ({"origin": "http://testserver:8321"}, 200),                                        # the app's own page; a proxy may drop the port
+    ({"origin": "https://home.example", "x-forwarded-host": "home.example"}, 200),      # behind a proxy that says where it stands
+    ({"origin": "https://home.example", "sec-fetch-site": "same-origin"}, 200),         # behind one that doesn't
+    ({"origin": "https://evil.example"}, 403),
+    ({"origin": "null"}, 403),                                                          # a page hidden in a frame
+    ({"origin": "http://testserver.evil.example"}, 403),
+    ({"origin": "https://evil.example", "sec-fetch-site": "cross-site"}, 403),
+])
+def test_another_website_cannot_press_a_button_here(site, headers, status):
+    r = site[0]().post("/api/access/password", json={"new": ""}, headers=headers)
+    assert r.status_code == status, r.text
+    assert site[0]().get("/api/settings", headers={"origin": "https://evil.example"}).status_code == 200     # it can't read the answer anyway

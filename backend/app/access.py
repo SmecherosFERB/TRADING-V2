@@ -16,12 +16,13 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import parse_qs, quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 
 from app import db
@@ -99,13 +100,28 @@ class Access:
         return len(recent) >= TRIES
 
 
+def _name(address: str) -> str:
+    """The host's name without its port (a proxy may drop the port)."""
+    return (urlsplit(address if "//" in address else f"//{address}").hostname or "").lower()
+
+
+def from_another_site(headers) -> bool:
+    """A page of another website asks for this in the user's browser. Programs send no Origin; a browser always does."""
+    origin, site = headers.get("origin"), headers.get("sec-fetch-site")
+    if site in ("same-origin", "none") or not origin:
+        return site == "cross-site"
+    return _name(origin) not in {_name(h) for k in ("host", "x-forwarded-host") for h in headers.get(k, "").split(",") if h.strip()}
+
+
 class Gate:
-    """Asks for the login before anything else in the app sees the request."""
+    """Before anything else in the app sees the request: refuses changes asked for by another website, and asks for the login."""
 
     def __init__(self, app, access: Access):
         self.app, self.access = app, access
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["method"] not in ("GET", "HEAD", "OPTIONS") and from_another_site(Headers(scope=scope)):
+            return await JSONResponse({"detail": "Refused: this came from another website. Behind a proxy? Let it pass the Host header on."}, 403)(scope, receive, send)
         if scope["type"] not in ("http", "websocket") or self.access.allows(HTTPConnection(scope).cookies.get(COOKIE, ""), scope["path"]):
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket":
