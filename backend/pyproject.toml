@@ -27,6 +27,8 @@ research = [
 
 [tool.uv]
 package = false
+# ccxt's optional faster JSON reader: known holes without a fixed version (PYSEC-2026-4403 to 4406). ccxt then uses Python's own.
+override-dependencies = ["orjson ; sys_platform == 'never'"]
 
 [tool.pytest.ini_options]
 markers = ["shipped: tests of the defaults as shipped (signal strategies without money)"]
