@@ -32,7 +32,7 @@ test('sells first, then buys, then what is paused and the portfolios — each li
 test('names the portfolio trades to place, and skips the paused market while every signal is watch only', () => {
   const o = (symbol: string, side: 'buy' | 'sell') => ({ key: 'core_book', portfolio: 'Core book', symbol, market: 'stocks', side, qty: 1, price: 1, amount: 1, rebalance: '2026-12-18', live_at: null }) as const
   const watch = { ...sig(3, 'ZZZ', 'wait'), action_now: { action: 'wait', qty: 0, risk_amount: 0, reasons: ['Watch only'], watch_only: true } } as unknown as Signal
-  render(<MemoryRouter><TodayPlan positions={[]} signals={[watch]} regime={{ stocks: regime('no', 'Risk-off'), crypto: null }}
+  render(<MemoryRouter><TodayPlan positions={[]} signals={[watch, { ...watch, id: 4, action_now: { ...watch.action_now!, action: 'skip' } }]} regime={{ stocks: regime('no', 'Risk-off'), crypto: null }}
     orders={[o('SPY', 'sell'), o('BIL', 'buy'), o('GLD', 'buy')]} /></MemoryRouter>)
   expect(screen.getByText('Portfolio trades to place: sell SPY; buy BIL, GLD')).toBeInTheDocument()
   expect(screen.queryByText(/Nothing to do today/)).not.toBeInTheDocument()

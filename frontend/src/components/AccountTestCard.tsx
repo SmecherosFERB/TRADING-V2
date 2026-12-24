@@ -73,11 +73,11 @@ export function AccountTestCard() {
           )}
           {d.cost_stress?.map((c) => (
             <li key={c.multiple} className={clsx(!c.beats_spy && 'text-amber-300/90')}>
-              With trading costs ×{c.multiple}: {pct(c.cagr)} a year, Sharpe {c.sharpe_all.toFixed(2)}, last 3 years {c.sharpe_recent.toFixed(2)} — {c.beats_spy ? 'still beats SPY' : 'no longer beats SPY by our rule. Keep your real costs low (Go-live checklist).'}
+              With trading costs ×{c.multiple}: {pct(c.cagr)} a year, Sharpe {c.sharpe_all.toFixed(2)}, last 3 years {c.sharpe_recent.toFixed(2)} — {c.beats_spy ? 'still more for its risk than SPY' : 'no longer more for its risk than SPY. Keep your real costs low (Go-live checklist).'}
             </li>
           ))}
           {d.robustness && (
-            <li>Nearby settings: {d.robustness.beat} of {d.robustness.runs} still beat SPY ({d.robustness.robust ? 'robust' : 'fragile — the result depends on the exact settings'}); across them Sharpe was at least {d.robustness.worst_sharpe.toFixed(2)} and the worst drop at most {pct(d.robustness.worst_dd)}.</li>
+            <li>Nearby settings: {d.robustness.beat} of {d.robustness.runs} still had more for their risk than SPY ({d.robustness.robust ? 'robust' : 'fragile — the result depends on the exact settings'}); across them Sharpe was at least {d.robustness.worst_sharpe.toFixed(2)} and the worst drop at most {pct(d.robustness.worst_dd)}.</li>
           )}
           {d.taken > 0 && <li>{d.taken} signal trades taken; {d.skipped_cash.toLocaleString('en-US')} skipped for lack of free cash (the portfolios hold most of the money).</li>}
           <li>Test run {d.generated}. A backtest is not a forecast.</li>

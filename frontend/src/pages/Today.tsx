@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getPortfolios, getPortfolioTrades, getPositions, getRegime, getRuns, getSignals } from '../lib/api'
 import { TodayPlan } from '../components/TodayPlan'
 import { ActionNeededCard } from '../components/ActionNeededCard'
-import { actionOf, isWatchOnly } from '../components/ActionBadge'
+import { actionOf, hasNoMoney, isWatchOnly } from '../components/ActionBadge'
 import { TradesCard } from '../components/TradesCard'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
@@ -72,10 +72,10 @@ export default function Today() {
     for (const s of signals.data ?? []) if (market === 'all' || s.market === market) (sets[chipOf(actionOf(s))] ??= new Set()).add(`${s.market}|${s.symbol}`)
     return Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v.size]))
   }, [signals.data, market])
-  const folded = !showAll && rows.length > FOLD + 2 && rows.every(isWatchOnly)     // no money on them: they don't need the whole page
+  const folded = !showAll && rows.length > FOLD + 2 && rows.every(hasNoMoney)     // no money on them: they don't need the whole page
   const shown = folded ? rows.slice(0, FOLD) : rows
   const watching = (signals.data ?? []).filter(isWatchOnly).length
-  const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
+  const lastRun = runs.data?.runs.filter((r) => r.status === 'ok' && r.finished_at).map((r) => r.finished_at!).sort().at(-1)
   const ran = (m: Market) => runs.data?.runs.some((r) => r.market === m && r.status === 'ok')
   const busy = runs.data?.running.stocks || runs.data?.running.crypto
   // one market that keeps failing must not hide what the other one found
@@ -118,7 +118,7 @@ export default function Today() {
       <Card>
         <CardHeader
           title={`Signals (${rows.length})`}
-          sub={lastRun ? `Last successful run: ${fmtDateTime(lastRun.finished_at)}` : 'No runs yet'}
+          sub={lastRun ? `Last successful run: ${fmtDateTime(lastRun)}` : 'No runs yet'}
           right={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
               <Link to="/news" className={buttonClass('secondary', 'sm')}><Newspaper className="size-3.5" />News</Link>

@@ -219,5 +219,5 @@ def apply_limits(signals: list[dict], positions: list[dict], settings: dict,
             reasons = list(s.get("reasons") or [])
             # the reduced-entry regime alone would give BUY ½, so it is never the blocking reason of a WAIT
             res["reasons"] = note + ([r for r in reasons if not r.startswith("Market regime allows only reduced")] or reasons)
-        result[s["id"]] = res | ({"watch_only": True} if res["action"] == "wait" and watch_only(key) else {})
+        result[s["id"]] = res | ({"watch_only": True} if res["action"] in ("wait", "skip") and watch_only(key) else {})
     return [{**s, "action_now": result[s["id"]]} for s in [*signals, *(after or [])]]

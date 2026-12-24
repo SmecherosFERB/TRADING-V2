@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Market, PortfolioOrder, Portfolios, Position, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
-import { actionOf, isWatchOnly } from './ActionBadge'
+import { actionOf, hasNoMoney } from './ActionBadge'
 import { Card } from './ui'
 
 const BUY = new Set(['buy', 'buy_half'])
@@ -40,7 +40,7 @@ export function TodayPlan({ positions, signals, regime, portfolios, orders = [],
   if (buys.length) lines.push(<>Buy: {names(buys)}</>)
   if (shorts.length) lines.push(<>Short: {names(shorts)}</>)
   // a market that pauses buys only matters while some signal could buy
-  if (signals.some((s) => !isWatchOnly(s))) for (const m of paused) lines.push(<>{MARKET_LABEL[m]}: no new buys — market {regime?.[m]?.zone}</>)
+  if (signals.some((s) => !hasNoMoney(s))) for (const m of paused) lines.push(<>{MARKET_LABEL[m]}: no new buys — market {regime?.[m]?.zone}</>)
   for (const [m, label] of [['stocks', 'stocks'], ['crypto', 'crypto']] as const) {
     const mo = portfolios?.momentum[m]
     if (mo?.enabled && mo.available) {

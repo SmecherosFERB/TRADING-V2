@@ -30,8 +30,8 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
   expect(screen.getByText(/profit factor 1\.37/)).toBeInTheDocument()
   expect(screen.getByText(/higher Sharpe in 62%.*between -0\.12 and 0\.80 \(90% range\) — it may be luck/)).toBeInTheDocument()
   expect(screen.getByText(/middle of 40 replays.*from 0\.74 to 1\.70.*in 93% of them, the return in 13%/)).toBeInTheDocument()
-  expect(screen.getByText(/With trading costs ×2: \+19\.8% a year, Sharpe 1\.34, last 3 years 0\.98 — no longer beats SPY/)).toBeInTheDocument()
-  expect(screen.getByText(/Nearby settings: 5 of 8 still beat SPY \(fragile/)).toBeInTheDocument()
+  expect(screen.getByText(/With trading costs ×2: \+19\.8% a year, Sharpe 1\.34, last 3 years 0\.98 — no longer more for its risk than SPY/)).toBeInTheDocument()
+  expect(screen.getByText(/Nearby settings: 5 of 8 still had more for their risk than SPY \(fragile/)).toBeInTheDocument()
 })
 
 test('without money on signals it leaves out the luck of the order and says where the lead comes from', async () => {

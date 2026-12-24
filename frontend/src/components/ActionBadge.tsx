@@ -26,7 +26,8 @@ export function orderLine(s: Signal): string {
 }
 
 /** The app puts no money on this signal's strategy: it is shown and tracked, never an order. */
-export const isWatchOnly = (s: Signal): boolean => s.action_now?.watch_only === true
+export const hasNoMoney = (s: Signal): boolean => s.action_now?.watch_only === true
+export const isWatchOnly = (s: Signal): boolean => hasNoMoney(s) && actionOf(s) === 'wait'
 
 export function ActionBadge({ action, watchOnly, className }: { action: ActionKind; watchOnly?: boolean; className?: string }) {
   const st = watchOnly ? { label: 'WATCH', cls: 'bg-zinc-800/70 text-zinc-300 ring-zinc-700' } : STYLE[action]

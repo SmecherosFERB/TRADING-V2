@@ -115,3 +115,19 @@ def test_the_core_book_is_tracked_from_its_first_weekly_decision_next_to_spy(wor
     live = pt.track(conn, store)["core_book"]
     assert live["benchmark"] == "SPY" and live["benchmark_return"] == pytest.approx(0.1)
     assert live["total_return"] == pytest.approx(0.1, abs=0.002)             # all it holds rose 10%, minus costs
+
+
+def test_the_whole_account_is_judged_from_the_day_all_its_portfolios_had_started(world):
+    store, conn = world
+    for sym, top in (("SPY", 600), ("TLT", 120), ("BIL", 92)):
+        save(store, "stocks", sym, [*np.linspace(top / 1.5, top, 320), top * 1.05, top * 1.05, top * 1.05 * 1.1], end="2024-12-09")
+    for sym in ("BTC", "ETH"):
+        save(store, "crypto", sym, [100.0] * 120, end="2024-12-09", freq="D")
+    db.add_portfolio_decision(conn, "crypto_trend", "2024-12-01", "2024-12-04", {}, {"capital_pct": 10, "assets": ["BTC", "ETH"]})       # crypto a day
+    db.add_portfolio_decision(conn, "core_book", "2024-11-29", "2024-12-05", {"SPY": 1.0}, {"capital_pct": 90, "assets": ["SPY"]})     # before stocks
+    d = pt.live_account(conn, store)
+    assert d["started_on"] == "2024-12-05"
+    assert d["benchmark_return"] == pytest.approx(0.10)                      # not the 5% before the Core book had its first list
+    assert d["total_return"] == pytest.approx(0.09, abs=0.002)
+    db.add_portfolio_decision(conn, "momentum_portfolio:stocks", "2024-12-31", "2025-01-02", {}, {"capital_pct": 0})     # one added later moves nothing
+    assert pt.live_account(conn, store)["started_on"] == "2024-12-05"

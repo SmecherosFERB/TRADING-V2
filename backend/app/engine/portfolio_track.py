@@ -28,6 +28,7 @@ BENCH = {"stocks": "SPY", "crypto": "BTC"}
 KEYS = ("momentum_portfolio:stocks", "momentum_portfolio:crypto", "core_book", "crypto_trend")
 PER_YEAR = {"stocks": 252, "crypto": 365}
 WILD = {"stocks": 0.30, "crypto": 0.60}   # further from the 5 closes before it than any real one since 2005 (funds) and 2017 (coins)
+FIRST_WEEK = 7       # days: portfolios that start this soon after each other were installed together
 TOO_EARLY_DAYS = 90  # under three months of live results: too early to judge
 
 
@@ -304,8 +305,11 @@ def live_account(conn, store: BarStore) -> dict:
     curves = {k: eq for k, rows in parts.items() if len(eq := _equities(store, k, rows)[0])}
     if not curves or spy is None:
         return empty
-    start = min(c.index[0] for c in curves.values())
+    starts = [c.index[0] for c in curves.values()]
+    # a new installation gets its crypto a day or more before its stocks: SPY must not run ahead while most of the money had no plan yet
+    start = max(s for s in starts if (s - min(starts)).days <= FIRST_WEEK)
     days = pd.DatetimeIndex(sorted(set().union(*[c.index for c in curves.values()])))
+    days = days[days >= start]
     ret = pd.Series(0.0, index=days)
     for k, c in curves.items():
         r = c.reindex(days).ffill().pct_change().fillna(0.0)

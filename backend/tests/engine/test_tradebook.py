@@ -90,3 +90,6 @@ def test_the_account_counts_the_part_that_was_sold(tmp_path):
     assert got["years"] == [{"year": 2026, "trades": 2, "stocks": 20, "crypto": 0}] and got["trades"][0]["side"] == "sell"
     r = client.get("/api/account/trades.csv")
     assert "my-trades.csv" in r.headers["content-disposition"] and r.text.count("\n") == 3
+    placed(conn, "core_book", "SPY", "stocks", -4, 630, "2026-12-22")            # and then all of it: still counted once
+    d = client.get("/api/account/equity").json()
+    assert (d["realized_pnl"], d["open_pnl"], d["positions_open"]) == (140, 0, 0)
