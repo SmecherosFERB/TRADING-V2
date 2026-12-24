@@ -96,6 +96,9 @@ after fees, the Core book alone, without coins, on 2018–2026:
 If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
 and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
 When the next close brings a new check, the page advises waiting for it (and the phone alert waits too), so you don't pay for the same trade twice. It also shows, in your own time, when New York or London opens next, with holidays and short days.
+A trade newer than the last close is valued at the price you paid until that day's close arrives.
+
+An open page refreshes itself when a run finishes, and a red banner says so when something could not be loaded. On a phone, "Add to Home Screen" gives the app its own icon and opens it without the browser's bars (Android may need HTTPS for that).
 At the prices of December 2026 that works from about $2,000 with the European funds and $5,000 with the US ones (under 5% of the Core book ends up in the wrong place); with $1,000 it is 15–19%.
 
 **In the EU or the UK?** Brokers there [don't sell US-listed ETFs](https://www.interactivebrokers.com/support/faq/content/priips-overview-1117389637)
