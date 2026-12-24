@@ -102,8 +102,8 @@ export function TradesCard() {
     <Button size="sm" variant="ghost" onClick={() => undo.mutate()} disabled={undo.isPending}>Take back the last confirmation</Button>)
   if (!orders.length) return (
     <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <p className="flex items-center gap-2 text-sm text-zinc-300"><Check className="size-4 text-emerald-400" />
-        <span>{d.waiting ? 'No trades listed' : 'Your portfolios match their plan'}: {d.holdings.length} holding{d.holdings.length === 1 ? '' : 's'}, {usd(held)}. {d.waiting ? `Not complete yet: ${d.waiting}.` : 'Nothing to trade until the next check.'}</span></p>
+      <p className="flex items-center gap-2 text-sm text-zinc-300"><Check className="size-4 shrink-0 self-start text-emerald-400" />
+        <span>{d.waiting ? 'No trades listed' : 'Your portfolios match their plan'}: {d.holdings.length} holding{d.holdings.length === 1 ? '' : 's'}, {usd(held)}. {d.waiting ? `Not complete yet: ${d.waiting}.` : 'Nothing to trade until the next check.'}{!!d.money_waiting && (d.money_waiting > 0 ? ` The ${usd(d.money_waiting)} you added since your last trades goes to work then.` : ` It then sells for the ${usd(-d.money_waiting)} you took out since your last trades.`)}</span></p>
       {last}
     </Card>
   )

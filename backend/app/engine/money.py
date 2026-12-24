@@ -21,6 +21,15 @@ def rows(conn) -> list[dict]:
     return [dict(r) for r in conn.execute("SELECT id, day AS 'on', amount FROM account_money ORDER BY day DESC, id DESC")]
 
 
+def since_last_trades(conn) -> float:
+    """Money entered after you last confirmed trades: it waits for the next weekly check."""
+    from app.engine import mybook
+
+    last = max((t["batch"] for t in mybook.trades(conn)), default=None)
+    conn.execute(DDL)
+    return 0.0 if last is None else float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM account_money WHERE created_at > ?", (last,)).fetchone()[0])
+
+
 def _capital_after(conn, by: float) -> float:
     capital = round(float(db.get_settings(conn)["capital"]) + by, 2)
     if capital <= 0:

@@ -108,6 +108,11 @@ test('a failed load never looks like an empty list', async () => {
 })
 
 
+test('money added since the last trades is said to wait for the next check', async () => {
+  setup({ money_waiting: 5000, holdings: [{ key: 'core_book', portfolio: 'Core book', symbol: 'SPY', market: 'stocks', qty: 4.5, price: 700, value: 3150, profit: 0 }] })
+  expect(await screen.findByText(/Nothing to trade until the next check\. The \$5,000 you added since your last trades goes to work then\./)).toBeInTheDocument()
+})
+
 test('the first list answers whether to put everything in at once; later lists do not repeat it', async () => {
   setup({ orders: [o('SPY', 'buy', 4.5, 700)] })
   expect(await screen.findByText(/Everything at once, or in parts\?/)).toBeInTheDocument()

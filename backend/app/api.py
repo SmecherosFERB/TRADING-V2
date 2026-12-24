@@ -466,7 +466,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     @app.get("/api/portfolios/trades")
     def portfolio_trades(live: bool = True, conn=Depends(get_conn)):
         """The trades the portfolios ask for now, priced live, and what you confirmed you hold."""
-        from app.engine import funds, mybook
+        from app.engine import funds, money, mybook
         from app.engine.corebook.fees import yours
         from app.engine.hours import trading_hours
         from app.engine.portfolio_track import checked_next, waiting
@@ -482,7 +482,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             orders, late = [], {**late, "funds": str(e)}
         capital = mybook.capital_now(conn, store)
         return {"fees": yours(capital), "orders": orders, "waiting": "; ".join(late.values()) or None, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
-                "capital": round(capital, 2), "checked_next": {k: d.isoformat() for k, d in checked_next().items() if any(o["key"] == k for o in orders)},
+                "capital": round(capital, 2), "money_waiting": money.since_last_trades(conn), "checked_next": {k: d.isoformat() for k, d in checked_next().items() if any(o["key"] == k for o in orders)},
                 "hours": trading_hours(get_param("account.funds"))}
 
     @app.post("/api/portfolios/trades")

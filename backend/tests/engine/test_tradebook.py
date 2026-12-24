@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.api import create_app
-from app.engine import mybook, tradebook
+from app.engine import money, mybook, tradebook
 from app.scheduler import Runner
 from app.store import BarStore
 
@@ -93,3 +93,12 @@ def test_the_account_counts_the_part_that_was_sold(tmp_path):
     placed(conn, "core_book", "SPY", "stocks", -4, 630, "2026-12-22")            # and then all of it: still counted once
     d = client.get("/api/account/equity").json()
     assert (d["realized_pnl"], d["open_pnl"], d["positions_open"]) == (140, 0, 0)
+
+
+def test_money_entered_after_the_last_trades_waits_for_the_next_check(conn):
+    assert money.since_last_trades(conn) == 0
+    money.add(conn, date(2026, 12, 1), 700)
+    placed(conn, "core_book", "SPY", "stocks", 1, 600, datetime.now(UTC).isoformat())
+    assert money.since_last_trades(conn) == 0                               # already in the list you traded
+    money.add(conn, date(2026, 12, 20), 5000)
+    assert money.since_last_trades(conn) == 5000
