@@ -293,7 +293,8 @@ export interface PortfolioOrder { key: string; portfolio: string; symbol: string
 /** What a minimum fee per order costs the Core book in a year; `wide`: with fewer, larger trades. */
 export interface YearlyFees { per_order: number; band_pct: number; orders: number; usd: number; pct: number | null
   wide: { band_pct: number; orders: number; usd: number; pct: number | null } | null }
-export interface PortfolioTrades { fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; waiting?: string | null; funds?: 'us' | 'european'
+export interface TradingHours { city: string; opens_at: string; closes_at: string; open: boolean; early: boolean }
+export interface PortfolioTrades { fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; checked_next?: Record<string, string>; hours?: TradingHours; waiting?: string | null; funds?: 'us' | 'european'
   holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; value: number | null }[] }
 export interface PortfolioFills { traded_on: string; fills: { key: string; symbol: string; side: 'buy' | 'sell'; qty: number; price: number }[] }
 export interface Portfolios {

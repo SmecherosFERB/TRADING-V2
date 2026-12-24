@@ -98,3 +98,16 @@ def test_in_christmas_week_the_check_is_thursdays_early_close():
     assert pt._last_check("core_book", at("2026-12-24T17:00")).isoformat() == "2026-12-18"      # still open
     for t in ("2026-12-24T19:00", "2026-12-25T15:00", "2026-12-28T15:00"):
         assert pt._last_check("core_book", at(t)).isoformat() == "2026-12-24"
+
+
+def test_says_when_the_next_close_brings_a_new_check():
+    at = lambda x: datetime.fromisoformat(x).replace(tzinfo=UTC)  # noqa: E731
+    soon = lambda x: {k: d.isoformat() for k, d in pt.checked_next(at(x)).items()}  # noqa: E731
+    assert soon("2026-12-22T15:00") == {}                                         # a Tuesday
+    assert soon("2026-12-23T15:00") == {}                                         # Wednesday, still a day to go
+    assert soon("2026-12-23T22:00") == {"core_book": "2026-12-24"}                # Wednesday evening: Thursday ends the holiday week
+    assert soon("2026-12-24T17:00") == {"core_book": "2026-12-24"}
+    assert soon("2026-12-24T19:00") == {}                                         # checked: this list is the new one
+    assert soon("2026-12-27T10:00") == {"crypto_trend": "2026-12-27"}             # coins are checked when Sunday ends (UTC)
+    assert soon("2026-12-28T10:00") == {}
+    assert soon("2027-01-08T15:00") == {"core_book": "2027-01-08"}                # an ordinary Friday

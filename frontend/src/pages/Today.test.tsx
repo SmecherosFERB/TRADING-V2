@@ -133,3 +133,16 @@ test('one row per stock: a second setup on the same symbol is listed inside the 
   expect(within(table).getAllByText('ETON')).toHaveLength(1)
   expect(within(table).getByRole('link', { name: /also: Trend pullback/i })).toHaveAttribute('href', '/signal/1')
 })
+
+test('a long list of watch-only signals is folded, one with a real signal is not', async () => {
+  const watch = (id: number) => ({ ...sig(id, `W${id}`, 'watch'), action_now: { action: 'wait', qty: 0, risk_amount: 0, reasons: [], watch_only: true } }) as unknown as Signal
+  setup()
+  vi.spyOn(api, 'getSignals').mockResolvedValue(Array.from({ length: 30 }, (_, i) => watch(i + 1)))
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Show all 30' }))
+  expect(screen.queryByRole('button', { name: 'Show all 30' })).toBeNull()
+  unmount()
+  vi.spyOn(api, 'getSignals').mockResolvedValue([sig(99, 'REAL', 'confirmed'), ...Array.from({ length: 30 }, (_, i) => watch(i + 1))])
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Today /></MemoryRouter></QueryClientProvider>)
+  expect((await screen.findAllByText('W30')).length).toBeGreaterThan(0)
+})

@@ -25,6 +25,11 @@ def week_is_over(day: pd.Timestamp) -> bool:
     return _sessions(day + pd.Timedelta(days=1), _sunday(day)).empty
 
 
+def upcoming_session(day: pd.Timestamp) -> pd.Timestamp:
+    """The first New York trading day after `day`."""
+    return _sessions(day + pd.Timedelta(days=1), day + pd.Timedelta(days=10))[0]
+
+
 def next_check(decided: pd.Timestamp) -> pd.Timestamp:
     """The last trading day of the week after `decided`: a Friday, or earlier in a holiday week."""
     monday = _sunday(decided) + pd.Timedelta(days=1)

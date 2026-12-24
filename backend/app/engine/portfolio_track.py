@@ -16,7 +16,7 @@ from app import db
 from app.config import get_param
 from app.engine import portfolios as pf
 from app.engine.corebook import book
-from app.engine.corebook.live import week_is_over, weights_now
+from app.engine.corebook.live import upcoming_session, week_is_over, weights_now
 from app.engine.corebook.sleeves import COINS
 from app.engine.costs import cost_of
 from app.engine.setups.base import clean
@@ -121,6 +121,18 @@ def _last_check(key: str, now: datetime) -> date:
     if week_is_over(day):
         return day.date()
     return last_completed_session("stocks", datetime.combine(day.date() - timedelta(days=day.weekday()), time(0), UTC))
+
+
+def checked_next(now: datetime | None = None) -> dict[str, date]:
+    """Portfolio → day of its next check, when that is the very next close: trades placed now may have to be changed right after."""
+    now, out = now or datetime.now(UTC), {}
+    session = upcoming_session(pd.Timestamp(last_completed_session("stocks", now)))
+    if is_on("core_book") and week_is_over(session):
+        out["core_book"] = session.date()
+    coins = last_completed_session("crypto", now) + timedelta(days=1)
+    if is_on("crypto_trend") and coins.weekday() == 6:
+        out["crypto_trend"] = coins
+    return out
 
 
 def waiting(store: BarStore, now: datetime | None = None) -> dict[str, str]:

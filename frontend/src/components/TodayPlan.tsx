@@ -19,8 +19,8 @@ function names(items: { key: string | number; label: string; to: string; note?: 
 }
 
 /** What to do today in a few lines, from data the page already has: sells, buys/shorts, paused markets, portfolios. */
-export function TodayPlan({ positions, signals, regime, portfolios, orders = [] }: {
-  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios; orders?: PortfolioOrder[]
+export function TodayPlan({ positions, signals, regime, portfolios, orders = [], checkedNext }: {
+  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios; orders?: PortfolioOrder[]; checkedNext?: Record<string, string>
 }) {
   const sells = positions.flatMap((p) => p.alerts.filter((a) => a.level === 'sell' && !a.dismissed)
     .map((a) => ({ key: a.id, label: p.symbol, to: '/positions', note: `— ${a.text.replace(/^(SELL|COVER)( HALF)? — /, '').split(' (')[0]}` })))
@@ -35,7 +35,7 @@ export function TodayPlan({ positions, signals, regime, portfolios, orders = [] 
   if (sells.length) lines.push(<>Sell: {names(sells)}</>)
   if (orders.length) {
     const list = (side: PortfolioOrder['side']) => [...new Set(orders.filter((o) => o.side === side).map((o) => o.symbol))].join(', ')
-    lines.push(<>Portfolio trades to place: {[list('sell') && `sell ${list('sell')}`, list('buy') && `buy ${list('buy')}`].filter(Boolean).join('; ')}</>)
+    lines.push(<>Portfolio trades to place: {[list('sell') && `sell ${list('sell')}`, list('buy') && `buy ${list('buy')}`].filter(Boolean).join('; ')}{orders.every((o) => checkedNext?.[o.key]) && <> — <b className="text-zinc-100">better wait for the new list after the next close</b></>}</>)
   }
   if (buys.length) lines.push(<>Buy: {names(buys)}</>)
   if (shorts.length) lines.push(<>Short: {names(shorts)}</>)

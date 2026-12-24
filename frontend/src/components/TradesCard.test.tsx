@@ -75,3 +75,21 @@ test('says what a minimum fee costs in a year and which setting helps', async ()
   expect(await screen.findByText(/236 or so orders cost about \$236 a year, 2\.62% of what it holds/)).toHaveTextContent('at 10% it would be 45 orders and 0.5%')
   expect(screen.getByRole('link', { name: 'smallest change to trade' })).toHaveAttribute('href', '/admin?tab=strategies')
 })
+
+test('the day before a new check it says to wait, and stops saying so while you confirm', async () => {
+  setup({ orders: [o('SPY', 'buy', 4.5, 700)], checked_next: { core_book: '2026-12-24' } })
+  expect(await screen.findByText('Better wait for the new list.')).toBeInTheDocument()
+  expect(screen.getByRole('note')).toHaveTextContent(/The Core book is checked again after the close on Dec 24/)
+  await userEvent.click(screen.getByRole('button', { name: 'I placed these' }))
+  expect(screen.queryByText('Better wait for the new list.')).toBeNull()
+})
+
+test('names the one portfolio whose trades should wait', async () => {
+  setup({ orders: [o('SPY', 'buy', 4.5, 700), { ...o('BTC', 'buy', 0.1, 47000), key: 'crypto_trend', portfolio: 'Fast crypto trend', market: 'crypto' }], checked_next: { crypto_trend: '2026-12-27' } })
+  expect(await screen.findByText('Better wait with the Fast crypto trend trades.')).toBeInTheDocument()
+})
+
+test('says when the exchange opens next, and that a day is short', async () => {
+  setup({ orders: [o('SPY', 'buy', 4.5, 700)], hours: { city: 'London', opens_at: '2030-12-24T08:00:00Z', closes_at: '2030-12-24T12:30:00Z', open: false, early: true } })
+  expect(await screen.findByText(/London opens Tuesday, Dec 24, .* your time \(a short day\)/)).toBeInTheDocument()
+})

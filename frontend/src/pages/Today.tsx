@@ -12,7 +12,7 @@ import { RegimeCard } from '../components/RegimeCard'
 import { CryptoTrendCard, MomentumPortfolioCard, CoreBookCard } from '../components/PortfolioCards'
 import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { groupBySymbol } from '../lib/group'
-import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
+import { Button, Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
 import { Link } from 'react-router'
 import { Newspaper } from 'lucide-react'
 
@@ -24,6 +24,7 @@ const CHIPS: { value: Chip; label: string; dot: 'green' | 'amber' | 'red' | 'vio
 ]
 const chipOf = (a: ActionKind): Chip => (a === 'buy_half' ? 'buy' : a === 'short_half' ? 'short' : a)
 
+const FOLD = 8
 const REGIME_BLOCK = 'Market regime does not allow new entries'
 
 /** When the regime blocks new longs, say so (and how many setups it held back) instead of an empty list. */
@@ -59,6 +60,8 @@ export default function Today() {
   const trades = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades })
   const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
+  const [showAll, setShowAll] = useState(false)
+
   const rows = useMemo(
     () => groupBySymbol((signals.data ?? []).filter((s) => (market === 'all' || s.market === market) && statuses.includes(chipOf(actionOf(s))))),
     [signals.data, market, statuses],
@@ -68,6 +71,8 @@ export default function Today() {
     for (const s of signals.data ?? []) if (market === 'all' || s.market === market) (sets[chipOf(actionOf(s))] ??= new Set()).add(`${s.market}|${s.symbol}`)
     return Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v.size]))
   }, [signals.data, market])
+  const folded = !showAll && rows.length > FOLD + 2 && rows.every(isWatchOnly)     // no money on them: they don't need the whole page
+  const shown = folded ? rows.slice(0, FOLD) : rows
   const watching = (signals.data ?? []).filter(isWatchOnly).length
   const lastRun = runs.data?.runs.find((r) => r.status === 'ok')
   const toggle = (s: Chip) => setStatuses((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
@@ -81,7 +86,7 @@ export default function Today() {
   return (
     <div className="space-y-6">
       {signals.data && positions.data && (
-        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} />
+        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} checkedNext={trades.data?.checked_next} />
       )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
       <TradesCard />
@@ -131,7 +136,8 @@ export default function Today() {
         {signals.isLoading ? (
           <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
         ) : rows.length ? (
-          <><SignalsTable signals={rows} /><SignalCards signals={rows} /></>
+          <><SignalsTable signals={shown} /><SignalCards signals={shown} />
+            {folded && <div className="border-t border-zinc-800/80 p-3 text-center"><Button size="sm" variant="ghost" onClick={() => setShowAll(true)}>Show all {rows.length}</Button></div>}</>
         ) : (
           <EmptyState title="No signals today">
             When the market offers no good setups, the app doesn't force signals. Check again after the next run.

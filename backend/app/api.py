@@ -496,7 +496,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         """The trades the portfolios ask for now, priced live, and what you confirmed you hold."""
         from app.engine import funds, mybook
         from app.engine.corebook.fees import yours
-        from app.engine.portfolio_track import waiting
+        from app.engine.hours import trading_hours
+        from app.engine.portfolio_track import checked_next, waiting
         from app.providers.live import last_prices
 
         if funds.european():
@@ -509,7 +510,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             orders, late = [], {**late, "funds": str(e)}
         capital = mybook.capital_now(conn, store)
         return {"fees": yours(capital), "orders": orders, "waiting": "; ".join(late.values()) or None, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
-                "capital": round(capital, 2)}
+                "capital": round(capital, 2), "checked_next": {k: d.isoformat() for k, d in checked_next().items() if any(o["key"] == k for o in orders)},
+                "hours": trading_hours(get_param("account.funds"))}
 
     @app.post("/api/portfolios/trades")
     def portfolio_trades_placed(body: PortfolioFills, conn=Depends(get_conn)):

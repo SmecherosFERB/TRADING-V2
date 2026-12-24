@@ -144,8 +144,8 @@ export default function Positions() {
         <div className="space-y-3">
           <Stat label="Open positions" value={`${d.risk.positions} / ${d.risk.max_positions}`} />
           {d.cash?.check && (
-            <Stat label="Free cash for new BUYs" value={<span className={d.cash.free <= 0 ? 'text-rose-400' : undefined}>${fmtMoney(Math.max(0, d.cash.free))}</span>}
-              hint={d.cash.portfolio_pct ? `after the portfolios (${d.cash.portfolio_pct}% of capital) and open positions` : 'after open positions'} />
+            <Stat label="Free cash for new BUYs" value={<span className={d.cash.free < -1 ? 'text-rose-400' : undefined}>${fmtMoney(Math.max(0, d.cash.free))}</span>}
+              hint={d.cash.portfolio_pct >= 100 ? 'the portfolios use all of your capital' : d.cash.portfolio_pct ? `after the portfolios (${d.cash.portfolio_pct}% of capital) and open positions` : 'after open positions'} />
           )}
         </div>
       </Card>

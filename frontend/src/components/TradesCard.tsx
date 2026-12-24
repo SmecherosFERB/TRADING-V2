@@ -4,8 +4,8 @@ import clsx from 'clsx'
 import { Link } from 'react-router'
 import { Check } from 'lucide-react'
 import { getPortfolioTrades, placePortfolioTrades, undoPortfolioTrades } from '../lib/api'
-import type { PortfolioOrder, YearlyFees } from '../lib/types'
-import { fmtPrice, todayLocal } from '../lib/format'
+import type { PortfolioOrder, TradingHours, YearlyFees } from '../lib/types'
+import { fmtDate, fmtPrice, todayLocal } from '../lib/format'
 import { ASSET_NAME } from '../lib/labels'
 import { useToast } from './Toast'
 import { Button, Card, CardHeader } from './ui'
@@ -15,7 +15,6 @@ const units = (o: PortfolioOrder) => Number(o.qty.toFixed(o.market === 'crypto' 
 const input = 'num w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-right text-sm text-zinc-100 outline-none focus:border-accent'
 const id = (o: PortfolioOrder) => `${o.key}|${o.symbol}`
 
-/** The orders the portfolios ask for since their last check, at live prices; confirming them records what you really hold. */
 /** Whether the broker's minimum fee eats the portfolio, and the setting that helps. */
 function FeeLine({ fees: f }: { fees?: YearlyFees | null }) {
   const link = 'text-accent underline-offset-2 hover:underline'
@@ -30,6 +29,30 @@ function FeeLine({ fees: f }: { fees?: YearlyFees | null }) {
   )
 }
 
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+
+/** Holidays and short days differ between New York and London, so the next session is spelled out in the reader's own time. */
+function Hours({ hours: h }: { hours?: TradingHours }) {
+  if (!h) return null
+  const today = new Date(h.opens_at).toDateString() === new Date().toDateString()
+  return <b className="font-medium text-zinc-300">{h.open ? `${h.city} is open until ${clock(h.closes_at)} your time` : `${h.city} opens ${today ? 'today' : day(h.opens_at)}, ${clock(h.opens_at)}–${clock(h.closes_at)} your time`}{h.early && ' (a short day)'}. </b>
+}
+
+/** The next check is the very next close: orders placed now could be reversed a day later, and paid for twice. */
+function CheckSoon({ next, orders }: { next?: Record<string, string>; orders: PortfolioOrder[] }) {
+  const soon = Object.entries(next ?? {}).map(([key, day]) => ({ name: orders.find((o) => o.key === key)?.portfolio ?? key, day }))
+  if (!soon.length) return null
+  const all = orders.every((o) => next?.[o.key])
+  return (
+    <p role="note" className="mx-4 my-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-zinc-200">
+      <b className="font-semibold">{all ? 'Better wait for the new list.' : `Better wait with the ${soon.map((x) => x.name).join(' and ')} trades.`}</b>{' '}
+      {soon.map((x) => `The ${x.name} is checked again after the close on ${fmtDate(x.day)}`).join('; ')}. Placed now, some of these trades could change right after, and you would pay the costs twice.
+    </p>
+  )
+}
+
+/** The orders the portfolios ask for since their last check, at live prices; confirming them records what you really hold. */
 export function TradesCard() {
   const q = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades, refetchInterval: 60_000 })
   const qc = useQueryClient()
@@ -77,6 +100,7 @@ export function TradesCard() {
         sub={`What the portfolios ask for since their last weekly check, sized on ${usd(d.capital)} at ${orders.some((o) => o.live_at) ? 'live prices' : 'the last closing prices'}. Place them at your broker, sells first, then confirm them here.`}
         right={draft ? undefined : <Button size="sm" onClick={start}>I placed these</Button>} />
       {d.waiting && <p className="px-4 pb-3 text-sm text-amber-300">Not complete yet. {d.waiting}. Those trades appear once a run has fetched good prices.</p>}
+      {!draft && <CheckSoon next={d.checked_next} orders={orders} />}
       <div className="overflow-x-auto">
         <table aria-label="Trades to place" className="w-full text-sm">
           <thead className="text-xs text-zinc-500"><tr>
@@ -117,9 +141,9 @@ export function TradesCard() {
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <p className="max-w-3xl text-xs text-zinc-500">{d.funds === 'european'
-            ? 'European funds in US dollars, London Stock Exchange, 8:00–16:30 London time; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'
-            : <>ETFs trade 9:30–16:00 New York time, coins any time. Broker in the EU or the UK? It won’t sell you these funds: <Link to="/admin?tab=settings" className="text-accent underline-offset-2 hover:underline">switch to European ones</Link>.</>}
+          <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'
+            ? 'European funds in US dollars, London Stock Exchange; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'
+            : <>Coins trade any time. Broker in the EU or the UK? It won’t sell you these funds: <Link to="/admin?tab=settings" className="text-accent underline-offset-2 hover:underline">switch to European ones</Link>.</>}
             {' '}Nothing is sent to a broker from here.<FeeLine fees={d.fees} /></p>{last}
         </div>
       )}

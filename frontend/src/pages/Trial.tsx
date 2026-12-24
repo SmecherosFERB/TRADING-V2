@@ -190,14 +190,14 @@ export default function Trial() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-zinc-500"><tr>
-                <th className="px-2 py-2 first:pl-4 last:pr-4 sm:px-4 font-medium">Time</th><th className="px-2 py-2 first:pl-4 last:pr-4 sm:px-4 font-medium">Trade</th>
+                <th className="hidden px-4 py-2 font-medium sm:table-cell">Time</th><th className="px-4 py-2 font-medium">Trade</th>
                 <th className="px-2 py-2 first:pl-4 last:pr-4 sm:px-4 text-right font-medium">Price</th><th className="px-2 py-2 pr-4 text-right font-medium sm:px-4">Amount</th><th className="hidden px-4 py-2 font-medium sm:table-cell">Why</th></tr></thead>
               <tbody className="divide-y divide-zinc-800/70">
                 {t.trades.map((x) => (
                   <tr key={x.id}>
-                    <td className="num whitespace-nowrap px-2 py-2 first:pl-4 last:pr-4 sm:px-4 text-zinc-400">{when(x.at)}</td>
-                    <td className="px-2 py-2 first:pl-4 last:pr-4 sm:px-4 sm:whitespace-nowrap"><Badge tone={x.units > 0 ? 'green' : 'red'}>{x.units > 0 ? 'Buy' : 'Sell'}</Badge> <span className="font-medium text-zinc-100">{x.symbol}</span>
-                      <span className="mt-0.5 block text-xs text-zinc-500 sm:hidden" aria-hidden>{x.reason}</span></td>
+                    <td className="num hidden whitespace-nowrap px-4 py-2 text-zinc-400 sm:table-cell">{when(x.at)}</td>
+                    <td className="px-4 py-2 sm:whitespace-nowrap"><Badge tone={x.units > 0 ? 'green' : 'red'}>{x.units > 0 ? 'Buy' : 'Sell'}</Badge> <span className="font-medium text-zinc-100">{x.symbol}</span>
+                      <span className="mt-0.5 block text-xs text-zinc-500 sm:hidden">{when(x.at)}: {x.reason}</span></td>
                     <td className="num px-2 py-2 first:pl-4 last:pr-4 sm:px-4 text-right text-zinc-300">{usd(x.price)}</td>
                     <td className="num px-2 py-2 pr-4 text-right text-zinc-300 sm:px-4">{usd(Math.abs(x.amount))}</td>
                     <td className="hidden min-w-56 px-4 py-2 text-zinc-400 sm:table-cell">{x.member}: {x.reason}</td>
