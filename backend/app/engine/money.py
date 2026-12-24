@@ -1,0 +1,73 @@
+"""Money you put into the account or took out. It is never profit or loss: the curve steps, the return doesn't.
+
+The capital setting is always all the money put in, less what was taken out; a payment changes it together with its row here.
+"""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+import pandas as pd
+
+from app import db
+
+DDL = """CREATE TABLE IF NOT EXISTS account_money(id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, amount REAL NOT NULL,
+  created_at TEXT NOT NULL)"""
+OLDEST_SPY = 7                       # days: older prices would compare your value today with SPY's of last week
+
+
+def rows(conn) -> list[dict]:
+    """Newest first."""
+    conn.execute(DDL)
+    return [dict(r) for r in conn.execute("SELECT id, day AS 'on', amount FROM account_money ORDER BY day DESC, id DESC")]
+
+
+def _change_capital(conn, by: float) -> float:
+    capital = round(float(db.get_settings(conn)["capital"]) + by, 2)
+    if capital <= 0:
+        raise ValueError("That is more than you put in, and the app sizes trades on the money put in. Enter a smaller amount.")
+    db.put_settings(conn, {"capital": capital})
+    return capital
+
+
+def add(conn, on: date, amount: float) -> float:
+    """Returns the capital after it."""
+    conn.execute(DDL)
+    capital = _change_capital(conn, amount)
+    conn.execute("INSERT INTO account_money(day, amount, created_at) VALUES (?,?,?)", (on.isoformat(), amount, datetime.now(UTC).isoformat()))
+    conn.commit()
+    return capital
+
+
+def remove(conn, money_id: int) -> float | None:
+    """A payment entered by mistake. The capital after it, or None when there is no such row."""
+    conn.execute(DDL)
+    r = conn.execute("SELECT amount FROM account_money WHERE id = ?", (money_id,)).fetchone()
+    if r is None:
+        return None
+    capital = _change_capital(conn, -r["amount"])
+    conn.execute("DELETE FROM account_money WHERE id = ?", (money_id,))
+    conn.commit()
+    return capital
+
+
+def in_spy(points: list[dict], start: float, paid: list[tuple[date, float]], spy: pd.Series | None) -> dict | None:
+    """The same money on the same days in SPY, dividends included. Every payment buys (or sells) at the close before its day."""
+    if not points or spy is None or spy.empty:
+        return None
+    days = [date.fromisoformat(p["d"]) for p in points]
+    if spy.index[0] >= days[0] or (days[-1] - spy.index[-1]).days > OLDEST_SPY:
+        return None
+
+    def close(d: date, before: bool = False) -> float:
+        s = spy[spy.index < d] if before else spy[spy.index <= d]
+        return float(s.iloc[-1])
+
+    first = close(days[0], before=True)
+    units = start / first
+    left, out = sorted(paid), []
+    for d in days:
+        while left and left[0][0] <= d:
+            on, amount = left.pop(0)
+            units += amount / (close(on, before=True) if on > days[0] else first)
+        out.append(round(units * close(d), 2))
+    return {"points": out, "value": out[-1], "return_pct": (close(days[-1]) / first - 1) * 100}

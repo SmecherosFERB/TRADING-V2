@@ -95,6 +95,8 @@ export const getPerformance = (p: { market?: string; setup?: string } = {}) => r
 export const reportUrl = (p: { market?: string; setup?: string } = {}) => `/api/stats/report.html${qs(p)}`
 export const getValidation = (market: string) => req<Validation>(`/stats/validation?market=${market}`)
 export const getPositions = () => req<PositionsResp>('/positions')
+export const addMoney = (on: string, amount: number) => req<{ capital: number }>('/account/money', { method: 'POST', body: JSON.stringify({ on, amount }) })
+export const removeMoney = (id: number) => req<{ capital: number }>(`/account/money/${id}`, { method: 'DELETE' })
 export const getAccountEquity = () => req<AccountEquity>('/account/equity')
 export const getAccountTest = () => req<AccountTest>('/account/test')
 export const getJournalCheck = () => req<JournalCheck>('/journal/verify')

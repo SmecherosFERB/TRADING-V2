@@ -83,6 +83,12 @@ the amount. Place them with your broker, correct quantity or price if yours diff
 account value, open profit and the next trades then follow what you really hold ("Take back" undoes the last list).
 Portfolios are checked weekly, and nearly every week a few shares change: about 215 orders a year, mostly small.
 
+**Money added or taken out** goes under *My positions → Money added or taken out*, with its date. The trades are then sized on the right amount, and
+neither the curve's step nor the return counts it as a profit or a loss. Small amounts wait in T-bills until a change is big enough to trade.
+
+**Next to SPY:** the same card shows what the same money, paid in on the same days, would be worth in SPY with dividends, before costs and tax. It is
+the question the whole app has to answer, asked about your own account. Less than a year of it says little.
+
 **If your broker charges a minimum per order, this matters more than anything else on this page.** At $1 an order that is about 2.1% a year of a
 $10,000 account, at $3 it is more than the Core book earns above T-bills. Enter the fee under *Admin → Settings → Costs* and Today shows what it costs you.
 *Admin → Strategies → Core book → Smallest change to trade* at 10% asks for about 72 orders a year. Before fees it did worse on older years;

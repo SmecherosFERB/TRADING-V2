@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from pydantic import BaseModel, Field, field_validator
 
 from app import db
+from app.account_api import make_account_router
 from app.admin_api import make_admin_router
 from app.config import get_param, set_overrides, strategy_scope
 from app.engine.actions import apply_limits, open_risk, strategy_of
@@ -275,41 +276,6 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                          "max_positions": lim["max_positions"]},
                 "cash": {"free": round(free_cash(open_, float(settings["capital"])), 2), "portfolio_pct": reserve,
                          "check": bool(get_param("account.cash_check"))}}
-
-    @app.get("/api/account/equity")
-    def account_equity(conn=Depends(get_conn)):
-        """Your account's value day by day, from the positions you recorded (the hero on Today)."""
-        import pandas as pd
-
-        from app.engine.account import account_curve
-
-        capital = float(db.get_settings(conn)["capital"])
-        positions = db.list_positions(conn)
-        closes = {}
-        for p in positions:
-            bars = store.load(p["market"], p["symbol"])
-            if bars is not None and not bars.empty:
-                since = pd.Series(bars["close"].to_numpy(), index=bars.index.date)
-                closes[p["id"]] = since[since.index >= date.fromisoformat(p["opened_at"])]       # worth what you paid until that day's close
-        from app.engine import mybook
-        placed = mybook.trades(conn)                       # the portfolios' trades you confirmed count too
-        book = mybook.as_positions(placed)
-        out = account_curve(positions + book, closes | mybook.closes_for(placed, store), capital, today=datetime.now(UTC).date())
-        out["contributions"] = mybook.grouped(out["contributions"], book)
-        sold = sum(c["total"] for c in out["contributions"] if c["status"] == "closed")
-        out["realized_pnl"], out["open_pnl"] = round(sold, 2), round(out["total_pnl"] - sold, 2)
-        open_ = [p for p in positions if p["status"] == "open"]
-        out["positions_open"] = len(open_) + len(mybook.holdings(placed))
-        # after-tax estimate on realised profit, each market at its own rate (U5; per market 2026-12-23 G3)
-        rates = {m: float(get_param(f"account.tax_pct_{m}") or 0) / 100 for m in ("stocks", "crypto")}
-        realised = {m: sum(c["total"] for c in out["contributions"] if c["status"] == "closed" and c["market"] == m)
-                    for m in rates}
-        tax = sum(rates[m] * max(0.0, realised[m]) for m in rates)
-        out["tax"] = {"stocks_pct": rates["stocks"] * 100, "crypto_pct": rates["crypto"] * 100, "amount": round(tax, 2)}
-        out["tax_pct"] = rates["stocks"] * 100 if rates["stocks"] == rates["crypto"] else None
-        out["after_tax_value"] = round(out["value"] - tax, 2) if any(rates.values()) else None
-        out["open_risk_pct"] = round(open_risk(open_) / capital * 100, 2) if capital else 0.0
-        return out
 
     @app.post("/api/positions")
     def positions_add(body: PositionIn, conn=Depends(get_conn)):
@@ -824,6 +790,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     from app.alpaca import make_alpaca_router
     from app.pro.api import make_pro_router
 
+    app.include_router(make_account_router(get_conn, store))
     app.include_router(make_alpaca_router(db_path, store))  # Alpaca paper trading: stock BUYs and the portfolios
 
     app.include_router(make_pro_router(data / "crypto_pro.db"))  # Crypto Pro: its own database, nothing shared

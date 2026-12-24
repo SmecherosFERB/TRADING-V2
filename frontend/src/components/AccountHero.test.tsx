@@ -69,3 +69,31 @@ test('“What moved it” shows where the value comes from and each position’s
   expect(rows[1]).toHaveTextContent(/AAA\s*Holding\s*\+\$50\s*\+\$50/)
   expect(rows[2]).toHaveTextContent(/BBB\s*Sold\s*\+\$100\s*\+\$100/)
 })
+
+test('next to SPY: the same money, and what the difference is', async () => {
+  const points = [{ d: '2026-11-02', v: 10000 }, { d: '2026-11-03', v: 10100 }]
+  show({ ...base, value: 10100, since: '2026-11-02', points, total_pct: 1, positions_open: 1, spy: { points: [10000, 10250], value: 10250, return_pct: 2.5 } })
+  const hero = await screen.findByRole('region', { name: 'Account value' })
+  const line = await within(hero).findByText(/The same money in SPY/)
+  expect(line).toHaveTextContent('The same money in SPY would be $10,250 (+2.50%): you have $150 less. Less than a year says little')
+})
+
+test('money added is not a gain, and can be entered and removed', async () => {
+  const points = [{ d: '2026-11-02', v: 10000 }, { d: '2026-11-03', v: 11100 }]
+  const add = vi.spyOn(api, 'addMoney').mockResolvedValue({ capital: 11500 })
+  const remove = vi.spyOn(api, 'removeMoney').mockResolvedValue({ capital: 10000 })
+  show({ ...base, capital: 11000, start: 10000, added: 1000, money: [{ id: 7, on: '2026-11-03', amount: 1000 }], value: 11100, total_pnl: 100,
+    since: '2026-11-02', points, total_pct: 1, positions_open: 1 })
+  const hero = await screen.findByRole('region', { name: 'Account value' })
+  expect(await within(hero).findByText(/^Nov 02, 2026 to/)).toHaveTextContent('+$100')
+  await userEvent.click(within(hero).getByRole('button', { name: /Money added or taken out/ }))
+  const save = within(hero).getByRole('button', { name: 'Save' })
+  expect(save).toBeDisabled()
+  await userEvent.click(within(hero).getByRole('button', { name: 'Taken out' }))
+  await userEvent.type(within(hero).getByLabelText('Amount in $'), '1,500')
+  fireEvent.change(within(hero).getByLabelText('On'), { target: { value: '2026-11-04' } })
+  await userEvent.click(save)
+  expect(add).toHaveBeenCalledWith('2026-11-04', -1500)
+  await userEvent.click(within(hero).getByRole('button', { name: 'Remove $1,000 of Nov 03, 2026 (entered by mistake)' }))
+  expect(remove).toHaveBeenCalledWith(7)
+})

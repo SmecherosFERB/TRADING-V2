@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import clsx from 'clsx'
 import { getAccountEquity } from '../lib/api'
 import type { AccountEquity } from '../lib/types'
 import { fmtDate } from '../lib/format'
 import { AnimatedNumber } from './motion'
-import { ChevronDown } from 'lucide-react'
-import { Segmented, Skeleton, focusRing } from './ui'
+import { Fold } from './Fold'
+import { MoneyMoved } from './MoneyMoved'
+import { Segmented, Skeleton } from './ui'
 
 type Range = '1m' | '3m' | '1y' | 'all'
 const RANGES: { value: Range; label: string }[] = [
@@ -20,8 +21,10 @@ const signedMoney = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${money(x
 const signedPct = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(Math.abs(x) < 10 ? 2 : 1)}%`
 const tone = (x: number) => (x > 0 ? 'text-emerald-400' : x < 0 ? 'text-rose-400' : 'text-zinc-400')
 
+interface Point { d: string; v: number; spy?: number }
+
 /** The points within the range (all of them when the range holds fewer than two). */
-function inRange(points: AccountEquity['points'], range: Range): AccountEquity['points'] {
+function inRange(points: Point[], range: Range): Point[] {
   if (range === 'all' || points.length < 2) return points
   const last = Date.parse(points[points.length - 1].d)
   const out = points.filter((p) => last - Date.parse(p.d) <= DAYS[range] * 86_400_000)
@@ -30,18 +33,20 @@ function inRange(points: AccountEquity['points'], range: Range): AccountEquity['
 
 const W = 1000, H = 180, PAD = 14
 
-function Curve({ points, capital }: { points: AccountEquity['points']; capital: number }) {
+function Curve({ points, capital }: { points: Point[]; capital: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const geo = useMemo(() => {
-    const vs = points.map((p) => p.v)
+    const vs = points.flatMap((p) => (p.spy == null ? [p.v] : [p.v, p.spy]))
     let lo = Math.min(...vs, capital), hi = Math.max(...vs, capital)
     if (hi - lo < 1e-9) { lo -= 1; hi += 1 }
     const span = hi - lo
     const x = (i: number) => (points.length === 1 ? W / 2 : (i / (points.length - 1)) * W)
     const y = (v: number) => PAD + (1 - (v - lo) / span) * (H - 2 * PAD)
-    const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
-    return { x, y, line, area: `${line} L${W},${H} L0,${H} Z`, base: y(capital) }
+    const path = (value: (p: Point) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(value(p)).toFixed(1)}`).join(' ')
+    const line = path((p) => p.v)
+    const spy = points.every((p) => p.spy != null) ? path((p) => p.spy!) : null
+    return { x, y, line, spy, area: `${line} L${W},${H} L0,${H} Z`, base: y(capital) }
   }, [points, capital])
 
   const onMove = (e: PointerEvent) => {
@@ -66,6 +71,7 @@ function Curve({ points, capital }: { points: AccountEquity['points']; capital: 
           vectorEffect="non-scaling-stroke" />
         <motion.path d={geo.area} fill="url(#hero-fill)" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
           transition={{ duration: 0.8, delay: 0.5 }} />
+        {geo.spy && <path d={geo.spy} fill="none" stroke="var(--color-zinc-500)" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         <motion.path d={geo.line} fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
           vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
@@ -80,6 +86,7 @@ function Curve({ points, capital }: { points: AccountEquity['points']; capital: 
             style={{ left: `${(geo.x(hover!) / W) * 100}%` }}>
             <div className="text-zinc-400">{fmtDate(h.d)}</div>
             <div className="num font-medium text-zinc-50">{money(h.v)}</div>
+            {h.spy != null && <div className="num text-zinc-400">SPY {money(h.spy)}</div>}
           </div>
         </>
       )}
@@ -102,57 +109,55 @@ function Cell({ label, children, hint }: { label: string; children: React.ReactN
 
 /** Where the value comes from, and which position moved it: the answer to "why is it up or down?". */
 function WhatMoved({ d }: { d: AccountEquity }) {
-  const [open, setOpen] = useState(false)
   const rows = d.contributions ?? []
   return (
-    <div className="border-t border-zinc-800/80">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className={clsx('flex w-full items-center gap-2 px-5 py-3 text-left text-sm text-zinc-300 transition-colors hover:text-zinc-50 sm:px-7', focusRing)}>
-        <ChevronDown className={clsx('size-4 text-zinc-500 transition-transform', open && 'rotate-180')} />
-        What moved it
-        <span className="ml-auto text-xs text-zinc-500">{rows.length} {rows.length === 1 ? 'position' : 'positions'}</span>
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
-            <div className="px-5 pb-5 sm:px-7">
-              <p aria-label="How the value is made" className="num flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-400">
-                <span className="font-medium text-zinc-50">{money(d.value)}</span>=
-                <span>starting capital <span className="text-zinc-200">{money(d.capital)}</span></span>+
-                <span>profit from positions you sold <span className={tone(d.realized_pnl)}>{signedMoney(d.realized_pnl)}</span></span>+
-                <span>open profit at the last close <span className={tone(d.open_pnl)}>{signedMoney(d.open_pnl)}</span></span>
-              </p>
-              {d.after_tax_value != null && (
-                <p className="num mt-2 text-xs text-zinc-400">After tax on the realised profit ({d.tax ? `stocks ${d.tax.stocks_pct}%, crypto ${d.tax.crypto_pct}%` : `${d.tax_pct}%`}, your settings{d.tax ? `: ${money(d.tax.amount)}` : ''}): about <span className="text-zinc-200">{money(d.after_tax_value)}</span>. An estimate, not tax advice.</p>
-              )}
-              <table className="mt-3 w-full text-sm">
-                <caption className="sr-only">What each position added</caption>
-                <thead><tr className="text-left text-xs text-zinc-500">
-                  <th className="py-1.5 font-medium">Position</th><th className="py-1.5 font-medium">Status</th>
-                  <th className="py-1.5 text-right font-medium">Last day</th><th className="py-1.5 text-right font-medium">Since bought</th>
-                </tr></thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className="border-t border-zinc-800/60">
-                      <td className="py-2 font-medium text-zinc-100">{r.portfolio ? <>{r.symbol} <span className="font-normal text-zinc-500">{r.portfolio}</span></>
-                        : <a href={`#position-${r.id}`} className="hover:underline">{r.symbol}</a>}</td>
-                      <td className="py-2 text-zinc-400">{r.status === 'open' ? 'Holding' : 'Sold'}</td>
-                      <td className={clsx('num py-2 text-right', tone(r.day_change))}>{r.status === 'open' || r.day_change ? signedMoney(r.day_change) : '—'}</td>
-                      <td className={clsx('num py-2 text-right', tone(r.total))}>{signedMoney(r.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-2 text-xs text-zinc-500">
-                “Last day” is the change since the previous price day: the biggest movers are on top. Prices are the last stored
-                closes, so the value moves after each daily run; sold positions stay counted at their sale price.
-              </p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <Fold title="What moved it" note={`${rows.length} ${rows.length === 1 ? 'position' : 'positions'}`}>
+      <p aria-label="How the value is made" className="num flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-400">
+        <span className="font-medium text-zinc-50">{money(d.value)}</span>=
+        <span>{d.added ? 'money put in' : 'starting capital'} <span className="text-zinc-200">{money(d.capital)}</span></span>+
+        <span>profit from positions you sold <span className={tone(d.realized_pnl)}>{signedMoney(d.realized_pnl)}</span></span>+
+        <span>open profit at the last close <span className={tone(d.open_pnl)}>{signedMoney(d.open_pnl)}</span></span>
+      </p>
+      {d.after_tax_value != null && (
+        <p className="num mt-2 text-xs text-zinc-400">After tax on the realised profit ({d.tax ? `stocks ${d.tax.stocks_pct}%, crypto ${d.tax.crypto_pct}%` : `${d.tax_pct}%`}, your settings{d.tax ? `: ${money(d.tax.amount)}` : ''}): about <span className="text-zinc-200">{money(d.after_tax_value)}</span>. An estimate, not tax advice.</p>
+      )}
+      <table className="mt-3 w-full text-sm">
+        <caption className="sr-only">What each position added</caption>
+        <thead><tr className="text-left text-xs text-zinc-500">
+          <th className="py-1.5 font-medium">Position</th><th className="py-1.5 font-medium">Status</th>
+          <th className="py-1.5 text-right font-medium">Last day</th><th className="py-1.5 text-right font-medium">Since bought</th>
+        </tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-t border-zinc-800/60">
+              <td className="py-2 font-medium text-zinc-100">{r.portfolio ? <>{r.symbol} <span className="font-normal text-zinc-500">{r.portfolio}</span></>
+                : <a href={`#position-${r.id}`} className="hover:underline">{r.symbol}</a>}</td>
+              <td className="py-2 text-zinc-400">{r.status === 'open' ? 'Holding' : 'Sold'}</td>
+              <td className={clsx('num py-2 text-right', tone(r.day_change))}>{r.status === 'open' || r.day_change ? signedMoney(r.day_change) : '—'}</td>
+              <td className={clsx('num py-2 text-right', tone(r.total))}>{signedMoney(r.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-zinc-500">
+        “Last day” is the change since the previous price day: the biggest movers are on top. Prices are the last stored
+        closes, so the value moves after each daily run; sold positions stay counted at their sale price.
+      </p>
+    </Fold>
+  )
+}
+
+/** The honest yardstick: what the same money, on the same days, would be worth in the fund anyone can buy. */
+function NextToSpy({ d }: { d: AccountEquity }) {
+  const gap = d.value - d.spy!.value
+  const days = (Date.parse(d.points[d.points.length - 1].d) - Date.parse(d.points[0].d)) / 86_400_000
+  return (
+    <p className="num mt-2 max-w-prose text-sm text-zinc-400">
+      <span aria-hidden className="mr-2 inline-block h-0.5 w-4 rounded bg-zinc-500 align-middle" />
+      The same money in SPY would be <span className="text-zinc-200">{money(d.spy!.value)}</span> ({signedPct(d.spy!.return_pct)}):{' '}
+      {Math.abs(gap) < 0.5 ? 'the same as yours.' : <>you have <span className={tone(gap)}>{money(gap)} {gap > 0 ? 'more' : 'less'}</span>.</>}
+      {days < 365 && ' Less than a year says little: the plan holds less stock than SPY, so it falls behind when stocks rise and loses less when they fall.'}
+    </p>
   )
 }
 
@@ -160,7 +165,7 @@ export function AccountHero() {
   const q = useQuery({ queryKey: ['positions', 'equity'], queryFn: getAccountEquity })
   const [range, setRange] = useState<Range>('3m')
   const d = q.data
-  const pts = useMemo(() => (d ? inRange(d.points, range) : []), [d, range])
+  const pts = useMemo(() => (d ? inRange(d.points.map((p, i) => ({ ...p, spy: d.spy?.points[i] })), range) : []), [d, range])
   if (!d) {
     return (
       <section className="surface-hero p-5 sm:p-7" aria-busy={q.isLoading}>
@@ -169,7 +174,9 @@ export function AccountHero() {
     )
   }
   const has = d.points.length > 0
-  const rangeChange = pts.length > 1 ? pts[pts.length - 1].v - pts[0].v : 0
+  // money added or taken out inside the range is not a gain or a loss
+  const moved = (d.money ?? []).filter((m) => pts.length && m.on > pts[0].d && m.on <= pts[pts.length - 1].d).reduce((a, m) => a + m.amount, 0)
+  const rangeChange = pts.length > 1 ? pts[pts.length - 1].v - pts[0].v - moved : 0
   return (
     <section aria-labelledby="hero-title" className="surface-hero overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-7">
@@ -190,10 +197,11 @@ export function AccountHero() {
       <div className="px-5 pt-4 sm:px-7">
         {has && pts.length > 1 ? (
           <>
-            <Curve key={range} points={pts} capital={d.capital} />
+            <Curve key={range} points={pts} capital={d.start ?? d.capital} />
             <p className="num mt-1 text-xs text-zinc-500">
               {fmtDate(pts[0].d)} to {fmtDate(pts[pts.length - 1].d)}: <span className={tone(rangeChange)}>{signedMoney(rangeChange)}</span>
             </p>
+            {d.spy && <NextToSpy d={d} />}
           </>
         ) : (
           <p className="max-w-prose pb-2 text-sm text-zinc-400">
@@ -216,6 +224,7 @@ export function AccountHero() {
         </Cell>
       </div>
       {has && <WhatMoved d={d} />}
+      {has && <MoneyMoved rows={d.money ?? []} />}
     </section>
   )
 }

@@ -56,7 +56,7 @@ export default function Settings() {
         <CardHeader title="Capital and watchlists" sub="Your capital sizes every strategy's positions; the risk profile below sets how much each one risks." />
         {settings.isLoading ? <div className="p-4"><Skeleton className="h-40" /></div> : (
           <form onSubmit={submit} className="space-y-4 p-4">
-            <Field id="capital" label="Capital" hint="In your account currency (USD for stocks and crypto).">
+            <Field id="capital" label="Capital" hint="All the money you put in, in USD. Added or took out some later? Enter that in My positions instead: this number follows by itself.">
               <input id="capital" inputMode="decimal" className={input} value={capital} onChange={(e) => setCapital(e.target.value)} />
             </Field>
             <Field id="wls" label="Stock watchlist" hint="Symbols always scanned in addition to the automatic universe. Comma-separated.">
