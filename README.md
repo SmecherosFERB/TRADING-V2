@@ -84,8 +84,9 @@ Generates **fictional** signals with the real engine on synthetic prices. The UI
 ## First run
 
 On first start the app downloads **10 years of history** for ~1,800 stocks and 100 coins. This takes from a
-few minutes up to an hour depending on the free sources' rate limits. Later runs are incremental.
-You can start a run manually with **Run now**.
+few minutes up to an hour depending on the free sources' rate limits (six minutes in our last test). **Today** shows how far
+it is and fills in by itself when both markets are done; if a source doesn't answer, it says so and tries again every hour.
+Later runs are incremental. You can start a run manually with **Run now**.
 
 Automatic runs (while the app is running):
 - **Live trial:** every minute of the New York trading day, and a few minutes after midnight UTC for the coins;

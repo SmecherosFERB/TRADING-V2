@@ -8,6 +8,9 @@ export default defineConfig({
   server: {
     proxy: { '/api': 'http://localhost:8000' },
   },
+  build: {     // the libraries change rarely: in a file of their own, the browser keeps them over an update of the app
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'libraries', test: /node_modules[\\/](react|react-dom|react-router|scheduler|motion|motion-dom|motion-utils|framer-motion|@tanstack)[\\/]/ }] } } },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
