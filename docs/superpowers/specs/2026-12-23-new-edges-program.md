@@ -844,3 +844,20 @@ No new strategy tests in this hour; what was found by using the app on a live sh
 - `e2e/pages.e2e.ts` opens every page with demo data at phone and desktop width and fails when a card runs past the margin (the signal page did).
 - **A page left open during an update broke** at the next page change: the old page file was gone and the server answered with the home page. It now answers 404 and the page reloads into the new version (`e2e/update.e2e.ts`).
 - Today's signal list no longer carries news headlines it never shows (over 100 KB compressed → 24 KB), and the program files are kept by the browser until the next update.
+
+## Round 20: two reasons to hold less, or more (written 19:20 UTC, 24 December, before any run)
+The Core book's two weak spots, by its own results: bonds held through years when they paid less than T-bills, and stocks halved in falls that were no recession. Each has one known remedy.
+
+- **K1, bonds only when they pay for the wait** (Fama & Bliss 1987; Koijen, Moskowitz, Pedersen & Vrugt, *Carry*, 2018): in the trend part, TLT and IEF get nothing while the 10-year Treasury yield
+  (^TNX) is at or below the 13-week T-bill rate (^IRX) at the week's last close. Everything else, the scaling to 12% volatility included, stays; so the other markets may get the room.
+- **K2, half the stocks only in a slowdown** (the "growth-trend" rule, published on the blog Philosophical Economics in January 2016): in the equity part, SPY below its 200-day average is halved only while the
+  unemployment rate (FRED, UNRATE) is above its own 12-month average. A month's figure counts from the 10th of the next month (it is published in its first week or so); today's revised figures, which differ
+  little for this series. The scaling by SPY's own volatility stays.
+- **Known beforehand:** I know that the curve was inverted in 2000, 2006–07, 2019 and 2022–24 and that 2022 had low unemployment, so I can guess the direction in some years. No result of the book with either rule was seen.
+- Simulator, costs, data and periods as in round 12: 1987–2007 (old funds), 2007–2017, 2018–2026, without coins, 0.05% and 0.10% a side. Trials 123 → 125.
+- **Adopted only if** the Sharpe above T-bills is higher than today's in **all three** periods at both costs, the worst drop at most 1.5 points deeper in each, and the gain over the 40 years at least 0.03.
+  If both pass, they are also run together, and both are adopted only if the pair passes against the better one alone.
+
+**Information, nothing is chosen from it** (2007-06 → 2026-12, today's book):
+- **O1, open or close:** every test trades at the *next close*; the list says "New York opens at 16:30" and most people will trade then. What does the book earn when it trades at the next open instead?
+- **O2, late:** the same trades placed 1, 2, 5 and 10 trading days after the day the test assumes.
