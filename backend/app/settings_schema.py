@@ -88,6 +88,7 @@ def core_book() -> list[Field]:
     sid, name, p = "core_book", "Core book", "strategies.core_book"
     return [F(f"{p}.enabled", name, "On", "Show what the Core book holds and when it is checked.", "bool", strategy=sid, section="Strategy"),
             F(f"{p}.capital_pct", name, "Capital share", "Part of your capital this portfolio uses. What it does not invest sits in T-bills (BIL). Tested in the whole account: 80% beat 40% and 60%; the last 10% came from the signals when they lost their money.", "float", 0, 100, "%", strategy=sid, section="Portfolio"),
+            F(f"{p}.market_pct", name, "Always in SPY", "Part of this book that stays in US stocks whatever the rules say. 0 is the tested plan. More of it has meant more money in the middle case and much deeper drops: Stats, \"What to expect from your money\", shows both for your amount.", "float", 0, 100, "%", strategy=sid, section="Portfolio"),
             F(f"{p}.band_pct", name, "Smallest change to trade", "A fund is only bought or sold when its share of the book has to change by at least this much (leaving a fund always happens). At 2.5 the book asks for about 213 orders a year, at 5 for 125, at 10 for 72. Before fees 10 did worse over 40 years, but with a minimum fee per order and a small account it leaves you more. Set your fee under Costs and the page Today says what it costs you.", "float", 1, 15, "%", strategy=sid, section="Portfolio")]
 
 

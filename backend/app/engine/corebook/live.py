@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from app.engine.corebook.book import BILLS, MIN_DAYS, align, targets
+from app.engine.corebook.book import BILLS, MIN_DAYS, align, targets, with_market
 from app.engine.corebook.indicators import trend_score
 from app.engine.corebook.simulate import BAND
 from app.engine.corebook.sleeves import COINS, LOOKBACKS, week_ends
@@ -42,17 +42,17 @@ def decision_day(index: pd.DatetimeIndex) -> pd.Timestamp:
     return ends[-1] if len(ends) < 2 or week_is_over(ends[-1]) else ends[-2]
 
 
-def _recent(closes: dict[str, pd.Series]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _recent(closes: dict[str, pd.Series], market_pct: float) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(closes, targets) of the last days: enough for the longest look-back plus the days since the last check."""
     px = align(closes).iloc[-(MIN_DAYS + 100):]
-    return px, targets(px)
+    return px, with_market(targets(px), market_pct / 100)
 
 
-def weights_now(closes: dict[str, pd.Series]) -> tuple[pd.Timestamp, dict[str, float]] | None:
+def weights_now(closes: dict[str, pd.Series], market_pct: float = 0.0) -> tuple[pd.Timestamp, dict[str, float]] | None:
     """(decision day, weights with T-bills, summing to 1), or None without a year of SPY prices."""
     if "SPY" not in closes or len(closes["SPY"].dropna()) < MIN_DAYS:
         return None
-    return _held(*_recent(closes))
+    return _held(*_recent(closes, market_pct))
 
 
 def _held(px: pd.DataFrame, want: pd.DataFrame) -> tuple[pd.Timestamp, dict[str, float]]:
@@ -61,11 +61,11 @@ def _held(px: pd.DataFrame, want: pd.DataFrame) -> tuple[pd.Timestamp, dict[str,
     return day, {**w, BILLS: max(0.0, 1 - sum(w.values()))}
 
 
-def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float, band: float = BAND) -> dict:
+def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float, band: float = BAND, market_pct: float = 0.0) -> dict:
     budget = round(capital * capital_pct / 100, 2)
     if "SPY" not in closes or len(closes["SPY"].dropna()) < MIN_DAYS:
         return {"available": False, "budget": budget, "assets": []}
-    px, want = _recent(closes)
+    px, want = _recent(closes, market_pct)
     day, held = _held(px, want)
     today = want.iloc[-1]
     scores = trend_score(px, LOOKBACKS).iloc[-1]
@@ -80,4 +80,4 @@ def core_now(closes: dict[str, pd.Series], capital_pct: float, capital: float, b
                        "qty": w * budget / price if price else 0.0, "as_of": c.index[-1].date().isoformat()})
     assets.sort(key=lambda a: (a["symbol"] == BILLS, -a["weight"], a["symbol"]))
     return {"available": True, "budget": budget, "rebalanced_on": day.date().isoformat(), "next_rebalance": next_check(day).date().isoformat(),
-            "band": band, "assets": assets, "invested": round(sum(a["amount"] for a in assets if a["symbol"] != BILLS), 2)}
+            "band": band, "market_pct": market_pct, "assets": assets, "invested": round(sum(a["amount"] for a in assets if a["symbol"] != BILLS), 2)}

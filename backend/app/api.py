@@ -451,10 +451,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
             momentum[f"{m}_brake_research"] = mp["brake_research"][m]
-        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100),
+        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100, cb["market_pct"]),
                  "enabled": True} if cb["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
-        core.update(research=cb["research"], capital_pct=cb["capital_pct"], live=live["core_book"])
+        core.update(research=cb["research"], capital_pct=cb["capital_pct"], market_pct=cb["market_pct"], live=live["core_book"])
         fast = ({**crypto_trend_now(crypto_trend_inputs(store), ct, capital), "enabled": True} if ct["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
         fast.update(research=ct["research"], capital_pct=ct["capital_pct"], lookback_days=ct["lookback_days"],
@@ -717,7 +717,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     def strategies_performance(conn=Depends(get_conn)):
         """Every strategy's live results side by side: the daily signals' tracked trades (in R) and your own closed
         positions per strategy, and the portfolios' live record since their first saved decision."""
-        from app.engine.health import portfolio_warning, signal_health
+        from app.engine.health import portfolio_warning, signal_health, worst_drops
         from app.engine.portfolio_track import TOO_EARLY_DAYS, live_account, track
         from app.engine.positions import positions_summary
 
@@ -750,10 +750,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
                         "positions": positions_summary([p for p in closed_positions if p.get("setup") == sid])})
         live = track(conn, store)
         mp, cb = get_param("strategies.momentum_portfolio"), get_param("strategies.core_book")
-        mr, ct = mp["research"], get_param("strategies.crypto_trend")
-        worst = {"momentum_portfolio:stocks": mr["stocks"]["max_dd"],
-                 "momentum_portfolio:crypto": mr["crypto"]["max_dd"],
-                 "core_book": cb["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
+        worst = worst_drops()
         for key, name, on in (("momentum_portfolio:stocks", "Momentum portfolio — stocks", mp["enabled"] and mp["markets"]["stocks"]),
                               ("momentum_portfolio:crypto", "Momentum portfolio — crypto", mp["enabled"] and mp["markets"]["crypto"]),
                               ("core_book", "Core book", cb["enabled"]),

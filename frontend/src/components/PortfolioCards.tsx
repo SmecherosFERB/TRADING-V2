@@ -142,6 +142,7 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
       {!t.available ? <p className="p-4 text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p> : (
         <div className="space-y-2 p-4">
           <p className="text-xs text-zinc-500">Held since {day(t.rebalanced_on)} · next check {day(t.next_rebalance)} · invested {money(t.invested)} of {money(t.budget)}</p>
+          {!!t.market_pct && <p className="text-xs text-zinc-400">{t.market_pct}% always stays in SPY, as you chose (<Link to="/stats" className="underline decoration-zinc-600 underline-offset-2 hover:text-zinc-200">what that changes</Link>). The test results are for the plan without it.</p>}
           <LiveLine live={t.live} />
           <table aria-label="Core book assets" className="w-full text-sm">
             <thead className="text-xs text-zinc-500"><tr><th className="py-1 text-left font-medium">Hold</th>

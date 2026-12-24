@@ -27,11 +27,11 @@ def make_account_router(get_conn: Callable, store: BarStore) -> APIRouter:
 
     @r.get("/expect")
     def what_to_expect(start: float = Query(ge=0, le=1e9, allow_inf_nan=False), monthly: float = Query(0, ge=0, le=1e7, allow_inf_nan=False),
-                       years: int = Query(10, ge=1, le=30)):
-        """The range of ends for a starting sum and a monthly deposit, next to SPY and T-bills."""
+                       years: int = Query(10, ge=1, le=30), market_pct: float = Query(0, ge=0, le=100, allow_inf_nan=False)):
+        """The range of ends for a starting sum and a monthly deposit, next to SPY and T-bills. `market_pct`: always kept in SPY."""
         b = store.load("stocks", "BIL")
         year = None if b is None or len(b) < 253 else float(b["close"].iloc[-1] / b["close"].iloc[-253] - 1)
-        return expect(start, monthly, years, BILLS if year is None else min(max(year, 0.0), 0.15))
+        return expect(start, monthly, years, BILLS if year is None else min(max(year, 0.0), 0.15), market_pct / 100)
 
     @r.get("/equity")
     def account_equity(conn=Depends(get_conn)):

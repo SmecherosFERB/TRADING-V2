@@ -15,7 +15,6 @@ import numpy as np
 HISTORY = Path(__file__).resolve().parents[1] / "research" / "monthly_excess.json"
 RUNS, PIECE, KEPT = 4000, 12, 0.75
 BILLS = 0.035                    # a year, when the app has no T-bill prices yet
-NAMES = {"plan": "core", "spy": "spy"}
 
 
 @lru_cache(maxsize=1)
@@ -46,12 +45,14 @@ def _worst_drop(returns: np.ndarray) -> np.ndarray:
     return (curve / np.maximum.accumulate(np.maximum(curve, 1.0), axis=1) - 1).min(axis=1)
 
 
-def expect(start: float, monthly: float, years: int, bills_year: float) -> dict:
+def expect(start: float, monthly: float, years: int, bills_year: float, kept: float = 0.0) -> dict:
+    """`kept`: the part of the plan that always stays in SPY (0–1), set back to that part every month."""
     rate, paid = (1 + bills_year) ** (1 / 12) - 1, start + monthly * 12 * years
     out = {"years": years, "paid": round(paid, 2), "bills_pct": round(bills_year * 100, 2), "from": history()["from"], "to": history()["to"],
            "bills": round(float(_grow(np.full((1, years * PIECE), rate), start, monthly)[0]), 2)}
-    for name, col in NAMES.items():
-        r = futures(years, col) + rate
+    core, spy = futures(years, "core"), futures(years, "spy")
+    for name, above in {"plan": core * (1 - kept) + spy * kept, "spy": spy}.items():
+        r = above + rate
         value, drop = _grow(r, start, monthly), _worst_drop(r)
         bad, middle, good = (round(float(v), 2) for v in np.percentile(value, [10, 50, 90]))
         out[name] = {"bad": bad, "middle": middle, "good": good, "lose": round(float((value < paid).mean()), 3),

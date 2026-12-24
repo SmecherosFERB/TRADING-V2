@@ -105,7 +105,8 @@ export const addMoney = (on: string, amount: number) => req<{ capital: number }>
 export const removeMoney = (id: number) => req<{ capital: number }>(`/account/money/${id}`, { method: 'DELETE' })
 export const getAccountEquity = () => req<AccountEquity>('/account/equity')
 export const getAccountTest = () => req<AccountTest>('/account/test')
-export const getExpect = (start: number, monthly: number, years: number) => req<Expect>(`/account/expect?start=${start}&monthly=${monthly}&years=${years}`)
+export const getExpect = (start: number, monthly: number, years: number, kept: number) =>
+  req<Expect>(`/account/expect?start=${start}&monthly=${monthly}&years=${years}&market_pct=${kept}`)
 export const getJournalCheck = () => req<JournalCheck>('/journal/verify')
 export const getTrial = () => req<Trial>('/trial')
 export const getReadiness = () => req<Readiness>('/readiness')

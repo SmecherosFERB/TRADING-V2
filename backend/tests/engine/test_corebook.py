@@ -134,3 +134,26 @@ def test_what_the_app_holds_live_is_what_the_backtest_would_have_held():
         for s in want.columns:
             assert held.get(s, 0.0) == pytest.approx(want.loc[day, s], abs=1e-12)
         assert sum(held.values()) == pytest.approx(1.0)
+
+
+def test_a_part_can_always_stay_in_spy():
+    closes = closes_until("2026-12-11")
+    plan, half, all_ = (live.core_now(closes, 90, 10_000, market_pct=m) for m in (0, 50, 100))
+    w = [{a["symbol"]: a["weight"] for a in x["assets"]} for x in (plan, half, all_)]
+    for s in w[0]:
+        assert w[1][s] == pytest.approx(w[0][s] / 2 + (0.5 if s == "SPY" else 0))
+        assert w[2][s] == pytest.approx(1.0 if s == "SPY" else 0.0)
+    assert sum(w[1].values()) == pytest.approx(1) and half["invested"] > plan["invested"]
+    assert live.weights_now(closes, 50)[1]["SPY"] == pytest.approx(w[1]["SPY"])          # what is written down is what is shown
+
+
+def test_the_drop_that_is_still_normal_grows_with_the_part_in_spy():
+    from app.config import set_overrides
+    from app.engine.health import worst_drops
+
+    calm = worst_drops()["core_book"]
+    set_overrides({"strategies.core_book.market_pct": 100})
+    try:
+        assert calm == pytest.approx(-0.182) and worst_drops()["core_book"] == pytest.approx(-0.552)
+    finally:
+        set_overrides({})

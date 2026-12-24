@@ -1,9 +1,10 @@
 import { useDeferredValue, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { getAccountEquity, getExpect } from '../lib/api'
+import { getAccountEquity, getExpect, getPortfolios, putAdminSettings } from '../lib/api'
 import type { Expect, ExpectRange } from '../lib/types'
-import { Card, CardHeader, Segmented, Skeleton } from './ui'
+import { useToast } from './Toast'
+import { Button, Card, CardHeader, Segmented, Skeleton } from './ui'
 
 const usd = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`
@@ -11,7 +12,8 @@ const input = 'num mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-
 const amount = (s: string, max: number) => { const v = Number(s.replace(/[\s,]/g, '')); return Number.isFinite(v) && v >= 0 && v <= max ? v : null }
 
 /** What the numbers say, the uncomfortable part first. */
-function summary({ plan, spy }: Expect): string {
+function summary({ plan, spy }: Expect, kept: number): string {
+  if (kept === 100) return `All of it in SPY is SPY: the middle case with the most money, and a typical worst drop on the way of ${pct(spy.drop)}.`
   const gap = spy.middle - plan.middle, bad = plan.bad - spy.bad
   const first = gap > 0 ? `In the middle case SPY ends ${usd(gap)} ahead of this plan.` : `In the middle case this plan ends ${usd(-gap)} ahead of SPY.`
   const second = bad > 0 ? `${gap > 0 ? 'In a bad one' : 'In a bad one too'} the plan ends ${usd(bad)} ahead` : `In a bad one SPY ends ${usd(-bad)} ahead`
@@ -24,7 +26,7 @@ function Range({ name, r, scale, paid, main }: { name: string; r: ExpectRange; s
     <li>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className={main ? 'font-semibold text-zinc-100' : 'text-zinc-300'}>{name}</span>
-        <span className="num text-zinc-400"><b className="font-semibold text-zinc-100">{usd(r.middle)}</b> in the middle</span>
+        <span className="num whitespace-nowrap text-zinc-400"><b className="font-semibold text-zinc-100">{usd(r.middle)}</b> in the middle</span>
       </div>
       <div className="relative my-1.5 h-4 rounded bg-zinc-800/50" aria-hidden>
         <div className={clsx('absolute inset-y-0 rounded', main ? 'bg-accent/45' : 'bg-zinc-500/45')} style={{ left: at(r.bad), right: `calc(100% - ${at(r.good)})` }} />
@@ -43,12 +45,22 @@ export function ExpectCard() {
   const account = useQuery({ queryKey: ['positions', 'equity'], queryFn: getAccountEquity })
   const [typed, setTyped] = useState<string | null>(null)
   const [add, setAdd] = useState('100')
+  const [choice, setChoice] = useState<string | null>(null)
   const [years, setYears] = useState<'5' | '10' | '20' | '30'>('10')
   const mine = account.data ? String(Math.round(account.data.value)) : account.isError ? '1000' : ''
   const text = typed ?? mine
   const start = useDeferredValue(text.trim() ? amount(text, 1e9) : null), monthly = useDeferredValue(add.trim() ? amount(add, 1e7) : 0)
   const ready = start != null && monthly != null && start + monthly > 0
-  const q = useQuery({ queryKey: ['expect', start, monthly, years], queryFn: () => getExpect(start!, monthly!, Number(years)), enabled: ready, placeholderData: keepPreviousData, staleTime: 3_600_000 })
+  const core = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios }).data?.core
+  const now = core?.market_pct ?? 0, kept = choice == null ? now : Number(choice)
+  const q = useQuery({ queryKey: ['expect', start, monthly, years, kept], queryFn: () => getExpect(start!, monthly!, Number(years), kept), enabled: ready, placeholderData: keepPreviousData, staleTime: 3_600_000 })
+  const qc = useQueryClient(), toast = useToast()
+  const save = useMutation({
+    mutationFn: () => putAdminSettings({ 'strategies.core_book.market_pct': kept }),
+    onSuccess: () => { toast(`Your plan now keeps ${kept}% in SPY. The trades it asks for are on Today.`); void qc.invalidateQueries() },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+  const parts = [...new Set([0, 25, 50, 75, 100, now])].sort((a, b) => a - b)
   const d = q.data
   const scale = d ? Math.max(d.plan.good, d.spy.good, d.paid) : 1
   return (
@@ -62,13 +74,20 @@ export function ExpectCard() {
             <input className={input} inputMode="decimal" value={add} onChange={(e) => setAdd(e.target.value)} /></label>
           <Segmented value={years} onChange={setYears} options={[{ value: '5', label: '5 years' }, { value: '10', label: '10' }, { value: '20', label: '20' }, { value: '30', label: '30' }]} />
         </div>
+        <div>
+          <p className="mb-1.5 text-xs text-zinc-400">Part of the plan that always stays in SPY, whatever its rules say</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented value={String(kept)} onChange={setChoice} options={parts.map((p) => ({ value: String(p), label: p === 0 ? 'None' : `${p}%` }))} />
+            {core?.enabled && kept !== now && <Button variant="secondary" size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Use {kept}% in my plan</Button>}
+          </div>
+        </div>
         {!ready && text !== '' ? <p className="text-sm text-zinc-400">Enter an amount to start with or to add.</p>
           : q.isError ? <p className="text-sm text-rose-300">{(q.error as Error).message}</p>
           : !d ? <Skeleton className="h-48" /> : (
           <>
-            <p className="max-w-prose text-sm text-zinc-300">{summary(d)}</p>
+            <p className="max-w-prose text-sm text-zinc-300">{summary(d, kept)}</p>
             <ul className="max-w-3xl space-y-4">
-              <Range name="Core book, without coins" r={d.plan} scale={scale} paid={d.paid} main />
+              <Range name={kept ? `The plan, ${kept}% in SPY` : 'The plan, without coins'} r={d.plan} scale={scale} paid={d.paid} main />
               <Range name="SPY, buy and hold" r={d.spy} scale={scale} paid={d.paid} />
             </ul>
             <p className="num text-sm text-zinc-400">

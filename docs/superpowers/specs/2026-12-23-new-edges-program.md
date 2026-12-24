@@ -916,3 +916,8 @@ The app says what the method did; it never says what that means for a starting s
 
 **Built (19:55 UTC)** as `app/engine/expect.py`, `scripts/expect_data.py` and the card on Stats. $10,000 and $200 a month for ten years ($34,000 paid in): the plan $46,600 / $58,900 / $74,000 (bad / middle / good),
 SPY $41,200 / $68,100 / $104,300; typical worst drop 10% against 28%, in one of ten futures 17% against 47% (month ends). SPY's middle is ahead, and the card says so first.
+
+**The owner's choice (20:10 UTC).** The card shows that the only dependable way to a higher middle result is more of the plain market, with its drops. So `strategies.core_book.market_pct` (default 0: nothing changes by
+itself) keeps a part of the book in SPY whatever the rules say. It is no method and no claim: round 14 tested half rule, half market as a *replacement* and it failed. $10,000 and $200 a month, ten years, bad / middle end
+and typical worst drop: 0% $45,800 / $57,800 / 11%; 25% $45,200 / $60,100 / 14%; 50% $44,100 / $62,500 / 19%; 75% $42,300 / $64,800 / 22%; 100% $40,400 / $66,700 / 28% (T-bills at 3.7%).
+The warning "deeper than its test" moves with it: the part in SPY may fall as SPY did.

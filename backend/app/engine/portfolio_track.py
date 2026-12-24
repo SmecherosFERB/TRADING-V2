@@ -165,8 +165,8 @@ def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | 
         return None
     if key == "core_book":
         cb = get_param("strategies.core_book")
-        d = weights_now(core_inputs(store)) if cb["enabled"] else None
-        return None if d is None or old_prices(store, key, d[0].date()) else (d[0].date().isoformat(), d[1], {"capital_pct": cb["capital_pct"], "assets": sorted(d[1])})
+        d = weights_now(core_inputs(store), cb["market_pct"]) if cb["enabled"] else None
+        return None if d is None or old_prices(store, key, d[0].date()) else (d[0].date().isoformat(), d[1], {"capital_pct": cb["capital_pct"], "market_pct": cb["market_pct"], "assets": sorted(d[1])})
     if key == "crypto_trend":
         ct = get_param("strategies.crypto_trend")
         lb = int(ct["lookback_days"])

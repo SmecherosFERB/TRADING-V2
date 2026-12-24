@@ -35,3 +35,9 @@ def test_the_range_is_ordered_and_scales_with_the_money():
         assert y[name]["middle"] == pytest.approx(2 * s["middle"], abs=0.1) and y[name]["lose"] == s["lose"]
         assert s["drop_bad"] < s["drop"] < 0
     assert x["spy"]["middle"] > x["plan"]["middle"] and x["spy"]["bad"] < x["plan"]["bad"] and x["spy"]["drop"] < x["plan"]["drop"]
+
+
+def test_a_part_always_in_spy_lies_between_the_two():
+    none, half, all_ = (e.expect(10_000, 100, 10, 0.04, kept) for kept in (0, 0.5, 1))
+    assert all_["plan"] == all_["spy"] == none["spy"]
+    assert none["plan"]["middle"] < half["plan"]["middle"] < none["spy"]["middle"] and none["plan"]["drop"] > half["plan"]["drop"] > none["spy"]["drop"]

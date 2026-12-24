@@ -185,6 +185,7 @@ strategies:
                elsewhere: {coins: 388, from: 2019, cagr: 0.310, max_dd: -0.574, held_cagr: -0.185, held_max_dd: -0.977}}
   core_book:               # app/engine/corebook: trend across 10 markets + volatility-managed SPY, idle money in T-bills
     enabled: true          # replaced the multi-asset trend (design and tests: specs/2026-12-23-core-book-design.md)
+    market_pct: 0          # part of the book kept in SPY whatever the rules say: the owner's choice between more money and calmer (2026-12-24)
     band_pct: 2.5          # a smaller weight change is not traded; 10 = far fewer orders, for brokers with a minimum fee (round 13)
     capital_pct: 90        # 30 → 90 on 2026-12-23: every other use of the money did worse (new-edges program, rounds 2 and 3)
     # scripts/corebook_lab.py 2026-12-23. Sharpe above T-bills; bh = SPY; falls since 2007; a year since 2018. On its own

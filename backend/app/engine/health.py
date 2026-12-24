@@ -67,17 +67,21 @@ def paused(conn) -> dict[tuple[str, str], str]:
     return {k: v["reason"] for k, v in signal_health(conn).items() if v["status"] == "paused" and v["pause_on"]}
 
 
+def worst_drops() -> dict[str, float]:
+    """Portfolio key → the worst drop of its backtest. The part of the Core book kept in SPY falls as SPY did."""
+    from app.config import get_param
+
+    mp, cb, ct = (get_param(f"strategies.{k}") for k in ("momentum_portfolio", "core_book", "crypto_trend"))
+    kept, core = cb["market_pct"] / 100, cb["research"]
+    return {"momentum_portfolio:stocks": mp["research"]["stocks"]["max_dd"], "momentum_portfolio:crypto": mp["research"]["crypto"]["max_dd"],
+            "core_book": (1 - kept) * core["max_dd"] + kept * core["bh_max_dd"], "crypto_trend": ct["research"]["max_dd"]}
+
+
 def portfolio_warnings(conn, store) -> dict[str, str]:
     """Portfolio key → its warning (6+ months live, behind and deeper than its backtest's worst drop)."""
-    from app.config import get_param
     from app.engine.portfolio_track import track
 
-    mp, cb, ct = (get_param("strategies.momentum_portfolio"), get_param("strategies.core_book"),
-                  get_param("strategies.crypto_trend"))
-    worst = {"momentum_portfolio:stocks": mp["research"]["stocks"]["max_dd"],
-             "momentum_portfolio:crypto": mp["research"]["crypto"]["max_dd"],
-             "core_book": cb["research"]["max_dd"], "crypto_trend": ct["research"]["max_dd"]}
-    out = {}
+    worst, out = worst_drops(), {}
     for key, live in track(conn, store).items():
         if (w := portfolio_warning(live, worst.get(key))) is not None:
             out[key] = w

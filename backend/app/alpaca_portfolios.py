@@ -291,7 +291,7 @@ def current_targets(conn, store, capital: float | None = None) -> list[dict]:
                             "close": 1.0, "rebalanced_on": r["rebalanced_on"]})
     cb = get_param("strategies.core_book")
     if cb["enabled"]:
-        r = core_now(core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100)
+        r = core_now(core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100, cb["market_pct"])
         if r["available"]:
             out += [{"key": "core_book", "symbol": a["symbol"], "market": a["market"], "amount": a["amount"], "close": a["close"],
                      "rebalanced_on": r["rebalanced_on"], "band_usd": r["band"] * r["budget"]} for a in r["assets"]]

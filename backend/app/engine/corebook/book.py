@@ -19,6 +19,15 @@ def align(closes: dict[str, pd.Series], calendar: str = "SPY") -> pd.DataFrame:
                          for s, c in closes.items()})
 
 
+def with_market(weights: pd.DataFrame, market: float) -> pd.DataFrame:
+    """The part of the book kept in SPY whatever the rules say (0–1, the owner's choice), and the rules for the rest."""
+    if not market:
+        return weights
+    out = weights * (1 - market)
+    out["SPY"] += market
+    return out
+
+
 def targets(closes: pd.DataFrame, shares: dict[str, float] | None = None) -> pd.DataFrame:
     """Weights per day as a share of the book (risky assets only; 1 − their sum belongs in T-bills)."""
     out = pd.DataFrame(0.0, index=closes.index, columns=[c for c in closes if c != BILLS])
