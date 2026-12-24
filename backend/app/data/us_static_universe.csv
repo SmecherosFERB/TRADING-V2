@@ -1,0 +1,1802 @@
+symbol,sector
+AAPL,Electronic Technology
+NVDA,Electronic Technology
+GOOG,Technology Services
+GOOGL,Technology Services
+GOOGM,Technology Services
+GOOGN,Technology Services
+MSFT,Technology Services
+AMZN,Retail Trade
+SPCX,Communications
+TSLA,Consumer Durables
+META,Technology Services
+AVGO,Electronic Technology
+LLY,Health Technology
+BRK.B,Finance
+BRK.A,Finance
+WMT,Retail Trade
+MU,Electronic Technology
+JPM,Finance
+V,Finance
+AMD,Electronic Technology
+XOM,Energy Minerals
+JNJ,Health Technology
+MA,Finance
+ABBV,Health Technology
+COST,Retail Trade
+PLTR,Technology Services
+CVX,Energy Minerals
+KO,Consumer Non-Durables
+CSCO,Electronic Technology
+PG,Consumer Non-Durables
+HD,Retail Trade
+GE,Electronic Technology
+MRK,Health Technology
+ORCL,Technology Services
+BAC,Finance
+INTC,Electronic Technology
+PANW,Technology Services
+UNH,Health Services
+AZN,Health Technology
+PM,Consumer Non-Durables
+AMAT,Producer Manufacturing
+MS,Finance
+RTX,Electronic Technology
+CAT,Producer Manufacturing
+TXN,Electronic Technology
+LRCX,Producer Manufacturing
+RY,Finance
+AMGN,Health Technology
+TMO,Health Technology
+NFLX,Technology Services
+ANET,Electronic Technology
+GS,Finance
+WFC,Finance
+LIN,Process Industries
+CRWD,Technology Services
+IBM,Technology Services
+DELL,Electronic Technology
+DIS,Consumer Services
+GILD,Health Technology
+GEV,Producer Manufacturing
+AXP,Finance
+APH,Electronic Technology
+KLAC,Electronic Technology
+C,Finance
+TTE,Energy Minerals
+TD,Finance
+VZ,Communications
+PEP,Consumer Non-Durables
+MCD,Consumer Services
+BLK,Finance
+QCOM,Electronic Technology
+ABT,Health Technology
+SHOP,Commercial Services
+TMUS,Communications
+UNP,Transportation
+NEE,Utilities
+ADI,Electronic Technology
+WELL,Finance
+DE,Producer Manufacturing
+COP,Energy Minerals
+SCHW,Finance
+PFE,Health Technology
+CRM,Technology Services
+DHR,Health Technology
+T,Communications
+TJX,Retail Trade
+BX,Finance
+ISRG,Health Technology
+CB,Finance
+APP,Technology Services
+UBS,Finance
+LMT,Electronic Technology
+BA,Electronic Technology
+ETN,Producer Manufacturing
+STX,Electronic Technology
+MRVL,Electronic Technology
+UBER,Transportation
+ACN,Technology Services
+SPGI,Commercial Services
+LOW,Retail Trade
+VRTX,Health Technology
+PGR,Finance
+IBKR,Finance
+SPOT,Technology Services
+SCCO,Non-Energy Minerals
+WDC,Electronic Technology
+BMY,Health Technology
+MO,Consumer Non-Durables
+SBUX,Consumer Services
+PLD,Finance
+ADP,Technology Services
+PH,Producer Manufacturing
+MCK,Distribution Services
+SYK,Health Technology
+MDT,Health Technology
+NET,Technology Services
+CME,Finance
+BKNG,Consumer Services
+NEM,Non-Energy Minerals
+ABNB,Consumer Services
+MAR,Consumer Services
+COF,Finance
+SO,Utilities
+BMO,Finance
+ENB,Industrial Services
+FTNT,Technology Services
+SNDK,Electronic Technology
+SNOW,Technology Services
+BNS,Finance
+CVS,Retail Trade
+MPC,Energy Minerals
+GLW,Electronic Technology
+DUK,Utilities
+BNY,Finance
+REGN,Health Technology
+MRSH,Finance
+EQIX,Finance
+ICE,Finance
+GD,Electronic Technology
+MMM,Producer Manufacturing
+PWR,Industrial Services
+UPS,Transportation
+VLO,Energy Minerals
+PSX,Energy Minerals
+HCA,Health Services
+MRNA,Health Technology
+CNQ,Energy Minerals
+WM,Industrial Services
+CSX,Transportation
+NOW,Technology Services
+CM,Finance
+EMR,Electronic Technology
+BN,Finance
+TT,Producer Manufacturing
+USB,Finance
+MSI,Electronic Technology
+CMCSA,Consumer Services
+HWM,Electronic Technology
+CEG,Utilities
+CTAS,Commercial Services
+RCL,Consumer Services
+WMB,Industrial Services
+RACE,Consumer Durables
+BAM,Finance
+ADBE,Technology Services
+PNC,Finance
+ECL,Process Industries
+SHW,Process Industries
+JCI,Producer Manufacturing
+KKR,Finance
+AEM,Non-Energy Minerals
+CDNS,Technology Services
+AMT,Finance
+MDLZ,Consumer Non-Durables
+SNPS,Technology Services
+MNST,Consumer Non-Durables
+HLT,Consumer Services
+MCO,Commercial Services
+CP,Transportation
+TRV,Finance
+ELV,Health Services
+ITW,Producer Manufacturing
+EPD,Industrial Services
+CVNA,Retail Trade
+EOG,Energy Minerals
+NOC,Electronic Technology
+MELI,Retail Trade
+VRT,Electronic Technology
+TGT,Retail Trade
+CNI,Transportation
+CL,Consumer Non-Durables
+SU,Energy Minerals
+FDX,Transportation
+RSG,Industrial Services
+FCX,Non-Energy Minerals
+SPG,Finance
+NSC,Transportation
+ORLY,Retail Trade
+HON,Producer Manufacturing
+DASH,Transportation
+SLB,Industrial Services
+KMI,Industrial Services
+APO,Finance
+GM,Consumer Durables
+AJG,Finance
+INTU,Technology Services
+AON,Finance
+CI,Health Services
+APD,Process Industries
+MFC,Finance
+AEP,Utilities
+MPWR,Electronic Technology
+URI,Finance
+NXPI,Electronic Technology
+TRP,Industrial Services
+ROST,Retail Trade
+GWW,Distribution Services
+BE,Electronic Technology
+ET,Industrial Services
+DDOG,Technology Services
+HOOD,Finance
+KMB,Consumer Non-Durables
+COR,Distribution Services
+LNG,Industrial Services
+TDG,Electronic Technology
+ALL,Finance
+TRGP,Utilities
+DLR,Finance
+BSX,Health Technology
+CRH,Non-Energy Minerals
+MET,Finance
+TEL,Electronic Technology
+CMI,Producer Manufacturing
+NU,Finance
+NDAQ,Finance
+AFL,Finance
+DB,Finance
+HPE,Electronic Technology
+PSA,Finance
+FAST,Distribution Services
+CAH,Distribution Services
+NUE,Non-Energy Minerals
+D,Utilities
+EW,Health Technology
+WPM,Non-Energy Minerals
+B,Non-Energy Minerals
+PCAR,Producer Manufacturing
+IMO,Energy Minerals
+BDX,Health Technology
+MPLX,Industrial Services
+OKE,Utilities
+TFC,Finance
+GRMN,Electronic Technology
+IDXX,Health Technology
+O,Finance
+OXY,Energy Minerals
+AME,Producer Manufacturing
+DAL,Transportation
+HONA,Electronic Technology
+LITE,Producer Manufacturing
+NKE,Consumer Non-Durables
+COHR,Electronic Technology
+MDLN,Health Technology
+FANG,Energy Minerals
+SRE,Utilities
+ETR,Utilities
+XEL,Utilities
+AZO,Retail Trade
+ADSK,Technology Services
+CVE,Energy Minerals
+KEYS,Electronic Technology
+CCEP,Consumer Non-Durables
+DVN,Energy Minerals
+A,Health Technology
+WAB,Producer Manufacturing
+FERG,Distribution Services
+LHX,Electronic Technology
+VMRK,Finance
+PYPL,Commercial Services
+HUM,Health Services
+FNV,Non-Energy Minerals
+F,Consumer Durables
+BKR,Industrial Services
+CMG,Consumer Services
+XYZ,Commercial Services
+EBAY,Retail Trade
+ROP,Technology Services
+EXC,Utilities
+VTR,Finance
+KDP,Consumer Non-Durables
+NTRA,Health Technology
+WAT,Health Technology
+MSCI,Commercial Services
+TEVA,Health Technology
+TRI,Technology Services
+FITB,Finance
+WCN,Industrial Services
+STT,Finance
+TTWO,Technology Services
+VYLR,Commercial Services
+ROK,Producer Manufacturing
+VIK,Consumer Services
+LYV,Consumer Services
+VST,Utilities
+FER,Industrial Services
+AMP,Finance
+YUM,Consumer Services
+ED,Utilities
+CARR,Producer Manufacturing
+UI,Electronic Technology
+VEEV,Technology Services
+RKT,Finance
+FIX,Industrial Services
+ZS,Technology Services
+EL,Consumer Non-Durables
+CIEN,Electronic Technology
+AIG,Finance
+IQV,Health Technology
+RBLX,Technology Services
+PRU,Finance
+WDAY,Technology Services
+PAYX,Technology Services
+HEI,Electronic Technology
+CCL,Consumer Services
+RPRX,Health Technology
+HEI.A,Electronic Technology
+SYY,Distribution Services
+DHI,Consumer Durables
+ALAB,Electronic Technology
+AU,Non-Energy Minerals
+CBRE,Finance
+KR,Retail Trade
+SLF,Finance
+TER,Electronic Technology
+WEC,Utilities
+RVMD,Health Technology
+MLM,Non-Energy Minerals
+TKO,Consumer Services
+GEHC,Health Technology
+BIIB,Health Technology
+ODFL,Transportation
+ALC,Health Technology
+INSM,Health Technology
+PEG,Utilities
+P,Electronic Technology
+FOX,Consumer Services
+FOXA,Consumer Services
+VMC,Non-Energy Minerals
+TEAM,Technology Services
+RKLB,Electronic Technology
+HIG,Finance
+MSTR,Finance
+OKTA,Technology Services
+BIP,Utilities
+CCI,Finance
+HSY,Consumer Non-Durables
+NTAP,Electronic Technology
+MCHP,Electronic Technology
+UAL,Transportation
+ACGL,Finance
+QSR,Consumer Services
+SN,Consumer Durables
+SUNB,Finance
+STRC,Finance
+MTD,Health Technology
+IR,Producer Manufacturing
+ESLT,Electronic Technology
+RMD,Health Technology
+EXR,Finance
+EQT,Energy Minerals
+ROIV,Health Technology
+STLD,Non-Energy Minerals
+VG,Industrial Services
+ADM,Process Industries
+NTR,Process Industries
+WTW,Finance
+ZTS,Health Technology
+IRM,Finance
+PCG,Utilities
+DXCM,Health Technology
+CNC,Health Services
+AEE,Utilities
+ILMN,Health Technology
+RJF,Finance
+NTRS,Finance
+ARES,Finance
+FISV,Commercial Services
+TDY,Electronic Technology
+FTS,Utilities
+NBIS,Technology Services
+LH,Health Services
+MTB,Finance
+AWK,Utilities
+TW,Finance
+FLEX,Electronic Technology
+OTIS,Industrial Services
+BSP,Technology Services
+TWLO,Technology Services
+DG,Retail Trade
+EME,Industrial Services
+HBAN,Finance
+EXPE,Consumer Services
+VRSN,Technology Services
+KHC,Consumer Non-Durables
+PBA,Industrial Services
+ATO,Utilities
+CPNG,Retail Trade
+CLS,Electronic Technology
+DGX,Health Services
+COIN,Finance
+CCJ,Non-Energy Minerals
+CINF,Finance
+CPAY,Commercial Services
+DTE,Utilities
+AXON,Electronic Technology
+WRB,Finance
+VLTO,Producer Manufacturing
+BAP,Finance
+CRWV,Technology Services
+ON,Electronic Technology
+DOV,Producer Manufacturing
+CTSH,Technology Services
+CPRT,Retail Trade
+TECK,Non-Energy Minerals
+ULTA,Retail Trade
+HPQ,Electronic Technology
+DRI,Consumer Services
+PPG,Process Industries
+AER,Finance
+HAL,Industrial Services
+ECHO,Consumer Services
+FE,Utilities
+FWONA,Technology Services
+FWONK,Technology Services
+CNP,Utilities
+MDB,Technology Services
+ES,Utilities
+VICI,Finance
+CBRS,Technology Services
+JBL,Producer Manufacturing
+DLTR,Retail Trade
+PPL,Utilities
+ATI,Non-Energy Minerals
+EXPD,Transportation
+ZM,Technology Services
+CHD,Consumer Non-Durables
+TPR,Retail Trade
+VRSK,Technology Services
+WST,Health Technology
+CFG,Finance
+CASY,Retail Trade
+SYM,Producer Manufacturing
+Q,Electronic Technology
+OMC,Commercial Services
+STE,Health Technology
+GPN,Finance
+BRO,Finance
+STZ,Consumer Non-Durables
+RL,Consumer Non-Durables
+FTI,Industrial Services
+EIX,Utilities
+INCY,Health Technology
+U,Technology Services
+ARXS,Electronic Technology
+HUBB,Producer Manufacturing
+USFD,Distribution Services
+LVS,Consumer Services
+ENTG,Producer Manufacturing
+IOT,Technology Services
+FCNCA,Finance
+AMRZ,Non-Energy Minerals
+MKL,Finance
+PHM,Consumer Durables
+WSM,Retail Trade
+PFG,Finance
+UTHR,Health Technology
+RF,Finance
+KGC,Non-Energy Minerals
+LUV,Transportation
+XYL,Producer Manufacturing
+JBHT,Transportation
+TROW,Finance
+VTRS,Health Technology
+GFS,Electronic Technology
+AFRM,Finance
+CMS,Utilities
+XPO,Transportation
+PKG,Process Industries
+ALNY,Health Technology
+L,Finance
+CRDO,Electronic Technology
+LPLA,Finance
+SW,Process Industries
+RS,Non-Energy Minerals
+BBY,Retail Trade
+GH,Health Technology
+THC,Health Services
+CDW,Technology Services
+NI,Utilities
+DOW,Process Industries
+PTC,Technology Services
+WWD,Producer Manufacturing
+RGLD,Non-Energy Minerals
+NRG,Utilities
+KEY,Finance
+IFF,Consumer Non-Durables
+RBRK,Technology Services
+SYF,Finance
+DD,Process Industries
+TSN,Consumer Non-Durables
+AMCR,Process Industries
+EFX,Commercial Services
+EVRG,Utilities
+TOST,Technology Services
+BR,Technology Services
+ITT,Producer Manufacturing
+EXE,Energy Minerals
+FTV,Electronic Technology
+APG,Industrial Services
+TSCO,Retail Trade
+ZBH,Health Technology
+BCE,Communications
+SWKS,Electronic Technology
+FDXF,Transportation
+NVT,Electronic Technology
+TPG,Finance
+RDDT,Technology Services
+LEN,Consumer Durables
+FFIV,Technology Services
+RCI,Communications
+TPL,Miscellaneous
+CHTR,Consumer Services
+SNX,Distribution Services
+LNT,Utilities
+SMMT,Health Technology
+PR,Energy Minerals
+NDSN,Producer Manufacturing
+GFL,Industrial Services
+SNA,Consumer Durables
+LYB,Process Industries
+SBAC,Finance
+MTSI,Electronic Technology
+RIVN,Consumer Durables
+AS,Consumer Durables
+GEN,Technology Services
+SSNC,Technology Services
+SOFI,Finance
+FTAI,Electronic Technology
+GIS,Consumer Non-Durables
+BEN,Finance
+ROL,Commercial Services
+WES,Industrial Services
+H,Consumer Services
+ASND,Health Technology
+RGA,Finance
+BG,Process Industries
+CF,Process Industries
+ESS,Finance
+IEX,Producer Manufacturing
+HST,Finance
+J,Technology Services
+CW,Electronic Technology
+LSCC,Electronic Technology
+YUMC,Consumer Services
+PFGC,Transportation
+RBA,Technology Services
+BALL,Process Industries
+EWBC,Finance
+GPC,Distribution Services
+PAA,Industrial Services
+IP,Process Industries
+WMG,Commercial Services
+OVV,Energy Minerals
+MEDP,Commercial Services
+RVTY,Health Technology
+NBIX,Health Technology
+SMCI,Electronic Technology
+CHKP,Technology Services
+CHRW,Transportation
+GIB,Technology Services
+TSEM,Electronic Technology
+BBIO,Health Technology
+KIM,Finance
+FSLR,Electronic Technology
+JHX,Non-Energy Minerals
+JLL,Finance
+TU,Communications
+MAS,Producer Manufacturing
+TLN,Utilities
+SWK,Consumer Durables
+MGA,Producer Manufacturing
+CRL,Commercial Services
+EXEL,Health Technology
+TYL,Technology Services
+RBC,Producer Manufacturing
+ALLE,Consumer Durables
+APA,Energy Minerals
+WCC,Distribution Services
+CSL,Producer Manufacturing
+INVH,Finance
+LDOS,Technology Services
+EMA,Utilities
+DINO,Energy Minerals
+LAMR,Finance
+EG,Finance
+ULS,Commercial Services
+GKOS,Health Technology
+ARMK,Consumer Services
+JAZZ,Health Technology
+SMCIP,Electronic Technology
+AIZ,Finance
+CRBG,Finance
+ZBRA,Electronic Technology
+CLH,Industrial Services
+VNOM,Miscellaneous
+HAS,Consumer Durables
+ICLR,Commercial Services
+NVR,Consumer Durables
+CNH,Producer Manufacturing
+WPC,Finance
+BURL,Retail Trade
+WY,Finance
+FICO,Commercial Services
+KYMR,Health Technology
+MANH,Technology Services
+EQH,Finance
+MTZ,Industrial Services
+DOCU,Technology Services
+LECO,Producer Manufacturing
+TRU,Commercial Services
+PS,Finance
+PAAS,Non-Energy Minerals
+SGI,Consumer Durables
+PNFP,Finance
+NWS,Consumer Services
+SOLV,Health Services
+CG,Finance
+DOC,Finance
+CRS,Non-Energy Minerals
+NWSA,Consumer Services
+TIGO,Communications
+COKE,Consumer Non-Durables
+MAIR,Producer Manufacturing
+MKSI,Producer Manufacturing
+SUI,Finance
+TXT,Electronic Technology
+FROG,Technology Services
+AVY,Process Industries
+OHI,Finance
+PAG,Retail Trade
+CACI,Technology Services
+SITM,Electronic Technology
+AKAM,Technology Services
+NLY,Finance
+SJM,Consumer Non-Durables
+FIS,Technology Services
+W,Retail Trade
+WSE,Commercial Services
+DT,Technology Services
+ARCC,Finance
+AHR,Finance
+GNRC,Producer Manufacturing
+TOL,Consumer Durables
+CART,Transportation
+RPM,Process Industries
+REG,Finance
+CDE,Non-Energy Minerals
+MAA,Finance
+LOGI,Electronic Technology
+RNR,Finance
+SUN,Distribution Services
+SAIL,Technology Services
+BAX,Health Technology
+DKS,Retail Trade
+BF.B,Consumer Non-Durables
+JBS,Consumer Non-Durables
+ELAN,Health Technology
+CPT,Finance
+CCK,Process Industries
+CLX,Consumer Non-Durables
+BTSG,Health Services
+MKC,Consumer Non-Durables
+WTRG,Utilities
+AFG,Finance
+IVZ,Finance
+EHC,Health Services
+CHYM,Technology Services
+FN,Electronic Technology
+GME,Retail Trade
+CSGP,Technology Services
+CNA,Finance
+NTNX,Technology Services
+BSY,Technology Services
+TRMB,Technology Services
+UNM,Finance
+PEN,Health Technology
+CRCL,Technology Services
+ERIE,Finance
+CR,Electronic Technology
+GWRE,Technology Services
+BMRN,Health Technology
+QXO,Distribution Services
+PNW,Utilities
+WSO,Producer Manufacturing
+SEIC,Finance
+BJ,Retail Trade
+RYAN,Finance
+GDDY,Technology Services
+TXRH,Consumer Services
+JKHY,Technology Services
+ELS,Finance
+DTM,Industrial Services
+HRL,Consumer Non-Durables
+PINS,Technology Services
+WTS,Producer Manufacturing
+FNF,Finance
+IONQ,Electronic Technology
+RRC,Energy Minerals
+LULU,Consumer Non-Durables
+PCOR,Technology Services
+HII,Electronic Technology
+FLUT,Consumer Services
+AR,Energy Minerals
+NXT,Electronic Technology
+FIVE,Retail Trade
+AMH,Finance
+AGI,Non-Energy Minerals
+MLI,Producer Manufacturing
+GGG,Producer Manufacturing
+DPZ,Consumer Services
+LII,Producer Manufacturing
+ASTS,Communications
+UDR,Finance
+EVR,Finance
+TECH,Health Technology
+GL,Finance
+INIO,Producer Manufacturing
+FDS,Commercial Services
+RRX,Producer Manufacturing
+R,Transportation
+NTSK,Technology Services
+IT,Technology Services
+ALLY,Finance
+GSAT,Communications
+BWXT,Electronic Technology
+ALGN,Health Technology
+TEM,Technology Services
+PNR,Producer Manufacturing
+NYT,Consumer Services
+COO,Health Technology
+HZN,Utilities
+SIRI,Consumer Services
+AIT,Distribution Services
+GLPI,Finance
+FRO,Transportation
+ACM,Industrial Services
+DECK,Consumer Non-Durables
+PRAX,Health Technology
+NVMI,Electronic Technology
+FLS,Producer Manufacturing
+RGEN,Health Technology
+SOLS,Process Industries
+AES,Utilities
+MOG.A,Electronic Technology
+PAYC,Technology Services
+ENSG,Health Services
+EGP,Finance
+VSAT,Electronic Technology
+HALO,Health Technology
+MOH,Health Services
+KNX,Transportation
+OGE,Utilities
+LTH,Consumer Services
+BWA,Producer Manufacturing
+ALSN,Producer Manufacturing
+ONON,Consumer Non-Durables
+JAN,Finance
+QNT,Electronic Technology
+FRHC,Finance
+FHN,Finance
+TGTX,Health Technology
+BAH,Commercial Services
+LLYVK,Consumer Services
+LFUS,Electronic Technology
+SF,Finance
+KRYS,Health Technology
+BEP,Utilities
+UHS,Health Services
+QGEN,Health Technology
+SMTC,Electronic Technology
+BXP,Finance
+DVA,Health Services
+AM,Industrial Services
+TTC,Producer Manufacturing
+WTFC,Finance
+AVTR,Health Technology
+XP,Finance
+AA,Non-Energy Minerals
+DCI,Producer Manufacturing
+SYRE,Health Technology
+DOCN,Technology Services
+MDGL,Health Technology
+CUBE,Finance
+ALB,Process Industries
+GMED,Health Technology
+JEF,Finance
+HUBS,Technology Services
+BIO,Health Technology
+IAG,Non-Energy Minerals
+FRT,Finance
+SCI,Consumer Services
+ONTO,Electronic Technology
+UMBF,Finance
+SSB,Finance
+CTRE,Finance
+MTCH,Technology Services
+STN,Industrial Services
+ORI,Finance
+STRL,Industrial Services
+KNTK,Industrial Services
+PODD,Health Technology
+VIRT,Finance
+AMG,Finance
+RHP,Finance
+AEIS,Electronic Technology
+LEVI,Consumer Non-Durables
+ARW,Distribution Services
+HLI,Finance
+ZETA,Technology Services
+AYI,Producer Manufacturing
+FIG,Technology Services
+OC,Process Industries
+DRS,Electronic Technology
+HSIC,Distribution Services
+TTEK,Industrial Services
+BRX,Finance
+BRKR,Health Technology
+SARO,Transportation
+ADC,Finance
+BPOP,Finance
+AMKR,Electronic Technology
+PCTY,Technology Services
+SAIA,Transportation
+ATR,Process Industries
+KNSL,Finance
+DDS,Retail Trade
+S,Technology Services
+PTGX,Health Technology
+ONB,Finance
+MUSA,Retail Trade
+ZION,Finance
+VOYA,Finance
+BMNR,Finance
+JXN,Finance
+CFR,Finance
+PRI,Finance
+DKNG,Consumer Services
+WMS,Producer Manufacturing
+HNGE,Technology Services
+CGNX,Electronic Technology
+ESTC,Technology Services
+SANM,Electronic Technology
+NCLH,Consumer Services
+AOS,Producer Manufacturing
+OSK,Consumer Durables
+CBC,Finance
+MGM,Consumer Services
+EAT,Consumer Services
+HBM,Non-Energy Minerals
+MORN,Commercial Services
+WYNN,Consumer Services
+MHK,Producer Manufacturing
+CYTK,Health Technology
+COMP,Finance
+ALKS,Health Technology
+ALV,Producer Manufacturing
+RMBS,Electronic Technology
+IDA,Utilities
+TBBB,Retail Trade
+HL,Non-Energy Minerals
+PB,Finance
+THG,Finance
+AAL,Transportation
+VMI,Producer Manufacturing
+EPAM,Technology Services
+PRMB,Consumer Non-Durables
+RYTM,Health Technology
+GAP,Retail Trade
+CNM,Distribution Services
+CELH,Consumer Non-Durables
+IESC,Industrial Services
+VFC,Consumer Non-Durables
+ANF,Retail Trade
+CGON,Health Technology
+AXTA,Process Industries
+VIAV,Technology Services
+LNC,Finance
+ESI,Process Industries
+TFII,Transportation
+RAL,Electronic Technology
+NNN,Finance
+DBX,Technology Services
+DSGX,Technology Services
+KNSA,Health Technology
+GTLB,Technology Services
+SSD,Producer Manufacturing
+PCVX,Health Technology
+VSXY,Retail Trade
+IMVT,Health Technology
+COLB,Finance
+DAR,Consumer Non-Durables
+TWST,Health Technology
+KOD,Health Technology
+CHWY,Retail Trade
+HQY,Finance
+HUT,Technology Services
+WLK,Process Industries
+MSGK,Consumer Services
+EGO,Non-Energy Minerals
+VCTR,Finance
+APTV,Producer Manufacturing
+REXR,Finance
+MOD,Producer Manufacturing
+TTMI,Electronic Technology
+YOU,Technology Services
+ZWS,Producer Manufacturing
+NAVN,Technology Services
+ARE,Finance
+POOL,Distribution Services
+ARWR,Health Technology
+AXSM,Health Technology
+CORT,Health Technology
+AWI,Producer Manufacturing
+FR,Finance
+AMRX,Health Technology
+AXS,Finance
+VLY,Finance
+SPXC,Producer Manufacturing
+G,Commercial Services
+TKR,Producer Manufacturing
+DUOL,Technology Services
+RIOT,Technology Services
+TXG,Health Technology
+WAL,Finance
+LINE,Finance
+SLAB,Electronic Technology
+CROX,Consumer Non-Durables
+BOKF,Finance
+TTAN,Technology Services
+UGI,Distribution Services
+PBF,Energy Minerals
+FCFS,Finance
+SFD,Consumer Non-Durables
+APPF,Technology Services
+FSS,Consumer Durables
+TRNO,Finance
+QLYS,Technology Services
+SM,Energy Minerals
+TAP,Consumer Non-Durables
+AGCO,Producer Manufacturing
+STAG,Finance
+KMX,Retail Trade
+CLF,Non-Energy Minerals
+CHRD,Energy Minerals
+ESE,Electronic Technology
+MIRM,Health Technology
+NFG,Energy Minerals
+PACS,Health Services
+ELF,Consumer Non-Durables
+ORKA,Health Technology
+CHE,Health Services
+FPS,Producer Manufacturing
+ETSY,Retail Trade
+LW,Consumer Non-Durables
+CDP,Finance
+TTD,Technology Services
+MP,Non-Energy Minerals
+CPB,Consumer Non-Durables
+EMN,Process Industries
+KEX,Transportation
+TEX,Producer Manufacturing
+KVYO,Technology Services
+MBGL,Technology Services
+MSA,Electronic Technology
+OSCR,Health Services
+CAG,Consumer Non-Durables
+MOS,Process Industries
+PPC,Process Industries
+HR,Finance
+XMTR,Technology Services
+AAON,Producer Manufacturing
+VICR,Electronic Technology
+MAC,Finance
+CAVA,Consumer Services
+COGT,Health Technology
+NXST,Consumer Services
+CBSH,Finance
+IDCC,Technology Services
+IREN,Technology Services
+CVLT,Technology Services
+FSV,Finance
+EXLS,Technology Services
+POWL,Producer Manufacturing
+LNTH,Health Technology
+Z,Technology Services
+AVT,Distribution Services
+ZG,Technology Services
+MSM,Distribution Services
+CMC,Non-Energy Minerals
+GATX,Transportation
+VNO,Finance
+SRRK,Health Technology
+FAF,Finance
+NEU,Process Industries
+LYFT,Transportation
+OMF,Finance
+TFX,Health Technology
+CWEN,Utilities
+TXNM,Utilities
+GXO,Transportation
+M,Retail Trade
+LOAR,Electronic Technology
+CHDN,Consumer Services
+OR,Non-Energy Minerals
+SWX,Utilities
+FORM,Electronic Technology
+GIL,Consumer Non-Durables
+LAD,Retail Trade
+IBP,Industrial Services
+FLR,Industrial Services
+BROS,Consumer Services
+PATH,Technology Services
+WULF,Technology Services
+JBTM,Producer Manufacturing
+EPRT,Finance
+NE,Industrial Services
+BLDR,Retail Trade
+GLBE,Retail Trade
+SUPN,Health Technology
+FTDR,Consumer Durables
+NOV,Industrial Services
+MTDR,Energy Minerals
+RYN,Finance
+HESM,Energy Minerals
+BOX,Technology Services
+MGY,Energy Minerals
+FIGR,Finance
+UBSI,Finance
+CWST,Industrial Services
+SAIC,Technology Services
+ERAS,Health Technology
+URBN,Retail Trade
+VNT,Transportation
+GTES,Producer Manufacturing
+CPA,Transportation
+RLI,Finance
+SIGI,Finance
+LB,Commercial Services
+INGM,Technology Services
+AG,Non-Energy Minerals
+BIRK,Consumer Non-Durables
+LGND,Health Technology
+OCTV,Technology Services
+CZR,Consumer Services
+FNB,Finance
+WH,Consumer Services
+RNG,Technology Services
+AN,Retail Trade
+WEX,Commercial Services
+GBCI,Finance
+MIDD,Producer Manufacturing
+STEP,Finance
+BB,Technology Services
+NPO,Producer Manufacturing
+PSN,Technology Services
+ST,Electronic Technology
+AMTM,Electronic Technology
+ALGM,Electronic Technology
+KTOS,Electronic Technology
+CRUS,Electronic Technology
+HXL,Electronic Technology
+WFRD,Energy Minerals
+MKTX,Finance
+FBIN,Producer Manufacturing
+MANE,Health Technology
+OUT,Finance
+MATX,Transportation
+VRNS,Technology Services
+MWH,Industrial Services
+SEI,Industrial Services
+RUSHA,Retail Trade
+ACI,Retail Trade
+GVA,Industrial Services
+JMKE,Consumer Services
+HOMB,Finance
+ESNT,Finance
+DY,Industrial Services
+PLXS,Electronic Technology
+PECO,Finance
+FCN,Commercial Services
+EXP,Non-Energy Minerals
+OLLI,Retail Trade
+AUGO,Non-Energy Minerals
+NJR,Utilities
+OTEX,Technology Services
+DNTH,Health Technology
+LPX,Non-Energy Minerals
+INGR,Consumer Non-Durables
+CHH,Consumer Services
+CAKE,Consumer Services
+HAE,Health Technology
+HRB,Consumer Services
+POR,Utilities
+SBRA,Finance
+BGC,Finance
+DPC,Producer Manufacturing
+INSW,Transportation
+LSTR,Transportation
+ASB,Finance
+ORA,Utilities
+CVCO,Consumer Durables
+TREX,Non-Energy Minerals
+BYD,Consumer Services
+MAIN,Finance
+CON,Health Services
+OBDC,Finance
+BILL,Technology Services
+SGHC,Consumer Services
+KLAR,Commercial Services
+PSMT,Retail Trade
+DLB,Technology Services
+RDNT,Health Services
+BRZE,Technology Services
+REYN,Consumer Non-Durables
+BXSL,Miscellaneous
+ABCB,Finance
+PI,Electronic Technology
+CNX,Energy Minerals
+OGS,Utilities
+BCPC,Consumer Non-Durables
+LQDA,Health Technology
+VSEC,Industrial Services
+LIVN,Health Technology
+LFST,Health Services
+EWTX,Health Technology
+SKY,Consumer Durables
+MTG,Finance
+SXT,Consumer Non-Durables
+AVAV,Electronic Technology
+GHC,Consumer Services
+SNDR,Transportation
+WAY,Technology Services
+MMED,Health Technology
+TPC,Industrial Services
+DOCS,Technology Services
+CNO,Finance
+AUB,Finance
+TVTX,Health Technology
+TNL,Consumer Services
+ESAB,Producer Manufacturing
+OZK,Finance
+PAGP,Industrial Services
+CAI,Health Technology
+FND,Retail Trade
+BEPC,Utilities
+CE,Process Industries
+ALH,Producer Manufacturing
+CAMT,Electronic Technology
+HRI,Finance
+BCO,Commercial Services
+PTCT,Health Technology
+TENB,Technology Services
+LEA,Producer Manufacturing
+SEZL,Technology Services
+SR,Utilities
+CAR,Finance
+WTM,Finance
+WHD,Industrial Services
+AROC,Industrial Services
+PRM,Process Industries
+HLNE,Finance
+MMSI,Health Technology
+MDA,Electronic Technology
+RELY,Commercial Services
+MRCY,Electronic Technology
+MMYT,Technology Services
+SITE,Distribution Services
+VSNT,Consumer Services
+BLLN,Health Services
+SPHR,Consumer Services
+MEOH,Process Industries
+CSW,Process Industries
+KRG,Finance
+IONS,Health Technology
+CUZ,Finance
+PEGA,Technology Services
+LKQ,Consumer Durables
+GLXY,Finance
+NIQ,Technology Services
+AX,Finance
+SSRM,Non-Energy Minerals
+IRDM,Communications
+CACC,Finance
+HASI,Finance
+ADPT,Health Technology
+RXO,Technology Services
+CIGI,Finance
+GFF,Producer Manufacturing
+EBC,Finance
+ENS,Producer Manufacturing
+MTN,Consumer Services
+ACIW,Technology Services
+GRAL,Health Technology
+MUR,Energy Minerals
+VVV,Consumer Services
+HWC,Finance
+BC,Producer Manufacturing
+OPCH,Health Services
+KGS,Industrial Services
+HHH,Finance
+NOVT,Electronic Technology
+CRGY,Energy Minerals
+SON,Process Industries
+APLE,Finance
+RRR,Consumer Services
+BMI,Producer Manufacturing
+GPGI,Producer Manufacturing
+MYRG,Industrial Services
+GOLF,Consumer Durables
+DOX,Technology Services
+SNEX,Finance
+SYNA,Electronic Technology
+APLD,Technology Services
+SFM,Retail Trade
+DFTX,Health Technology
+MRX,Technology Services
+PBLS,Health Technology
+SHC,Health Technology
+RDN,Finance
+LAUR,Commercial Services
+ITRI,Electronic Technology
+KTB,Consumer Non-Durables
+EPR,Finance
+BWIN,Finance
+AIR,Electronic Technology
+COLD,Finance
+ECG,Industrial Services
+ATMU,Producer Manufacturing
+MIR,Electronic Technology
+FHI,Finance
+FELE,Producer Manufacturing
+EQPT,Technology Services
+MXL,Electronic Technology
+OKLO,Producer Manufacturing
+PVH,Consumer Non-Durables
+IPAR,Consumer Non-Durables
+UFPI,Non-Energy Minerals
+SKT,Finance
+MCY,Finance
+HCC,Energy Minerals
+NSIT,Technology Services
+CRSP,Health Technology
+TNGX,Health Technology
+SLGN,Process Industries
+CHEF,Distribution Services
+ROAD,Industrial Services
+PL,Technology Services
+PIPR,Finance
+BETA,Electronic Technology
+MTRN,Electronic Technology
+VRDN,Health Technology
+PAY,Commercial Services
+AGX,Industrial Services
+PLMR,Finance
+KBR,Technology Services
+EXPO,Industrial Services
+CNK,Consumer Services
+WING,Consumer Services
+PLNT,Consumer Services
+ALK,Transportation
+FULT,Finance
+ICUI,Health Technology
+LION,Consumer Services
+MC,Finance
+AVNT,Process Industries
+ASO,Retail Trade
+GEO,Commercial Services
+RLAY,Health Technology
+QTWO,Technology Services
+KRMN,Electronic Technology
+UCB,Finance
+PTEN,Energy Minerals
+LGN,Industrial Services
+BOOT,Retail Trade
+VKTX,Health Technology
+OPLN,Technology Services
+GLNG,Industrial Services
+BDC,Producer Manufacturing
+CDNA,Health Technology
+HTFL,Technology Services
+STNG,Transportation
+DIOD,Electronic Technology
+FFIN,Finance
+VSH,Electronic Technology
+MTH,Finance
+GNTX,Producer Manufacturing
+AMLX,Health Technology
+KRC,Finance
+CORZ,Technology Services
+TDW,Transportation
+LFTO,Technology Services
+CATY,Finance
+CRC,Energy Minerals
+MDU,Utilities
+FLG,Finance
+BANF,Finance
+IRON,Health Technology
+SIG,Retail Trade
+MGNI,Technology Services
+STWD,Finance
+TXCP,Finance
+UNF,Consumer Services
+DORM,Consumer Durables
+TARS,Health Technology
+GTX,Producer Manufacturing
+AAOI,Electronic Technology
+XENE,Health Technology
+APPN,Technology Services
+MRP,Finance
+ENVA,Finance
+AZZ,Process Industries
+COLM,Consumer Non-Durables
+MAT,Consumer Durables
+NVST,Health Technology
+MIAX,Finance
+KFY,Commercial Services
+OLED,Electronic Technology
+THO,Consumer Durables
+VAC,Consumer Services
+WSFS,Finance
+VIA,Technology Services
+FLY,Electronic Technology
+AVPT,Technology Services
+ABCL,Health Technology
+CRK,Energy Minerals
+MSGE,Consumer Services
+SRAD,Technology Services
+CVSA,Consumer Services
+FIGS,Consumer Non-Durables
+PTRN,Commercial Services
+FA,Technology Services
+GEF,Process Industries
+AXGN,Health Technology
+CBT,Process Industries
+LAZ,Finance
+CGAU,Non-Energy Minerals
+MWA,Producer Manufacturing
+INDB,Finance
+AEO,Retail Trade
+CVBF,Finance
+RHI,Commercial Services
+ZIM,Transportation
+ARQT,Health Technology
+HP,Industrial Services
+ABG,Retail Trade
+ELVN,Health Technology
+CELC,Health Technology
+SLG,Finance
+OGN,Health Technology
+WK,Technology Services
+HIMS,Health Services
+NATL,Electronic Technology
+CNR,Energy Minerals
+EXTR,Electronic Technology
+TRMD,Transportation
+PJT,Finance
+PII,Consumer Durables
+BBWI,Retail Trade
+IRT,Finance
+DHT,Transportation
+KD,Technology Services
+DLO,Technology Services
+FBP,Finance
+SMG,Process Industries
+POST,Consumer Non-Durables
+RNST,Finance
+WSBC,Finance
+LBTYK,Communications
+BRC,Producer Manufacturing
+FRVO,Utilities
+HGV,Finance
+HNI,Producer Manufacturing
+SEB,Process Industries
+CVI,Energy Minerals
+CURB,Finance
+LBTYA,Communications
+INTA,Technology Services
+HAYW,Consumer Durables
+PRIM,Industrial Services
+WSC,Finance
+SGRY,Health Services
+DYN,Health Technology
+NIC,Finance
+OII,Producer Manufacturing
+DNLI,Health Technology
+KAI,Producer Manufacturing
+GPK,Process Industries
+BNL,Finance
+BATRK,Consumer Services
+XERS,Health Technology
+ACLS,Producer Manufacturing
+DK,Energy Minerals
+KLIC,Producer Manufacturing
+SLS,Health Technology
+HOG,Consumer Durables
+BFH,Finance
+REZI,Distribution Services
+SHAK,Consumer Services
+LIF,Technology Services
+TMDX,Health Technology
+AGYS,Technology Services
+COCO,Consumer Non-Durables
+LRN,Consumer Services
+TDS,Communications
+ALRM,Technology Services
+PPLI,Technology Services
+PK,Finance
+FIBK,Finance
+ACMR,Producer Manufacturing
+FOUR,Commercial Services
+HIW,Finance
+CWK,Finance
+CPK,Utilities
+BELFA,Electronic Technology
+OSW,Consumer Services
+ASH,Consumer Non-Durables
+AVA,Utilities
+HWKN,Process Industries
+PRVA,Finance
+FRSH,Technology Services
+TDC,Technology Services
+OTTR,Utilities
+ECO,Transportation
+VGNT,Producer Manufacturing
+BELFB,Electronic Technology
+IRTC,Health Technology
+CENX,Non-Energy Minerals
+LMND,Finance
+AYA,Non-Energy Minerals
+ACHC,Health Services
+MNDY,Technology Services
+FFBC,Finance
+CECO,Producer Manufacturing
+PARR,Energy Minerals
+WT,Finance
+GRDN,Retail Trade
+SBLK,Transportation
+DAVE,Finance
+MHO,Consumer Durables
+OSIS,Electronic Technology
+AGO,Finance
+MMS,Commercial Services
+GPI,Retail Trade
+SKYW,Transportation
+CXT,Producer Manufacturing
+PFSI,Finance
+AAMI,Finance
+TNK,Transportation
+FSK,Miscellaneous
+MZTI,Consumer Non-Durables
+XNCR,Health Technology
+VCEL,Health Technology
+MGRC,Finance
+FRPT,Consumer Non-Durables
+ACAD,Health Technology
+SFNC,Finance
+KSS,Retail Trade
+ARCB,Transportation
+KNF,Non-Energy Minerals
+IPGP,Electronic Technology
+DRH,Finance
+MBX,Health Technology
+SBCF,Finance
+CLBT,Technology Services
+CALM,Process Industries
+VERX,Technology Services
+SPNT,Finance
+ENPH,Producer Manufacturing
+WDFC,Process Industries
+HTGC,Finance
+BLSH,Technology Services
+STGW,Commercial Services
+SLM,Finance
+NHI,Finance
+WRBY,Retail Trade
+NAMS,Health Technology
+CALY,Consumer Durables
+CLBK,Finance
+ADMA,Health Technology
+KBH,Consumer Durables
+KN,Electronic Technology
+FLYW,Commercial Services
+BKU,Finance
+CSTM,Non-Energy Minerals
+FSLY,Technology Services
+APAM,Finance
+ARIS,Non-Energy Minerals
+WIX,Technology Services
+CARG,Technology Services
+NHC,Health Services
+SLDE,Finance
+LOPE,Commercial Services
+HTO,Utilities
+UNFI,Distribution Services
+ATRC,Health Technology
+GPOR,Energy Minerals
+NMIH,Finance
+FHB,Finance
+SPSC,Technology Services
+AKR,Finance
+IOND,Technology Services
+HURN,Commercial Services
+IDYA,Health Technology
+CSQR,Technology Services
+ATRO,Electronic Technology
+SKWD,Finance
+RCUS,Health Technology
+SXI,Electronic Technology
+PATK,Consumer Durables
+RSI,Consumer Services
+BEAM,Health Technology
+PENG,Electronic Technology
+FUL,Process Industries
+YETI,Producer Manufacturing
+KWR,Process Industries
+CUBI,Finance
+SHOO,Consumer Non-Durables
+LUNR,Electronic Technology
+LIND,Consumer Services
+CXW,Commercial Services
+GRND,Technology Services
+ALGT,Transportation
+AXTI,Electronic Technology
+AAP,Retail Trade
+SDRL,Industrial Services
+PGNY,Commercial Services
+BOBS,Retail Trade
+DX,Finance
+DAC,Transportation
+UE,Finance
+BANC,Finance
+TALO,Energy Minerals
+BOH,Finance
+POWI,Electronic Technology
+AVAH,Health Services
+BHF,Finance
+VERA,Health Technology
+CLMT,Energy Minerals
+IMAX,Consumer Durables
+TRMK,Finance
+DXPE,Distribution Services
+PLUS,Technology Services
+LCII,Producer Manufacturing
+DNOW,Distribution Services
+EEFT,Commercial Services
+VECO,Electronic Technology
+PRCH,Finance
+NOG,Energy Minerals
+BBT,Finance
+PHIN,Producer Manufacturing
+FCPT,Finance
+PENN,Consumer Services
+GCT,Distribution Services
+AMPL,Technology Services
+STOK,Health Technology
+TRN,Producer Manufacturing
+TGLS,Producer Manufacturing
+ATEN,Technology Services
+CLDX,Health Technology
+PEB,Finance
+OUST,Electronic Technology
+REPL,Health Technology
+PVLA,Health Technology
+LASR,Electronic Technology
+BFAM,Commercial Services
+NTST,Finance
+SA,Non-Energy Minerals
+UFPT,Process Industries
+VVX,Commercial Services
+BHVN,Health Technology
+PBH,Health Technology
+WTTR,Energy Minerals
+BLKB,Technology Services
+LTC,Finance
+SMA,Finance
+SHO,Finance
+HCI,Finance
+VCYT,Health Technology
+ERO,Non-Energy Minerals
+IMNM,Health Technology
+DXC,Technology Services
+CTRI,Utilities
+NEOG,Health Technology
+BCC,Distribution Services
+DCO,Electronic Technology
+ROG,Process Industries
+BHE,Electronic Technology
+NEO,Health Services
+ADUS,Health Services
+BKE,Retail Trade
+LIFE,Technology Services
+LBRT,Industrial Services
+BUSE,Finance
+DGII,Electronic Technology
+SAM,Consumer Non-Durables
+MFP,Producer Manufacturing
+WWW,Consumer Non-Durables
+BTU,Energy Minerals
+TRVI,Health Technology
+ECPG,Finance
+SONO,Consumer Durables
+ESTA,Health Technology
+NCNO,Technology Services
+PPTA,Non-Energy Minerals
+PRGO,Health Technology
+CALX,Electronic Technology
+ALMR,Health Technology
+DAN,Producer Manufacturing
+ANDG,Consumer Services
+TRAX,Health Technology
+MAN,Commercial Services
+HRMY,Health Technology
+ATEX,Communications
+PBI,Technology Services
+COHU,Electronic Technology
+VC,Producer Manufacturing
+NESR,Industrial Services
+ZYME,Health Technology
+SDGR,Technology Services
+GLOB,Technology Services
+FTRE,Commercial Services
+BKV,Energy Minerals
+AZTA,Health Services
+CNXC,Technology Services
+LPG,Transportation
+EPAC,Producer Manufacturing
+NGVT,Process Industries
+RH,Retail Trade
+MAZE,Health Technology
+NMRK,Finance
+ASST,Finance
+RLJ,Finance
+IOSP,Process Industries
+AVEX,Electronic Technology
+OLN,Process Industries
+UCTT,Producer Manufacturing
+HAWK,Technology Services
+HLF,Consumer Non-Durables
+ENR,Consumer Non-Durables
+AGIO,Health Technology
+KMPR,Finance
+NN,Technology Services
+BRBR,Consumer Non-Durables
+SATS,Finance
+SATA,Finance
+LEU,Non-Energy Minerals
+AMR,Energy Minerals
+ETON,Health Technology
+WKC,Distribution Services
+FIVN,Technology Services
+TBBK,Finance
+RARE,Health Technology
+NSP,Commercial Services
+CC,Process Industries
+CPRI,Retail Trade
+BLBD,Consumer Durables
+ADEA,Technology Services
+KMT,Producer Manufacturing
+ARHS,Consumer Durables
+SPB,Consumer Durables
+WHR,Consumer Durables
+PRKS,Consumer Services
+AEHR,Electronic Technology
+BXMT,Finance
+ARR,Finance
+JJSF,Consumer Non-Durables
+HAPN,Finance
+UPST,Finance
+OCFC,Finance
+ABSI,Health Technology
+VIR,Health Technology
+ALG,Producer Manufacturing
+CBRL,Consumer Services
+AI,Technology Services
+AMBA,Electronic Technology
+KALU,Non-Energy Minerals
+CERT,Technology Services
+WGS,Health Services
+ZD,Technology Services
+PSNL,Health Services
+PLAB,Electronic Technology
+WERN,Transportation
+PRG,Finance
+UPBD,Finance
+ESQ,Finance
+SBH,Retail Trade
+INSP,Health Technology
+THRM,Producer Manufacturing
+NRIX,Health Technology
+RAPP,Health Technology
+SG,Consumer Services
+SRPT,Health Technology
+PDFS,Technology Services
+BXDC,Finance
+ENOV,Health Technology
+HYMC,Non-Energy Minerals
+ETOR,Technology Services
+DFIN,Technology Services
+ANIP,Health Technology
+REAL,Retail Trade
+OMCL,Technology Services
+ANAB,Health Technology
+QURE,Health Technology
+NTLA,Health Technology
+HLIO,Producer Manufacturing
+BL,Technology Services
+WD,Finance
+URGN,Health Technology
+AGL,Health Services
+CRAI,Commercial Services
+EFC,Finance
+ALKT,Technology Services
+ANDE,Commercial Services
+ARLO,Electronic Technology
+PRCT,Health Technology
+PLPC,Producer Manufacturing
+EZPW,Finance
+STC,Finance
+VYX,Technology Services
+RSKD,Technology Services
+BJRI,Consumer Services
+EFOR,Technology Services
+RVLV,Retail Trade
+HUBG,Transportation
+SEDG,Producer Manufacturing
+IBTA,Technology Services
+CRI,Retail Trade
+MLYS,Health Technology
+BAND,Technology Services
+EYE,Retail Trade
+BH.A,Consumer Services
+PGY,Technology Services
+TH,Consumer Services
+BH,Consumer Services
+INBX,Health Technology
+HROW,Health Technology
+VOYG,Technology Services
+NBR,Industrial Services
+AMN,Commercial Services
+FUN,Consumer Services
+AMSC,Producer Manufacturing
+RHLD,Commercial Services
+PWP,Finance
+MLTX,Health Technology
+WOLF,Electronic Technology
+GBX,Producer Manufacturing
+RPD,Technology Services
+TNDM,Health Technology
+NKTR,Health Technology
+PD,Technology Services
+INOD,Technology Services
+AMBQ,Electronic Technology
+SIBN,Health Technology
+ADNT,Producer Manufacturing
+GDYN,Technology Services
+NUTX,Health Services
+GOLD,Finance
+NHP,Finance
+SMPL,Consumer Non-Durables
+UTI,Commercial Services
+ICHR,Producer Manufacturing
+YELP,Technology Services
+GO,Retail Trade
+PAR,Technology Services
+SHAZ,Technology Services
+CYRX,Transportation
+BLMN,Consumer Services
+PSIX,Producer Manufacturing
+TPB,Consumer Non-Durables
+WGO,Consumer Durables
+OSPN,Technology Services
+SLGL,Health Technology
+FCEL,Electronic Technology
+FWRG,Consumer Services
+BKSY,Technology Services
+AEVA,Electronic Technology
+VPG,Electronic Technology
+PZZA,Consumer Services
+UMAC,Electronic Technology
+NNE,Producer Manufacturing
+DIN,Consumer Services

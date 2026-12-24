@@ -823,3 +823,7 @@ night-time first run, because of the blanked day described above; the new one fe
 ## One T-bill share too few (01:36 UTC)
 Seen on tonight's real European list with whole shares: $175 left over although a T-bill share costs $123. The number of shares was worked out twice, and 24 shares' money divided by the price can come out as
 23.9999, which was cut to 23. It happened at many prices and always left money idle, never overspent. All three places now use one helper; `tests/engine/test_whole_shares.py` tries 2,300 price and size pairs.
+
+## A file that was never in the repository (01:39 UTC)
+Running the tests on a clean copy with the image's Python 3.12 (they normally run on 3.13, on this disk) showed that the saved list of 1,801 US stocks, the backup for the TradingView list, had been left out of git
+since 2 December by the `data/` line in `.gitignore`. On the server, a failure of the main list left no stock list at all. The line now names only the app's own data folders and the list is in the repository.

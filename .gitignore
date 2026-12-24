@@ -2,7 +2,8 @@
 node_modules/
 dist/
 backend/var*/
-data/
+/data/
+/backend/data/
 __pycache__/
 *.pyc
 .pytest_cache/
