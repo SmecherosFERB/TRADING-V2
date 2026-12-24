@@ -837,10 +837,13 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             if path.startswith("api/"):
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
             f = (static / path).resolve()
+            asset = path.startswith("assets/")
             if not (path and f.is_file() and static.resolve() in f.parents):
+                if asset:                              # a file from before an update: the open page then reloads itself (main.tsx)
+                    return JSONResponse({"detail": "Not Found"}, status_code=404)
                 f = static / "index.html"
-            # pages are re-checked on every load (cheap: ETag), so an update shows at once; hashed assets may be cached
-            headers = {"Cache-Control": "no-cache"} if f.suffix == ".html" else None
+            # pages are re-checked on every load (cheap: ETag), so an update shows at once; an asset's name changes with its content
+            headers = {"Cache-Control": "public, max-age=31536000, immutable" if asset else "no-cache"} if asset or f.suffix == ".html" else None
             return FileResponse(f, headers=headers)
 
     return app

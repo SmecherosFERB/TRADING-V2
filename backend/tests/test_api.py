@@ -550,3 +550,14 @@ def test_a_strategy_losing_clearly_in_live_trading_is_paused_by_the_health_check
     client.put("/api/admin/settings", json={"strategies.pullback.health.pause": False})   # the switch lifts it
     assert client.get(f"/api/signals/{nid}").json()["action_now"]["action"] != "wait" or \
         "health check" not in client.get(f"/api/signals/{nid}").json()["action_now"]["reasons"][0]
+
+
+def test_page_files_are_cached_and_a_missing_one_is_not_the_home_page(tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>home</html>")
+    (dist / "assets" / "Stats-abc.js").write_text("export {}")
+    client = TestClient(create_app(data_dir=tmp_path / "data", static_dir=dist, start_scheduler=False))
+    assert client.get("/stats").headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get("/assets/Stats-abc.js").headers["cache-control"]
+    assert client.get("/assets/Stats-old.js").status_code == 404

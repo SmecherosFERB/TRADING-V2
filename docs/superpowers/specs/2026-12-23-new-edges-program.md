@@ -842,3 +842,5 @@ No new strategy tests in this hour; what was found by using the app on a live sh
 - **The live short day went as designed:** both closing decisions at 12:50 New York, the day valued after the 13:00 close, and the Core book's December 24 check saved in the first run after it: US stocks 13% → 37%,
   T-bills 32% → 10%, gold back with 3%. It buys at the close of December 28 in the live record.
 - `e2e/pages.e2e.ts` opens every page with demo data at phone and desktop width and fails when a card runs past the margin (the signal page did).
+- **A page left open during an update broke** at the next page change: the old page file was gone and the server answered with the home page. It now answers 404 and the page reloads into the new version (`e2e/update.e2e.ts`).
+- Today's signal list no longer carries news headlines it never shows (over 100 KB compressed → 24 KB), and the program files are kept by the browser until the next update.
