@@ -124,6 +124,6 @@ test('the holdings show what is left in cash, and ask about money that was never
   cleanup()
   vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue(hold(16))
   setup(data, { positions_open: 1 })
-  expect(await screen.findByText(/worth \$1,200 more than the account\. Did you add money\?/)).toBeInTheDocument()
+  expect(await screen.findByText(/worth \$1,200 more than the account\. If you added money/)).toBeInTheDocument()
   expect(screen.queryByText('not invested')).toBeNull()
 })

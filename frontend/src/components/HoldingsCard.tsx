@@ -61,7 +61,7 @@ export function HoldingsCard() {
       </table></div>
       {over && (
         <p role="note" className="border-t border-zinc-800/80 px-4 py-3 text-xs text-amber-300">
-          These holdings are worth {usd(-cash!)} more than the account. Did you add money? Enter it above, under “Money added or taken out”, or the results will be wrong.
+          These holdings are worth {usd(-cash!)} more than the account. If you added money, enter it above, under “Money added or taken out”, or the results will be wrong. If you left out a sale, nothing is needed: the next lists make up for it.
         </p>
       )}
     </Card>

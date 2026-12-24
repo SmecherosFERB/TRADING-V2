@@ -247,3 +247,5 @@ def test_the_list_never_costs_more_than_the_cash_there_is(world):
     set_overrides({"account.whole_shares": True})
     todo = {o["symbol"]: o for o in mybook.orders(conn, store)}
     assert todo["SPY"]["qty"] == 8 and todo["SPY"]["amount"] == 4800
+    conn.execute("UPDATE my_portfolio_trades SET qty = 101, paid_qty = 101")           # more than the account: buy nothing on top
+    assert mybook.orders(conn, store) == []

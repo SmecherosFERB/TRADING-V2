@@ -175,8 +175,8 @@ def _possible(market: str, price: float, usual: float) -> bool:
 def _affordable(out: list[dict], cash: float, whole: bool) -> list[dict]:
     """The purchases never cost more than the cash there is and what the sales bring in. One portfolio can have grown past its share of the
     account (coins, between two of their checks) while another still plans with its full share: T-bills are then bought for less first,
-    the other purchases in proportion after that."""
-    short = sum(o["amount"] * (1 if o["side"] == "buy" else -1) for o in out if o["amount"]) - max(0.0, cash)
+    the other purchases in proportion after that. `cash` is below zero when a sale of the last list was left out: that is made up first."""
+    short = sum(o["amount"] * (1 if o["side"] == "buy" else -1) for o in out if o["amount"]) - cash
     if short < 1:
         return out
     buys = [o for o in out if o["side"] == "buy" and o["amount"]]

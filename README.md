@@ -109,6 +109,10 @@ six monthly parts in 67% of cases, by $119 per $10,000 on average; the worst fir
 **Money added or taken out** goes under *My positions → Money added or taken out*, with its date. The trades are then sized on the right amount, and
 neither the curve's step nor the return counts it as a profit or a loss. Small amounts wait in T-bills until a change is big enough to trade.
 
+The list never asks for more than the cash you have plus what its sales bring in. If you leave out a trade or buy a little less, nothing breaks: the next weekly
+list starts from what you really confirmed. In a replay of 2020–2023, someone who skipped one order in ten, bought up to 3% too little and had the app off for
+three weeks ended within two points of the app's own record.
+
 **Your trades and each year's profit** are at the bottom of the same card (*Trades and profit by year*), with a CSV file of every trade: date,
 units, the price you entered, and the profit of each sale against the average price you had paid. Dividends and splits don't change these prices.
 Dividends, interest and fees aren't in the file; for tax, your broker's yearly statement is what counts.

@@ -1005,6 +1005,8 @@ No new edge came out of rounds 20–22, so most of the time went into what a per
   with a strong run of the coins in 2020–2021: a check of the machinery, not new evidence of an edge. From 2024 on the follower is behind SPY (+52%, SPY +60%).
 - **What the replay found:** when the coins had grown past their share, the list asked for up to 3% more than the account's cash. Purchases now never cost more than
   the cash plus the sales; T-bills give way first. A shorter version of the replay runs with the tests.
+- **An untidy follower:** one order in ten left out, purchases up to 3% short, money added and taken out, the app off for three weeks. January 2022 to June 2023:
+  −8.4% next to the record's −7.9%; June 2020 to December 2021 in whole shares: +81.8% next to +83.6%.
 - **When things break.** A first start without internet says so; a run without one price fails instead of saying "ok"; without CoinGecko's list Bitcoin and Ethereum
   still come. A price file cut short by a power failure is downloaded again. A damaged database stops the start with the steps to put the backup back, and is never
   backed up over good copies; three days without a backup are told on the phone.
