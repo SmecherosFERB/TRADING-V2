@@ -922,7 +922,7 @@ itself) keeps a part of the book in SPY whatever the rules say. It is no method 
 and typical worst drop: 0% $45,800 / $57,800 / 11%; 25% $45,200 / $60,100 / 14%; 50% $44,100 / $62,500 / 19%; 75% $42,300 / $64,800 / 22%; 100% $40,400 / $66,700 / 28% (T-bills at 3.7%).
 The warning "deeper than its test" moves with it: the part in SPY may fall as SPY did.
 
-## Round 22: Crypto Pro, as it comes (written 20:12 UTC, 24 December, before downloading a minute)
+## Round 22: Crypto Pro, as it comes (written 20:10 UTC, 24 December, before downloading a minute)
 The README says of Crypto Pro "not tested by our labs". It trades every few minutes at 40× by default, so it is the
 part of the app where being wrong costs the most. This tests it as it is; nothing in it is tuned.
 - **What runs:** the page's own code (`analyze`, `createSignal`, `tryReentry`, `planTrade`, `managePosition`…), cut

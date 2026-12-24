@@ -21,20 +21,20 @@ def rows(conn) -> list[dict]:
     return [dict(r) for r in conn.execute("SELECT id, day AS 'on', amount FROM account_money ORDER BY day DESC, id DESC")]
 
 
-def _change_capital(conn, by: float) -> float:
+def _capital_after(conn, by: float) -> float:
     capital = round(float(db.get_settings(conn)["capital"]) + by, 2)
     if capital <= 0:
         raise ValueError("That is more than you put in, and the app sizes trades on the money put in. Enter a smaller amount.")
-    db.put_settings(conn, {"capital": capital})
     return capital
 
 
 def add(conn, on: date, amount: float) -> float:
-    """Returns the capital after it."""
+    """Returns the capital after it. The payment and the capital are saved together, or neither is."""
     conn.execute(DDL)
-    capital = _change_capital(conn, amount)
-    conn.execute("INSERT INTO account_money(day, amount, created_at) VALUES (?,?,?)", (on.isoformat(), amount, datetime.now(UTC).isoformat()))
-    conn.commit()
+    capital = _capital_after(conn, amount)
+    with conn:
+        conn.execute("INSERT INTO account_money(day, amount, created_at) VALUES (?,?,?)", (on.isoformat(), amount, datetime.now(UTC).isoformat()))
+        db.put_settings(conn, {"capital": capital})
     return capital
 
 
@@ -44,9 +44,10 @@ def remove(conn, money_id: int) -> float | None:
     r = conn.execute("SELECT amount FROM account_money WHERE id = ?", (money_id,)).fetchone()
     if r is None:
         return None
-    capital = _change_capital(conn, -r["amount"])
-    conn.execute("DELETE FROM account_money WHERE id = ?", (money_id,))
-    conn.commit()
+    capital = _capital_after(conn, -r["amount"])
+    with conn:
+        conn.execute("DELETE FROM account_money WHERE id = ?", (money_id,))
+        db.put_settings(conn, {"capital": capital})
     return capital
 
 

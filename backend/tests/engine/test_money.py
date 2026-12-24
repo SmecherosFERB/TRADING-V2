@@ -1,4 +1,5 @@
 """Money added and withdrawn: never a profit or a loss, and the same dates and amounts in SPY to compare with."""
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
@@ -112,3 +113,22 @@ def test_the_account_page_gets_both(app):
     d = c.get("/api/account/equity").json()
     assert d["value"] == 11100 and d["total_pnl"] == 100 and d["added"] == 1000 and d["capital"] == 11000
     assert d["spy"]["value"] == pytest.approx(10000 * 1.1 + 1000 * 110 / 101, abs=0.01) and len(d["spy"]["points"]) == len(d["points"])
+
+
+def test_a_payment_and_the_capital_are_saved_together_or_not_at_all(tmp_path, monkeypatch):
+    conn = db.connect(tmp_path / "t.db")
+    before = db.get_settings(conn)["capital"]
+
+    def broken(*_a):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(db, "put_settings", broken)
+    with pytest.raises(OSError):
+        money.add(conn, date(2026, 12, 1), 500)
+    assert money.rows(conn) == [] and db.get_settings(conn)["capital"] == before
+
+    monkeypatch.undo()
+    conn.execute("CREATE TRIGGER full BEFORE INSERT ON account_money BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+    with pytest.raises(sqlite3.Error):
+        money.add(conn, date(2026, 12, 1), 500)
+    assert db.get_settings(conn)["capital"] == before
