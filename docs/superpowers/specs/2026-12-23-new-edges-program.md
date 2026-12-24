@@ -774,3 +774,8 @@ A year, Sharpe above T-bills, worst drop (`scripts/corebook_1926_lab.py`; by cal
 - **The equity rule holds up on sixty years nobody had shown it:** about the yearly gain of holding, with roughly half the worst drop, twice. That is what it is for: a smoother ride, not a higher return.
 - **The trend rule doesn't always work on one market.** From 1957 to 1986 it cost two points a year. In the book it is spread over ten markets, which this test can't show. Together with the narrow miss of
   results 13b this is the second mark against the trend part. It stays by the rule written above; the page and the README say it.
+
+## Round 18: less trend, more of the equity rule (written 01:01 UTC, 24 December, before the run)
+Round 17 gives a reason from outside the usual data. One variant, no search: **X1** swaps the two shares, trend 37.5% and equity 62.5% (today 62.5% and 37.5%). It becomes the default only by round 14's
+Rule D: Sharpe above T-bills higher than today's in 1987–2007, 2007–2017 and 2018–2026 at 0.05% and 0.10% a side, a worst drop at most 1.5 points deeper in each, and both also in the whole account, older
+and recent, at ×1 and ×2 costs. Otherwise the shares stay. Trials 122 → 123.
