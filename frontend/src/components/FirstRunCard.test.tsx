@@ -30,7 +30,8 @@ test('says how far each download is', () => {
 })
 
 test('a download that failed shows why and can be tried again', () => {
-  show({ runs: [run('stocks', 'failed', { error: 'no connection' }), run('crypto', 'ok')] })
-  expect(screen.getByText('no connection')).toBeInTheDocument()
+  show({ runs: [run('stocks', 'failed', { error: 'SourceError: no prices could be downloaded: yahoo' }), run('crypto', 'ok')] })
+  expect(screen.getByText(/can reach the internet/)).toBeInTheDocument()
+  expect(screen.getByText('SourceError: no prices could be downloaded: yahoo')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Download prices' })).toBeEnabled()
 })

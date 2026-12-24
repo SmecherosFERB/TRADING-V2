@@ -97,6 +97,8 @@ def _universe(market: Market, ctx: Context, watchlist: list[str]) -> tuple[list[
         syms, source = ctx.universe_fn(market, watchlist)
     except Exception:
         cached = sorted(p.stem.replace("_", ".") for p in (ctx.store.root / market).glob("*.parquet"))
+        if market == "crypto" and len(cached) < 10:      # a first start without the coin list: the portfolios' coins are known anyway
+            return sorted({*core_symbols()["crypto"], *get_param("universe.benchmarks.crypto"), *(w.upper() for w in watchlist)}), "essentials"
         if not cached:
             raise
         syms, source = cached, "cache"
@@ -490,6 +492,11 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             db.set_meta(ctx.conn, again, session.isoformat())
         bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked | extras), ctx, session)
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
+        if not bars:
+            why = next((r["reason"] for r in report["skipped"]), "no data")
+            raise SourceError(f"no prices could be downloaded: {why}")
+        if source == "essentials":
+            report["incomplete"] = True                  # tried again within the hour, for the other coins
         if market == "stocks" and funds.needed(ctx.conn):
             if failed_funds := funds.refresh(ctx.store, ctx.now):
                 summary["funds_without_new_prices"] = failed_funds
@@ -511,7 +518,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         summary["regime"] = regime.score
 
         benchmark = bars.get(benchmarks[0])
-        summary["setup_stats_refreshed"] = _refresh_setup_stats(market, bars, universe, benchmark, ctx)
+        summary["setup_stats_refreshed"] = source != "essentials" and _refresh_setup_stats(market, bars, universe, benchmark, ctx)
         bucket = _bull_bucket(benchmark)
         rs = _rs_percentiles(market, bars, universe)
         p = get_param("odds")

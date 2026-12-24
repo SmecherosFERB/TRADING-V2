@@ -7,6 +7,8 @@ import { Button, Card } from './ui'
 
 const NAME: Record<Market, string> = { stocks: 'US stocks and funds', crypto: 'Bitcoin, Ethereum and other coins' }
 
+const NO_NETWORK = /no prices could be downloaded|Max retries|ProxyError|ConnectionError|ConnectTimeout|ReadTimeout|resolve/i
+
 function state(r: RunsInfo, m: Market) {
   const p = r.progress?.[m]
   if (r.running[m]) {
@@ -32,7 +34,7 @@ export function FirstRunCard({ runs }: { runs: RunsInfo }) {
     <Card className="p-4 sm:p-6">
       <section aria-label="First download" className="max-w-xl space-y-4">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-zinc-100">The app is getting its first prices</h2>
+          <h2 className="text-lg font-semibold text-zinc-100">{runs.running.stocks || runs.running.crypto ? 'The app is getting its first prices' : 'The app needs its first prices'}</h2>
           <p className="text-sm text-zinc-300">
             The list of trades for your portfolios appears here once both downloads are done. The first one takes several minutes, because it fetches years of
             history; after that it is a short update every day. You can close this page.
@@ -53,7 +55,12 @@ export function FirstRunCard({ runs }: { runs: RunsInfo }) {
                   className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
                   <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${s.part * 100}%` }} />
                 </div>
-                {s.error && <p className="text-xs text-rose-300">{s.error}</p>}
+                {s.error && (
+                  <div className="space-y-1 text-xs">
+                    {NO_NETWORK.test(s.error) && <p className="text-rose-300">The price sources did not answer. Check that the computer the app runs on can reach the internet, then try again. It also tries by itself every hour.</p>}
+                    <p className="break-words text-zinc-500">{s.error.slice(0, 160)}{s.error.length > 160 && '…'}</p>
+                  </div>
+                )}
               </li>
             )
           })}

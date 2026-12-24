@@ -676,3 +676,30 @@ def test_the_run_cross_checks_the_benchmark_with_a_second_source(tmp_path):
     assert "source_mismatch" not in run_market("stocks", c)
     c.fetch_second = lambda market, sym: (_ for _ in ()).throw(TimeoutError())   # unreachable: never fails the run
     assert "source_mismatch" not in run_market("stocks", c)
+
+
+def test_a_run_without_a_single_price_fails(tmp_path):
+    def down(symbol, start=None):
+        raise SourceError("no connection")
+
+    c = ctx(tmp_path, fetch=down)
+    with pytest.raises(SourceError, match="no prices could be downloaded"):
+        run_market("stocks", c)
+    assert db.recent_runs(c.conn)[0]["status"] == "failed" and db.last_ok_run(c.conn, "stocks") is None
+
+
+def test_a_first_start_without_the_coin_list_still_gets_the_portfolios_coins(tmp_path):
+    c = ctx(tmp_path)
+    asked = []
+
+    def no_list(market, watchlist):
+        raise SourceError("coingecko: 429")
+
+    def fetch(symbol, start=None):
+        asked.append(symbol)
+        return fake_fetch_stock("AAA", start)
+
+    c.universe_fn, c.fetch_crypto = no_list, fetch
+    s = run_market("crypto", c)
+    assert {"BTC", "ETH"} <= set(asked) and s["universe_source"] == "essentials"
+    assert s["bars"]["incomplete"] and not s["setup_stats_refreshed"]           # tried again soon; no statistics from two coins
