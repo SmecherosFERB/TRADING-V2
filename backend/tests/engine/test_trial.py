@@ -134,10 +134,19 @@ def test_flows_are_dollar_neutral_and_a_missed_decision_is_not_made_up_for(world
     go(world, feed, day, "16:06")
     assert set(book.values(conn).columns) == {"intraday", "flows", "calm", "coins"}
     n = len(book.fills(conn))
-    go(world, feed, date(2026, 12, 23), "15:55")                                                  # five minutes too late
+    go(world, feed, date(2026, 12, 23), "15:59")                                                  # after the last minute for it
     assert len(book.fills(conn)) == n
     rows = {r["slot"]: r["status"] for r in conn.execute("SELECT * FROM trial_slots WHERE day = '2026-12-23'")}
     assert rows["flows"] == rows["calm"] == rows["intraday 10:00"] == "missed"
+
+
+def test_a_silent_source_is_asked_again_until_two_minutes_before_the_close(world):
+    feed, day = Fake(SVXY=50.0, **{"^VIX": 15.0}), date(2026, 12, 22)
+    go(world, feed, day, "15:50")
+    assert book.units(world[0], "calm") == {}
+    feed.px["^VIX3M"] = 18.0
+    go(world, feed, day, "15:58")
+    assert book.units(world[0], "calm")["SVXY"] > 0
 
 
 def test_the_first_day_doesnt_count_what_came_before_the_trial(world):

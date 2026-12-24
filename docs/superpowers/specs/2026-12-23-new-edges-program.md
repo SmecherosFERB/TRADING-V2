@@ -733,3 +733,19 @@ Found by asking what one failed download does. Only SPY's date was checked befor
 with a price 15 days old, ETH 2.7% → 4.1% with one 40 days old). Now every fund and coin a portfolio chooses from must have its price of the check day (coins of the Core book: the day before, because
 on a Friday evening their day isn't over). A close more than 30% (funds) or 60% (coins) from the median of the five before it holds the list back as well, and its history is downloaded again; the
 largest real ones since 2005 and 2017 were 23.8% (VNQ, November 2008) and 48.7% (ETH, December 2017). Same rule for the saved decisions, the phone alert and the Alpaca orders.
+
+## The live trial in a broken world (00:57 UTC)
+Its whole clock on 207 real sessions (June 2025 to March 2026), with prices failing at random:
+
+| | Sessions valued | Decisions missed: Nasdaq, rebalancing, calm | Held overnight by the Nasdaq strategy |
+|---|---|---|---|
+| Nothing fails | 207 of 207 | 0, 0, 0 | never |
+| 20% of requests fail, 10% of minutes skipped | 207 of 207 | 4%, 13%, 4% | never |
+| The same, and the app off on 13 days | 207 of 207 | 9%, 16%, 9% | never |
+
+- Nothing broke and nothing was counted twice. The Nasdaq strategy's result moved between −2.5% and +1.8% over these ten months from missed decisions alone: with an app that is often off, the trial
+  measures the app and not the strategy.
+- **Changed because of it:** the two decisions made ten minutes before the close gave up after four minutes. They are now tried until two minutes before the close. The rules of the strategies and
+  the verdict stay as fixed on 23 December.
+- An outside check on round 3: Darmanin, "Retail Trader's Ruin" (arXiv 2607.20093, July 2026), tests moving-average crosses, RSI, candlestick patterns, volume and calendar rules on US stocks and indices.
+  None shows an edge after costs.

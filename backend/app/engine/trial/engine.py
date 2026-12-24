@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 MEMBERS = ("intraday", "flows", "calm", "coins")
 COST = {"intraday": 0.00005, "flows": 0.0001, "calm": 0.0005, "coins": 0.002}      # per side, as in the backtest
 BORROW = 0.003                  # a year, for what is sold short
-LATE = 4                        # minutes after which a decision is missed
+LATE = 4                        # minutes after which an intraday decision is missed; the ones before the close can wait until FLAT
 BEFORE_CLOSE, FLAT, MARK = 10, 2, 5
 COINS_UNTIL = 12                # UTC hour after which the coins' decision of the night is missed
 INDEX, STOCK, BOND, CALM = "QQQ", "SPY", "IEF", "SVXY"
@@ -191,7 +191,8 @@ class Trial:
             if self.minute < at or self._time(at) < began - timedelta(minutes=LATE):
                 continue                             # not yet, or before the trial's first minute
             run = (lambda m=at: self.intraday(m)) if name.startswith("intraday") else getattr(self, name)
-            self._once(self.day, name, self.minute > at + LATE or self.minute >= h[1], run)
+            last = min(at + LATE, h[1] - 1) if name.startswith("intraday") else h[1] - FLAT
+            self._once(self.day, name, self.minute > last, run)
         if self.minute >= h[1] - FLAT:
             self._once(self.day, "flat", False, self.flat)
         if self.broker is not None and self.minute < h[1]:
