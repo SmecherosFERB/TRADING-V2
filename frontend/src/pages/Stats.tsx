@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { StrategyPerformance } from '../components/StrategyPerformance'
 import { AccountTestCard } from '../components/AccountTestCard'
+import { ExpectCard } from '../components/ExpectCard'
 import { MethodsCard } from '../components/MethodsCard'
 import { JournalCard } from '../components/JournalCard'
 import { ReadinessCard } from '../components/ReadinessCard'
@@ -78,7 +79,7 @@ export default function Stats() {
         <Segmented value={view} onChange={(v: View) => setParams(v === 'plan' ? {} : { view: v }, { replace: true })}
           options={[{ value: 'plan', label: 'Your plan' }, { value: 'signals', label: 'Daily signals' }]} />
       </div>
-      {view === 'plan' ? <><StrategyPerformance show="plan" /><ReadinessCard /><AccountTestCard /><MethodsCard /></> : <DailySignals />}
+      {view === 'plan' ? <><StrategyPerformance show="plan" /><ExpectCard /><ReadinessCard /><AccountTestCard /><MethodsCard /></> : <DailySignals />}
     </div>
   )
 }

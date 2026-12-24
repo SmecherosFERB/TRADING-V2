@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app import db
@@ -13,6 +13,7 @@ from app.config import get_param
 from app.engine import money, mybook
 from app.engine.account import account_curve
 from app.engine.actions import open_risk
+from app.engine.expect import BILLS, expect
 from app.store import BarStore
 
 
@@ -23,6 +24,14 @@ class MoneyIn(BaseModel):
 
 def make_account_router(get_conn: Callable, store: BarStore) -> APIRouter:
     r = APIRouter(prefix="/api/account")
+
+    @r.get("/expect")
+    def what_to_expect(start: float = Query(ge=0, le=1e9, allow_inf_nan=False), monthly: float = Query(0, ge=0, le=1e7, allow_inf_nan=False),
+                       years: int = Query(10, ge=1, le=30)):
+        """The range of ends for a starting sum and a monthly deposit, next to SPY and T-bills."""
+        b = store.load("stocks", "BIL")
+        year = None if b is None or len(b) < 253 else float(b["close"].iloc[-1] / b["close"].iloc[-253] - 1)
+        return expect(start, monthly, years, BILLS if year is None else min(max(year, 0.0), 0.15))
 
     @r.get("/equity")
     def account_equity(conn=Depends(get_conn)):

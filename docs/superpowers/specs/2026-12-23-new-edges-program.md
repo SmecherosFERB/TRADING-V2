@@ -903,3 +903,16 @@ The Core book with each fund in its equity part: a year, Sharpe above T-bills, w
 - 0.10% a side gives the same verdicts. The equity part alone with the real funds since 2014: MTUM 0.597 against SPY's 0.679; QUAL 0.693 against 0.648.
 - Momentum earned more before 1987 as well (0.583 against 0.463 in 1957–1986, 0.695 against 0.702 in 1927–1956). Since 2018 its sharp turns met a rule that reacts to volatility: out late, back in late.
 - The stand-ins are fair: they moved with the funds at 0.95 and 0.97. Trials: 127.
+
+## What to expect from your own money (assumptions written 19:49 UTC, 24 December, before any output)
+The app says what the method did; it never says what that means for a starting sum and a monthly deposit. A card on Stats answers it. It is no test and changes no rule. Fixed beforehand:
+
+- **Source:** monthly returns above T-bills of the Core book (no coins) and of SPY on the same months, June 1987 → November 2026, at 0.10% a side (the dearer of the two costs we always test).
+- **A quarter of the average gain above T-bills is taken away from both**, month by month the same amount, so the swings stay. Tests look better than life, and US stocks were the world's best market in these forty years.
+- **T-bill interest:** what T-bills paid over the last year, for the whole future.
+- **Futures:** 4,000 of them, each made of whole twelve-month pieces of that history, drawn at random and the same pieces for both. Deposits arrive at the start of a month.
+- **Shown:** the bad (1 in 10), middle and good (1 in 10) end, the chance to end below what was put in, the worst drop on the way; the plan, SPY and T-bills next to each other. Before tax. Coins are left out: nobody knows.
+- If SPY's middle result is above the plan's, the card says so in its first line.
+
+**Built (19:55 UTC)** as `app/engine/expect.py`, `scripts/expect_data.py` and the card on Stats. $10,000 and $200 a month for ten years ($34,000 paid in): the plan $46,600 / $58,900 / $74,000 (bad / middle / good),
+SPY $41,200 / $68,100 / $104,300; typical worst drop 10% against 28%, in one of ten futures 17% against 47% (month ends). SPY's middle is ahead, and the card says so first.

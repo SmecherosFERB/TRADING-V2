@@ -1,4 +1,4 @@
-import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
+import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, Expect, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -105,6 +105,7 @@ export const addMoney = (on: string, amount: number) => req<{ capital: number }>
 export const removeMoney = (id: number) => req<{ capital: number }>(`/account/money/${id}`, { method: 'DELETE' })
 export const getAccountEquity = () => req<AccountEquity>('/account/equity')
 export const getAccountTest = () => req<AccountTest>('/account/test')
+export const getExpect = (start: number, monthly: number, years: number) => req<Expect>(`/account/expect?start=${start}&monthly=${monthly}&years=${years}`)
 export const getJournalCheck = () => req<JournalCheck>('/journal/verify')
 export const getTrial = () => req<Trial>('/trial')
 export const getReadiness = () => req<Readiness>('/readiness')

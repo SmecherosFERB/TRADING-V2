@@ -223,6 +223,8 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **The lead in Sharpe comes entirely from the 10% in Bitcoin and Ethereum.** Without it the account has SPY's Sharpe or
   a little less, at half the risk. The rule itself (hold a coin only while its last 28 days are up) held up on data it was never tested on:
   Bitcoin 2012–2017 and 388 other coins, dead ones included. How much coins will still rise is what nobody knows: they may never repeat 2020–21.
+- **What to expect from your money** (Stats → Your plan): a starting sum and a monthly deposit in 4,000 futures made of whole years of the last forty, next to SPY and
+  T-bills. A quarter of the past gain is taken away from both, coins are left out, before tax. In the middle case SPY ends with more; in a bad one the plan does, with about a third of the drop.
 - **Every method tested, 127 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
 - **The trades to place wait for good prices:** if one fund or coin the plan chooses from has no price from the check day, or one that can't be right, the list says so
   instead of asking for wrong trades.
