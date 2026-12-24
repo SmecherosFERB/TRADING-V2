@@ -29,6 +29,17 @@ function FeeLine({ fees: f }: { fees?: YearlyFees | null }) {
   )
 }
 
+/** The first list asks for everything at once. Numbers from backend/scripts/start_lab.py (a test there keeps them right). */
+function AllAtOnce() {
+  return (
+    <p className="mx-4 mt-3 max-w-3xl text-sm text-zinc-300">
+      <b className="font-semibold text-zinc-100">Everything at once, or in parts?</b> In 463 starts since 1987, putting the whole sum in at once ended the first year ahead of
+      six monthly parts in two cases of three, by $119 per $10,000 on average. Its worst first year was −18%, against −13% in parts. To go in parts, enter a
+      sixth of your money as <Link to="/admin?tab=account" className="text-accent underline-offset-2 hover:underline">capital</Link> now and add the rest month by month under My positions.
+    </p>
+  )
+}
+
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 
@@ -141,14 +152,15 @@ export function TradesCard() {
           <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
           <p className="text-xs text-zinc-500">Unticked trades are left out until the next check.</p>
         </div>
-      ) : (
+      ) : (<>
+        {!d.holdings.length && <AllAtOnce />}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'
             ? 'European funds in US dollars, London Stock Exchange; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'
             : <>Coins trade any time. Broker in the EU or the UK? It won’t sell you these funds: <Link to="/admin?tab=settings" className="text-accent underline-offset-2 hover:underline">switch to European ones</Link>.</>}
             {' '}The hour doesn’t matter, and a day or two late cost nothing in the past; a week late made the worst drop 4 points deeper. Nothing is sent to a broker from here.<FeeLine fees={d.fees} /></p>{last}
         </div>
-      )}
+      </>)}
     </Card>
   )
 }

@@ -975,6 +975,10 @@ count among the versions tried. Same data as "What to expect": monthly returns a
   taken off the gain; the share is also given with it, to see whether the answer depends on it.
 - The app shows the result to someone who holds nothing yet, whichever way it comes out, in one or two sentences. It does not choose for them.
 
+**Result (22:24 UTC).** 463 starts. At once ended ahead in 67% (64% with a quarter of the gain taken off), by $119 per $10,000 on average ($88). Its worst
+year was −18.1%, in parts −12.8%; the year one start in ten falls below was about the same, −4.5% and −4.4%. SPY gives the same picture (68%, $188).
+Shown under the first list of trades, to someone who holds nothing yet.
+
 ## Six hours on using the app with your own money (December 24, 18:51 – December 25, 00:51 UTC)
 
 No new edge came out of rounds 20–22, so most of the time went into what a person needs to run the plan for years without losing track of it.

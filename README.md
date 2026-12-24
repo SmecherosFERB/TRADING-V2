@@ -102,6 +102,9 @@ the amount. Place them with your broker, correct quantity or price if yours diff
 account value, open profit and the next trades then follow what you really hold ("Take back" undoes the last list).
 Portfolios are checked weekly, and nearly every week a few shares change: about 215 orders a year, mostly small.
 
+**Everything at once, or in parts?** The first list asks for the whole sum. In 463 starts since 1987 (without coins) that ended the first year ahead of
+six monthly parts in 67% of cases, by $119 per $10,000 on average; the worst first year was −18%, against −13% in parts (`scripts/start_lab.py`).
+
 **Money added or taken out** goes under *My positions → Money added or taken out*, with its date. The trades are then sized on the right amount, and
 neither the curve's step nor the return counts it as a profit or a loss. Small amounts wait in T-bills until a change is big enough to trade.
 

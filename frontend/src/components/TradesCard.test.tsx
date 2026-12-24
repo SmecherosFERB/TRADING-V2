@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -105,4 +105,14 @@ test('a failed load never looks like an empty list', async () => {
   vi.spyOn(api, 'getPortfolioTrades').mockRejectedValue(new Error('Server error'))
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><ToastProvider><TradesCard /></ToastProvider></MemoryRouter></QueryClientProvider>)
   expect(await screen.findByText(/Could not load your trades: Server error/)).toBeInTheDocument()
+})
+
+
+test('the first list answers whether to put everything in at once; later lists do not repeat it', async () => {
+  setup({ orders: [o('SPY', 'buy', 4.5, 700)] })
+  expect(await screen.findByText(/Everything at once, or in parts\?/)).toBeInTheDocument()
+  cleanup()
+  setup({ orders: [o('SPY', 'buy', 1, 700)], holdings: [{ key: 'core_book', portfolio: 'Core book', symbol: 'GLD', market: 'stocks', qty: 2, price: 400, value: 800, profit: 0 }] as never })
+  await screen.findByRole('table', { name: 'Trades to place' })
+  expect(screen.queryByText(/Everything at once/)).toBeNull()
 })
