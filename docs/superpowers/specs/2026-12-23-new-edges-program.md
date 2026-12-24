@@ -826,4 +826,5 @@ Seen on tonight's real European list with whole shares: $175 left over although 
 
 ## A file that was never in the repository (01:39 UTC)
 Running the tests on a clean copy with the image's Python 3.12 (they normally run on 3.13, on this disk) showed that the saved list of 1,801 US stocks, the backup for the TradingView list, had been left out of git
-since 2 December by the `data/` line in `.gitignore`. On the server, a failure of the main list left no stock list at all. The line now names only the app's own data folders and the list is in the repository.
+since 2 December by the `data/` line in `.gitignore`. It mattered only on a very first start with
+TradingView down (no stock list, tried again every hour): later runs fall back to the symbols already stored. The line now names only the app's own data folders and the list is in the repository.
