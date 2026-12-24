@@ -163,7 +163,7 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
           {r.history && <LongRecord title={`How it did over ${r.history.years} years`} since={`Since ${r.history.from}`}
             rows={[['Core book', r.history.cagr, r.history.max_dd], ['60% stocks, 40% bonds', r.history.balanced_cagr, r.history.balanced_max_dd],
               ['US stocks', r.history.stocks_cagr, r.history.stocks_max_dd]]}
-            note="A backtest without coins, on older funds of the same markets before 2007. It protects in bad years and lags in good ones: since 2018 the 60/40 portfolio did better. Its rule for US stocks was also run on 1927 to 1986: about the same yearly gain as holding, with a worst drop of 52% instead of 84% in the crash of 1929. Its trend rule, on stocks alone, did worse than holding from 1957 to 1986." />}
+            note="A backtest without coins, on older funds of the same markets before 2007. It protects in bad years and lags in good ones: since 2018 the 60/40 portfolio did better. Its rule for US stocks was also run on 1927 to 1986: about the same yearly gain as holding, with a worst drop of 52% instead of 84% in the crash of 1929. Its trend rule makes drops smaller but doesn’t add return: on stocks alone it did worse than holding from 1957 to 1986, and on ten industries about the same." />}
           {out.length > 0 && <p className="text-xs text-zinc-500">Not held, trend down: {out.map((a) => a.symbol).join(', ')}.</p>}
           {changes.length > 0 && <p className="text-xs text-zinc-500">At today’s close the next check would change {changes.map((a) => `${a.symbol} to ${share(a.weight_next)}`).join(', ')}.</p>}
         </div>

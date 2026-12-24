@@ -797,3 +797,18 @@ exactly as in the code: same look-backs, volatility targets, 30% limit, weekly c
 - **Passes** if in 1927–1956 **and** 1957–1986, at 0.05% a side: Sharpe above T-bills not below holding's, and a worst drop of at most two thirds of holding's. 0.25% is shown too.
 - **Limits, said beforehand:** industries move together far more than stocks, bonds and gold do, so this is a hard test of spreading and no test of bonds or gold.
 - Nothing is switched on or off by it and no variant is chosen, so the count stays 123. A fail is a third mark against the trend part and is written in the README; a pass is written the same way.
+
+## Results 24: round 19: the trend part on ten industries fails, by a point
+A year, Sharpe above T-bills, worst drop (`scripts/trend_industries_lab.py`):
+
+| | 1927–1956 | 1957–1986 | 1987–2026 |
+|---|---|---|---|
+| Holding all ten, 0.05% | +9.0%, 0.49, −82.2% | +11.7%, 0.52, −47.1% | +11.3%, 0.54, −52.7% |
+| **Trend, 0.05%** | +9.8%, 0.81, −52.5% **pass** | +11.6%, 0.59, −32.4% **fail** (−31.4% was the limit) | +8.6%, 0.51, −31.0% fail |
+| Trend, 0.25% | +8.4%, 0.70, −55.2% | +10.1%, 0.45, −37.1% | +7.3%, 0.41, −34.4% |
+
+- **Spreading helps:** in 1957–1986 the rule lost two points a year on one market and nothing on ten, and its Sharpe is above holding's. But the drop is a point too deep, and the rule said two thirds.
+- **It is weaker lately and dear to trade:** since 1987 it earned less for its risk than holding the same industries, and at the trading costs of the old days most of the gain is gone. Until the 1970s part of
+  the gain is also an illusion of the data: small shares traded late, so yesterday's index return leaked into today's.
+- **What stands:** three marks against the trend part (13b, 17, 19), none of them large. It lowers the worst drop everywhere it was tried; it does not add return. Round 18 showed that swapping weight away
+  from it was worse in 1987–2017, where bonds and gold are in the test. It stays, described as protection.
