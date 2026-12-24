@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.backup import explained
 from app.config import get_param
 from app.pro.gold import GoldFeed, make_gold_router
 from app.pro.presets import PRESETS, public_presets
@@ -27,7 +28,8 @@ class BotPatch(BaseModel):
 
 
 def make_pro_router(db_path: Path, extra: list[APIRouter] | None = None) -> APIRouter:
-    store = ProStore(db_path)
+    with explained(db_path):
+        store = ProStore(db_path)
     r = APIRouter(prefix="/api/pro", tags=["crypto-pro"])
 
     def bot_or_404(bot: str) -> dict:

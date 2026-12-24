@@ -205,7 +205,8 @@ def test_a_damaged_database_is_not_backed_up_over_the_good_copies(data):
     assert [b["name"] for b in backup.listed(data)] == [good.name]
 
 
-def test_a_start_with_a_damaged_database_says_what_to_do(tmp_path):
-    (tmp_path / "trading.db").write_bytes(b"not a database, " * 1000)
+@pytest.mark.parametrize("name", ["trading.db", "crypto_pro.db"])
+def test_a_start_with_a_damaged_database_says_what_to_do(tmp_path, name):
+    (tmp_path / name).write_bytes(b"not a database, " * 1000)
     with pytest.raises(RuntimeError, match="README"):
         create_app(data_dir=tmp_path, start_scheduler=False)

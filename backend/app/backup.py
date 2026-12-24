@@ -12,7 +12,7 @@ import re
 import sqlite3
 import tempfile
 import zipfile
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -32,6 +32,18 @@ MAX_UPLOAD, MAX_DB = 200 * 2**20, 2 * 2**30
 
 class NotABackup(Exception):
     """The file isn't a backup of this app, or it is damaged."""
+
+
+@contextmanager
+def explained(path: Path):
+    """Around opening a database at startup: a damaged one can only be put back by hand, so say how."""
+    try:
+        yield
+    except sqlite3.OperationalError:                # locked, no space, no permission: says so itself
+        raise
+    except sqlite3.DatabaseError as e:
+        raise RuntimeError(f"{path} is damaged ({e}). The daily backups in {path.parent / 'backups'} are not touched: "
+                           'README, "If the database is damaged", has the three steps to put the last one back.') from e
 
 
 def name_of(at: datetime, kind: str) -> str:
