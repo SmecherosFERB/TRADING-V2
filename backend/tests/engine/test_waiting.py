@@ -91,3 +91,10 @@ def test_a_real_crash_does_not(store):
     b.iloc[-1, b.columns.get_loc("close")] *= 0.80                # property funds in November 2008
     store.save("stocks", "VNQ", b)
     assert pt.waiting(store, datetime(2026, 12, 23, 15, tzinfo=UTC)) == {}
+
+
+def test_in_christmas_week_the_check_is_thursdays_early_close():
+    at = lambda x: datetime.fromisoformat(x).replace(tzinfo=UTC)  # noqa: E731
+    assert pt._last_check("core_book", at("2026-12-24T17:00")).isoformat() == "2026-12-18"      # still open
+    for t in ("2026-12-24T19:00", "2026-12-25T15:00", "2026-12-28T15:00"):
+        assert pt._last_check("core_book", at(t)).isoformat() == "2026-12-24"
