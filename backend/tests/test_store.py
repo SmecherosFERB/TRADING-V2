@@ -152,3 +152,21 @@ def test_a_price_file_is_read_once_until_it_changes(tmp_path, monkeypatch):
     assert store.load("stocks", "SPY")["close"].iloc[0] == 9.0 and len(reads) == 2
     store.path("stocks", "SPY").unlink()
     assert store.load("stocks", "SPY") is None
+
+
+@pytest.mark.parametrize("damage", [lambda whole: b"", lambda whole: whole[: len(whole) // 2], lambda whole: b"\0" * len(whole)])
+def test_a_price_file_cut_short_by_a_power_failure_is_downloaded_again(tmp_path, damage):
+    bars = make_bars([100 + i for i in range(50)], start="2026-01-01")
+    BarStore(tmp_path).save("stocks", "SPY", bars)
+    store = BarStore(tmp_path)
+    p = store.path("stocks", "SPY")
+    p.write_bytes(damage(p.read_bytes()))
+    assert store.load("stocks", "SPY") is None
+    asked = []
+
+    def fetch(start):
+        asked.append(start)
+        return bars, "yahoo"
+
+    out = store.update("stocks", "SPY", fetch, now=datetime(2026, 12, 1, 18, 0, tzinfo=NY))
+    assert asked == [None] and len(out) == 50 == len(store.load("stocks", "SPY"))

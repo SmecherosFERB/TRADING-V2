@@ -1,6 +1,7 @@
 """Parquet cache of daily bars with incremental updates and an incomplete-bar guard."""
 from __future__ import annotations
 
+import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
@@ -11,8 +12,11 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pandas_market_calendars as mcal
+import pyarrow as pa
 
 from app.models import Market
+
+log = logging.getLogger(__name__)
 
 NY = ZoneInfo("America/New_York")
 UTC = ZoneInfo("UTC")
@@ -112,7 +116,13 @@ class BarStore:
             if hit and hit[0] == version:
                 self._read.move_to_end(p)
                 return hit[1].copy()
-        df = pd.read_parquet(p)
+        try:
+            df = pd.read_parquet(p)
+        except PermissionError:
+            raise
+        except (pa.ArrowException, OSError) as e:       # cut short by a power failure: as if missing, the next run downloads it again
+            log.warning("damaged price file %s (%s): it will be downloaded again", p.name, e)
+            return None
         df.index.name = "date"
         with self._guard:
             self._read[p] = (version, df)

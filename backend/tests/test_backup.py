@@ -186,3 +186,26 @@ def test_another_site_cannot_post_a_backup(data):
     """A plain form or fetch from another page can only send simple content types; those are refused."""
     c = TestClient(create_app(data, start_scheduler=False, runner=Busy()))
     assert c.post("/api/admin/backups/restore", content=json.dumps({}), headers={"content-type": "text/plain"}).status_code == 415
+
+
+def _damage(p):
+    whole = bytearray(p.read_bytes())
+    whole[4096:] = b"\x07" * (len(whole) - 4096)
+    p.write_bytes(bytes(whole))
+
+
+def test_a_damaged_database_is_not_backed_up_over_the_good_copies(data):
+    good = backup.make(data, NOW, "daily")
+    with sqlite3.connect(data / "trading.db") as c:
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    c.close()
+    _damage(data / "trading.db")
+    with pytest.raises(sqlite3.DatabaseError):
+        backup.make(data, NOW + timedelta(days=1), "daily")
+    assert [b["name"] for b in backup.listed(data)] == [good.name]
+
+
+def test_a_start_with_a_damaged_database_says_what_to_do(tmp_path):
+    (tmp_path / "trading.db").write_bytes(b"not a database, " * 1000)
+    with pytest.raises(RuntimeError, match="README"):
+        create_app(data_dir=tmp_path, start_scheduler=False)

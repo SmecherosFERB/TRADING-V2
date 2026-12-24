@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -150,7 +151,13 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     data = Path(data_dir or os.environ.get("TV2_DATA_DIR") or DEFAULT_DATA)
     db_path = data / "trading.db"
     store = BarStore(data / "bars")
-    boot = db.connect(db_path)
+    try:
+        boot = db.connect(db_path)
+    except sqlite3.DatabaseError as e:
+        if isinstance(e, sqlite3.OperationalError):         # locked, no space, no permission: says so itself
+            raise
+        raise RuntimeError(f"{db_path} is damaged ({e}). The daily backups in {data / 'backups'} are not touched: "
+                           "README, \"If the database is damaged\", has the three steps to put the last one back.") from e
     db.upgrade(boot)
     set_overrides(db.get_overrides(boot))
     db.prune_logs(boot)

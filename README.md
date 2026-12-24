@@ -595,6 +595,15 @@ Alpaca and Reddit secrets are left out too, so the file is safe to keep elsewher
 the same disk doesn't help when the disk breaks. *Restore from a file* puts everything back, on the same machine or on a new one; the state before it is saved
 first, and the secrets stored now stay.
 
+**If the database is damaged** (a broken disk, a power cut), the app doesn't start and its log says so. Then:
+
+1. Rename `trading.db` in the data folder to `trading.damaged.db`, and delete `trading.db-wal` and `trading.db-shm` if they are there.
+2. Start the app. It starts empty, and without a password.
+3. *Admin → Health → Backups* lists the daily files: download the newest one from before the damage, then choose it under *Restore from a file*. Enter the Alpaca and Reddit
+   keys and the password again, since backups leave them out.
+
+A damaged database is never backed up over the good copies. A damaged price file is simply downloaded again.
+
 ## Password (optional)
 
 The app has no login: anyone on your network can open it. If others share the network, or the app is reachable from outside, set a password under

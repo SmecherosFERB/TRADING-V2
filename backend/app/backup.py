@@ -71,6 +71,14 @@ def _without_secrets(copy: Path) -> None:
         c.execute("VACUUM")                 # otherwise the old text stays readable in the file's free pages
 
 
+def _sound(copy: Path) -> bool:
+    try:
+        with closing(sqlite3.connect(copy)) as c:
+            return c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    except sqlite3.DatabaseError:
+        return False
+
+
 def make(data: Path, now: datetime, kind: str = "manual") -> Path:
     folder = data / "backups"
     folder.mkdir(parents=True, exist_ok=True)
@@ -82,6 +90,8 @@ def make(data: Path, now: datetime, kind: str = "manual") -> Path:
                 if (data / name).exists():
                     copy = Path(tmp) / name
                     _copy(data / name, copy)
+                    if kind != "before-restore" and not _sound(copy):       # it must not push out the good ones
+                        raise sqlite3.DatabaseError(f"{name} is damaged: not backed up; the earlier backups are kept")
                     if name == MAIN:
                         _without_secrets(copy)
                     z.write(copy, name)
