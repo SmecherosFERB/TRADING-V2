@@ -30,7 +30,7 @@ const matches = (f: Filter, label: string) =>
   f === 'all' || (f === 'wins' && label.startsWith('Win')) || (f === 'losses' && label.startsWith('Loss'))
   || (f === 'open' && !label.startsWith('Win') && !label.startsWith('Loss'))
 
-const PAGE = 50
+const PAGE = 10
 
 function Filters({ label, value, onChange, counts }: { label: string; value: Filter; onChange: (f: Filter) => void; counts: Record<Filter, number> }) {
   return (

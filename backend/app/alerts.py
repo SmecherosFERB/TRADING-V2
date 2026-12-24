@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import UTC, date, datetime
 
 import requests
 
@@ -71,12 +71,22 @@ def send(title: str, message: str, priority: str = "default", session=None) -> b
         return False
 
 
-def new_trades(conn, store) -> str | None:
-    """The portfolio trades to place, told once per weekly check: "sell GLD; buy SPY, BIL". Symbols only, no amounts."""
+def opening(now: datetime) -> str:
+    """" (New York opens Monday 16:30)", in the server's time zone (TZ in docker-compose.yml)."""
+    from app.engine.hours import trading_hours
+    h = trading_hours(get_param("account.funds"), now)
+    at = datetime.fromisoformat(h["closes_at" if h["open"] else "opens_at"]).astimezone()
+    return f" ({h['city']} is open until {at:%H:%M})" if h["open"] else f" ({h['city']} opens {at:%A %H:%M})"
+
+
+def new_trades(conn, store, now: datetime | None = None) -> str | None:
+    """The portfolio trades to place, told once per weekly check: "sell GLD; buy SPY, BIL (New York opens Monday 16:30)". Symbols
+    only, no amounts. When the next close brings a new check, nothing is told until then: the list may change."""
     from app import db
     from app.engine.mybook import orders
-    from app.engine.portfolio_track import waiting
-    late = waiting(store)
+    from app.engine.portfolio_track import checked_next, waiting
+    now = now or datetime.now(UTC)
+    late = waiting(store).keys() | checked_next(now).keys()
     todo = [o for o in orders(conn, store) if o["key"] not in late]
     told = db.get_meta(conn, "alerts.trades") or {}
     fresh = [o for o in todo if told.get(o["key"]) != o["rebalance"]]
@@ -85,7 +95,8 @@ def new_trades(conn, store) -> str | None:
     db.set_meta(conn, "alerts.trades", told | {o["key"]: o["rebalance"] for o in fresh})
     conn.commit()
     sides = [(side, sorted({o["symbol"] for o in fresh if o["side"] == side})) for side in ("sell", "buy")]
-    return "; ".join(f"{side} {', '.join(symbols)}" for side, symbols in sides if symbols)
+    text = "; ".join(f"{side} {', '.join(symbols)}" for side, symbols in sides if symbols)
+    return text + (opening(now) if any(o["market"] != "crypto" for o in fresh) else "")
 
 
 def after_run(conn, market: str, summary: dict | None, error: str | None, store=None) -> None:

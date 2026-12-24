@@ -1,5 +1,5 @@
 """The portfolios' trades you place yourself: the list, what you confirmed, and what it is worth."""
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pandas as pd
 import pytest
@@ -112,7 +112,19 @@ def test_the_account_value_holds_the_portfolios_and_lists_each_holding_once(tmp_
     assert client.get("/api/account/equity").json()["value"] == 10000
 
 
+def test_the_phone_alert_waits_for_a_check_that_is_one_close_away_and_says_when_to_trade(world, monkeypatch):
+    from app.alerts import new_trades
+    monkeypatch.setattr("app.engine.portfolio_track.waiting", lambda *a: {})
+    conn, store, _ = world
+    assert new_trades(conn, store, datetime(2026, 12, 23, 22, tzinfo=UTC)) is None             # checked again on Thursday
+    text = new_trades(conn, store, datetime(2026, 12, 24, 19, tzinfo=UTC))                       # after that check it is told, not lost
+    opens = datetime(2026, 12, 28, 14, 30, tzinfo=UTC).astimezone()
+    assert text == f"buy BIL, SPY (New York opens {opens:%A %H:%M})"
+
+
 def test_the_phone_alert_names_new_trades_once_per_check(world, monkeypatch):
+    monkeypatch.setattr("app.engine.portfolio_track.checked_next", lambda *a: {})
+    monkeypatch.setattr("app.alerts.opening", lambda *a: "")
     from app.alerts import new_trades, run_message
     assert new_trades(*world[:2]) is None                                   # most funds have no price yet
     monkeypatch.setattr("app.engine.portfolio_track.waiting", lambda *a: {})      # these worlds have only a few symbols
