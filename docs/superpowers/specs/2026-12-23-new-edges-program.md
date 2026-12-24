@@ -1007,6 +1007,8 @@ No new edge came out of rounds 20–22, so most of the time went into what a per
   the cash plus the sales; T-bills give way first. A shorter version of the replay runs with the tests.
 - **An untidy follower:** one order in ten left out, purchases up to 3% short, money added and taken out, the app off for three weeks. January 2022 to June 2023:
   −8.4% next to the record's −7.9%; June 2020 to December 2021 in whole shares: +81.8% next to +83.6%.
+- **With the European funds** (decided on US prices, bought in London): April 2024 to June 2025 +19.2%, record +18.4%, SPY +19.6%; July 2025 to December 2026 in
+  whole shares +13.0%, record +12.7%, SPY +20.0%. The list works; the plan trailed SPY in both periods, with about half the worst fall in the first.
 - **When things break.** A first start without internet says so; a run without one price fails instead of saying "ok"; without CoinGecko's list Bitcoin and Ethereum
   still come. A price file cut short by a power failure is downloaded again. A damaged database stops the start with the steps to put the backup back, and is never
   backed up over good copies; three days without a backup are told on the phone.
