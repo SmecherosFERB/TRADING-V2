@@ -1,4 +1,4 @@
-import type { PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
+import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -78,6 +78,10 @@ export const putAdminSettings = (patch: Record<string, unknown>) =>
 export const resetAdminSetting = (key: string) => req<AdminField[]>(`/admin/settings/${encodeURIComponent(key)}`, { method: 'DELETE' })
 /** General settings back to defaults; every strategy keeps its own (Admin → Strategies has a reset per strategy). */
 export const resetAllAdminSettings = () => req<AdminField[]>('/admin/settings?keep_strategies=true', { method: 'DELETE' })
+export const getBackups = () => req<{ backups: Backup[] }>('/admin/backups')
+export const makeBackup = () => req<{ name: string }>('/admin/backups', { method: 'POST' })
+export const restoreBackup = (file: File) => req<{ undo: string }>('/admin/backups/restore', { method: 'POST', body: file, headers: { 'Content-Type': 'application/zip' } })
+export const backupUrl = (name: string) => `/api/admin/backups/${encodeURIComponent(name)}`
 export const getSystem = () => req<SystemInfo>('/admin/system')
 export const recomputeSetupStats = (market: string) =>
   req<{ started: boolean }>(`/admin/setup-stats/recompute?market=${market}`, { method: 'POST' })

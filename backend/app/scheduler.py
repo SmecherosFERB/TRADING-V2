@@ -5,7 +5,7 @@ import logging
 import os
 import threading
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -124,6 +124,14 @@ def _trial_job(conn_factory: Callable, store) -> None:
         conn.close()
 
 
+def _backup_job(data) -> None:
+    from app import backup
+    try:
+        backup.daily(data, datetime.now(UTC))
+    except Exception:  # noqa: BLE001 - tried again in an hour; Admin → Health shows how old the last one is
+        log.exception("the daily backup failed")
+
+
 def setup_scheduler(runner: Runner, conn_factory: Callable, store=None) -> BackgroundScheduler:
     sched = BackgroundScheduler()
     s, c = get_param("schedule.stocks"), get_param("schedule.crypto")
@@ -134,6 +142,9 @@ def setup_scheduler(runner: Runner, conn_factory: Callable, store=None) -> Backg
     # Recovers sessions whose scheduled run was skipped (e.g. another run was still in progress).
     sched.add_job(_catch_up_job, IntervalTrigger(hours=1), args=[runner, conn_factory], id="catch_up")
     if store is not None:
+        if os.environ.get("TV2_DEMO") != "1":
+            sched.add_job(_backup_job, IntervalTrigger(hours=1), args=[store.root.parent], id="backup",
+                          next_run_time=datetime.now(UTC) + timedelta(minutes=2))
         # every minute of the New York day (short days included), and once the coins' day has been downloaded
         ny = "America/New_York"
         sched.add_job(_trial_job, CronTrigger(day_of_week="mon-fri", hour="9-16", minute="*", second=4, timezone=ny),

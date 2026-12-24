@@ -142,6 +142,14 @@ def start_run(conn, market: str, session_date: date) -> int:
     return int(cur.lastrowid)
 
 
+def close_interrupted_runs(conn) -> int:
+    """At the start: a run that was cut off by a restart would say "running" for ever. The catch-up does it again."""
+    cur = conn.execute("UPDATE runs SET finished_at = ?, status = 'failed', summary_json = ? WHERE status = 'running'",
+                       (_now(), dumps({"error": "interrupted: the app was restarted"})))
+    conn.commit()
+    return cur.rowcount
+
+
 def finish_run(conn, run_id: int, status: str, summary: dict) -> None:
     conn.execute("UPDATE runs SET finished_at=?, status=?, summary_json=? WHERE id=?",
                  (_now(), status, dumps(summary), run_id))
@@ -581,6 +589,15 @@ def delete_overrides(conn, keys: list[str] | None) -> dict:
 
 
 STALE_TS = "1970-01-01T00:00:00+00:00"
+
+
+def upgrade(conn) -> None:
+    """Settings saved by older versions of the app, brought to today's form. Does nothing the second time."""
+    migrate_market_overrides(conn)
+    migrate_strategy_overrides(conn)         # after it: crypto exit copies are moved per strategy too
+    migrate_earnings_overrides(conn)
+    migrate_tax_overrides(conn)
+    migrate_core_book(conn)
 
 
 def mark_setup_stats_stale(conn, market: str | None = None) -> None:

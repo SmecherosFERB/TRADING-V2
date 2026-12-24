@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Body, HTTPException, Query
-from fastapi.responses import PlainTextResponse
+from fastapi import APIRouter, Body, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, PlainTextResponse
 
-from app import db
+from app import backup, db
 from app.config import set_overrides
 from app.models import MARKETS
 from app.scheduler import Runner, reschedule
@@ -134,6 +136,50 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
             "next_runs": next_runs,
             "running": runner.running(),
         }
+
+    @r.get("/backups")
+    def backups():
+        return {"backups": backup.listed(db_path.parent)}
+
+    @r.post("/backups")
+    def make_backup():
+        return {"name": backup.make(db_path.parent, datetime.now(UTC)).name}
+
+    @r.get("/backups/{name}")
+    def download_backup(name: str):
+        try:
+            return FileResponse(backup.path_of(db_path.parent, name), media_type="application/zip", filename=name)
+        except FileNotFoundError:
+            raise HTTPException(404, "No such backup") from None
+
+    @r.post("/backups/restore")
+    async def restore_backup(request: Request):
+        # only this app's own page can send this type: a form on another site can't
+        if request.headers.get("content-type") != "application/zip":
+            raise HTTPException(415, "Send the backup as application/zip")
+        if any(runner.running().values()):
+            raise HTTPException(409, "A run is in progress. Restore when it has finished.")
+        content = bytearray()
+        async for part in request.stream():
+            content += part
+            if len(content) > backup.MAX_UPLOAD:
+                raise HTTPException(413, "This file is too large to be a backup")
+
+        def work() -> str:
+            undo = backup.restore(db_path.parent, bytes(content), datetime.now(UTC))
+            c = conn()
+            try:
+                set_overrides(db.get_overrides(c))
+            finally:
+                c.close()
+            if get_scheduler() is not None:
+                reschedule(get_scheduler())
+            return undo.name
+
+        try:
+            return {"undo": await run_in_threadpool(work)}
+        except backup.NotABackup as e:
+            raise HTTPException(422, str(e)) from None
 
     @r.post("/setup-stats/recompute", status_code=202)
     def recompute(market: str):

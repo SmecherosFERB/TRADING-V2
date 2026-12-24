@@ -169,6 +169,7 @@ export interface AdminField {
   overridden: boolean
 }
 
+export interface Backup { name: string; at: string; kind: 'daily' | 'manual' | 'before-restore'; bytes: number }
 export interface SystemInfo {
   version: string
   data_dir_bytes: number

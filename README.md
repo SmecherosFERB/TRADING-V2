@@ -547,6 +547,14 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   - how many were retried, and how long the downloads took;
   - every skipped symbol with its reason, e.g. "all sources failed — yahoo: HTTPError 429; stooq: timeout".
 
+## Backups
+
+Once a day (and with *Admin → Health → Back up now*) the app saves your trades, settings, signals, the live trial and the Crypto Pro bots to
+`data/backups/`, about 1 MB each: the last 14 days, one a month for a year. Prices are left out, since the next run downloads them again. The
+Alpaca and Reddit secrets are left out too, so the file is safe to keep elsewhere. **Download one now and then to another device:** a copy on
+the same disk doesn't help when the disk breaks. *Restore from a file* puts everything back, on the same machine or on a new one; the state before it is saved
+first, and the secrets stored now stay.
+
 ## Data quality
 
 Every run checks each symbol's price bars before using them (pandera): zero/negative prices, high/low outside the open–close range, duplicate dates, negative volume (recent problems skip the symbol for that run), plus warnings for suspicious daily moves and stale data. **Admin → Data quality** lists what the last run found.

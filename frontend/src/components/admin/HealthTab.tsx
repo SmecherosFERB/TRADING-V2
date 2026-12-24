@@ -8,6 +8,7 @@ import type { Market } from '../../lib/types'
 import { Drawer } from '../Drawer'
 import { SourcesCard } from '../SourcesCard'
 import { Button } from '../ui'
+import { BackupsCard } from './BackupsCard'
 import { DataQualityTab } from './DataQualityTab'
 import { LogsTab } from './LogsTab'
 import { RunsTab } from './RunsTab'
@@ -63,6 +64,7 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
         <SourcesCard info={runs.data} />
         <DataQualityTab />
       </div>
+      <BackupsCard />
       <SystemTab />
       <Drawer open={logsOpen} wide onClose={close} title={runId ? `Logs of run #${runId}` : 'All logs'}
         sub="Newest first. Click a line with ▸ for its error details.">

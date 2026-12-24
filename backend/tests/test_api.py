@@ -561,3 +561,14 @@ def test_page_files_are_cached_and_a_missing_one_is_not_the_home_page(tmp_path):
     assert client.get("/stats").headers["cache-control"] == "no-cache"
     assert "immutable" in client.get("/assets/Stats-abc.js").headers["cache-control"]
     assert client.get("/assets/Stats-old.js").status_code == 404
+
+
+def test_a_run_cut_off_by_a_restart_is_closed(tmp_path):
+    from datetime import date
+
+    conn = db.connect(tmp_path / "trading.db")
+    db.start_run(conn, "stocks", date(2026, 12, 24))
+    conn.close()
+    c = TestClient(create_app(tmp_path, start_scheduler=False))
+    r = c.get("/api/runs").json()["runs"][0]
+    assert r["status"] == "failed" and "restarted" in r["summary"]["error"]
