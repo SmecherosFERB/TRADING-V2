@@ -202,7 +202,8 @@ def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = Non
 def wanted_symbols(conn, store: BarStore) -> list[tuple[str, str]]:
     """Every symbol a list of orders could name, for the live prices."""
     held = {(t["market"], t["symbol"]) for t in trades(conn)}
-    asked = {(t["market"], t["symbol"]) for t in _targets(conn, store, capital_now(conn, store)) if t["amount"] > 0}
+    asked = {(t["market"], t["symbol"]) for t in _targets(conn, store, capital_now(conn, store))
+             if t["amount"] > 0 or t["symbol"] in BILLS}                       # with whole shares, T-bills take what is left
     return sorted(asked | held)
 
 
