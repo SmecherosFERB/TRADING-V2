@@ -53,3 +53,13 @@ def test_the_fast_backtest_is_the_live_rule():
         cash += held * shares * closes[i] - abs(held) * shares * closes[i] * 0.0001
         assert fast["ret"].iloc[i - it.DAYS - 1] == pytest.approx(cash, abs=1e-12)
     assert (fast["trades"] > 0).any()
+
+
+def test_a_hole_in_one_past_session_is_left_out():
+    def day(d, start, price):
+        ix = pd.date_range(f"2026-03-{d:02d} {start}", periods=60, freq="min", tz="America/New_York")
+        return pd.DataFrame({"open": 100.0, "high": price, "low": 100.0, "close": price, "volume": 1.0}, ix)
+    whole = [day(d, "09:30", 101.0) for d in range(2, 15)]
+    assert it.usual_move([*whole, day(16, "12:00", 130.0)], 600) == pytest.approx(0.01)
+    with pytest.raises(ValueError, match="only 9 of 14"):
+        it.usual_move([*whole[:9], *[day(16, "12:00", 130.0)] * 5], 600)

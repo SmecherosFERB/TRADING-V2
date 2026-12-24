@@ -212,6 +212,7 @@ export default function Trial() {
         In our backtest ({b.from.slice(0, 4)} to {b.to.slice(0, 4)}) the four together made {pct(b.a_year, 1)} a year with a worst drop of {pct(b.max_drawdown, 1)}. We picked them after seeing those years,
         so expect less. In {b.unseen.days} days of 2026 that no test had touched, they made {pct(b.unseen.return, 1)} (SPY {pct(b.unseen.spy_return, 1)});
         the Nasdaq strategy alone made {pct(b.unseen.intraday_return, 1)}.
+        Since the end of 2023 most of the profit came from it: fund rebalancing and calm markets earned about what T-bills pay.
       </p>
     </div>
   )

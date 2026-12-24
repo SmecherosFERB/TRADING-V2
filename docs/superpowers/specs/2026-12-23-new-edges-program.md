@@ -633,3 +633,18 @@ Trend following over a century works better the more markets it holds (Hurst, Oo
 - Verdicts of earlier rounds that compared something with the Core book used the old simulator on both sides and were not redone, except W1 (still fails: 0.630 against 0.746 and
   0.427 against 0.482) and T1, where Friday is now second of five (0.65 to 0.66 on every day), not the worst.
 - Reproduce with `scripts/corebook_orders_lab.py`, `scripts/account_lab.py`, `scripts/corebook_lab.py` and `scripts/corebook_wider_lab.py`. Trials: 115.
+
+## The live trial trades as tested (00:31 UTC, 24 December)
+After the mistakes of round 13 the same question for the trial: does the app do what the labs did? `scripts/trial_replay.py` feeds past prices to the app's own `Trial` class, day by day.
+
+| | Lab: a year, Sharpe above T-bills | App code | Correlation of days |
+|---|---|---|---|
+| Nasdaq intraday, 2024-01 to 2026-03 (before T-bill interest) | +7.8%, 0.95 | +7.9%, 0.96 | 0.997 |
+| Fund rebalancing, 2023-12 to 2026-11 | +4.7%, 0.08 | +4.6%, 0.07 | 0.999 |
+| Calm markets (lab: half a short in VIXY, app: SVXY) | +0.4%, 0.02 | +3.2%, 0.11 | 0.997 |
+| Bitcoin and Ethereum trend | +8.4%, 0.37 | +8.4%, 0.37 | 1.000 |
+
+- **It does.** The Nasdaq days that differ are around holes in the minute data.
+- One flaw found: a past session without its first prices stopped the Nasdaq strategy for the next 14 sessions. It is now left out of the average (at least 10 sessions must be there).
+- **What it also shows:** since the end of 2023 fund rebalancing and calm markets earned about what T-bills pay. The bundle's recent profit is the Nasdaq strategy's, with some help from the coins.
+  The page says so. The rule for the verdict in December 2027 stays as written.

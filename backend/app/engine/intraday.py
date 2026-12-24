@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 DAYS = 14                       # sessions that define "usual"
+ENOUGH = 10                     # of them must have prices
 TARGET_VOL = 0.02               # a day
 OPEN, CLOSE = 9 * 60 + 30, 16 * 60
 DECISIONS = tuple(range(10 * 60, 15 * 60 + 31, 30))    # minutes after midnight
@@ -51,8 +52,13 @@ def price_at(day: pd.DataFrame, minute: int) -> float | None:
 
 
 def usual_move(past: list[pd.DataFrame], minute: int) -> float:
-    """Average distance from the open at `minute` over the last sessions."""
-    return float(np.mean([abs(price_at(d, minute) / float(d["open"].iloc[0]) - 1) for d in past]))
+    """Average distance from the open at `minute` over the last sessions. A session whose first prices are missing is left out:
+    one hole in the data must not silence the next 14 days."""
+    seen = [(price_at(d, minute), float(d["open"].iloc[0])) for d in past]
+    moves = [abs(p / first - 1) for p, first in seen if p is not None]
+    if len(moves) < min(len(past), ENOUGH):
+        raise ValueError(f"only {len(moves)} of {len(past)} past sessions have a price")
+    return float(np.mean(moves))
 
 
 def vwap(day: pd.DataFrame, minute: int) -> float:
