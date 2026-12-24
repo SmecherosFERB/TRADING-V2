@@ -295,7 +295,7 @@ export interface YearlyFees { per_order: number; band_pct: number; orders: numbe
   wide: { band_pct: number; orders: number; usd: number; pct: number | null } | null }
 export interface TradingHours { city: string; opens_at: string; closes_at: string; open: boolean; early: boolean }
 export interface PortfolioTrades { fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; checked_next?: Record<string, string>; hours?: TradingHours; waiting?: string | null; funds?: 'us' | 'european'
-  holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; value: number | null }[] }
+  holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; price: number; value: number | null; profit: number }[] }
 export interface PortfolioFills { traded_on: string; fills: { key: string; symbol: string; side: 'buy' | 'sell'; qty: number; price: number }[] }
 export interface Portfolios {
   momentum: { stocks: MomentumMarket & { live?: LivePortfolio }; crypto: MomentumMarket & { live?: LivePortfolio }

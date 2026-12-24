@@ -249,6 +249,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         if p["status"] == "closed":  # realised: no need to read its price history
             return {**p, **position_metrics(p, None, p.get("closed_at") or p["opened_at"]), "last_date": None}
         last, as_of = _last_close(p["market"], p["symbol"])
+        if as_of and as_of < p["opened_at"]:               # bought after the last stored close: no price to compare with yet
+            last, as_of = None, None
         today = as_of or datetime.now(UTC).date().isoformat()
         return {**p, **position_metrics(p, last, today), "last_date": as_of}
 
@@ -290,7 +292,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         for p in positions:
             bars = store.load(p["market"], p["symbol"])
             if bars is not None and not bars.empty:
-                closes[p["id"]] = pd.Series(bars["close"].to_numpy(), index=bars.index.date)
+                since = pd.Series(bars["close"].to_numpy(), index=bars.index.date)
+                closes[p["id"]] = since[since.index >= date.fromisoformat(p["opened_at"])]       # worth what you paid until that day's close
         from app.engine import mybook
         placed = mybook.trades(conn)                       # the portfolios' trades you confirmed count too
         book = mybook.as_positions(placed)

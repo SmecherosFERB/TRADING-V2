@@ -64,7 +64,7 @@ test('confirms only the ticked trades, at your own price', async () => {
 })
 
 test('says when there is nothing to trade, and can take back the last confirmation', async () => {
-  const { undo } = setup({ holdings: [{ key: 'core_book', portfolio: 'Core book', symbol: 'SPY', market: 'stocks', qty: 4.5, value: 3150 }] })
+  const { undo } = setup({ holdings: [{ key: 'core_book', portfolio: 'Core book', symbol: 'SPY', market: 'stocks', qty: 4.5, price: 700, value: 3150, profit: 0 }] })
   expect(await screen.findByText(/match their plan: 1 holding, \$3,150/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Take back the last confirmation' }))
   await waitFor(() => expect(undo).toHaveBeenCalled())
@@ -92,4 +92,11 @@ test('names the one portfolio whose trades should wait', async () => {
 test('says when the exchange opens next, and that a day is short', async () => {
   setup({ orders: [o('SPY', 'buy', 4.5, 700)], hours: { city: 'London', opens_at: '2030-12-24T08:00:00Z', closes_at: '2030-12-24T12:30:00Z', open: false, early: true } })
   expect(await screen.findByText(/London opens Tuesday, Dec 24, .* your time \(a short day\)/)).toBeInTheDocument()
+})
+
+test('the price to confirm keeps the cents of a cheap fund', async () => {
+  setup({ orders: [o('DTLA', 'buy', 122, 4.4155), o('VUAA', 'buy', 8, 1143.441)] })
+  await userEvent.click(await screen.findByRole('button', { name: 'I placed these' }))
+  expect(screen.getByLabelText('Price of DTLA for Core book')).toHaveValue('4.4155')
+  expect(screen.getByLabelText('Price of VUAA for Core book')).toHaveValue('1143.44')
 })

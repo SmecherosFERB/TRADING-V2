@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -93,4 +93,14 @@ test('free cash for new BUYs is shown next to open risk', async () => {
   expect(await screen.findByText('Free cash for new BUYs')).toBeInTheDocument()
   expect(screen.getByText('$1,500')).toBeInTheDocument()
   expect(screen.getByText('after the portfolios (75% of capital) and open positions')).toBeInTheDocument()
+})
+
+test('lists what the portfolios hold, with each profit', async () => {
+  vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue({ orders: [], capital: 10000, holdings: [
+    { key: 'core_book', portfolio: 'Core book', symbol: 'SPY', market: 'stocks', qty: 5, price: 700, value: 3500, profit: 120.4 },
+    { key: 'crypto_trend', portfolio: 'Fast crypto trend', symbol: 'BTC', market: 'crypto', qty: 0.01, price: 47000, value: 470, profit: -30 }] })
+  setup()
+  const rows = within(await screen.findByRole('table', { name: 'Portfolio holdings' })).getAllByRole('row').slice(1).map((r) => r.textContent)
+  expect(rows[0]).toMatch(/SPYCore book5.*\$3,500\+\$120$/)
+  expect(rows[1]).toMatch(/BTCFast crypto trend0\.01.*\$470−\$30$/)
 })

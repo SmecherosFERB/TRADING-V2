@@ -61,7 +61,7 @@ export function IconButton({ label, icon: Icon, variant = 'ghost', size = 'sm', 
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { label: string; icon: ComponentType<{ className?: string }>; variant?: Variant; size?: Size }) {
   return (
     <Button aria-label={label} title={label} variant={variant} size={size}
-      className={clsx('min-w-10 px-0 sm:min-w-0', size === 'sm' ? 'w-8' : 'w-9', className)} {...p}>
+      className={clsx('min-w-10 px-0! sm:min-w-0', size === 'sm' ? 'w-8' : 'w-9', className)} {...p}>
       <Icon className="size-4" />
     </Button>
   )

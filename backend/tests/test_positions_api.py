@@ -181,3 +181,20 @@ def test_after_tax_estimate_and_each_buys_real_costs(setup):
     c = s["costs_now"]
     value = s["plan_now"]["qty"] * s["entry"]
     assert c["fees_usd"] == 4 and c["fx_usd"] == pytest.approx(round(value * 0.005, 2), abs=0.01)
+
+
+def test_a_signal_bought_after_the_last_close_shows_no_profit_or_loss_yet(setup, tmp_path):
+    import pandas as pd
+
+    from app.store import BarStore
+
+    client, conn, (a, _b) = setup
+    db.put_settings(conn, {"capital": 10000})
+    idx = pd.date_range("2026-12-01", periods=2, freq="B", name="date")
+    BarStore(tmp_path / "bars").save("stocks", "AAA", pd.DataFrame(
+        {"open": 90.0, "high": 90.0, "low": 90.0, "close": [90.0, 90.0], "volume": 1e6}, index=idx))
+    client.post("/api/positions", json={"signal_id": a, "entry": 100.0, "qty": 10, "opened_at": "2026-12-03"})
+    d = client.get("/api/account/equity").json()
+    assert d["value"] == 10000 and d["open_pnl"] == 0
+    p = client.get("/api/positions").json()["open"][0]
+    assert p["pnl_now"] is None and p["last"] is None

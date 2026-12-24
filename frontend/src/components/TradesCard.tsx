@@ -12,7 +12,7 @@ import { Button, Card, CardHeader } from './ui'
 
 const usd = (x: number | null) => (x == null ? '—' : `$${x.toLocaleString('en-US', { maximumFractionDigits: 0 })}`)
 const units = (o: PortfolioOrder) => Number(o.qty.toFixed(o.market === 'crypto' ? 6 : 4))
-const input = 'num w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-right text-sm text-zinc-100 outline-none focus:border-accent'
+const input = 'num w-20 sm:w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-right text-sm text-zinc-100 outline-none focus:border-accent'
 const id = (o: PortfolioOrder) => `${o.key}|${o.symbol}`
 
 /** Whether the broker's minimum fee eats the portfolio, and the setting that helps. */
@@ -75,7 +75,7 @@ export function TradesCard() {
   const orders = draft?.orders ?? d.orders        // the list stays still while you type
   const start = () => setDraft({ orders: d.orders, day: todayLocal(), on: Object.fromEntries(d.orders.map((o) => [id(o), true])),
     qty: Object.fromEntries(d.orders.map((o) => [id(o), String(units(o))])),
-    price: Object.fromEntries(d.orders.map((o) => [id(o), o.price == null ? '' : fmtPrice(o.price).replace(/,/g, '')])) })
+    price: Object.fromEntries(d.orders.map((o) => [id(o), o.price == null ? '' : String(Number(o.price.toFixed(o.price < 10 ? 4 : 2)))])) })
   const save = () => {
     if (!draft) return
     const fills = draft.orders.filter((o) => draft.on[id(o)]).map((o) => ({ key: o.key, symbol: o.symbol, side: o.side,
@@ -105,17 +105,17 @@ export function TradesCard() {
         <table aria-label="Trades to place" className="w-full text-sm">
           <thead className="text-xs text-zinc-500"><tr>
             {draft && <th className="w-8 px-2 py-1.5"><span className="sr-only">Placed</span></th>}
-            <th className="px-4 py-1.5 text-left font-medium">Trade</th><th className="hidden px-2 py-1.5 text-left font-medium sm:table-cell">For</th>
+            <th className={clsx('py-1.5 text-left font-medium', draft ? 'px-2 sm:px-4' : 'px-4')}>Trade</th><th className="hidden px-2 py-1.5 text-left font-medium sm:table-cell">For</th>
             <th className="px-2 py-1.5 text-right font-medium">Units</th><th className="px-2 py-1.5 text-right font-medium">{draft ? 'Your price' : 'Price'}</th>
             {!draft && <th className="px-4 py-1.5 text-right font-medium">Amount</th>}</tr></thead>
           <tbody className="divide-y divide-zinc-800/60">{orders.map((o) => (
             <tr key={id(o)} className={clsx(draft && !draft.on[id(o)] && 'opacity-40')}>
               {draft && <td className="px-2 py-2 text-center"><input type="checkbox" aria-label={`Placed ${o.symbol} for ${o.portfolio}`} checked={draft.on[id(o)]}
                 className="size-4 accent-[var(--color-accent)]" onChange={(e) => setDraft({ ...draft, on: { ...draft.on, [id(o)]: e.target.checked } })} /></td>}
-              <td className="px-4 py-2"><span className={clsx('font-semibold', o.side === 'buy' ? 'text-emerald-300' : 'text-rose-300')}>{o.side === 'buy' ? 'Buy' : 'Sell'}</span>
+              <td className={clsx('py-2', draft ? 'px-2 sm:px-4' : 'px-4')}><span className={clsx('font-semibold', o.side === 'buy' ? 'text-emerald-300' : 'text-rose-300')}>{o.side === 'buy' ? 'Buy' : 'Sell'}</span>
                 {' '}<span className="font-semibold text-zinc-100">{o.symbol}</span>
                 <span className="ml-1.5 hidden text-xs text-zinc-500 sm:inline">{ASSET_NAME[o.stands_for ?? o.symbol] ?? ''}</span>
-                {o.name && <span className="block text-xs text-zinc-500">{o.name}, <span className="num select-all">{o.isin}</span></span>}</td>
+                {o.name && <span className={clsx('text-xs text-zinc-500', draft ? 'hidden sm:block' : 'block')}>{o.name}, <span className="num select-all">{o.isin}</span></span>}</td>
               <td className="hidden px-2 py-2 text-xs text-zinc-400 sm:table-cell">{o.portfolio}</td>
               {draft ? (<>
                 <td className="px-2 py-1.5 text-right"><input aria-label={`Units of ${o.symbol} for ${o.portfolio}`} inputMode="decimal" className={input} value={draft.qty[id(o)]}

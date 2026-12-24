@@ -189,3 +189,27 @@ def test_whole_shares_never_cost_more_than_the_portfolio_has():
     got = {x["symbol"]: x["amount"] for x in mybook._whole([t("SPY", 1100, 700), t("GLD", 760, 400), t("IEF", 940, 90), t("BIL", 0, 91)])}
     # nearest: SPY 2, GLD 2, IEF 10 = 3100 of 2800; SPY was rounded up the most, so it goes back to 1
     assert got == {"SPY": 700, "GLD": 800, "IEF": 900, "BIL": 364}
+
+
+def test_a_trade_newer_than_the_last_close_is_worth_what_was_paid(world):
+    conn, store, _ = world
+    last = store.load("stocks", "SPY")["close"]
+    day, close = last.index[-1].date(), float(last.iloc[-1])
+    after = date.fromordinal(day.toordinal() + 1)
+    mybook.record(conn, store, [fill("SPY", "buy", 10, close + 7)], after)                   # bought at a live price, above yesterday's close
+    assert mybook.profit(conn, store) == 0
+    h = mybook.held_now(conn, store)[0]
+    assert (h["value"], h["profit"]) == (10 * (close + 7), 0)
+    conn.execute("UPDATE my_portfolio_trades SET traded_on = ?", (day.isoformat(),))          # that day's close is known: a real loss
+    assert mybook.profit(conn, store) == -70
+    assert mybook.held_now(conn, store)[0]["profit"] == -70
+
+
+def test_a_sale_newer_than_the_last_close_counts_at_its_own_price(world):
+    conn, store, plan = world
+    last = store.load("stocks", "SPY")["close"]
+    day, close = last.index[-1].date(), float(last.iloc[-1])
+    mybook.record(conn, store, [fill("SPY", "buy", 10, close - 5)], day)
+    plan.update(weights={"BIL": 1.0}, on="2026-12-24")
+    mybook.record(conn, store, [fill("SPY", "sell", 10, close + 2)], date.fromordinal(day.toordinal() + 1))
+    assert mybook.profit(conn, store) == 70

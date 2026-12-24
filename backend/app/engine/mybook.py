@@ -49,16 +49,24 @@ def _last_close(store: BarStore, market: str, symbol: str) -> float | None:
     return None if b is None or b.empty else float(b["close"].dropna().iloc[-1])
 
 
-def profit(conn, store: BarStore) -> float:
-    """What the recorded portfolio trades have made so far, at the last stored closes."""
-    rows, out = trades(conn), 0.0
-    last: dict[tuple[str, str], float | None] = {}
-    for t in rows:
-        k = (t["market"], t["symbol"])
-        if k not in last:
-            last[k] = _last_close(store, *k)
-        out += t["qty"] * ((last[k] or t["price"]) - t["price"])
+def _closes(rows: list[dict], store: BarStore) -> dict[tuple[str, str], pd.Series]:
+    """Each traded symbol's closes. A trade newer than the last stored close is the newest price known, so it counts until that
+    day's close arrives: otherwise a purchase shows a profit or a loss that never happened."""
+    out: dict[tuple[str, str], pd.Series] = {}
+    for k in {(t["market"], t["symbol"]) for t in rows}:
+        b = store.load(*k)
+        s = pd.Series(dtype=float) if b is None or b.empty else pd.Series(b["close"].to_numpy(dtype=float), index=b.index.date).dropna()
+        end = s.index[-1] if len(s) else date.min
+        newer = {d: t["price"] for t in rows if (t["market"], t["symbol"]) == k and (d := date.fromisoformat(t["traded_on"])) > end}
+        out[k] = pd.concat([s, pd.Series(newer)]) if newer else s
     return out
+
+
+def profit(conn, store: BarStore) -> float:
+    """What the recorded portfolio trades have made so far, at the last known prices."""
+    rows = trades(conn)
+    last = {k: float(s.iloc[-1]) for k, s in _closes(rows, store).items()}
+    return round(sum(t["qty"] * (last[(t["market"], t["symbol"])] - t["price"]) for t in rows), 6)
 
 
 def capital_now(conn, store: BarStore) -> float:
@@ -237,21 +245,18 @@ def grouped(contributions: list[dict], positions: list[dict]) -> list[dict]:
 
 
 def held_now(conn, store: BarStore) -> list[dict]:
+    """What you hold, its value and what each holding has made so far (its earlier sales included)."""
     rows = trades(conn)
+    last = {k: float(s.iloc[-1]) for k, s in _closes(rows, store).items()}
     out = []
     for (key, symbol), qty in sorted(holdings(rows).items()):
-        market = next(t["market"] for t in rows if t["symbol"] == symbol and t["key"] == key)
-        price = _last_close(store, market, symbol)
-        out.append({"key": key, "portfolio": NAMES[key], "symbol": symbol, "market": market, "qty": round(qty, 6),
-                    "value": None if price is None else round(qty * price, 2)})
+        mine = [t for t in rows if t["symbol"] == symbol and t["key"] == key]
+        price = last[(mine[0]["market"], symbol)]
+        out.append({"key": key, "portfolio": NAMES[key], "symbol": symbol, "market": mine[0]["market"], "qty": round(qty, 6), "price": price,
+                    "value": round(qty * price, 2), "profit": round(sum(t["qty"] * (price - t["price"]) for t in mine), 2)})
     return out
 
 
 def closes_for(rows: list[dict], store: BarStore) -> dict[int, pd.Series]:
-    series: dict[tuple[str, str], pd.Series | None] = {}
-    for t in rows:
-        k = (t["market"], t["symbol"])
-        if k not in series:
-            b = store.load(*k)
-            series[k] = None if b is None or b.empty else pd.Series(b["close"].to_numpy(), index=b.index.date)
-    return {-t["id"]: s for t in rows if (s := series[(t["market"], t["symbol"])]) is not None}
+    series = _closes(rows, store)
+    return {-t["id"]: series[(t["market"], t["symbol"])] for t in rows}

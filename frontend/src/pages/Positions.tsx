@@ -9,6 +9,7 @@ import { fmtDate, fmtMoney, fmtPrice, fmtQty, fmtR, todayLocal } from '../lib/fo
 import { useToast } from '../components/Toast'
 import { TradePath } from '../components/TradePath'
 import { PortfolioRiskCard } from '../components/PortfolioRiskCard'
+import { HoldingsCard } from '../components/HoldingsCard'
 import { AccountHero } from '../components/AccountHero'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button, Card, CardHeader, EmptyState, IconButton, Skeleton, Stat } from '../components/ui'
@@ -80,7 +81,7 @@ function OpenRow({ p }: { p: Position }) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <Link to={`/signal/${p.signal_id}`} title={p.name ?? undefined} className="w-24 text-base font-semibold text-zinc-100 hover:underline">{p.symbol}{p.name && <span className="block truncate text-xs font-normal text-zinc-500">{p.name}</span>}{p.direction === 'short' && <span className="ml-1.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-xs text-violet-200">Short</span>}</Link>
         <Stat label="Entry" value={fmtPrice(p.entry)} hint={`${fmtQty(p.qty, p.market)} × · ${fmtDate(p.opened_at)}`} />
-        <Stat label="Last" value={fmtPrice(p.last)} hint={p.last_date ? fmtDate(p.last_date) : undefined} />
+        <Stat label="Last" value={fmtPrice(p.last)} hint={p.last_date ? fmtDate(p.last_date) : 'after that day’s close'} />
         <Stat label="Now" value={fmtR(p.r_now)} tone={(p.r_now ?? 0) >= 0 ? 'green' : 'red'} hint={p.pnl_now != null ? `P&L ${fmtMoney(p.pnl_now)}` : undefined} />
         <div><div className="text-xs text-zinc-400">Stop</div><StopEditor p={p} /></div>
         <Stat label="Target" value={fmtPrice(p.target)} hint={`${p.days_held} trading days held`} />
@@ -126,7 +127,7 @@ export default function Positions() {
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-semibold text-zinc-50">My positions</h1>
-        <p className="text-sm text-zinc-400">Signals you bought. The app checks them after every run and raises SELL alerts.</p>
+        <p className="text-sm text-zinc-400">What you hold: the portfolios and the signals you bought. After every run the app checks the signals and raises SELL alerts.</p>
       </div>
       <AccountHero />
       <Card className="grid gap-4 p-4 sm:grid-cols-3">
@@ -142,7 +143,7 @@ export default function Positions() {
           <p className="mt-1.5 text-xs text-zinc-500">New BUYs are resized or wait when this limit, the position count or the per-sector limit is reached.</p>
         </div>
         <div className="space-y-3">
-          <Stat label="Open positions" value={`${d.risk.positions} / ${d.risk.max_positions}`} />
+          <Stat label="Open signal positions" value={`${d.risk.positions} / ${d.risk.max_positions}`} />
           {d.cash?.check && (
             <Stat label="Free cash for new BUYs" value={<span className={d.cash.free < -1 ? 'text-rose-400' : undefined}>${fmtMoney(Math.max(0, d.cash.free))}</span>}
               hint={d.cash.portfolio_pct >= 100 ? 'the portfolios use all of your capital' : d.cash.portfolio_pct ? `after the portfolios (${d.cash.portfolio_pct}% of capital) and open positions` : 'after open positions'} />
@@ -150,14 +151,15 @@ export default function Positions() {
         </div>
       </Card>
       <PortfolioRiskCard />
+      <HoldingsCard />
       <Card>
-        <CardHeader title={`Open (${d.open.length})`} />
+        <CardHeader title={`Open signals (${d.open.length})`} />
         {d.open.length ? <ul className="divide-y divide-zinc-800/70">{d.open.map((p) => <OpenRow key={p.id} p={p} />)}</ul> : (
           <EmptyState title="No open positions">On a signal page, press “I bought this” after you place the order with your broker.</EmptyState>
         )}
       </Card>
       <Card>
-        <CardHeader title={`Closed (${d.closed.length})`}
+        <CardHeader title={`Closed signals (${d.closed.length})`}
           sub={d.summary.n ? `Your results: ${d.summary.n} trades · win rate ${Math.round((d.summary.win_rate ?? 0) * 100)}% · average ${fmtR(d.summary.avg_r)} · P&L ${fmtMoney(d.summary.total_pnl)}` : undefined} />
         {d.closed.length ? (
           <div className="overflow-x-auto">

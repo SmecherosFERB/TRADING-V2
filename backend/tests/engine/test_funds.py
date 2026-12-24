@@ -58,7 +58,7 @@ def test_changing_funds_sells_the_old_ones_at_the_next_check(world):
     todo = [(o["side"], o["symbol"], o["price"]) for o in mybook.orders(conn, store) if o["key"] == "core_book"]
     assert set(todo) == {("sell", "BIL", 91.0), ("sell", "SPY", 730.0), ("buy", "IB01", 120.0), ("buy", "VUAA", 140.0)}
     mybook.record(conn, store, [{"key": "core_book", "symbol": s, "side": d, "qty": q, "price": p} for d, s, q, p in
-                                (("sell", "SPY", 7.6712, 730), ("sell", "BIL", 26.3736, 91), ("buy", "VUAA", 40, 140), ("buy", "IB01", 20, 120))], date(2026, 12, 28))
+                                (("sell", "SPY", 7.6712, 730), ("sell", "BIL", 26.3736, 91), ("buy", "VUAA", 40, 140), ("buy", "IB01", 20, 120))], date.today())
     store.save("europe", "VUAA", bars(140, 150, end=pd.Timestamp.today().normalize()))
     assert mybook.profit(conn, store) == pytest.approx(400)
     assert {h["symbol"]: h["value"] for h in mybook.held_now(conn, store)} == {"IB01": 2400, "VUAA": 6000}
