@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { Skeleton } from './components/ui'
+import NotFound from './pages/NotFound'
 import Today from './pages/Today'
 
 const SignalDetail = lazy(() => import('./pages/SignalDetail'))
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/stats" element={wrap(<Stats />)} />
           <Route path="/settings" element={<Navigate to="/admin?tab=account" replace />} />
           <Route path="/admin" element={wrap(<Admin />)} />
+          <Route path="*" element={<NotFound />} />
           <Route path="/pro" element={wrap(<CryptoPro />)} />
         </Route>
       </Routes>

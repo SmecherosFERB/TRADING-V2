@@ -72,7 +72,7 @@ export function RunsTab({ onLogs, action }: { onLogs: (id: number) => void; acti
               <th className="px-4 py-2 font-medium">Run</th><th className="px-2 font-medium">Market</th>
               <th className="px-2 font-medium">Session</th><th className="px-2 font-medium">Started</th>
               <th className="px-2 font-medium">Duration</th><th className="px-2 font-medium">Status</th>
-              <th className="px-2 font-medium">Skipped</th><th className="px-4" /></tr></thead>
+              <th className="px-2 font-medium">Skipped</th><th className="px-4"><span className="sr-only">Details</span></th></tr></thead>
             <tbody>{runs.data.runs.map((r) => <RunRow key={r.id} r={r} onLogs={onLogs} />)}</tbody>
           </table>
         </div>

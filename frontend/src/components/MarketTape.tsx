@@ -6,7 +6,7 @@ import { actionOf } from './ActionBadge'
 import { scoreColor } from './ScoreRing'
 import { MARKET_LABEL } from '../lib/labels'
 
-type Item = { key: string; to?: string; label: string; tone: 'gain' | 'loss' | 'short' | 'muted'; parts: [string, string, string?] }
+type Item = { key: string; to?: string; tone: 'gain' | 'loss' | 'short' | 'muted'; parts: [string, string, string?] }
 
 const TONE = { gain: 'text-emerald-300', loss: 'text-rose-300', short: 'text-violet-300', muted: 'text-zinc-400' }
 const ACTION = { buy: 'Buy', buy_half: 'Buy ½', short: 'Short', short_half: 'Short ½' } as Record<string, string>
@@ -19,7 +19,7 @@ function useItems(): Item[] {
   const items: Item[] = []
   for (const p of positions.data?.open ?? []) {
     for (const a of p.alerts.filter((x) => x.level === 'sell' && !x.dismissed)) {
-      items.push({ key: `alert-${a.id}`, to: '/positions', tone: 'loss', label: `${p.symbol} ${a.text.split(' (')[0]}`,
+      items.push({ key: `alert-${a.id}`, to: '/positions', tone: 'loss',
         parts: [p.symbol, a.text.split(' (')[0]] })
     }
   }
@@ -27,23 +27,22 @@ function useItems(): Item[] {
     const a = actionOf(s)
     if (!(a in ACTION)) continue
     items.push({ key: `sig-${s.id}`, to: `/signal/${s.id}`, tone: a.startsWith('short') ? 'short' : 'gain',
-      label: `${s.symbol} ${ACTION[a]} ${Math.round(s.score)}`, parts: [s.symbol, ACTION[a], String(Math.round(s.score))] })
+      parts: [s.symbol, ACTION[a], String(Math.round(s.score))] })
   }
   for (const m of ['stocks', 'crypto'] as const) {
     const r = regime.data?.[m]
     if (r) items.push({ key: `regime-${m}`, to: '/', tone: r.entries === 'yes' ? 'gain' : r.entries === 'no' ? 'loss' : 'muted',
-      label: `${MARKET_LABEL[m]} ${r.zone} ${Math.round(r.score)}`, parts: [MARKET_LABEL[m], r.zone, String(Math.round(r.score))] })
+      parts: [MARKET_LABEL[m], r.zone, String(Math.round(r.score))] })
   }
   const core = portfolios.data?.core
   for (const a of core?.enabled && core.available ? core.assets.filter((x) => x.symbol !== 'BIL') : []) {
     const up = a.weight_next > 0 ? '▲' : '▼'
     items.push({ key: `core-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
-      label: `${a.symbol} core ${a.held ? 'held' : 'out'} ${up}`, parts: [a.symbol, a.held ? 'core held' : 'core out', up] })
+      parts: [a.symbol, a.held ? 'core held' : 'core out', up] })
   }
   const fast = portfolios.data?.crypto_trend
   for (const a of fast?.enabled && fast.available ? fast.assets : []) {
     items.push({ key: `fast-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
-      label: `${a.symbol} fast trend ${a.held ? 'held' : 'cash'} ${a.return_now > 0 ? '▲' : '▼'}`,
       parts: [a.symbol, a.held ? 'fast trend held' : 'fast trend cash', a.return_now > 0 ? '▲' : '▼'] })
   }
   return items
@@ -52,14 +51,14 @@ function useItems(): Item[] {
 function Entry({ it, hidden }: { it: Item; hidden?: boolean }) {
   const body = (
     <>
-      <span className="font-semibold text-zinc-100">{it.parts[0]}</span>
-      <span className={TONE[it.tone]}>{it.parts[1]}</span>
+      <span className="font-semibold text-zinc-100">{it.parts[0]}</span>{' '}
+      <span className={TONE[it.tone]}>{it.parts[1]}</span>{' '}
       {it.parts[2] && <span className="num" style={/^\d+$/.test(it.parts[2]) ? { color: scoreColor(Number(it.parts[2])) } : undefined}>{it.parts[2]}</span>}
     </>
   )
   const cls = 'inline-flex shrink-0 items-center gap-1.5 px-4 text-xs'
   return (
-    <Link to={it.to ?? '/'} tabIndex={hidden ? -1 : undefined} aria-hidden={hidden || undefined} aria-label={hidden ? undefined : it.label}
+    <Link to={it.to ?? '/'} tabIndex={hidden ? -1 : undefined} aria-hidden={hidden || undefined}
       className={clsx(cls, 'rounded transition-colors hover:bg-zinc-800/70 focus-visible:outline-2 focus-visible:outline-accent')}>
       {body}
     </Link>

@@ -25,7 +25,7 @@ function Breakdown({ title, rows, label }: { title: string; rows: Record<string,
       {!entries.length ? <EmptyState title="No data" /> : (
         <table className="w-full text-sm">
           <thead><tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
-            <th className="px-4 py-2 font-medium" /><th className="px-2 text-right font-medium">Trades</th>
+            <th className="px-4 py-2 font-medium"><span className="sr-only">Group</span></th><th className="px-2 text-right font-medium">Trades</th>
             <th className="px-2 text-right font-medium">Win %</th><th className="px-4 text-right font-medium">Expectancy</th></tr></thead>
           <tbody>
             {entries.map(([k, a]) => (

@@ -9,7 +9,7 @@ export function CardHeader({ title, right, sub }: { title: ReactNode; right?: Re
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800/80 px-4 py-3">
       <div>
-        <h3 className="text-sm font-semibold text-zinc-100">{title}</h3>
+        <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
         {sub && <p className="mt-0.5 text-xs text-zinc-400">{sub}</p>}
       </div>
       {right}
@@ -77,7 +77,7 @@ export function ToggleChip({ pressed, onClick, dot, count, children }:
         pressed ? 'bg-zinc-800 text-zinc-100 ring-zinc-600' : 'text-zinc-400 ring-zinc-800 hover:text-zinc-200 hover:ring-zinc-700')}>
       {dot && <span className={clsx('size-1.5 rounded-full', DOT[dot], !pressed && 'opacity-50')} />}
       {children}
-      {count != null && <span className={clsx('num rounded-full px-1.5 text-[10px]', pressed ? 'bg-zinc-700 text-zinc-200' : 'bg-zinc-900 text-zinc-500')}>{count}</span>}
+      {count != null && <span className={clsx('num rounded-full px-1.5 text-[10px]', pressed ? 'bg-zinc-700 text-zinc-200' : 'bg-zinc-900 text-zinc-400')}>{count}</span>}
     </button>
   )
 }

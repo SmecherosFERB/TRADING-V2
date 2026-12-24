@@ -50,7 +50,7 @@ export default function Admin() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10">
       <nav aria-label="Admin sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-        <h1 className="mb-3 hidden px-3 text-xs font-medium text-zinc-500 lg:block">Admin</h1>
+        <h1 className="sr-only px-3 text-xs font-medium text-zinc-500 lg:not-sr-only lg:mb-3 lg:block lg:px-3">Admin</h1>
         <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
           {SECTIONS.map((s) => {
             const active = s.id === section

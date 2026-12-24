@@ -98,7 +98,7 @@ function Member({ m, days, alpaca }: { m: TrialMember; days: number; alpaca?: Tr
     <Card className="flex flex-col">
       <div className="px-4 pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h3 className="font-semibold text-zinc-100">{m.name}</h3>
+          <h2 className="font-semibold text-zinc-100">{m.name}</h2>
           <div className="num text-xs text-zinc-500">
             {days > 0 && <>{pct(m.today)} since the last close{' '}</>}
             <span className={clsx('ml-2 text-lg font-semibold', tone(m.return))}>{pct(m.return)}</span>

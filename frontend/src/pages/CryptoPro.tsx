@@ -82,7 +82,7 @@ function GroupTable({ title, note, rows }: { title: string; note?: string; rows:
         <div className="overflow-x-auto px-2 pb-2">
           <table aria-label={title} className="w-full text-left text-sm">
             <thead className="text-xs text-zinc-400"><tr>
-              <th className="px-2 py-1.5 font-medium" /><th className="px-2 py-1.5 text-right font-medium">Trades</th>
+              <th className="px-2 py-1.5 font-medium"><span className="sr-only">Group</span></th><th className="px-2 py-1.5 text-right font-medium">Trades</th>
               <th className="px-2 py-1.5 text-right font-medium">Wins</th><th className="px-2 py-1.5 text-right font-medium">Avg trade</th>
               <th className="px-2 py-1.5 text-right font-medium">Avg R</th><th className="px-2 py-1.5 text-right font-medium">Total</th>
             </tr></thead>

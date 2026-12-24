@@ -40,7 +40,7 @@ export function AccountTestCard() {
         <div className="overflow-x-auto">
           <table aria-label="Whole-account test" className="w-full text-sm">
             <thead className="text-xs text-zinc-500"><tr>
-              <th className="px-3 py-1.5 text-left font-medium" />
+              <th className="px-3 py-1.5 text-left font-medium"><span className="sr-only">What</span></th>
               <th className="px-3 py-1.5 text-right font-medium">A year</th><th className="px-3 py-1.5 text-right font-medium">Sharpe</th>
               <th className="px-3 py-1.5 text-right font-medium">Sharpe, last 3 years</th><th className="px-3 py-1.5 text-right font-medium">Worst drop</th>
               <th className="px-3 py-1.5 text-right font-medium">Worst year</th></tr></thead>

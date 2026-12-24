@@ -18,7 +18,7 @@ export function InsidersCard({ signalId }: { signalId: number }) {
           <>
             <table className="mb-3 w-full text-left text-xs">
               <thead className="text-zinc-500">
-                <tr><th className="font-normal" /><th className="font-normal">Buys</th><th className="font-normal">Sells</th><th className="font-normal">Net shares</th></tr>
+                <tr><th className="font-normal"><span className="sr-only">Period</span></th><th className="font-normal">Buys</th><th className="font-normal">Sells</th><th className="font-normal">Net shares</th></tr>
               </thead>
               <tbody className="text-zinc-300">
                 <tr><td className="text-zinc-500">3 months</td><td>{q.data.summary.buys_3m}</td><td>{q.data.summary.sells_3m}</td>

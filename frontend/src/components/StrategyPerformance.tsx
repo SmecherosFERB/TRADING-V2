@@ -39,7 +39,7 @@ function Row({ s }: { s: StrategyPerf }) {
   if (s.kind === 'portfolio') {
     const l = s.live as LivePortfolio
     return (
-      <tr className={clsx(!s.enabled && 'opacity-60')}>
+      <tr className={clsx(!s.enabled && 'opacity-80')}>
         <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
           <div className="text-xs text-zinc-500">portfolio · since {day(l.started_on)}</div></td>
         <td className="px-3 py-2 text-xs text-zinc-400">{l.decisions} rebalance{l.decisions === 1 ? '' : 's'} · {l.days} {l.days === 1 ? 'day' : 'days'}</td>
@@ -55,7 +55,7 @@ function Row({ s }: { s: StrategyPerf }) {
   }
   const l = s.live as Exclude<StrategyPerf['live'], LivePortfolio>
   return (
-    <tr className={clsx(!s.enabled && 'opacity-60')}>
+    <tr className={clsx(!s.enabled && 'opacity-80')}>
       <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
         <div className="text-xs text-zinc-500">daily signals · since {day(l.first_signal)}</div></td>
       <td className="px-3 py-2 text-xs text-zinc-400">{l.n} closed · {l.open} open</td>

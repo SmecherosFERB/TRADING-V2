@@ -13,7 +13,7 @@ export function JournalCard() {
     <Card className="flex flex-wrap items-center gap-4 p-4">
       {d.ok ? <ShieldCheck className="size-6 shrink-0 text-emerald-400" /> : <ShieldAlert className="size-6 shrink-0 text-rose-400" />}
       <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-semibold text-zinc-100">Signal journal {d.ok ? '— intact' : '— BROKEN'}</h3>
+        <h2 className="text-sm font-semibold text-zinc-100">Signal journal {d.ok ? '— intact' : '— BROKEN'}</h2>
         <p className="text-xs text-zinc-400">
           {d.n === 0 ? 'Every signal and every result will be saved here before it is shown, chained by SHA-256 and never editable.'
             : d.ok ? `${d.n.toLocaleString('en-US')} entries since ${fmtDateTime(d.first)}, each signal and result saved before it was shown and chained to the one before. None was changed afterwards.`

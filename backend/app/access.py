@@ -185,7 +185,7 @@ def make_access_router(access: Access) -> APIRouter:
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TRADING-V2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><link rel="icon" href="/favicon.svg">
 <style>
-:root{--bg:#f5f6f9;--card:#fff;--line:#d9dee8;--text:#1b2333;--dim:#5d6880;--accent:#9e701d;--ink:#fff;--bad:#b3261e}
+:root{--bg:#f5f6f9;--card:#fff;--line:#d9dee8;--text:#1b2333;--dim:#5d6880;--accent:#946817;--ink:#fff;--bad:#b3261e}
 @media(prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#121926;--line:#273247;--text:#eef1f7;--dim:#94a0b8;--accent:#d8a856;--ink:#1b1305;--bad:#fb7185}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
 form{box-sizing:border-box;width:min(22rem,calc(100vw - 2rem));padding:1.75rem;border:1px solid var(--line);border-radius:14px;background:var(--card)}
