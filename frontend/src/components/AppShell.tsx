@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useState } from 'react'
 import { Activity, BarChart3, Briefcase, FlaskConical, LayoutDashboard, Moon, ShieldCheck, Sun, Zap } from 'lucide-react'
 import { getHealth, getProEnabled, getRuns } from '../lib/api'
+import { Freshness } from './Freshness'
 import { RunButton } from './RunButton'
 import { MarketTape } from './MarketTape'
 import { focusRing, IconButton } from './ui'
@@ -21,7 +22,7 @@ const links = [
 
 export function AppShell() {
   const runs = useQuery({
-    queryKey: ['runs'], queryFn: getRuns,
+    queryKey: ['runs'], queryFn: getRuns, refetchOnWindowFocus: true,
     refetchInterval: (q) => (q.state.data && (q.state.data.running.stocks || q.state.data.running.crypto) ? 3000 : 30000),
   })
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: Infinity })
@@ -79,6 +80,7 @@ export function AppShell() {
           </div>
         </div>
       </header>
+      <Freshness runs={runs.data?.runs} />
       <MarketTape />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:pb-8">
         {/* pages cross-fade: the old one fades out quickly, the new one settles in */}
