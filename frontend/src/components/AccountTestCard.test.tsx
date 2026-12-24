@@ -21,7 +21,7 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
     orders: { n: 40, older: { low: 1.26, median: 1.54, high: 1.74 }, recent: { low: 0.74, median: 1.26, high: 1.7 }, beat_spy_older: 1, beat_spy_recent: 0.925, recent_return_above_spy: 0.125 } }
   vi.spyOn(api, 'getAccountTest').mockResolvedValue(d)
   render(<QueryClientProvider client={new QueryClient()}><AccountTestCard /></QueryClientProvider>)
-  expect(await screen.findByText('Does not beat SPY by our rule')).toBeInTheDocument()
+  expect(await screen.findByText('No better than SPY for its risk')).toBeInTheDocument()
   const rows = within(screen.getByRole('table', { name: 'Whole-account test' })).getAllByRole('row')
   expect(rows[1]).toHaveTextContent(/This app, standard settings\s*\+14\.4%\s*0\.95\s*0\.94\s*−23\.4%/)
   expect(rows[2]).toHaveTextContent(/SPY, buy and hold\s*\+13\.8%\s*0\.77\s*1\.14\s*−33\.7%/)

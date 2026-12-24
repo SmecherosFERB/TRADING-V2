@@ -27,7 +27,7 @@ export function AccountTestCard() {
     <Card>
       <CardHeader title={`Whole-account test, ${year(d.start)}–${year(d.end)}`}
         sub="All strategies together with your capital split, their limits and the cash budget, replayed on history — next to simply holding SPY."
-        right={<Badge tone={d.beats_spy ? 'green' : 'amber'}>{d.beats_spy ? 'Beats SPY by our rule' : 'Does not beat SPY by our rule'}</Badge>} />
+        right={<Badge tone={d.beats_spy ? 'green' : 'amber'}>{d.beats_spy ? 'More return for its risk than SPY' : 'No better than SPY for its risk'}</Badge>} />
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-4">
           <MiniLine values={d.curve.map((p) => p.v)} bench={d.spy_curve.map((p) => p.v)} label="Whole account vs SPY (dashed)" />

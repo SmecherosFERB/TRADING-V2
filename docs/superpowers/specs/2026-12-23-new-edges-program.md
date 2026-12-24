@@ -921,3 +921,24 @@ SPY $41,200 / $68,100 / $104,300; typical worst drop 10% against 28%, in one of 
 itself) keeps a part of the book in SPY whatever the rules say. It is no method and no claim: round 14 tested half rule, half market as a *replacement* and it failed. $10,000 and $200 a month, ten years, bad / middle end
 and typical worst drop: 0% $45,800 / $57,800 / 11%; 25% $45,200 / $60,100 / 14%; 50% $44,100 / $62,500 / 19%; 75% $42,300 / $64,800 / 22%; 100% $40,400 / $66,700 / 28% (T-bills at 3.7%).
 The warning "deeper than its test" moves with it: the part in SPY may fall as SPY did.
+
+## Round 22: Crypto Pro, as it comes (written 20:12 UTC, 24 December, before downloading a minute)
+The README says of Crypto Pro "not tested by our labs". It trades every few minutes at 40× by default, so it is the
+part of the app where being wrong costs the most. This tests it as it is; nothing in it is tuned.
+- **What runs:** the page's own code (`analyze`, `createSignal`, `tryReentry`, `planTrade`, `managePosition`…), cut
+  out of `frontend/public/crypto-pro/index.html` and run in Node with a clock that moves a minute at a time. Default
+  settings: 5-minute candles, stop 0.5%, first target 0.5%, second 2%, 40×, whole balance, 0.04%/0.02% fees, 0.02%
+  slippage.
+- **Data:** Binance spot, 1-minute candles, January 2024 to November 2026, the six coins of the default scan (BTC, ETH,
+  SOL, BNB, XRP, DOGE), one bot per coin.
+- **Simplifications, fixed now:** the page looks every 10 seconds, the test once a minute, at the minute's close.
+  Inside a minute the stop is checked before the target, as the page itself does when it catches up after a pause. No
+  funding is charged. The balance is put back to $1,000 after every trade, so that each trade weighs the same.
+- **Passes** only if the average trade is above zero after costs, for the six bots together, in both 2024–2025 and
+  2026, and with t above 2 on daily sums over the whole period.
+- **Also shown, deciding nothing:** the same with no costs at all (is there an edge under the costs?), the other three
+  timeframes, and how long $1,000 lasts when it compounds, started on each day.
+- **If it passes:** the README and the page say so, with the numbers, and it stays paper only. **If it fails:** the
+  Crypto Pro page shows the result next to the bots, in one sentence with the numbers. Existing bots and their settings
+  are not touched either way.
+- **Not added to the count of 127:** whatever comes out, this can't enter the account, and no version is picked.
