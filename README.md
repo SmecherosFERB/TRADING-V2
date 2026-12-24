@@ -95,6 +95,7 @@ after fees, the Core book alone, without coins, on 2018–2026:
 
 If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
 and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
+At the prices of December 2026 that works from about $2,000 with the European funds and $5,000 with the US ones (under 5% of the Core book ends up in the wrong place); with $1,000 it is 15–19%.
 
 **In the EU or the UK?** Brokers there [don't sell US-listed ETFs](https://www.interactivebrokers.com/support/faq/content/priips-overview-1117389637)
 (SPY, IEF, BIL…) to private clients. Set *Admin → Settings → Trade plan → Funds you can buy* to **european** and the list names funds they
