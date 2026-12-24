@@ -29,7 +29,7 @@ export function HoldingsCard() {
   return (
     <Card>
       <CardHeader title={`Portfolio holdings (${d.holdings.length})`} sub={`${usd(total)} in all. No stop: they are sold when a weekly check says so, on Today.`} />
-      <table aria-label="Portfolio holdings" className="w-full text-sm">
+      <div className="overflow-x-auto"><table aria-label="Portfolio holdings" className="w-full text-sm max-[359px]:text-xs">
         <thead className="text-xs text-zinc-500"><tr>
           <th className="px-4 py-1.5 text-left font-medium">Hold</th><th className="px-2 py-1.5 text-right font-medium">Units</th>
           <th className="hidden px-2 py-1.5 text-right font-medium sm:table-cell">Price</th><th className="px-2 py-1.5 text-right font-medium">Value</th>
@@ -58,7 +58,7 @@ export function HoldingsCard() {
             </tr>
           )}
         </tbody>
-      </table>
+      </table></div>
       {over && (
         <p role="note" className="border-t border-zinc-800/80 px-4 py-3 text-xs text-amber-300">
           These holdings are worth {usd(-cash!)} more than the account. Did you add money? Enter it above, under “Money added or taken out”, or the results will be wrong.

@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test'
 
-// Every page with demo data, at phone and desktop width: nothing sticks out past the page's margin, nothing crashes.
+// Every page with demo data, from a narrow phone to a desktop: nothing sticks out past the page's margin, nothing in the header overlaps, nothing crashes.
 const APP = 'http://127.0.0.1:8014'
 
-for (const [name, width] of [['phone', 390], ['desktop', 1280]] as const) {
+for (const [name, width] of [['narrow phone', 320], ['phone', 390], ['tablet', 768], ['small laptop', 1024], ['desktop', 1280]] as const) {
   test(`every page fits a ${name}`, async ({ browser, request }) => {
     const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage()
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     const id = (await (await request.get(`${APP}/api/signals`)).json())[0].id
-    for (const path of [`/signal/${id}`, '/', '/positions', '/stats', '/stats?view=signals', '/trial', '/news', '/admin']) {
+    for (const path of [`/signal/${id}`, '/', '/positions', '/stats', '/stats?view=signals', '/trial', '/news', '/admin', '/admin?tab=health', '/admin?tab=settings']) {
       await page.goto(APP + path)
       await expect(page.locator('main .surface').first()).toBeVisible()
       await expect(page.locator('main .animate-pulse')).toHaveCount(0, { timeout: 20_000 })
@@ -19,6 +19,13 @@ for (const [name, width] of [['phone', 390], ['desktop', 1280]] as const) {
         return [...main.querySelectorAll('.surface')].filter((e) => e.getBoundingClientRect().right > edge + 1).map((e) => (e as HTMLElement).innerText.slice(0, 40))
       })
       expect(out, `${path} at ${width}px`).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} scrolls sideways at ${width}px`).toBeLessThanOrEqual(0)
+      const overlap = await page.evaluate(() => {
+        const bar = document.querySelector('header > div')!
+        const seen = [...bar.querySelectorAll('nav a')].filter((a) => a.getBoundingClientRect().width > 0).at(-1) ?? bar.firstElementChild!
+        return seen.getBoundingClientRect().right - bar.lastElementChild!.getBoundingClientRect().left
+      })
+      expect(overlap, `header at ${width}px`).toBeLessThanOrEqual(0)
     }
     expect(errors).toEqual([])
   })

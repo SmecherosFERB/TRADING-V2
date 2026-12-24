@@ -140,7 +140,7 @@ export function StrategiesTab() {
       <Card>
         <CardHeader title="Your capital across the strategies"
           sub="Each strategy has its own budget and limits; none of them can use another one’s." />
-        <div className="grid gap-4 p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
           <div><div className="text-xs text-zinc-400">Portfolios</div>
             <div className={clsx('num text-lg font-semibold', portfolioShare > 100 ? 'text-rose-300' : 'text-zinc-100')}>{portfolioShare}% of capital</div>
             <div className="text-xs text-zinc-500">momentum stocks {shares[0]}% · crypto {shares[1]}% · core {shares[2]}% · fast crypto {shares[3]}%</div></div>
@@ -161,7 +161,7 @@ export function StrategiesTab() {
           <Button size="sm" variant="secondary" disabled={tested.isPending} onClick={() => tested.mutate(differs.map((f) => f.key))}>Use the tested split</Button>
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {STRATEGIES.map((s) => {
           const ev = evidence(s)
           return (

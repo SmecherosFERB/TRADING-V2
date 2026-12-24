@@ -158,7 +158,7 @@ export function SettingsTab({ strategy, only, exclude }: { strategy?: string; on
         </Card>
         )
       })}
-      <div className="sticky bottom-4 z-10 ml-auto flex w-fit items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-xl backdrop-blur">
+      <div className="sticky bottom-24 z-10 lg:bottom-4 ml-auto flex w-fit items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-xl backdrop-blur">
         {strategy
           ? <Button type="button" variant="ghost" disabled={!own.some((f) => f.overridden)} onClick={() => window.confirm('Reset this strategy’s settings to their defaults?') && resetStrategy.mutate()}>Reset to defaults</Button>
           : folding ? <Button type="button" variant="ghost" onClick={() => window.confirm('Reset all general settings to defaults? (Strategy settings keep their values.)') && resetAll.mutate()}>Reset all</Button> : null}

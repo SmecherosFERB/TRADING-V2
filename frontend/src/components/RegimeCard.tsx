@@ -27,7 +27,7 @@ export function RegimeCard({ market, regime, loading, extra, attention }:
     <Card>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         aria-label={`${MARKET_LABEL[market]} regime: ${regime.zone}, score ${Math.round(regime.score)} — ${open ? 'hide' : 'show'} details`}
-        className={clsx('flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-zinc-800/30', focusRing)}>
+        className={clsx('flex w-full items-center gap-3 rounded-2xl p-4 sm:gap-4 text-left transition hover:bg-zinc-800/30', focusRing)}>
         <ScoreRing score={regime.score} />
         <span className="block min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2">
@@ -43,7 +43,7 @@ export function RegimeCard({ market, regime, loading, extra, attention }:
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 ring-1 ring-zinc-800">
           {attention && !open && <span aria-hidden className="size-1.5 rounded-full bg-amber-400 animate-pulse-dot text-amber-400" />}
-          {open ? 'Hide' : 'Details'}<ChevronDown className={clsx('size-3.5 transition', open && 'rotate-180')} />
+          <span className="max-[359px]:hidden">{open ? 'Hide' : 'Details'}</span><ChevronDown className={clsx('size-3.5 transition', open && 'rotate-180')} />
         </span>
       </button>
       {open && (

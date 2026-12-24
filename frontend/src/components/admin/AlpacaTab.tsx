@@ -121,7 +121,7 @@ export function AlpacaTab() {
           </div>
         )}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title={`Positions at Alpaca (${st.positions.length})`} />
           {!st.positions.length ? <p className="p-4 text-sm text-zinc-500">No open positions.</p> : (

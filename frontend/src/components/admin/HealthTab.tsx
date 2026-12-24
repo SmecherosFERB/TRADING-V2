@@ -50,7 +50,7 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
   const next = [sys.data?.next_runs.stocks, sys.data?.next_runs.crypto].filter(Boolean).sort()[0] ?? null
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {runTile('stocks', 'US stocks')}
         {runTile('crypto', 'Crypto')}
         <Tile label="Data sources" tone={failing.length ? 'warn' : runs.data?.sources.length ? 'ok' : 'idle'}
@@ -60,7 +60,7 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
       </div>
       <RunsTab onLogs={(id) => onRunId(String(id))}
         action={<Button variant="secondary" size="sm" onClick={() => setAllLogs(true)}><ScrollText className="size-4" />All logs</Button>} />
-      <div className="grid items-start gap-6 *:min-w-0 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 *:min-w-0 xl:grid-cols-2">
         <SourcesCard info={runs.data} />
         <DataQualityTab />
       </div>

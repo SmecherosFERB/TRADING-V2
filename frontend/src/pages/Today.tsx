@@ -99,15 +99,15 @@ export default function Today() {
       <ActionNeededCard positions={positions.data?.open ?? []} />
       <TradesCard />
       {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.core.enabled || portfolios.data.crypto_trend?.enabled) && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <CoreBookCard data={portfolios.data} />
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <MomentumPortfolioCard data={portfolios.data} />
             <CryptoTrendCard data={portfolios.data} />
           </div>
         </div>
       )}
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         {(['stocks', 'crypto'] as const).map((m) => {
           const p = paused.find((x) => x.market === m)
           const notice = p && <PausedNotice {...p} onShow={() => { setMarket(m); setStatuses((x) => (x.includes('skip') ? x : [...x, 'skip'])) }} />

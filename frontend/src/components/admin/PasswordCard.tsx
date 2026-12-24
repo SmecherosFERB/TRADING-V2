@@ -32,7 +32,7 @@ export function PasswordCard() {
     <Card>
       <CardHeader title="Password" sub={on ? 'Every page asks for it once per device, for 90 days.'
         : 'None now: anyone on your network can open the app and change it. Set one if others share your network, or if the app is reachable from outside.'} />
-      <form onSubmit={submit} className="grid gap-3 p-4 sm:grid-cols-3">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
         {/* the browser's password manager needs a name next to it */}
         <input type="text" name="username" autoComplete="username" value="TRADING-V2" readOnly hidden />
         {on && <label className="text-xs text-zinc-400 sm:max-w-xs">Present password

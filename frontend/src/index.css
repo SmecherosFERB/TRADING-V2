@@ -152,3 +152,6 @@ table {
   }
   .tape-track { animation: none !important; }
 }
+
+/* hidden labels (sr-only) inside a sideways-scrolling table stay inside it, instead of widening the page */
+.overflow-x-auto { position: relative; }

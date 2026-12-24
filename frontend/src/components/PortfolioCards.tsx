@@ -147,17 +147,17 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
           <table aria-label="Core book assets" className="w-full text-sm">
             <thead className="text-xs text-zinc-500"><tr><th className="py-1 text-left font-medium">Hold</th>
               <th className="hidden py-1 sm:table-cell"><span className="sr-only">Weight bar</span></th>
-              <th className="py-1 text-right font-medium">Weight</th><th className="py-1 text-right font-medium">Trend</th>
-              <th className="py-1 text-right font-medium">Amount</th></tr></thead>
+              <th className="py-1 pl-2 text-right font-medium">Weight</th><th className="py-1 pl-2 text-right font-medium">Trend</th>
+              <th className="py-1 pl-2 text-right font-medium">Amount</th></tr></thead>
             <tbody className="divide-y divide-zinc-800/60">{rows.map((a) => (
               <tr key={a.symbol}>
                 <td className="py-1"><span className="font-medium text-zinc-100">{a.symbol}</span>
-                  <span className="ml-1.5 text-xs text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}</span></td>
+                  <span className="ml-1.5 text-xs max-[359px]:ml-0 max-[359px]:block text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}</span></td>
                 <td className="hidden w-1/4 px-3 sm:table-cell"><WeightBar now={a.weight} next={a.weight_next} /></td>
-                <td className="num py-1 text-right">{share(a.weight)}</td>
-                <td className="num py-1 text-right text-xs text-zinc-400" title="How many of its 1, 3, 6 and 12-month returns are positive">
+                <td className="num py-1 pl-2 text-right">{share(a.weight)}</td>
+                <td className="num whitespace-nowrap py-1 pl-2 text-right text-xs text-zinc-400" title="How many of its 1, 3, 6 and 12-month returns are positive">
                   {a.trend == null ? '—' : `${Math.round(a.trend * 4)} of 4`}</td>
-                <td className="num py-1 text-right">{a.held ? money(a.amount) : '—'}</td>
+                <td className="num py-1 pl-2 text-right">{a.held ? money(a.amount) : '—'}</td>
               </tr>
             ))}</tbody>
           </table>

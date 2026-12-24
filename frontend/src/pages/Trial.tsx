@@ -182,7 +182,7 @@ export default function Trial() {
         {t.days > 1 && <div className="mt-4"><Curve t={t} /></div>}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">{t.members.map((m) => <Member key={m.id} m={m} days={t.days} alpaca={m.id === 'intraday' ? t.alpaca : undefined} />)}</div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{t.members.map((m) => <Member key={m.id} m={m} days={t.days} alpaca={m.id === 'intraday' ? t.alpaca : undefined} />)}</div>
 
       <Card>
         <CardHeader title="Trades" sub={`Every trade the trial made, at the live price of that moment, on a $10,000 paper account for each strategy.${t.decisions.missed ? ` ${t.decisions.missed} of ${t.decisions.done + t.decisions.missed} decisions were missed because the app was off or had no fresh price; they are never filled in afterwards.` : ''}`} />

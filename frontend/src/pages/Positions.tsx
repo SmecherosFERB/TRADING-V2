@@ -132,7 +132,7 @@ export default function Positions() {
         <p className="text-sm text-zinc-400">{signals ? 'What you hold: the portfolios and the signals you bought. After every run the app checks the signals and raises SELL alerts.' : 'What the portfolios hold, and what your account is worth.'}</p>
       </div>
       <AccountHero />
-      {signals && <Card className="grid gap-4 p-4 sm:grid-cols-3">
+      {signals && <Card className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
         <div className="sm:col-span-2">
           <div className="flex items-baseline justify-between text-xs text-zinc-400">
             <span>Open risk</span><span className="num text-zinc-200">{d.risk.open_risk_pct.toFixed(1)}% of {d.risk.max_pct}% ({fmtMoney(d.risk.open_risk)} at risk)</span>
