@@ -4,7 +4,8 @@
 - Paper only: the address is fixed to paper-api.alpaca.markets; this module cannot reach a live account.
 - Each signal is sent once (client_order_id "tv2-<signal id>"; Alpaca also refuses a repeat).
 - Longs on stocks only, whole shares (Alpaca bracket orders need whole shares). Shorts and crypto are not sent.
-- Orders are "day" orders: sent after the US close, they are live for the next session only, like the signal.
+- Orders are "good till cancelled", so that the stop and the target stay after the day of the purchase. An entry is meant
+  for one session only, like the signal: what didn't fill in it is cancelled at the next run.
 - The keys are the user's own (Admin → Connections); the secret is never sent back to the browser and
   is used only for requests to Alpaca.
 """
@@ -22,6 +23,7 @@ from fastapi import APIRouter, HTTPException
 from app import db
 from app.config import get_param
 from app.engine.actions import apply_limits
+from app.store import last_completed_session
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +73,13 @@ class Alpaca:
         """All recent orders with their bracket legs (stop loss, take profit)."""
         return self._req("GET", "orders", params={"status": "all", "limit": limit, "direction": "desc", "nested": "true"})
 
+    def order(self, order_id: str) -> dict:
+        """One order with its bracket legs, however old."""
+        return self._req("GET", f"orders/{order_id}", params={"nested": "true"})
+
+    def cancel(self, order_id: str) -> None:
+        self._req("DELETE", f"orders/{order_id}")
+
     def submit(self, order: dict) -> dict:
         return self._req("POST", "orders", body=order)
 
@@ -94,7 +103,7 @@ def order_for(s: dict) -> dict:
         cap = float(s["entry"]) + float(get_param("alpaca.price_cap_r")) * abs(float(s["entry"]) - float(s["stop"]))
         o["type"] = "stop_limit" if o["type"] == "stop" else "limit"
         o["limit_price"] = _px(cap)
-    o.update({"time_in_force": "day", "order_class": "bracket", "client_order_id": f"tv2-{s['id']}",
+    o.update({"time_in_force": "gtc", "order_class": "bracket", "client_order_id": f"tv2-{s['id']}",
               "take_profit": {"limit_price": _px(float(s["target_2r"]))},
               "stop_loss": {"stop_price": _px(float(s["stop"]))}})
     return o
@@ -198,24 +207,53 @@ def _record_fill(conn, sid: int, symbol: str, fill: dict) -> None:
     conn.commit()
 
 
-def sync_fills(conn, client: Alpaca) -> dict:
+ENDED = ("filled", "canceled", "expired", "rejected", "replaced", "done_for_day")
+
+
+def _app_orders(conn, client: Alpaca) -> list[dict]:
+    """The app's recent orders, and the older ones whose position is still open (Alpaca lists the last 500)."""
+    out = [o for o in client.orders_nested() if str(o.get("client_order_id") or "").startswith("tv2-")]
+    seen = {str(o["client_order_id"]) for o in out}
+    log_ = load_log(conn)
+    for p in db.list_positions(conn, "open"):
+        oid = log_.get(p["signal_id"], {}).get("order_id")
+        if oid and f"tv2-{p['signal_id']}" not in seen and (p.get("note") or "").startswith(FILL_NOTE):
+            try:
+                out.append(client.order(oid))
+            except AlpacaError as e:
+                log.warning("Alpaca: order of %s not read: %s", p["symbol"], e.message)
+    return out
+
+
+def _cancel_missed(client: Alpaca, o: dict, signal_date: str, session: date) -> None:
+    """An entry that didn't fill (completely) in the session after its signal: too late now."""
+    if o.get("status") in ENDED or not o.get("id") or session <= _day(signal_date):
+        return
+    try:
+        client.cancel(o["id"])
+        log.info("Alpaca: %s did not fill in its session, order cancelled", o.get("symbol"))
+    except AlpacaError as e:
+        log.warning("Alpaca: order of %s not cancelled: %s", o.get("symbol"), e.message)
+
+
+def sync_fills(conn, client: Alpaca, now: datetime | None = None) -> dict:
     """Read back the app's orders (client_order_id "tv2-<signal id>"): a filled entry becomes a recorded position at
     its real fill price, quantity and date; a filled stop or target closes the position it opened. Positions you
-    recorded yourself are never changed. Each entry's slippage vs the plan is kept."""
+    recorded yourself are never changed. Each entry's slippage vs the plan is kept. An entry its session left (partly)
+    unfilled is cancelled; the part that was bought is recorded once the order has ended."""
     opened = closed = 0
-    for o in client.orders_nested():
-        cid = str(o.get("client_order_id") or "")
-        if not cid.startswith("tv2-"):
-            continue
+    session = last_completed_session("stocks", now or datetime.now(UTC))
+    for o in _app_orders(conn, client):
         try:
-            sid = int(cid[4:])
+            sid = int(str(o["client_order_id"])[4:])
         except ValueError:
             continue
         sig = db.get_signal(conn, sid)
         if sig is None:
             continue
+        _cancel_missed(client, o, sig["signal_date"], session)
         pos = next((p for p in db.list_positions(conn) if p["signal_id"] == sid), None)
-        if pos is None and o.get("status") == "filled" and float(o.get("filled_qty") or 0) > 0:
+        if pos is None and o.get("status") in ENDED and float(o.get("filled_qty") or 0) > 0:
             fill, qty = float(o["filled_avg_price"]), float(o["filled_qty"])
             pid = db.add_position(conn, sig, fill, qty, _day(o["filled_at"]), (sig.get("context") or {}).get("sector"), FILL_NOTE)
             pos = db.get_position(conn, pid)

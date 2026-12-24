@@ -446,12 +446,13 @@ many setups were held back, with a button to see them. This was measured on cryp
 
 Sends the stock BUYs as real orders to your free Alpaca **paper** account: real fills and slippage, no real money.
 - **Setup:** create a free account at alpaca.markets and open Paper Trading. Generate an API key there and paste the
-  key ID and secret into Admin → Advanced settings → *Alpaca paper trading*, then switch it on.
+  key ID and secret into Admin → Connections, then switch it on.
   - The secret is stored in this app's database, is never shown again and is sent only to Alpaca.
   - The app can only reach `paper-api.alpaca.markets`, never a live account.
 - **What is sent:** today's stock BUYs after the portfolio limits (the same sizes as the Today page), in whole
   shares, as bracket orders: market at the open or buy stop at the entry, plus the plan's stop and 2R target.
-  - They are "day" orders, valid for the next session like the signal.
+  - The stop and the target stay at Alpaca until one of them fills. An entry counts for the next session only, like the signal:
+    what didn't fill in it is cancelled at the following stocks run.
   - Each signal is sent once. Shorts and crypto are not sent.
   - The app's trailing exit modes are not mirrored at Alpaca: the bracket uses the stop and the 2R target.
 - **The portfolios too:** switch on "Trade the portfolios too"; they hold the money, so without it little happens at Alpaca.

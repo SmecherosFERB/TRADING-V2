@@ -1,5 +1,6 @@
 """Alpaca paper trading: today's stock BUYs go to the user's free Alpaca paper account as bracket orders."""
-from datetime import date
+import copy
+from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -54,7 +55,7 @@ def signal(**kw):
 def test_a_buy_stop_signal_becomes_a_bracket_order():
     o = alpaca.order_for(signal())
     assert o == {"symbol": "AAA", "qty": "19", "side": "buy", "type": "stop", "stop_price": "100.00",
-                 "time_in_force": "day", "order_class": "bracket", "client_order_id": "tv2-7",
+                 "time_in_force": "gtc", "order_class": "bracket", "client_order_id": "tv2-7",
                  "take_profit": {"limit_price": "110.20"}, "stop_loss": {"stop_price": "94.90"}}
     m = alpaca.order_for(signal(entry_type="next_open", entry=0.5123, stop=0.45, target_2r=0.64))
     assert m["type"] == "market" and "stop_price" not in m
@@ -211,3 +212,40 @@ def test_a_filled_stop_or_target_closes_the_position_it_opened_and_hand_entries_
     db.add_position(conn2, db.get_signal(conn2, sid2), 101.0, 5, date(2026, 12, 2), "Tech", "bought by hand")
     res = alpaca.sync_fills(conn2, alpaca.Alpaca("KEY", "SECRET", session=FilledAlpaca(sid2, exit_leg=("stop", "94.70"))))
     assert res["opened"] == 0 and res["closed"] == 0 and db.list_positions(conn2, "open")[0]["entry"] == 101.0
+
+
+class OldAlpaca(FilledAlpaca):
+    """Knows more orders than its list shows; an open order can be cancelled."""
+
+    def request(self, method, url, json=None, headers=None, timeout=None, params=None):
+        if method == "DELETE":
+            next(o for o in self.data if o["id"] == url.split("/")[-1])["status"] = "canceled"
+            return Resp(204, {})
+        if "/orders/" in url:
+            assert params == {"nested": "true"}
+            return Resp(200, copy.deepcopy(next(o for o in self.data if o["id"] == url.split("/")[-1])))
+        return Resp(200, copy.deepcopy([o for o in self.data if not o.get("old")]))
+
+
+def test_an_entry_missed_in_its_session_is_cancelled_and_what_was_bought_before_that_is_recorded(tmp_path):
+    conn, sid = make_db(tmp_path)                                  # signal of Tuesday December 1
+    fake = OldAlpaca(sid)
+    fake.data[0].update(status="partially_filled", filled_qty="4")
+    client = alpaca.Alpaca("KEY", "SECRET", session=fake)
+    during = datetime(2026, 12, 2, 16, 0, tzinfo=UTC)
+    assert alpaca.sync_fills(conn, client, during)["opened"] == 0 and fake.data[0]["status"] == "partially_filled"
+    after = datetime(2026, 12, 2, 22, 0, tzinfo=UTC)
+    alpaca.sync_fills(conn, client, after)
+    assert fake.data[0]["status"] == "canceled"
+    assert alpaca.sync_fills(conn, client, after)["opened"] == 1
+    assert db.list_positions(conn, "open")[0]["qty"] == 4
+
+
+def test_the_exit_of_a_position_older_than_alpacas_list_is_still_seen(tmp_path):
+    conn, sid = make_db(tmp_path)
+    alpaca.save_results(conn, [{"signal_id": sid, "symbol": "AAA", "status": "sent", "order_id": "o1"}])
+    alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=OldAlpaca(sid)))
+    later = OldAlpaca(sid, exit_leg=("target", "110.20"))
+    later.data[0]["old"] = True
+    assert alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=later))["closed"] == 1
+    assert db.list_positions(conn, "closed")[0]["exit_price"] == 110.2
