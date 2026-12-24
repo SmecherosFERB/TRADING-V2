@@ -23,7 +23,7 @@ test('says plainly whether the whole app beats SPY, with the numbers next to eac
   render(<QueryClientProvider client={new QueryClient()}><AccountTestCard /></QueryClientProvider>)
   expect(await screen.findByText('Does not beat SPY by our rule')).toBeInTheDocument()
   const rows = within(screen.getByRole('table', { name: 'Whole-account test' })).getAllByRole('row')
-  expect(rows[1]).toHaveTextContent(/The whole account, standard settings\s*\+14\.4%\s*0\.95\s*0\.94\s*−23\.4%/)
+  expect(rows[1]).toHaveTextContent(/This app, standard settings\s*\+14\.4%\s*0\.95\s*0\.94\s*−23\.4%/)
   expect(rows[2]).toHaveTextContent(/SPY, buy and hold\s*\+13\.8%\s*0\.77\s*1\.14\s*−33\.7%/)
   expect(screen.getByText(/Deflated Sharpe 0\.68/)).toBeInTheDocument()
   expect(screen.getByText(/21,561 skipped for lack of free cash/)).toBeInTheDocument()

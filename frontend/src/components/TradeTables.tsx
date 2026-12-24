@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { getPositions, getTrackedTrades } from '../lib/api'
@@ -47,6 +47,8 @@ function countAll(labels: string[]): Record<Filter, number> {
     losses: labels.filter((l) => matches('losses', l)).length, open: labels.filter((l) => matches('open', l)).length }
 }
 
+/** Columns a phone has no room for; the row opens the signal's page, which has them. */
+const wide = (...c: string[]) => clsx(c, 'max-sm:hidden')
 const th = 'px-3 py-2 font-medium'
 const td = 'px-3 py-2'
 
@@ -66,22 +68,22 @@ function AutoTable({ market, setup }: { market: string; setup: string }) {
         <EmptyState title="No signals here yet">Signals appear as soon as a run produces Confirmed or Watch signals.</EmptyState>
       ) : (
         <div className="overflow-x-auto">
-          <table aria-label="All signals picked automatically" className="w-full min-w-[760px] text-left text-sm">
+          <table aria-label="All signals picked automatically" className="w-full sm:min-w-[760px] text-left text-sm">
             <thead className="text-xs text-zinc-400"><tr>
-              <th className={th}>Signal</th><th className={th}>Symbol</th><th className={th}>Setup</th>
-              <th className={th}>Entry → exit</th><th className={th}>Dates</th><th className={clsx(th, 'text-right')}>R</th><th className={th}>Result</th>
+              <th className={th}>Signal</th><th className={th}>Symbol</th><th className={wide(th)}>Setup</th>
+              <th className={wide(th)}>Entry → exit</th><th className={wide(th)}>Dates</th><th className={clsx(th, 'text-right')}>R</th><th className={th}>Result</th>
             </tr></thead>
             <tbody className="divide-y divide-zinc-800/70">
               {(all ? shown : shown.slice(0, PAGE)).map(({ t, label }) => (
                 <tr key={t.id} onClick={() => nav(`/signal/${t.id}`)} className="cursor-pointer transition hover:bg-zinc-800/40">
                   <td className={clsx(td, 'text-zinc-400')}>{fmtDate(t.signal_date)}</td>
-                  <td className={clsx(td, 'font-semibold text-zinc-100')}>{t.symbol}<span className="ml-1 text-xs font-normal text-zinc-500">{t.name ? `(${t.name}) · ` : ''}{t.market === 'stocks' ? 'Stock' : 'Crypto'}</span>{t.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
-                  <td className={clsx(td, 'text-zinc-300')}>{SETUP_LABEL[t.setup] ?? t.setup}</td>
-                  <td className={clsx(td, 'num text-zinc-300')}>
+                  <td className={clsx(td, 'font-semibold text-zinc-100')}><Link to={`/signal/${t.id}`} onClick={(e) => e.stopPropagation()}>{t.symbol}</Link><span className="ml-1 text-xs font-normal text-zinc-500">{t.name ? `(${t.name}) · ` : ''}{t.market === 'stocks' ? 'Stock' : 'Crypto'}</span>{t.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
+                  <td className={wide(td, 'text-zinc-300')}>{SETUP_LABEL[t.setup] ?? t.setup}</td>
+                  <td className={wide(td, 'num text-zinc-300')}>
                     {t.entry_price != null ? fmtPrice(t.entry_price) : <span className="text-zinc-500">{fmtPrice(t.entry)} (planned)</span>}
                     {t.exit_price != null && <> → {fmtPrice(t.exit_price)}</>}
                   </td>
-                  <td className={clsx(td, 'text-xs text-zinc-400')}>{t.entry_date ? `${fmtDate(t.entry_date)}${t.exit_date ? ` → ${fmtDate(t.exit_date)}` : ''}` : '—'}</td>
+                  <td className={wide(td, 'text-xs text-zinc-400')}>{t.entry_date ? `${fmtDate(t.entry_date)}${t.exit_date ? ` → ${fmtDate(t.exit_date)}` : ''}` : '—'}</td>
                   <td className={clsx(td, 'num text-right', t.r == null ? 'text-zinc-500' : t.r > 0 ? 'text-emerald-300' : 'text-rose-300')}>{fmtR(t.r)}</td>
                   <td className={td}><Badge tone={tone(label)}>{label}</Badge></td>
                 </tr>
@@ -120,19 +122,19 @@ function MyTable({ market, setup }: { market: string; setup: string }) {
         <EmptyState title="No trades here yet">On a signal page, press “I bought this” after you place the order with your broker.</EmptyState>
       ) : (
         <div className="overflow-x-auto">
-          <table aria-label="My trades" className="w-full min-w-[760px] text-left text-sm">
+          <table aria-label="My trades" className="w-full sm:min-w-[760px] text-left text-sm">
             <thead className="text-xs text-zinc-400"><tr>
-              <th className={th}>Bought</th><th className={th}>Symbol</th><th className={th}>Setup</th><th className={th}>Entry → exit</th>
-              <th className={th}>Quantity</th><th className={clsx(th, 'text-right')}>R</th><th className={clsx(th, 'text-right')}>P&L</th><th className={th}>Result</th>
+              <th className={th}>Bought</th><th className={th}>Symbol</th><th className={wide(th)}>Setup</th><th className={wide(th)}>Entry → exit</th>
+              <th className={wide(th)}>Quantity</th><th className={clsx(th, 'text-right')}>R</th><th className={clsx(th, 'text-right')}>P&L</th><th className={th}>Result</th>
             </tr></thead>
             <tbody className="divide-y divide-zinc-800/70">
               {shown.map(({ p, label }) => (
                 <tr key={p.id} onClick={() => nav(`/signal/${p.signal_id}`)} className="cursor-pointer transition hover:bg-zinc-800/40">
                   <td className={clsx(td, 'text-zinc-400')}>{fmtDate(p.opened_at)}{p.closed_at ? ` → ${fmtDate(p.closed_at)}` : ''}</td>
-                  <td className={clsx(td, 'font-semibold text-zinc-100')}>{p.symbol}{p.name && <span className="ml-1 text-xs font-normal text-zinc-500">({p.name})</span>}{p.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
-                  <td className={clsx(td, 'text-zinc-300')}>{SETUP_LABEL[p.setup] ?? p.setup}</td>
-                  <td className={clsx(td, 'num text-zinc-300')}>{fmtPrice(p.entry)} → {p.exit_price != null ? fmtPrice(p.exit_price) : <span className="text-zinc-500">{fmtPrice(p.last)} now</span>}</td>
-                  <td className={clsx(td, 'num text-zinc-300')}>{fmtQty(p.qty, p.market)}</td>
+                  <td className={clsx(td, 'font-semibold text-zinc-100')}><Link to={`/signal/${p.signal_id}`} onClick={(e) => e.stopPropagation()}>{p.symbol}</Link>{p.name && <span className="ml-1 text-xs font-normal text-zinc-500">({p.name})</span>}{p.direction === 'short' && <Badge tone="violet" className="ml-1.5">Short</Badge>}</td>
+                  <td className={wide(td, 'text-zinc-300')}>{SETUP_LABEL[p.setup] ?? p.setup}</td>
+                  <td className={wide(td, 'num text-zinc-300')}>{fmtPrice(p.entry)} → {p.exit_price != null ? fmtPrice(p.exit_price) : <span className="text-zinc-500">{fmtPrice(p.last)} now</span>}</td>
+                  <td className={wide(td, 'num text-zinc-300')}>{fmtQty(p.qty, p.market)}</td>
                   <td className={clsx(td, 'num text-right', p.r_now == null ? 'text-zinc-500' : p.r_now > 0 ? 'text-emerald-300' : 'text-rose-300')}>{fmtR(p.r_now)}</td>
                   <td className={clsx(td, 'num text-right text-zinc-200')}>{p.pnl_now != null ? fmtMoney(p.pnl_now) : '—'}</td>
                   <td className={td}><Badge tone={tone(label)}>{label}</Badge></td>

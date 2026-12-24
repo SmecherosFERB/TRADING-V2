@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -75,6 +76,9 @@ def _safe(symbol: str) -> str:
     return symbol.replace(".", "_").replace("/", "_")
 
 
+KEPT = 40   # price files kept in memory, about 10 MB
+
+
 class BarStore:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -86,6 +90,8 @@ class BarStore:
         self.last_source: dict[tuple[str, str], str] = {}
         # histories to download again in full at the next update (the old bars stay until the new ones are here)
         self.stale_history: set[tuple[str, str]] = set()
+        # the last files read: a page asks for the same few funds many times
+        self._read: OrderedDict[Path, tuple[tuple[int, int, int], pd.DataFrame]] = OrderedDict()
 
     def path(self, market: Market, symbol: str) -> Path:
         return self.root / market / f"{_safe(symbol)}.parquet"
@@ -96,11 +102,23 @@ class BarStore:
 
     def load(self, market: Market, symbol: str) -> pd.DataFrame | None:
         p = self.path(market, symbol)
-        if not p.exists():
+        try:
+            st = p.stat()
+        except FileNotFoundError:
             return None
+        version = (st.st_ino, st.st_mtime_ns, st.st_size)
+        with self._guard:
+            hit = self._read.get(p)
+            if hit and hit[0] == version:
+                self._read.move_to_end(p)
+                return hit[1].copy()
         df = pd.read_parquet(p)
         df.index.name = "date"
-        return df
+        with self._guard:
+            self._read[p] = (version, df)
+            while len(self._read) > KEPT:
+                self._read.popitem(last=False)
+        return df.copy()
 
     def save(self, market: Market, symbol: str, df: pd.DataFrame) -> None:
         p = self.path(market, symbol)

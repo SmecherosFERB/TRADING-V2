@@ -8,13 +8,15 @@ const TONE: Record<Place, string> = { used: 'text-emerald-300', trial: 'text-amb
 const num = (x: number | null) => (x == null ? '–' : x.toFixed(2).replace('-', '−'))
 
 export function MethodsCard() {
-  const [place, setPlace] = useState<Place | ''>('')
-  const rows = METHODS.filter((m) => !place || m.place === place)
+  const [dropped, setDropped] = useState(false)
+  const rows = METHODS.filter((m) => (m.place === 'out') === dropped)
+  const out = METHODS.filter((m) => m.place === 'out').length
   return (
     <Card>
       <CardHeader title="Which methods work?" sub={`${TRIED} versions tested, with the rules written down before each test. The numbers are the return above T-bills for the risk taken, after costs: SPY made ${SPY.older} to 2023 and ${SPY.recent} since. The more versions one tries, the more look good by luck, so close misses are dropped too.`} />
       <div className="px-4 py-3">
-        <Segmented value={place} onChange={setPlace} options={[{ value: '', label: 'All' }, ...(['used', 'trial', 'out'] as const).map((p) => ({ value: p, label: `${LABEL[p]} (${METHODS.filter((m) => m.place === p).length})` }))]} />
+        <Segmented value={dropped ? 'out' : 'kept'} onChange={(v) => setDropped(v === 'out')}
+          options={[{ value: 'kept', label: `Kept (${METHODS.length - out})` }, { value: 'out', label: `Dropped (${out})` }]} />
       </div>
       <table aria-label="Methods tested" className="w-full text-sm">
         <thead className="text-xs text-zinc-500"><tr>

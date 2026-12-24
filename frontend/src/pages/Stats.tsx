@@ -4,6 +4,7 @@ import { AccountTestCard } from '../components/AccountTestCard'
 import { MethodsCard } from '../components/MethodsCard'
 import { JournalCard } from '../components/JournalCard'
 import { ReadinessCard } from '../components/ReadinessCard'
+import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getStats } from '../lib/api'
 import type { Agg } from '../lib/types'
@@ -62,7 +63,27 @@ function TrustSection({ market, setup }: { market: 'stocks' | 'crypto'; setup: s
   )
 }
 
+type View = 'plan' | 'signals'
+
 export default function Stats() {
+  const [params, setParams] = useSearchParams()
+  const view: View = params.get('view') === 'signals' ? 'signals' : 'plan'
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-zinc-50">Does it work?</h1>
+          <p className="text-sm text-zinc-500">{view === 'plan' ? 'The portfolios that get your money: live, in tests, and what was tried and dropped.' : 'The daily buy signals. They get no money unless you switch it on; each one is tracked on its own to target, stop or expiry.'}</p>
+        </div>
+        <Segmented value={view} onChange={(v: View) => setParams(v === 'plan' ? {} : { view: v }, { replace: true })}
+          options={[{ value: 'plan', label: 'Your plan' }, { value: 'signals', label: 'Daily signals' }]} />
+      </div>
+      {view === 'plan' ? <><StrategyPerformance show="plan" /><ReadinessCard /><AccountTestCard /><MethodsCard /></> : <DailySignals />}
+    </div>
+  )
+}
+
+function DailySignals() {
   const [market, setMarket] = useState<'' | 'stocks' | 'crypto'>('')
   const [setup, setSetup] = useState('')
   const q = useQuery({ queryKey: ['stats', market, setup], queryFn: () => getStats({ market, setup }) })
@@ -70,26 +91,17 @@ export default function Stats() {
   const cum = s?.equity.length ? s.equity[s.equity.length - 1].cum_r : 0
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-50">Real signal accuracy</h1>
-          <p className="text-sm text-zinc-500">Computed only from signals tracked automatically to target, stop or expiry.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Segmented value={market} onChange={setMarket}
-            options={[{ value: '', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
+      <div className="flex flex-wrap gap-2">
+        <Segmented value={market} onChange={setMarket}
+          options={[{ value: '', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
           <select value={setup} onChange={(e) => setSetup(e.target.value)} aria-label="Setup"
             className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-300">
             <option value="">All setups</option>
             {Object.entries(SETUP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-        </div>
       </div>
-      <ReadinessCard />
-      <AccountTestCard />
-      <MethodsCard />
+      <StrategyPerformance show="signals" />
       <JournalCard />
-      <StrategyPerformance />
       {q.isError && !s ? <Card><EmptyState title="Could not load stats">{(q.error as Error).message}</EmptyState></Card> : q.isLoading || !s ? <Skeleton className="h-64" /> : (
         <>
           <Card className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">

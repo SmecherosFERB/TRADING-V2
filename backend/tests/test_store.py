@@ -138,3 +138,17 @@ def test_update_skips_the_request_when_the_cache_has_the_session(tmp_path):
     out = store.update("stocks", "AAPL", lambda start: calls.append(start) or (None, "x"),
                        now=datetime(2026, 12, 1, 18, 0, tzinfo=NY), session=date(2026, 11, 28))
     assert calls == [] and len(out) == 10 and store.last_source == {("stocks", "AAPL"): "up to date"}
+
+
+def test_a_price_file_is_read_once_until_it_changes(tmp_path, monkeypatch):
+    store, bars = BarStore(tmp_path), make_bars([1.0, 2.0, 3.0])
+    reads, read = [], pd.read_parquet
+    monkeypatch.setattr(pd, "read_parquet", lambda p: reads.append(p) or read(p))
+    store.save("stocks", "SPY", bars)
+    first = store.load("stocks", "SPY")
+    first["close"] = 0.0                                  # what a caller does to its copy stays there
+    assert store.load("stocks", "SPY")["close"].tolist() == bars["close"].tolist() and len(reads) == 1
+    store.save("stocks", "SPY", bars.assign(close=9.0))
+    assert store.load("stocks", "SPY")["close"].iloc[0] == 9.0 and len(reads) == 2
+    store.path("stocks", "SPY").unlink()
+    assert store.load("stocks", "SPY") is None

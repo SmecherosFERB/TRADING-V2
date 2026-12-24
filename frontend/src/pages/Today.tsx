@@ -132,7 +132,7 @@ export default function Today() {
           <p role="note" className="border-b border-zinc-800/80 px-4 py-3 text-xs leading-relaxed text-zinc-400">
             <span className="font-semibold text-zinc-200">Watch only.</span> In our tests these signals did no better than random stocks or coins bought
             on the same day, so the app puts no money on them. It keeps tracking every one against such random picks; the live score is on
-            the <Link to="/stats" className="text-zinc-200 underline underline-offset-2">Stats page</Link>.
+            the <Link to="/stats?view=signals" className="text-zinc-200 underline underline-offset-2">Stats page</Link>.
           </p>
         )}
         {signals.isLoading ? (

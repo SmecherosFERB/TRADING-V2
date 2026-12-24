@@ -23,12 +23,12 @@ function SavedTrades({ bot }: { bot: string }) {
           : 'Every simulated trade the Crypto Pro app closes is stored here permanently, even if the browser is cleared.'} />
       {!trades.length ? <EmptyState title="No trades yet">Open the app tab and let it run; closed trades appear here.</EmptyState> : (
         <div className="overflow-x-auto">
-          <table aria-label="Crypto Pro trades" className="w-full min-w-[760px] text-left text-sm">
+          <table aria-label="Crypto Pro trades" className="w-full sm:min-w-[760px] text-left text-sm">
             <thead className="text-xs text-zinc-400"><tr>
               <th className="px-3 py-2 font-medium">Closed</th><th className="px-3 py-2 font-medium">Symbol</th>
-              <th className="px-3 py-2 font-medium">Side</th><th className="px-3 py-2 font-medium">Entry → exit</th>
-              <th className="px-3 py-2 font-medium">Reason</th><th className="px-3 py-2 text-right font-medium">P&L</th>
-              <th className="px-3 py-2 text-right font-medium">On margin</th>
+              <th className="px-3 py-2 font-medium">Side</th><th className="px-3 py-2 font-medium max-sm:hidden">Entry → exit</th>
+              <th className="px-3 py-2 font-medium max-sm:hidden">Reason</th><th className="px-3 py-2 text-right font-medium">P&L</th>
+              <th className="px-3 py-2 text-right font-medium max-sm:hidden">On margin</th>
             </tr></thead>
             <tbody className="divide-y divide-zinc-800/70">
               {trades.map((t) => (
@@ -36,10 +36,10 @@ function SavedTrades({ bot }: { bot: string }) {
                   <td className="px-3 py-2 text-zinc-400">{when(t.exit_time)}</td>
                   <td className="px-3 py-2 font-semibold text-zinc-100">{t.symbol}<span className="ml-1 text-xs font-normal text-zinc-500">{t.interval} · {t.leverage}x{t.manual ? ' · manual' : ''}</span></td>
                   <td className="px-3 py-2">{t.direction > 0 ? <Badge tone="green">Long</Badge> : <Badge tone="violet">Short</Badge>}</td>
-                  <td className="num px-3 py-2 text-zinc-300">{fmtPrice(t.entry_price)} → {fmtPrice(t.exit_price)}</td>
-                  <td className="px-3 py-2 text-zinc-400">{t.reason}</td>
+                  <td className="num px-3 py-2 text-zinc-300 max-sm:hidden">{fmtPrice(t.entry_price)} → {fmtPrice(t.exit_price)}</td>
+                  <td className="px-3 py-2 text-zinc-400 max-sm:hidden">{t.reason}</td>
                   <td className={clsx('num px-3 py-2 text-right', t.trade_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{signed(t.trade_pnl)}</td>
-                  <td className={clsx('num px-3 py-2 text-right', t.pnl_pct >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{signed(t.pnl_pct)}%</td>
+                  <td className={clsx('num px-3 py-2 text-right max-sm:hidden', t.pnl_pct >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{signed(t.pnl_pct)}%</td>
                 </tr>
               ))}
             </tbody>
@@ -225,12 +225,12 @@ function CompareBots({ bots, open }: { bots: ProBot[]; open: (id: string) => voi
     <Card>
       <CardHeader title="All bots" sub="Each bot trades its own paper account. Click a bot to open it." />
       <div className="overflow-x-auto px-2 pb-2">
-        <table aria-label="All bots" className="w-full min-w-[820px] text-left text-sm">
+        <table aria-label="All bots" className="w-full sm:min-w-[820px] text-left text-sm">
           <thead className="text-xs text-zinc-400"><tr>
             <th className="px-2 py-1.5 font-medium">Bot</th><th className="px-2 py-1.5 font-medium">Status</th>
-            <th className="px-2 py-1.5 text-right font-medium">Balance</th><th className="px-2 py-1.5 font-medium">Position</th>
-            <th className="px-2 py-1.5 text-right font-medium">Trades</th><th className="px-2 py-1.5 text-right font-medium">Wins / needed</th>
-            <th className="px-2 py-1.5 text-right font-medium">P&L</th><th className="px-2 py-1.5 text-right font-medium">Worst drawdown</th>
+            <th className="px-2 py-1.5 text-right font-medium">Balance</th><th className="px-2 py-1.5 font-medium max-sm:hidden">Position</th>
+            <th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Trades</th><th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Wins / needed</th>
+            <th className="px-2 py-1.5 text-right font-medium">P&L</th><th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Worst drawdown</th>
           </tr></thead>
           <tbody className="divide-y divide-zinc-800/70">
             {bots.map((b) => {
@@ -241,13 +241,13 @@ function CompareBots({ bots, open }: { bots: ProBot[]; open: (id: string) => voi
                     {b.coin && <span className="ml-1.5 text-xs text-zinc-500">{coinName(b.coin)} {b.tf}</span>}</td>
                   <td className="px-2 py-2">{botStatus(b)}</td>
                   <td className="num px-2 py-2 text-right">{usd(b.balance)}</td>
-                  <td className="px-2 py-2">{b.position ? `${b.position.direction > 0 ? 'Long' : 'Short'} ${coinName(b.position.symbol)}` : <span className="text-zinc-500">—</span>}</td>
-                  <td className="num px-2 py-2 text-right">{st?.n ?? 0}</td>
-                  <td className={clsx('num px-2 py-2 text-right', st && st.n >= 20 && st.win_rate != null && st.breakeven_win_rate != null
+                  <td className="px-2 py-2 max-sm:hidden">{b.position ? `${b.position.direction > 0 ? 'Long' : 'Short'} ${coinName(b.position.symbol)}` : <span className="text-zinc-500">—</span>}</td>
+                  <td className="num px-2 py-2 text-right max-sm:hidden">{st?.n ?? 0}</td>
+                  <td className={clsx('num px-2 py-2 text-right max-sm:hidden', st && st.n >= 20 && st.win_rate != null && st.breakeven_win_rate != null
                     && (st.win_rate > st.breakeven_win_rate ? 'text-emerald-300' : 'text-rose-300'))}>
                     {pct(st?.win_rate)} / {pct(st?.breakeven_win_rate)}</td>
                   <td className={clsx('num px-2 py-2 text-right', (st?.total_pnl ?? 0) > 0 && 'text-emerald-300', (st?.total_pnl ?? 0) < 0 && 'text-rose-300')}>{usd(st?.total_pnl)}</td>
-                  <td className="num px-2 py-2 text-right">{usd(st?.max_drawdown)}</td>
+                  <td className="num px-2 py-2 text-right max-sm:hidden">{usd(st?.max_drawdown)}</td>
                 </tr>
               )
             })}

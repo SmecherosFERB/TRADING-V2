@@ -10,6 +10,10 @@ const tint = (x: number | null | undefined) => (x == null || Math.abs(x) < 0.000
 const r = (x: number | null | undefined) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}R`)
 const day = (d?: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 
+/** On a phone a row is a small block: name and result, the verdict under them. The other columns need the width. */
+const ROW = 'max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:py-2'
+const WIDE = 'max-sm:hidden px-3 py-2', LAST = 'px-3 py-2 max-sm:col-span-2 max-sm:pt-0'
+
 const VERDICT: Record<StrategyPerf['verdict'], { label: string; tone: 'green' | 'red' | 'neutral' | 'amber' }> = {
   not_started: { label: 'No live results yet', tone: 'neutral' }, too_early: { label: 'Too early to judge', tone: 'amber' },
   making_money: { label: 'Making money', tone: 'green' }, losing: { label: 'Losing money', tone: 'red' },
@@ -39,36 +43,36 @@ function Row({ s }: { s: StrategyPerf }) {
   if (s.kind === 'portfolio') {
     const l = s.live as LivePortfolio
     return (
-      <tr className={clsx(!s.enabled && 'opacity-80')}>
+      <tr className={clsx(ROW, !s.enabled && 'opacity-80')}>
         <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
           <div className="text-xs text-zinc-500">portfolio · since {day(l.started_on)}</div></td>
-        <td className="px-3 py-2 text-xs text-zinc-400">{l.decisions} rebalance{l.decisions === 1 ? '' : 's'} · {l.days} {l.days === 1 ? 'day' : 'days'}</td>
+        <td className={`${WIDE} text-xs text-zinc-400`}>{l.decisions} rebalance{l.decisions === 1 ? '' : 's'} · {l.days} {l.days === 1 ? 'day' : 'days'}</td>
         <td className="num px-3 py-2 text-right"><span className={tint(l.total_return)}>{pct(l.total_return)}</span>
           <div className="text-xs text-zinc-500">{l.benchmark} {pct(l.benchmark_return)}</div></td>
-        <td className="num px-3 py-2 text-right text-zinc-300">{pct(l.max_drawdown)}</td>
-        <td className="px-3 py-2 text-xs text-zinc-600">—</td>
-        <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={l.points.map((p) => p.value)} bench={l.benchmark_points.map((p) => p.value)} /></td>
-        <td className="px-3 py-2"><Badge tone={v.tone}>{v.label}</Badge>
+        <td className={`${WIDE} num text-right text-zinc-300`}>{pct(l.max_drawdown)}</td>
+        <td className={`${WIDE} text-xs text-zinc-600`}>—</td>
+        <td className={WIDE}><MiniLine label={`${s.name} live results`} values={l.points.map((p) => p.value)} bench={l.benchmark_points.map((p) => p.value)} /></td>
+        <td className={LAST}><Badge tone={v.tone}>{v.label}</Badge>
           {s.warning && <div className="mt-1 max-w-56 text-xs text-amber-300">{s.warning}</div>}</td>
       </tr>
     )
   }
   const l = s.live as Exclude<StrategyPerf['live'], LivePortfolio>
   return (
-    <tr className={clsx(!s.enabled && 'opacity-80')}>
+    <tr className={clsx(ROW, !s.enabled && 'opacity-80')}>
       <td className="px-3 py-2"><span className="font-medium text-zinc-100">{s.name}</span>{!s.enabled && <span className="ml-1.5 text-xs text-zinc-500">off</span>}
         <div className="text-xs text-zinc-500">daily signals · since {day(l.first_signal)}</div></td>
-      <td className="px-3 py-2 text-xs text-zinc-400">{l.n} closed · {l.open} open</td>
+      <td className={`${WIDE} text-xs text-zinc-400`}>{l.n} closed · {l.open} open</td>
       {l.n ? (<>
         <td className="num px-3 py-2 text-right"><span className={clsx(l.total_r >= 0 ? 'text-emerald-300' : 'text-rose-300')}>{r(l.total_r)}</span>
           <div className="text-xs text-zinc-500">{l.win_rate == null ? '—' : `${Math.round(l.win_rate * 100)}% wins`} · {r(l.expectancy)} a trade</div></td>
-        <td className="num px-3 py-2 text-right text-zinc-300">{r(l.max_drawdown_r)}</td>
+        <td className={`${WIDE} num text-right text-zinc-300`}>{r(l.max_drawdown_r)}</td>
       </>) : (<>
-        <td className="px-3 py-2 text-right text-zinc-600">—</td><td className="px-3 py-2 text-right text-zinc-600">—</td>
+        <td className="px-3 py-2 text-right text-zinc-600">—</td><td className={`${WIDE} text-right text-zinc-600`}>—</td>
       </>)}
-      <td className="num px-3 py-2 text-xs text-zinc-400">{s.positions?.n ? <>{s.positions.n} · <span className={s.positions.total_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{s.positions.total_pnl >= 0 ? '+' : '−'}${Math.abs(s.positions.total_pnl).toFixed(0)}</span></> : '—'}</td>
-      <td className="px-3 py-2"><MiniLine label={`${s.name} live results`} values={[0, ...l.points.map((p) => p.cum_r)]} /></td>
-      <td className="px-3 py-2">{s.money === false
+      <td className={`${WIDE} num text-xs text-zinc-400`}>{s.positions?.n ? <>{s.positions.n} · <span className={s.positions.total_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{s.positions.total_pnl >= 0 ? '+' : '−'}${Math.abs(s.positions.total_pnl).toFixed(0)}</span></> : '—'}</td>
+      <td className={WIDE}><MiniLine label={`${s.name} live results`} values={[0, ...l.points.map((p) => p.cum_r)]} /></td>
+      <td className={LAST}>{s.money === false
         ? <><Badge tone="neutral">Watch only</Badge>{UNFUNDED[s.verdict] && <Badge tone="neutral" className="ml-1.5">{UNFUNDED[s.verdict]}</Badge>}</>
         : <Badge tone={v.tone}>{v.label}</Badge>}
         <ChanceLines s={s} />
@@ -125,24 +129,30 @@ function HealthLine({ s }: { s: StrategyPerf }) {
 }
 
 /** Which strategy makes money live: every strategy side by side, judged only once it has enough results. */
-export function StrategyPerformance() {
+export function StrategyPerformance({ show = 'all' }: { show?: 'all' | 'plan' | 'signals' }) {
   const q = useQuery({ queryKey: ['strategy-performance'], queryFn: getStrategyPerformance })
   if (q.isError) return null
   if (!q.data) return <Skeleton className="h-48" />
+  // the plan: what gets money. The signals that only get watched have their own page.
+  const rows = q.data.strategies.filter((s) => (show === 'all' ? true : show === 'signals' ? s.kind === 'signals' : s.kind === 'portfolio' ? s.enabled || s.live.points.length > 0 : s.money !== false))
+  if (!rows.length) return null
+  const inR = `Daily signals in R per trade (R = the amount risked), judged after ${q.data.min_trades} closed trades`
+  const asReturn = `portfolios as a return next to their benchmark, judged after ${q.data.min_days} days`
+  const what = rows.every((s) => s.kind === 'portfolio') ? `P${asReturn.slice(1)}` : rows.every((s) => s.kind === 'signals') ? inR : `${inR}; ${asReturn}`
   return (
     <Card>
-      <CardHeader title="Strategies — live results"
-        sub={`Real results since each strategy went live (not backtests). Daily signals in R per trade (R = the amount risked), judged after ${q.data.min_trades} closed trades; portfolios as a return next to their benchmark, judged after ${q.data.min_days} days.`} />
-      {q.data.account && <AccountLine l={q.data.account} />}
+      <CardHeader title={show === 'plan' ? 'Your portfolios, live' : show === 'signals' ? 'Signal strategies, live' : 'Strategies, live'}
+        sub={`Real results since each one went live (not backtests). ${what}.`} />
+      {show !== 'signals' && q.data.account && <AccountLine l={q.data.account} />}
       <div className="overflow-x-auto px-1 pb-2">
-        <table aria-label="Strategies live results" className="w-full min-w-[900px] text-left text-sm">
-          <thead className="text-xs text-zinc-400"><tr>
+        <table aria-label="Strategies live results" className="w-full text-left text-sm max-sm:block sm:min-w-[900px]">
+          <thead className="text-xs text-zinc-400 max-sm:hidden"><tr>
             <th className="px-3 py-1.5 font-medium">Strategy</th><th className="px-3 py-1.5 font-medium">Activity</th>
             <th className="px-3 py-1.5 text-right font-medium">Result</th><th className="px-3 py-1.5 text-right font-medium">Worst fall</th>
             <th className="px-3 py-1.5 font-medium">Your trades</th><th className="px-3 py-1.5 font-medium">Since start</th>
             <th className="px-3 py-1.5 font-medium">Verdict</th>
           </tr></thead>
-          <tbody className="divide-y divide-zinc-800/70">{q.data.strategies.map((s) => <Row key={s.id} s={s} />)}</tbody>
+          <tbody className="divide-y divide-zinc-800/70 max-sm:block">{rows.map((s) => <Row key={s.id} s={s} />)}</tbody>
         </table>
       </div>
     </Card>

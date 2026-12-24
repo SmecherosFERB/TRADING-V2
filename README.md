@@ -185,7 +185,7 @@ Before a signal is stored, the app checks (for that signal only):
 - **StockTwits sentiment** — share of bullish messages and message rate vs normal. Crowded (≥ 85% bullish and ≥ 3× the usual rate) → −10 points; bearish (< 35% bullish) → −5. Sentiment never adds points.
 
 The Signal page shows a **News & sentiment** card, a **Catalyst calendar** card and (stocks) **Insider transactions**; the Today table marks upcoming earnings and vetoed signals.
-Vetoed signals are still tracked, and **Stats → Vetoed vs not vetoed** shows whether the vetoes actually help.
+Vetoed signals are still tracked, and **Stats → Daily signals → Vetoed vs not vetoed** shows whether the vetoes actually help.
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
 All windows, thresholds and each veto can be changed in **Admin → Advanced settings → News & sentiment**.
 
@@ -254,7 +254,7 @@ exit. Result: **no**.
 | Crypto, 52-week high | 323 | +0.594R | +0.337R | +0.8 |
 | Crypto, momentum burst | 4,883 | +0.309R | +0.195R | +0.7 |
 
-They made money because the market rose. So they scan and are tracked, without money, and **Stats → Strategies** keeps
+They made money because the market rose. So they scan and are tracked, without money, and **Stats → Daily signals** keeps
 comparing each closed signal with random ones. If a strategy beats chance over at least 100 live signals (t ≥ 2), the app
 tells you, and you decide.
 
@@ -292,7 +292,7 @@ at live prices, the moment their rules decide, for a year.
 **Real-world trading round (2026-12-23,
 [rules and results](docs/superpowers/specs/2026-12-23-real-world-trading-design.md)):**
 - **Tamper-proof signal journal:** every signal and every result is saved before it is shown, chained by SHA-256;
-  the database refuses edits and deletes. Stats → "Signal journal — intact", with a CSV download.
+  the database refuses edits and deletes. Stats → Daily signals → "Signal journal — intact", with a CSV download.
 - **Automatic look-ahead test:** every setup's signals and plans, and every portfolio rule, must be identical whether
   the price history stops on the day or runs on (part of the test suite).
 - **Monte Carlo, luck and cost checks:** on the Stats card, recomputed with each whole-account test: shuffled signal
@@ -315,7 +315,7 @@ at live prices, the moment their rules decide, for a year.
   signal positions); a refused order is retried at the next run. So the money the app manages gets real fills.
   If a reply from Alpaca is lost, the next try looks the order up instead of buying twice. Alpaca takes its crypto fee
   out of the coins you buy, so an exit sells what is really there.
-- **Go-live checklist** (top of Stats): real money only after 90+ days and 15+ portfolio fills on paper, real slippage
+- **Go-live checklist** (Stats → Your plan): real money only after 90+ days and 15+ portfolio fills on paper, real slippage
   within your cost setting, a live result above zero, nothing paused by the health check, an intact journal and fresh,
   confirmed data. The criteria were fixed in advance. If you put money on signals, it asks for 30+ closed live signals too.
 
@@ -365,7 +365,7 @@ a **Settings** drawer holding only its settings. If your split differs from the 
   - It's marked to market as if bought at the next close after that day, so no past price goes in, next to its
     benchmark (SPY, BTC, or equal-weight buy & hold for the fast crypto trend).
   - Each portfolio card shows "Live since …: +x% vs SPY +y%".
-- **Stats → Strategies — live results:** every strategy side by side.
+- **Stats → Your portfolios, live** and **Stats → Daily signals → Signal strategies, live:** every strategy side by side.
   - Daily signals: their automatically tracked trades in R (closed/open, win rate, R per trade, total R, worst run)
     plus your own closed positions for that strategy.
   - Portfolios: their live return next to the benchmark, with a small chart.

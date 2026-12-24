@@ -144,9 +144,10 @@ def run_schedule(closes: dict[str, pd.Series], schedule: dict[pd.Timestamp, dict
     px = pd.DataFrame(closes).sort_index().ffill()
     units: dict[str, float] = {}
     cash, turnover, pending = 1.0, 0.0, None
-    equity = []
-    for day in px.index:
-        prices = px.loc[day]
+    begin = px.index.searchsorted(min(schedule)) if schedule else len(px)
+    equity = [1.0] * begin                                    # nothing happens before the first decision
+    for day, row in zip(px.index[begin:], px.to_numpy(dtype=float)[begin:], strict=True):
+        prices = dict(zip(px.columns, row, strict=True))
         value = cash + sum(q * prices[s] for s, q in units.items())
         if pending is not None and value > 0:
             target = {s: w for s, w in pending.items() if not math.isnan(prices.get(s, math.nan))}

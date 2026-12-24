@@ -6,7 +6,7 @@ import * as api from '../lib/api'
 import Stats from './Stats'
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-  <MemoryRouter><Stats /></MemoryRouter></QueryClientProvider>)
+  <MemoryRouter initialEntries={["/stats?view=signals"]}><Stats /></MemoryRouter></QueryClientProvider>)
 
 test('a failed stats request shows an error instead of loading forever', async () => {
   vi.spyOn(api, 'getStats').mockRejectedValue(new Error('server down'))

@@ -9,7 +9,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1280]] as const) {
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     const id = (await (await request.get(`${APP}/api/signals`)).json())[0].id
-    for (const path of [`/signal/${id}`, '/', '/positions', '/stats', '/trial', '/news', '/admin']) {
+    for (const path of [`/signal/${id}`, '/', '/positions', '/stats', '/stats?view=signals', '/trial', '/news', '/admin']) {
       await page.goto(APP + path)
       await expect(page.locator('main .surface').first()).toBeVisible()
       await expect(page.locator('main .animate-pulse')).toHaveCount(0, { timeout: 20_000 })

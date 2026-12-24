@@ -176,3 +176,15 @@ def test_the_hold_buffer_keeps_a_holding_that_slipped_just_below_the_top():
     kept = pf.momentum_schedule(closes, None, days, 15, 0, 1, buffer=2)
     assert list(plain[idx[20]]) == ["A"] and list(plain[idx[39]]) != ["A"]
     assert list(kept[idx[39]]) == ["A"]                                     # still within the top 1 + 2
+
+
+def test_the_years_before_the_first_decision_change_nothing():
+    ix = pd.date_range("2020-01-01", periods=400, freq="D")
+    a, b = pd.Series(range(100, 500), ix, dtype=float), pd.Series(range(900, 500, -1), ix, dtype=float)
+    first, second = ix[350], ix[360]
+    eq, turn = pf.run_schedule({"A": a, "B": b}, {first: {"A": 0.6, "B": 0.4}, second: {"A": 1.0}}, 0.001, band=0.2)
+    short, turn2 = pf.run_schedule({"A": a[first:], "B": b[first:]}, {first: {"A": 0.6, "B": 0.4}, second: {"A": 1.0}}, 0.001, band=0.2)
+    assert len(eq) == 400 and (eq[:first] == 1.0).all()
+    pd.testing.assert_series_equal(eq[first:], short, check_freq=False)
+    assert turn == turn2 > 1
+    assert (pf.run_schedule({"A": a}, {}, 0.0)[0] == 1.0).all()

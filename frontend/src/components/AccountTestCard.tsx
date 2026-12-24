@@ -10,8 +10,8 @@ const num = (x: number | null | undefined) => (x == null ? '—' : x.toFixed(2))
 const year = (d: string) => d.slice(0, 4)
 const SHOWN = ['Whole account (as configured)', 'SPY buy & hold', '60/40 SPY/IEF', 'Core book sleeve alone']
 const LABEL: Record<string, string> = {
-  'Whole account (as configured)': 'The whole account, standard settings', 'SPY buy & hold': 'SPY, buy and hold',
-  '60/40 SPY/IEF': '60% SPY / 40% bonds', 'Core book sleeve alone': 'The Core book alone (info)',
+  'Whole account (as configured)': 'This app, standard settings', 'SPY buy & hold': 'SPY, buy and hold',
+  '60/40 SPY/IEF': '60% SPY / 40% bonds', 'Core book sleeve alone': 'Core book alone',
 }
 
 /** Does the app, all strategies together, beat simply holding SPY? The honest backtest, with its verdict. */
@@ -22,7 +22,7 @@ export function AccountTestCard() {
   if (!d) return <Skeleton className="h-56" />
   const rows = SHOWN.filter((k) => d.rows[k]).map((k) => [k, d.rows[k]] as const)
   const cell = (s: PeriodStats, strong?: boolean) => (
-    <td className={clsx('num px-3 py-2 text-right', strong && 'font-semibold text-zinc-50')}>{pct(s.cagr)}</td>)
+    <td className={clsx('num px-1.5 py-2 sm:px-3 text-right', strong && 'font-semibold text-zinc-50')}>{pct(s.cagr)}</td>)
   return (
     <Card>
       <CardHeader title={`Whole-account test, ${year(d.start)}–${year(d.end)}`}
@@ -40,18 +40,18 @@ export function AccountTestCard() {
         <div className="overflow-x-auto">
           <table aria-label="Whole-account test" className="w-full text-sm">
             <thead className="text-xs text-zinc-500"><tr>
-              <th className="px-3 py-1.5 text-left font-medium"><span className="sr-only">What</span></th>
-              <th className="px-3 py-1.5 text-right font-medium">A year</th><th className="px-3 py-1.5 text-right font-medium">Sharpe</th>
-              <th className="px-3 py-1.5 text-right font-medium">Sharpe, last 3 years</th><th className="px-3 py-1.5 text-right font-medium">Worst drop</th>
-              <th className="px-3 py-1.5 text-right font-medium">Worst year</th></tr></thead>
+              <th className="px-1.5 sm:px-3 py-1.5 text-left font-medium"><span className="sr-only">What</span></th>
+              <th className="px-1.5 sm:px-3 py-1.5 text-right font-medium">A year</th><th className="px-1.5 sm:px-3 py-1.5 text-right font-medium">Sharpe</th>
+              <th className="px-1.5 sm:px-3 py-1.5 text-right font-medium">Sharpe, last 3 years</th><th className="px-1.5 sm:px-3 py-1.5 text-right font-medium">Worst drop</th>
+              <th className="hidden px-3 py-1.5 text-right font-medium sm:table-cell">Worst year</th></tr></thead>
             <tbody className="divide-y divide-zinc-800/60">{rows.map(([k, r], i) => (
               <tr key={k} className={clsx(k.includes('alone') && 'text-zinc-400')}>
-                <td className="px-3 py-2 text-zinc-200">{LABEL[k] ?? k}</td>
+                <td className="px-1.5 sm:px-3 py-2 text-zinc-200">{LABEL[k] ?? k}</td>
                 {cell(r.all, i === 0)}
-                <td className="num px-3 py-2 text-right">{num(r.all.sharpe)}</td>
-                <td className="num px-3 py-2 text-right">{num(r.recent.sharpe)}</td>
-                <td className="num px-3 py-2 text-right text-rose-300">{pct(r.all.max_drawdown)}</td>
-                <td className="num px-3 py-2 text-right">{pct(r.all.worst_year)}</td>
+                <td className="num px-1.5 sm:px-3 py-2 text-right">{num(r.all.sharpe)}</td>
+                <td className="num px-1.5 sm:px-3 py-2 text-right">{num(r.recent.sharpe)}</td>
+                <td className="num px-1.5 sm:px-3 py-2 text-right text-rose-300">{pct(r.all.max_drawdown)}</td>
+                <td className="num hidden px-3 py-2 text-right sm:table-cell">{pct(r.all.worst_year)}</td>
               </tr>
             ))}</tbody>
           </table>

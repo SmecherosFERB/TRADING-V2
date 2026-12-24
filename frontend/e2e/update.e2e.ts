@@ -9,6 +9,6 @@ test('a page left open during an update loads the new version instead of breakin
   await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Stats' }).click()
   await reloaded
   expect(asked).toBe(1)
-  await expect(page.getByRole('heading', { name: 'Real signal accuracy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Does it work?' })).toBeVisible()
   expect(await page.evaluate(() => (window as any).old)).toBeUndefined()
 })

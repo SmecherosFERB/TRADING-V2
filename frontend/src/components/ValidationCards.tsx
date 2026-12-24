@@ -70,17 +70,17 @@ function Table({ rows }: { rows: CalBucket[] }) {
   return (
     <table className="w-full text-left text-sm">
       <thead className="text-xs text-zinc-400"><tr>
-        <th className="py-1.5 font-medium">App said</th><th className="py-1.5 font-medium">Cases</th>
-        <th className="py-1.5 font-medium">Actually won</th><th className="py-1.5 font-medium">Verdict</th>
+        <th className="py-1.5 pr-3 font-medium last:pr-0">App said</th><th className="py-1.5 pr-3 font-medium last:pr-0">Cases</th>
+        <th className="py-1.5 pr-3 font-medium last:pr-0">Actually won</th><th className="py-1.5 pr-3 font-medium last:pr-0">Verdict</th>
       </tr></thead>
       <tbody className="divide-y divide-zinc-800/80">
         {rows.map((b) => {
           const v = verdict(b.predicted, b.actual)
           return (
             <tr key={b.bucket}>
-              <td className="py-1.5 text-zinc-300">{b.bucket}% <span className="text-zinc-500">(avg {pc(b.predicted)})</span></td>
-              <td className="num py-1.5 text-zinc-300">{b.n.toLocaleString('en-US')}</td>
-              <td className="num py-1.5 text-zinc-100">{pc(b.actual)}{b.ci ? <span className="text-zinc-500"> ({pc(b.ci[0])}–{pc(b.ci[1])})</span> : null}</td>
+              <td className="py-1.5 pr-3 text-zinc-300">{b.bucket}% <span className="text-zinc-500">(avg {pc(b.predicted)})</span></td>
+              <td className="num py-1.5 pr-3 text-zinc-300">{b.n.toLocaleString('en-US')}</td>
+              <td className="num py-1.5 pr-3 text-zinc-100">{pc(b.actual)}{b.ci ? <span className="text-zinc-500"> ({pc(b.ci[0])}–{pc(b.ci[1])})</span> : null}</td>
               <td className={clsx('py-1.5', v === 'about right' ? 'text-emerald-300' : 'text-amber-300')}>{v}</td>
             </tr>
           )
