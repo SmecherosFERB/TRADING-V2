@@ -218,6 +218,8 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the
   same markets). Over all 40 years, without coins: +8.5% a year with a worst drop of −16.9%, against +8.9% and −30.0% for a plain 60% stocks /
   40% bonds, and +10.7% and −55.2% for US stocks. It protects in bad years and lags in good ones: **since 2018 the 60/40 did better**.
+- **Its rules on US stocks alone, 1927–1986** (Kenneth French's data, never looked at before): the volatility rule made as much a year as holding with a far smaller worst
+  drop, −52% against −84% in 1927–1956 and −26% against −48% in 1957–1986. The trend rule did as well in the first half and **failed in the second** (+8.0% a year against +10.1%).
 - **Correction (2026-12-23): earlier versions of this page were wrong.** They said +17.4% a year. The test used today's coin
   list (dead coins were missing), valued open trades only when they closed, and dropped trades in shares that were delisted.
   Corrected, the same settings made +11.1% a year and +4.0% in the last 3 years.

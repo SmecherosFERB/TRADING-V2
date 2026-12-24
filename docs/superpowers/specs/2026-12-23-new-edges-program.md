@@ -759,3 +759,18 @@ Bonds, gold and other markets have no such daily history, so only the two stock 
 - **Passes, for each rule:** in 1927–1956 **and** in 1957–1986, at 0.05%: Sharpe above T-bills not below that of simply holding, and a worst drop of at most two thirds of holding's.
 - **What follows:** nothing is switched off by a fail (the whole book was judged on 1987–2026), but the README and the Core book's page then say that its stock rules did not work before 1987. A pass is
   written down the same way. No new trials: nothing is chosen.
+
+## Results 22: round 17, the stock rules on 1927–1986: one passes, one fails half
+A year, Sharpe above T-bills, worst drop (`scripts/corebook_1926_lab.py`; by calendar years, because the exchange was open on Saturdays until 1952):
+
+| | 1927–1956 | 1957–1986 | 1987–2026 (seen, for comparison) |
+|---|---|---|---|
+| Holding US stocks | +8.7%, 0.46, −84.1% | +10.1%, 0.39, −48.2% | +11.2%, 0.51, −54.6% |
+| **E equity** at 0.05% | +8.6%, 0.70, −51.7% **pass** | +10.0%, 0.46, −26.2% **pass** | +9.2%, 0.56, −29.8% |
+| E at 0.25% | +8.1%, 0.66, −53.4% | +9.5%, 0.42, −27.0% | +8.8%, 0.52, −31.0% |
+| **T trend** at 0.05% | +8.8%, 0.73, −40.6% **pass** | +8.0%, 0.27, −33.8% **fail** | +9.7%, 0.61, −28.4% |
+| T at 0.25% | +8.2%, 0.69, −43.5% | +7.3%, 0.20, −36.2% | +9.4%, 0.58, −28.5% |
+
+- **The equity rule holds up on sixty years nobody had shown it:** about the yearly gain of holding, with roughly half the worst drop, twice. That is what it is for: a smoother ride, not a higher return.
+- **The trend rule doesn't always work on one market.** From 1957 to 1986 it cost two points a year. In the book it is spread over ten markets, which this test can't show. Together with the narrow miss of
+  results 13b this is the second mark against the trend part. It stays by the rule written above; the page and the README say it.
