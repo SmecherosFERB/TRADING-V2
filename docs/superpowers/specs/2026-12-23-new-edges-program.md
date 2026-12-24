@@ -708,3 +708,13 @@ years; otherwise it is dropped.
 SPY from 14:00 the day before to 13:55 on the day (5-minute prices from Twelve Data, not stored): 29 April −0.10%, 17 June −0.23%, 29 July −0.67%, 16 September +0.33%, 28 October +0.24%,
 9 December −0.02%. Together **−0.57% after costs**. The nearby settings all held (0.71 to 0.94, QQQ 0.69), but the first condition fails, so F2 is not watched and no code for it goes into the app.
 Starting at the close the day before looked best of all in the old data (0.94); on these six meetings it lost as well.
+
+## Round 16: selling insurance through options (written 00:51 UTC, 24 December, before downloading anything)
+Cboe publishes daily values of its strategy indices without a key. The fear premium (V1) failed through VIX futures; this is the slower, better documented way to earn it
+(Whaley 2002; Israelov & Nielsen, "Covered Calls Uncovered", 2015). There are funds that follow such indices, so no options account would be needed.
+
+- **O1, PUT:** each month sell at-the-money S&P 500 puts, the money in T-bills. **O2, CNDR:** each month sell a call and a put far from the price and buy protection beyond them; hardly any
+  stock exposure. Costs: 0.45% a year for a fund, 0.9% at ×2.
+- **Rule 1** as before (Sharpe above T-bills at least 0.5 older and recent, at least 0.3 in both at ×2, t ≥ 3), from 2002-08 (the T-bill data of these tests); after the papers: from 2016.
+- **And it must be more than hidden stocks:** the return left after taking out its usual share of SPY's daily moves (one regression over all years) has t ≥ 2 at ×1 costs.
+- Whatever passes goes to Rule 2 (10% and 20% of the account, from the Core book). Trials 120 → 122.
