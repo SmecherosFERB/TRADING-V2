@@ -200,8 +200,8 @@ export function CryptoTrendCard({ data }: { data?: Portfolios }) {
                 <td className="py-1">{a.held ? <Badge tone="green">Held</Badge> : <Badge tone="neutral">Cash</Badge>}</td>
                 <td className={clsx('num py-1 text-right text-xs', a.return_now > 0 ? 'text-emerald-300' : 'text-rose-300')}>
                   {pct(a.return_now)} in {t.lookback_days} days</td>
-                <td className="num py-1 text-right">{a.held ? money(a.amount) : '—'}</td>
-                <td className="num py-1 text-right text-xs text-zinc-500">{fmtPrice(a.close)}</td>
+                <td className="num py-1 pl-3 text-right">{a.held ? money(a.amount) : ''}</td>
+                <td className="num py-1 pl-3 text-right text-xs text-zinc-500">{fmtPrice(a.close)}</td>
               </tr>
             ))}</tbody>
           </table>

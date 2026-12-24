@@ -122,15 +122,17 @@ export default function Positions() {
   const d = q.data
   if (q.isError && !d) return <Card><EmptyState title="Could not load your positions">{(q.error as Error).message} — try again in a moment.</EmptyState></Card>
   if (!d) return <Skeleton className="h-64" />
+  // the standard plan: all the money is in the portfolios and no signal was ever bought, so nothing below would say anything
+  const signals = d.open.length > 0 || d.closed.length > 0 || (d.cash?.portfolio_pct ?? 0) < 100
   const used = Math.min(100, (d.risk.open_risk_pct / d.risk.max_pct) * 100)
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-semibold text-zinc-50">My positions</h1>
-        <p className="text-sm text-zinc-400">What you hold: the portfolios and the signals you bought. After every run the app checks the signals and raises SELL alerts.</p>
+        <p className="text-sm text-zinc-400">{signals ? 'What you hold: the portfolios and the signals you bought. After every run the app checks the signals and raises SELL alerts.' : 'What the portfolios hold, and what your account is worth.'}</p>
       </div>
       <AccountHero />
-      <Card className="grid gap-4 p-4 sm:grid-cols-3">
+      {signals && <Card className="grid gap-4 p-4 sm:grid-cols-3">
         <div className="sm:col-span-2">
           <div className="flex items-baseline justify-between text-xs text-zinc-400">
             <span>Open risk</span><span className="num text-zinc-200">{d.risk.open_risk_pct.toFixed(1)}% of {d.risk.max_pct}% ({fmtMoney(d.risk.open_risk)} at risk)</span>
@@ -149,10 +151,10 @@ export default function Positions() {
               hint={d.cash.portfolio_pct >= 100 ? 'the portfolios use all of your capital' : d.cash.portfolio_pct ? `after the portfolios (${d.cash.portfolio_pct}% of capital) and open positions` : 'after open positions'} />
           )}
         </div>
-      </Card>
+      </Card>}
       <PortfolioRiskCard />
       <HoldingsCard />
-      <Card>
+      {signals ? <><Card>
         <CardHeader title={`Open signals (${d.open.length})`} />
         {d.open.length ? <ul className="divide-y divide-zinc-800/70">{d.open.map((p) => <OpenRow key={p.id} p={p} />)}</ul> : (
           <EmptyState title="No open positions">On a signal page, press “I bought this” after you place the order with your broker.</EmptyState>
@@ -183,7 +185,9 @@ export default function Positions() {
             </table>
           </div>
         ) : <EmptyState title="No closed positions yet" />}
-      </Card>
+      </Card></> : (
+        <p className="px-1 text-sm text-zinc-500">Bought one of the daily signals as well? Press “I bought this” on its page and it is followed here: its stop, its target and when to sell.</p>
+      )}
     </div>
   )
 }

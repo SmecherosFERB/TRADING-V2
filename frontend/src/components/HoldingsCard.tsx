@@ -1,15 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Link } from 'react-router'
 import { getPortfolioTrades } from '../lib/api'
 import { fmtPrice } from '../lib/format'
-import { Card, CardHeader } from './ui'
+import { Card, CardHeader, EmptyState } from './ui'
 
 const usd = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`
 
 /** What you hold for the portfolios (the trades you confirmed on Today), one line per fund or coin. */
 export function HoldingsCard() {
   const d = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades }).data
-  if (!d?.holdings.length) return null
+  if (!d) return null
+  if (!d.holdings.length) return (
+    <Card>
+      <CardHeader title="Portfolio holdings" />
+      <EmptyState title="Nothing held yet">Place the trades listed on <Link to="/" className="text-zinc-200 underline decoration-zinc-600 underline-offset-2 hover:text-accent">Today</Link> at your broker, or just on paper, and confirm them there. From then on this page follows them.</EmptyState>
+    </Card>
+  )
   const total = d.holdings.reduce((a, h) => a + (h.value ?? 0), 0)
   const several = new Set(d.holdings.map((h) => h.key)).size > 1
   return (

@@ -17,8 +17,8 @@ const data: PositionsResp = {
   risk: { open_risk: 420, open_risk_pct: 4.2, max_pct: 6, positions: 1, max_positions: 8 },
 }
 
-function setup() {
-  vi.spyOn(api, 'getPositions').mockResolvedValue(data)
+function setup(d = data) {
+  vi.spyOn(api, 'getPositions').mockResolvedValue(d)
   vi.spyOn(api, 'getAccountEquity').mockResolvedValue({ capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0,
     realized_pnl: 0, total_pnl: 0, total_pct: 0, since: null, points: [], positions_open: 0, open_risk_pct: 0 })
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><Positions /></MemoryRouter></ToastProvider></QueryClientProvider>)
@@ -103,4 +103,11 @@ test('lists what the portfolios hold, with each profit', async () => {
   const rows = within(await screen.findByRole('table', { name: 'Portfolio holdings' })).getAllByRole('row').slice(1).map((r) => r.textContent)
   expect(rows[0]).toMatch(/SPYCore book5.*\$3,500\+\$120$/)
   expect(rows[1]).toMatch(/BTCFast crypto trend0\.01.*\$470−\$30$/)
+})
+
+test('with all the money in the portfolios and no signal bought, the empty signal cards stay away', async () => {
+  setup({ ...data, open: [], cash: { free: 0, portfolio_pct: 100, check: true } })
+  expect(await screen.findByText(/Bought one of the daily signals as well/)).toBeInTheDocument()
+  expect(screen.queryByText(/Open signals/)).toBeNull()
+  expect(screen.queryByRole('meter')).toBeNull()
 })
