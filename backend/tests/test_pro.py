@@ -1,6 +1,10 @@
 """Crypto Pro: its own database and API, separate from the main app."""
 import json
+import shutil
+import subprocess
+from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -264,3 +268,26 @@ def test_api_bots(tmp_path):
     assert client.get("/api/pro/bots/nope/state").status_code == 404
     assert client.put("/api/pro/bots/nope/state/sim", json={}).status_code == 404
     assert client.delete(f"/api/pro/bots/{gid}").status_code == 200 and client.get("/api/pro/bots").json() == []
+
+
+def test_the_result_of_the_test_is_served_and_agrees_with_its_own_rule(tmp_path):
+    client = TestClient(create_app(tmp_path, start_scheduler=False, runner=Runner(lambda m: None)))
+    d = client.get("/api/pro/test").json()
+    five = d["timeframes"]["5m"]
+    assert d["passes"] == (min(five["to_2025"]["avg_pct_of_notional"], five["2026"]["avg_pct_of_notional"]) > 0 and five["all"]["t"] > 2)
+    assert five["to_2025"]["trades"] + five["2026"]["trades"] == five["all"]["trades"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
+def test_the_replay_still_finds_the_code_of_the_page(tmp_path):
+    """The lab cuts the rules out of index.html: a stop must cost 0.5% plus the fees and slippage, whatever the page looks like."""
+    step = np.random.default_rng(3).normal(0, 0.0012, 14_000)
+    close = 100 * np.exp(np.cumsum(step))
+    opened = np.concatenate([[100], close[:-1]])
+    t = 1_704_067_200_000 + 60_000 * np.arange(len(close))
+    np.stack([t, opened, np.maximum(opened, close), np.minimum(opened, close), close, np.ones(len(close))], axis=1).astype(float).tofile(tmp_path / "X.f64")
+    script = Path(__file__).resolve().parents[1] / "scripts" / "crypto_pro_replay.mjs"
+    out = json.loads(subprocess.run(["node", str(script), str(tmp_path / "X.f64"), "5m", "costs"], check=True, capture_output=True, text=True).stdout)
+    stops = [pnl / notional for _, _, _, why, pnl, notional in out if why == "SL"]
+    assert len(out) > 30 and len(stops) > 5
+    assert max(stops) < -0.0055 and np.median(stops) == pytest.approx(-0.006, abs=2e-4)

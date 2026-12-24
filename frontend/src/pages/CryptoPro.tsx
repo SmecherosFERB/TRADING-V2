@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { createProBot, deleteProBot, getProBots, getProBrain, getProBreakdown, getProEnabled, getProPresets, getProTrades, patchProBot } from '../lib/api'
+import { createProBot, deleteProBot, getProBots, getProBrain, getProBreakdown, getProEnabled, getProPresets, getProTest, getProTrades, patchProBot } from '../lib/api'
 import type { ProBot, ProBreakdown, ProGroupRow } from '../lib/types'
 import { fmtPrice } from '../lib/format'
 import { Badge, Button, Card, CardHeader, EmptyState, Skeleton, Stat } from '../components/ui'
@@ -157,6 +157,30 @@ function BrainStatus({ bot }: { bot: string }) {
 
 
 const coinName = (c?: string | null) => (c === 'XAUUSD' ? 'Gold' : (c ?? '?').replace('USDT', ''))
+
+const month = (m: string) => new Date(`${m}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+const days = (x: number) => (x <= 1 ? 'within a day' : `after ${Math.round(x)} days`)
+const small = (x: number, digits: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(digits)}%`
+
+/** What the default rules did on real prices, before anyone waits for a bot to find out. */
+function DefaultTested() {
+  const t = useQuery({ queryKey: ['pro-test'], queryFn: getProTest, staleTime: Infinity }).data
+  if (!t || t.passes) return null
+  const d = t.timeframes['5m']
+  return (
+    <Card>
+      <CardHeader title="The default rules lose money" right={<Badge tone="red">Failed our test</Badge>}
+        sub={`This page’s own code, replayed on every minute from ${month(t.from)} to ${month(t.to)}, with ${t.coins.length} coins and ${d.all.trades.toLocaleString('en-US')} trades.`} />
+      <div className="max-w-prose space-y-2 p-4 text-sm text-zinc-300">
+        <p>The average trade lost {Math.abs(d.all.avg_pct_of_notional).toFixed(2)}% of the position after costs. At 40× that is{' '}
+          <span className="text-rose-300">{Math.abs(d.all.avg_pct_of_balance).toFixed(0)}% of the balance</span>, about twenty times a day. A typical $1,000 was down to $500{' '}
+          {days(d.days_to_half.median)} and to $100 {days(d.days_to_tenth.median)}.</p>
+        <p>Without fees and slippage the average trade made {small(d.no_costs.avg_pct_of_notional, 3)}, so there is almost nothing under the costs to rescue. Candles of 1, 3 and 15 minutes gave the same answer.</p>
+        <p className="text-xs text-zinc-500">Settings you change yourself weren’t tested. The bots are a simulator: use them to learn, not as a plan for real money.</p>
+      </div>
+    </Card>
+  )
+}
 
 /** Create a bot from a preset, or copy another bot's settings. Every bot gets a fresh paper account. */
 function NewBotForm({ bots, onDone, onCancel }: { bots: ProBot[]; onDone: (id: string) => void; onCancel?: () => void }) {
@@ -331,10 +355,12 @@ export default function CryptoPro() {
           <Button size="sm" variant="secondary" onClick={() => { setCreating(true); setParams({}) }}>+ New bot</Button>
         </nav>
       )}
+      {botsQ.data && (creating || (!botId && !bots.length)) && <DefaultTested />}
       {creating && botsQ.data && <NewBotForm bots={bots} onDone={(id) => open(id)} onCancel={() => setCreating(false)} />}
       {!creating && botsQ.data && !botId && (bots.length ? <CompareBots bots={bots} open={open} /> : (
         <NewBotForm bots={bots} onDone={(id) => open(id)} />
       ))}
+      {!creating && !botId && bots.length > 0 && <DefaultTested />}
       {!creating && botsQ.data && botId && !bot && (
         <Card><EmptyState title="This bot doesn’t exist any more">Pick another bot above or create a new one.</EmptyState></Card>
       )}

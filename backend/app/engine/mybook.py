@@ -253,7 +253,8 @@ def held_now(conn, store: BarStore) -> list[dict]:
         mine = [t for t in rows if t["symbol"] == symbol and t["key"] == key]
         price = last[(mine[0]["market"], symbol)]
         out.append({"key": key, "portfolio": NAMES[key], "symbol": symbol, "market": mine[0]["market"], "qty": round(qty, 6), "price": price,
-                    "value": round(qty * price, 2), "profit": round(sum(t["qty"] * (price - t["price"]) for t in mine), 2)})
+                    "value": round(qty * price, 2), "profit": round(sum(t["qty"] * (price - t["price"]) for t in mine), 2),
+                    "stands_for": stands_for(symbol) if mine[0]["market"] == "europe" else None})
     return out
 
 

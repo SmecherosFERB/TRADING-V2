@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -17,10 +17,10 @@ const data: PositionsResp = {
   risk: { open_risk: 420, open_risk_pct: 4.2, max_pct: 6, positions: 1, max_positions: 8 },
 }
 
-function setup(d = data) {
+function setup(d = data, account = {}) {
   vi.spyOn(api, 'getPositions').mockResolvedValue(d)
   vi.spyOn(api, 'getAccountEquity').mockResolvedValue({ capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0,
-    realized_pnl: 0, total_pnl: 0, total_pct: 0, since: null, points: [], positions_open: 0, open_risk_pct: 0 })
+    realized_pnl: 0, total_pnl: 0, total_pct: 0, since: null, points: [], positions_open: 0, open_risk_pct: 0, ...account })
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><Positions /></MemoryRouter></ToastProvider></QueryClientProvider>)
 }
 
@@ -101,8 +101,9 @@ test('lists what the portfolios hold, with each profit', async () => {
     { key: 'crypto_trend', portfolio: 'Fast crypto trend', symbol: 'BTC', market: 'crypto', qty: 0.01, price: 47000, value: 470, profit: -30 }] })
   setup()
   const rows = within(await screen.findByRole('table', { name: 'Portfolio holdings' })).getAllByRole('row').slice(1).map((r) => r.textContent)
-  expect(rows[0]).toMatch(/SPYCore book5.*\$3,500\+\$120$/)
-  expect(rows[1]).toMatch(/BTCFast crypto trend0\.01.*\$470−\$30$/)
+  expect(rows[0]).toMatch(/SPYUS stocks, Core book5.*\$3,50035\.0%35\.0%\+\$120$/)
+  expect(rows[1]).toMatch(/BTCBitcoin, Fast crypto trend0\.01.*\$470.*−\$30$/)
+  expect(rows).toHaveLength(2)                    // the account also holds a signal: what is left in cash isn't known here
 })
 
 test('with all the money in the portfolios and no signal bought, the empty signal cards stay away', async () => {
@@ -110,4 +111,19 @@ test('with all the money in the portfolios and no signal bought, the empty signa
   expect(await screen.findByText(/Bought one of the daily signals as well/)).toBeInTheDocument()
   expect(screen.queryByText(/Open signals/)).toBeNull()
   expect(screen.queryByRole('meter')).toBeNull()
+})
+
+test('the holdings show what is left in cash, and ask about money that was never entered', async () => {
+  const hold = (qty: number) => ({ orders: [], capital: 10000, holdings: [
+    { key: 'core_book', portfolio: 'Core book', symbol: 'CSPX', market: 'europe' as const, qty, price: 700, value: qty * 700, profit: 0, stands_for: 'SPY' }] })
+  vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue(hold(10))
+  setup(data, { positions_open: 1 })
+  const table = await screen.findByRole('table', { name: 'Portfolio holdings' })
+  expect(within(table).getByRole('cell', { name: /CSPX\s*US stocks/ })).toBeInTheDocument()
+  expect((await within(table).findByText('not invested')).closest('tr')).toHaveTextContent('$3,00030.0%')
+  cleanup()
+  vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue(hold(16))
+  setup(data, { positions_open: 1 })
+  expect(await screen.findByText(/worth \$1,200 more than the account\. Did you add money\?/)).toBeInTheDocument()
+  expect(screen.queryByText('not invested')).toBeNull()
 })

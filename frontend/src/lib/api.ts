@@ -1,4 +1,4 @@
-import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, Expect, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
+import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, Expect, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProTest, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -50,6 +50,7 @@ export const getProBreakdown = (bot: string) => req<ProBreakdown>(`${proBot(bot)
 export const getProTrades = (bot: string) => req<{ trades: ProTrade[]; stats: ProStats }>(`${proBot(bot)}/trades`)
 export const getProBots = () => req<ProBot[]>('/pro/bots')
 export const getProPresets = () => req<ProPreset[]>('/pro/presets')
+export const getProTest = () => req<ProTest>('/pro/test')
 export const createProBot = (b: { name: string; preset: string; copy_from?: string }) =>
   req<ProBot>('/pro/bots', { method: 'POST', body: JSON.stringify(b) })
 export const patchProBot = (bot: string, p: { name?: string; enabled?: boolean }) =>

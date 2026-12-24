@@ -2,6 +2,7 @@
 own paths under /api/pro/bots/{bot}/..."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,11 @@ def make_pro_router(db_path: Path, extra: list[APIRouter] | None = None) -> APIR
     @r.get("/presets")
     def presets():
         return public_presets()
+
+    @r.get("/test")
+    def test():
+        """The default rules replayed on three years of real minutes (scripts/crypto_pro_lab.py)."""
+        return json.loads((Path(__file__).resolve().parent.parent / "research" / "crypto_pro_test.json").read_text())
 
     # ---- bots -------------------------------------------------------------------------------------------
     @r.get("/bots")

@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, vi } from 'vitest'
 import * as api from '../lib/api'
 import type { AccountEquity } from '../lib/types'
-import { AccountHero } from './AccountHero'
+import { AccountHero, worstDrop } from './AccountHero'
 
 const base: AccountEquity = {
   capital: 10000, value: 10000, change_day: 0, change_day_pct: 0, open_pnl: 0, realized_pnl: 0, total_pnl: 0, total_pct: 0,
@@ -96,4 +96,16 @@ test('money added is not a gain, and can be entered and removed', async () => {
   expect(add).toHaveBeenCalledWith('2026-11-04', -1500)
   await userEvent.click(within(hero).getByRole('button', { name: 'Remove $1,000 of Nov 03, 2026 (entered by mistake)' }))
   expect(remove).toHaveBeenCalledWith(7)
+})
+
+test('money added is named on the curve, and neither it nor a withdrawal counts in the worst drop', async () => {
+  const points = [{ d: '2026-11-02', v: 10000 }, { d: '2026-11-03', v: 9000 }, { d: '2026-11-04', v: 14000 }, { d: '2026-11-05', v: 9000 }]
+  const paid = [{ id: 1, on: '2026-11-04', amount: 5000 }, { id: 2, on: '2026-11-05', amount: -5000 }]
+  expect(worstDrop(points, paid)).toBeCloseTo(-10)
+  expect(worstDrop([], [])).toBe(0)
+  show({ ...base, points, money: paid, since: '2026-11-02' })
+  expect(await screen.findByText('$5,000 added')).toBeInTheDocument()
+  expect(screen.getByText('$5,000 taken out')).toBeInTheDocument()
+  expect(screen.getByText('Worst drop').parentElement).toHaveTextContent('−10.0')
+  expect(screen.queryByText('Open risk')).toBeNull()
 })

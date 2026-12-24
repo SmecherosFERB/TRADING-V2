@@ -7,7 +7,8 @@ PAGE_SETTINGS_VERSION = 2  # the page's SETTINGS_VERSION: without it the page wo
 PRESETS: dict[str, dict] = {
     "default": {
         "label": "Default",
-        "description": "Crypto Pro as it ships: indicator score on 1–15 minute crypto charts, SL/TP, leverage.",
+        "description": "Crypto Pro as it ships: indicator score on 1–15 minute crypto charts, SL/TP, 40× leverage. "
+                       "It loses in our test on real prices, like the gold rule. Paper trading only.",
         "settings": {},
         "view": {"coin": "BTCUSDT", "tf": "5m", "running": True},
         "start_balance": 1000,

@@ -1,0 +1,312 @@
+{
+ "made": "2026-12-24",
+ "from": "2024-01",
+ "to": "2026-11",
+ "coins": [
+  "BTC",
+  "ETH",
+  "SOL",
+  "BNB",
+  "XRP",
+  "DOGE"
+ ],
+ "timeframes": {
+  "5m": {
+   "all": {
+    "trades": 127636,
+    "win_rate": 0.425,
+    "avg_pct_of_notional": -0.1076,
+    "avg_pct_of_balance": -4.029,
+    "t": -43.12,
+    "reasons": {
+     "SL": 0.343,
+     "BE": 0.238,
+     "TIME": 0.191,
+     "REVERSE": 0.174,
+     "TP2": 0.054
+    }
+   },
+   "to_2025": {
+    "trades": 92761,
+    "win_rate": 0.4356,
+    "avg_pct_of_notional": -0.1054,
+    "avg_pct_of_balance": -3.978,
+    "t": -37.14,
+    "reasons": {
+     "SL": 0.366,
+     "BE": 0.255,
+     "TIME": 0.168,
+     "REVERSE": 0.153,
+     "TP2": 0.059
+    }
+   },
+   "2026": {
+    "trades": 34875,
+    "win_rate": 0.3967,
+    "avg_pct_of_notional": -0.1134,
+    "avg_pct_of_balance": -4.164,
+    "t": -22.28,
+    "reasons": {
+     "SL": 0.283,
+     "TIME": 0.252,
+     "REVERSE": 0.231,
+     "BE": 0.195,
+     "TP2": 0.04
+    }
+   },
+   "no_costs": {
+    "trades": 126830,
+    "win_rate": 0.46,
+    "avg_pct_of_notional": 0.003,
+    "avg_pct_of_balance": 0.112,
+    "t": 1.33,
+    "reasons": {
+     "SL": 0.321,
+     "BE": 0.248,
+     "TIME": 0.193,
+     "REVERSE": 0.182,
+     "TP2": 0.056
+    }
+   },
+   "by_coin": {
+    "BTC": -0.1103,
+    "ETH": -0.1082,
+    "SOL": -0.1064,
+    "BNB": -0.1087,
+    "XRP": -0.1117,
+    "DOGE": -0.1021
+   },
+   "days_to_half": {
+    "median": 0.6,
+    "never_pct": 0.0
+   },
+   "days_to_tenth": {
+    "median": 2.0,
+    "never_pct": 0.0
+   }
+  },
+  "1m": {
+   "all": {
+    "trades": 197274,
+    "win_rate": 0.3447,
+    "avg_pct_of_notional": -0.1124,
+    "avg_pct_of_balance": -3.726,
+    "t": -62.41,
+    "reasons": {
+     "REVERSE": 0.503,
+     "SL": 0.185,
+     "BE": 0.181,
+     "TIME": 0.088,
+     "TP2": 0.043
+    }
+   },
+   "to_2025": {
+    "trades": 141310,
+    "win_rate": 0.3601,
+    "avg_pct_of_notional": -0.1098,
+    "avg_pct_of_balance": -3.699,
+    "t": -52.96,
+    "reasons": {
+     "REVERSE": 0.472,
+     "SL": 0.204,
+     "BE": 0.198,
+     "TIME": 0.078,
+     "TP2": 0.048
+    }
+   },
+   "2026": {
+    "trades": 55964,
+    "win_rate": 0.3058,
+    "avg_pct_of_notional": -0.1189,
+    "avg_pct_of_balance": -3.794,
+    "t": -33.59,
+    "reasons": {
+     "REVERSE": 0.582,
+     "BE": 0.139,
+     "SL": 0.137,
+     "TIME": 0.111,
+     "TP2": 0.031
+    }
+   },
+   "no_costs": {
+    "trades": 196739,
+    "win_rate": 0.382,
+    "avg_pct_of_notional": 0.0002,
+    "avg_pct_of_balance": -0.019,
+    "t": -0.35,
+    "reasons": {
+     "REVERSE": 0.512,
+     "BE": 0.187,
+     "SL": 0.168,
+     "TIME": 0.088,
+     "TP2": 0.045
+    }
+   },
+   "by_coin": {
+    "BTC": -0.1172,
+    "ETH": -0.1096,
+    "SOL": -0.1099,
+    "BNB": -0.1123,
+    "XRP": -0.1158,
+    "DOGE": -0.1107
+   },
+   "days_to_half": {
+    "median": 0.5,
+    "never_pct": 0.0
+   },
+   "days_to_tenth": {
+    "median": 1.6,
+    "never_pct": 0.0
+   }
+  },
+  "3m": {
+   "all": {
+    "trades": 134098,
+    "win_rate": 0.4191,
+    "avg_pct_of_notional": -0.107,
+    "avg_pct_of_balance": -3.957,
+    "t": -45.45,
+    "reasons": {
+     "SL": 0.318,
+     "BE": 0.235,
+     "REVERSE": 0.211,
+     "TIME": 0.183,
+     "TP2": 0.052
+    }
+   },
+   "to_2025": {
+    "trades": 96920,
+    "win_rate": 0.4305,
+    "avg_pct_of_notional": -0.1045,
+    "avg_pct_of_balance": -3.895,
+    "t": -38.99,
+    "reasons": {
+     "SL": 0.341,
+     "BE": 0.252,
+     "REVERSE": 0.187,
+     "TIME": 0.162,
+     "TP2": 0.058
+    }
+   },
+   "2026": {
+    "trades": 37178,
+    "win_rate": 0.3894,
+    "avg_pct_of_notional": -0.1135,
+    "avg_pct_of_balance": -4.118,
+    "t": -23.64,
+    "reasons": {
+     "REVERSE": 0.274,
+     "SL": 0.258,
+     "TIME": 0.239,
+     "BE": 0.191,
+     "TP2": 0.038
+    }
+   },
+   "no_costs": {
+    "trades": 133302,
+    "win_rate": 0.4529,
+    "avg_pct_of_notional": 0.0037,
+    "avg_pct_of_balance": 0.134,
+    "t": 1.66,
+    "reasons": {
+     "SL": 0.297,
+     "BE": 0.243,
+     "REVERSE": 0.219,
+     "TIME": 0.186,
+     "TP2": 0.054
+    }
+   },
+   "by_coin": {
+    "BTC": -0.1141,
+    "ETH": -0.1047,
+    "SOL": -0.105,
+    "BNB": -0.1049,
+    "XRP": -0.1127,
+    "DOGE": -0.1024
+   },
+   "days_to_half": {
+    "median": 0.6,
+    "never_pct": 0.0
+   },
+   "days_to_tenth": {
+    "median": 1.9,
+    "never_pct": 0.0
+   }
+  },
+  "15m": {
+   "all": {
+    "trades": 94309,
+    "win_rate": 0.4501,
+    "avg_pct_of_notional": -0.103,
+    "avg_pct_of_balance": -4.029,
+    "t": -36.11,
+    "reasons": {
+     "SL": 0.426,
+     "BE": 0.255,
+     "TIME": 0.232,
+     "TP2": 0.06,
+     "REVERSE": 0.027
+    }
+   },
+   "to_2025": {
+    "trades": 68895,
+    "win_rate": 0.4571,
+    "avg_pct_of_notional": -0.1011,
+    "avg_pct_of_balance": -3.961,
+    "t": -32.1,
+    "reasons": {
+     "SL": 0.441,
+     "BE": 0.27,
+     "TIME": 0.199,
+     "TP2": 0.066,
+     "REVERSE": 0.023
+    }
+   },
+   "2026": {
+    "trades": 25414,
+    "win_rate": 0.4312,
+    "avg_pct_of_notional": -0.1082,
+    "avg_pct_of_balance": -4.213,
+    "t": -17.4,
+    "reasons": {
+     "SL": 0.384,
+     "TIME": 0.322,
+     "BE": 0.212,
+     "TP2": 0.044,
+     "REVERSE": 0.039
+    }
+   },
+   "no_costs": {
+    "trades": 93342,
+    "win_rate": 0.493,
+    "avg_pct_of_notional": 0.0081,
+    "avg_pct_of_balance": 0.322,
+    "t": 3.08,
+    "reasons": {
+     "SL": 0.405,
+     "BE": 0.265,
+     "TIME": 0.239,
+     "TP2": 0.062,
+     "REVERSE": 0.029
+    }
+   },
+   "by_coin": {
+    "BTC": -0.1017,
+    "ETH": -0.1016,
+    "SOL": -0.1067,
+    "BNB": -0.1012,
+    "XRP": -0.1094,
+    "DOGE": -0.0969
+   },
+   "days_to_half": {
+    "median": 0.7,
+    "never_pct": 0.0
+   },
+   "days_to_tenth": {
+    "median": 2.6,
+    "never_pct": 0.0
+   }
+  }
+ },
+ "passes": false
+}

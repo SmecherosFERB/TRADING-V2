@@ -91,7 +91,7 @@ export default function News() {
         <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="news-symbol" className="mb-1 block text-xs text-zinc-400">Symbol</label>
-            <input id="news-symbol" className={clsx(input, 'w-32 uppercase')} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. NVDA" />
+            <input id="news-symbol" className={clsx(input, 'w-32 uppercase placeholder:normal-case')} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. NVDA" />
           </div>
           <Segmented value={draftMarket} onChange={setDraftMarket}
             options={[{ value: 'stocks', label: MARKET_LABEL.stocks }, { value: 'crypto', label: MARKET_LABEL.crypto }]} />

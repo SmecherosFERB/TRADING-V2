@@ -553,8 +553,11 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   the menu and stops it trading everywhere: the brain closes its browser and idles, and open pages show "switched
   off". Its database, trades and settings are kept. An open position stays as it is and its SL/TP aren't watched
   while off. Switching back on resumes within about 30 seconds.
-- **Not tested by our labs.** Its default 40× leverage on 1–15 minute signals is very risky; treat it as paper
-  trading.
+- **The default rules lose, tested.** `backend/scripts/crypto_pro_lab.py` replays the page's own code on every minute from January
+  2024 to November 2026 for six coins (127,636 trades). The average trade loses 0.11% of the position after costs, which at 40× is 4% of
+  the balance; a typical $1,000 is halved within a day. Without costs it makes +0.003%, so there is no edge under the fees either, and
+  1, 3 and 15 minute candles say the same. The page shows this before you create a bot. It is a simulator to learn with, not a plan for
+  real money.
 
 ## Daily runs: rate limits and backups
 

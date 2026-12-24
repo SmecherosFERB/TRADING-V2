@@ -296,7 +296,7 @@ export interface YearlyFees { per_order: number; band_pct: number; orders: numbe
   wide: { band_pct: number; orders: number; usd: number; pct: number | null } | null }
 export interface TradingHours { city: string; opens_at: string; closes_at: string; open: boolean; early: boolean }
 export interface PortfolioTrades { fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; checked_next?: Record<string, string>; hours?: TradingHours; waiting?: string | null; funds?: 'us' | 'european'
-  holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; price: number; value: number | null; profit: number }[] }
+  holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; price: number; value: number | null; profit: number; stands_for?: string | null }[] }
 export interface PortfolioFills { traded_on: string; fills: { key: string; symbol: string; side: 'buy' | 'sell'; qty: number; price: number }[] }
 export interface Portfolios {
   momentum: { stocks: MomentumMarket & { live?: LivePortfolio }; crypto: MomentumMarket & { live?: LivePortfolio }
@@ -350,6 +350,10 @@ export interface PortfolioFillRow { client_order_id: string; key: string; symbol
 /** Synced paper fills vs the plan's entry (design 2026-12-12, U6). */
 export interface AlpacaSlippage { n: number; avg_pct: number | null; avg_r: number | null; suggested_cost: number | null }
 export interface ProBrain { alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }
+interface ProTestPart { trades: number; win_rate: number; avg_pct_of_notional: number; avg_pct_of_balance: number; t: number }
+export interface ProTest { made: string; from: string; to: string; coins: string[]; passes: boolean
+  timeframes: Record<string, { all: ProTestPart; to_2025: ProTestPart; '2026': ProTestPart; no_costs: ProTestPart
+    days_to_half: { median: number; never_pct: number }; days_to_tenth: { median: number; never_pct: number } }> }
 export interface ProPreset { id: string; label: string; description: string; coin: string; tf: string; start_balance: number }
 export interface ProBot {
   id: string; name: string; preset: string; enabled: boolean; created_at: string

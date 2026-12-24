@@ -127,3 +127,15 @@ test('a bot can be paused and deleted', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Delete bot' }))
   expect(del).toHaveBeenCalledWith('b1')
 })
+
+test('says what the default rules did on real prices, before a bot is created', async () => {
+  const part = { trades: 127636, win_rate: 0.425, avg_pct_of_notional: -0.1076, avg_pct_of_balance: -4.03, t: -43 }
+  vi.spyOn(api, 'getProTest').mockResolvedValue({ made: '2026-12-24', from: '2024-01', to: '2026-11', coins: ['BTC', 'ETH'], passes: false,
+    timeframes: { '5m': { all: part, to_2025: part, '2026': part, no_costs: { ...part, avg_pct_of_notional: 0.003 },
+      days_to_half: { median: 0.6, never_pct: 0 }, days_to_tenth: { median: 2, never_pct: 0 } } } })
+  wrap('/pro', [])
+  expect(await screen.findByText('The default rules lose money')).toBeInTheDocument()
+  expect(screen.getByText(/from January 2024 to November 2026, with 2 coins and 127,636 trades/)).toBeInTheDocument()
+  expect(screen.getByText(/down to \$500 within a day and to \$100 after 2 days/)).toBeInTheDocument()
+  expect(screen.getByText(/average trade made \+0\.003%/)).toBeInTheDocument()
+})

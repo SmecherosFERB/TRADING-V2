@@ -942,3 +942,24 @@ part of the app where being wrong costs the most. This tests it as it is; nothin
   Crypto Pro page shows the result next to the bots, in one sentence with the numbers. Existing bots and their settings
   are not touched either way.
 - **Not added to the count of 127:** whatever comes out, this can't enter the account, and no version is picked.
+
+## Results 27: round 22 (21:54 UTC): Crypto Pro's default rules fail, everywhere
+First the replay itself, on 200,000 minutes of a random walk: without costs the average trade is 0.006% ± 0.011%, so the
+harness makes no edge of its own.
+
+| 5-minute candles, six coins | trades | average trade, % of the position | % of the balance | t |
+|---|---|---|---|---|
+| 2024–2025 | 92,761 | −0.105 | −4.0 | −37 |
+| 2026 | 34,875 | −0.113 | −4.2 | −22 |
+| Whole period | 127,636 | −0.108 | −4.0 | −43 |
+| Whole period, no costs at all | 126,830 | +0.003 | +0.1 | 1.3 |
+
+- **Every coin** loses between 0.10% and 0.11% a trade. Candles of 1, 3 and 15 minutes: −0.112%, −0.107%, −0.103%.
+- **Without costs** the 15-minute version has the only sign of anything, +0.008% a trade (t 3.1); a trade costs about 0.11%,
+  fourteen times as much.
+- **How long $1,000 lasts:** the median start is halved after 0.6 days and at a tenth after 2.0 days. Not one start in three
+  years escaped either.
+- **Done, as the rule says:** the Crypto Pro page shows it with the numbers under the list of bots, and above the form for a new one; the
+  preset and the README say it too. No bot or setting was changed.
+- **A detail that costs money:** about twenty trades a day at 40× is a turnover of 800 times the balance a day, each way. No
+  plausible signal pays for that.

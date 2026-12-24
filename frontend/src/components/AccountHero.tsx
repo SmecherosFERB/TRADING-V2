@@ -31,9 +31,21 @@ function inRange(points: Point[], range: Range): Point[] {
   return out.length >= 2 ? out : points
 }
 
+/** The deepest fall from a high, with money added or taken out left aside: a withdrawal is not a loss. */
+export function worstDrop(points: Point[], paid: { on: string; amount: number }[]): number {
+  let level = 1, top = 1, worst = 0
+  for (let i = 1; i < points.length; i++) {
+    const flow = paid.filter((m) => m.on > points[i - 1].d && m.on <= points[i].d).reduce((a, m) => a + m.amount, 0)
+    if (points[i - 1].v > 0) level *= (points[i].v - flow) / points[i - 1].v
+    top = Math.max(top, level)
+    worst = Math.min(worst, level / top - 1)
+  }
+  return worst * 100
+}
+
 const W = 1000, H = 180, PAD = 14
 
-function Curve({ points, capital }: { points: Point[]; capital: number }) {
+function Curve({ points, capital, paid }: { points: Point[]; capital: number; paid: { on: string; amount: number }[] }) {
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const geo = useMemo(() => {
@@ -57,6 +69,11 @@ function Curve({ points, capital }: { points: Point[]; capital: number }) {
   }
   const h = hover != null ? points[hover] : null
   const first = points[0], last = points[points.length - 1]
+  // money added or taken out: the step it makes in the curve is not a gain, so the curve says what it is
+  const steps = [...paid.filter((m) => m.on > first.d && m.on <= last.d).reduce((a, m) => {
+    const i = points.findIndex((p) => p.d >= m.on)
+    return a.set(i, (a.get(i) ?? 0) + m.amount)
+  }, new Map<number, number>())]
   return (
     <div ref={box} className="relative h-44 touch-none select-none sm:h-48" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible"
@@ -75,8 +92,13 @@ function Curve({ points, capital }: { points: Point[]; capital: number }) {
         <motion.path d={geo.line} fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
           vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
+        {steps.map(([i]) => <line key={i} x1={geo.x(i)} x2={geo.x(i)} y1="0" y2={H} stroke="var(--color-zinc-700)" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}
         {h && <line x1={geo.x(hover!)} x2={geo.x(hover!)} y1="0" y2={H} stroke="var(--color-zinc-600)" vectorEffect="non-scaling-stroke" />}
       </svg>
+      {steps.length <= 4 && steps.map(([i, amount]) => (
+        <span key={i} className={clsx('num pointer-events-none absolute bottom-0 whitespace-nowrap text-[11px] text-zinc-400', i > points.length / 2 ? '-translate-x-[calc(100%+5px)]' : 'translate-x-[5px]')}
+          style={{ left: `${(geo.x(i) / W) * 100}%` }}>{money(amount)} {amount > 0 ? 'added' : 'taken out'}</span>
+      ))}
       {h && (
         <>
           <span className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-4 ring-accent/20"
@@ -176,6 +198,7 @@ export function AccountHero() {
   const has = d.points.length > 0
   // money added or taken out inside the range is not a gain or a loss
   const moved = (d.money ?? []).filter((m) => pts.length && m.on > pts[0].d && m.on <= pts[pts.length - 1].d).reduce((a, m) => a + m.amount, 0)
+  const signals = (d.contributions ?? []).some((c) => c.status === 'open' && !c.portfolio)   // only these have a stop
   const rangeChange = pts.length > 1 ? pts[pts.length - 1].v - pts[0].v - moved : 0
   return (
     <section aria-labelledby="hero-title" className="surface-hero overflow-hidden">
@@ -197,7 +220,7 @@ export function AccountHero() {
       <div className="px-5 pt-4 sm:px-7">
         {has && pts.length > 1 ? (
           <>
-            <Curve key={range} points={pts} capital={d.start ?? d.capital} />
+            <Curve key={range} points={pts} capital={d.start ?? d.capital} paid={d.money ?? []} />
             <p className="num mt-1 text-xs text-zinc-500">
               {fmtDate(pts[0].d)} to {fmtDate(pts[pts.length - 1].d)}: <span className={tone(rangeChange)}>{signedMoney(rangeChange)}</span>
             </p>
@@ -219,9 +242,13 @@ export function AccountHero() {
         <Cell label="Since start" hint={d.since ? `since ${fmtDate(d.since)}` : 'no positions yet'}>
           <span className={tone(d.total_pnl)}>{signedPct(d.total_pct)}</span>
         </Cell>
-        <Cell label="Open risk" hint="lost if every stop is hit">
-          {d.open_risk_pct.toFixed(1)}% <span className="text-sm font-normal text-zinc-500">of capital</span>
-        </Cell>
+        {signals || d.open_risk_pct > 0 ? (
+          <Cell label="Open risk" hint="lost if every stop is hit">
+            {d.open_risk_pct.toFixed(1)}% <span className="text-sm font-normal text-zinc-500">of capital</span>
+          </Cell>
+        ) : (
+          <Cell label="Worst drop" hint="from its highest day">{signedPct(worstDrop(d.points, d.money ?? []))}</Cell>
+        )}
       </div>
       {has && <WhatMoved d={d} />}
       {has && <MoneyMoved rows={d.money ?? []} />}
