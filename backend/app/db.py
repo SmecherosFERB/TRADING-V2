@@ -129,6 +129,10 @@ def _migrate(conn) -> None:
                       ("exit_mode", "TEXT NOT NULL DEFAULT 'fixed'")):
         if pcols and name not in pcols:
             conn.execute(f"ALTER TABLE positions ADD COLUMN {name} {ddl}")
+    if pcols and "paid_price" not in pcols:             # as you paid it: `entry` and `qty` follow dividends and splits
+        conn.execute("ALTER TABLE positions ADD COLUMN paid_price REAL")
+        conn.execute("ALTER TABLE positions ADD COLUMN paid_qty REAL")
+        conn.execute("UPDATE positions SET paid_price = entry, paid_qty = qty")
     conn.commit()
 
 
@@ -749,10 +753,10 @@ def add_position(conn, signal: dict, entry: float, qty: float, opened_at: date, 
                  note: str = "") -> int:
     cur = conn.execute(
         "INSERT INTO positions(signal_id, market, symbol, setup, sector, opened_at, entry, qty, initial_stop, stop, "
-        "target, status, note, created_at, direction, exit_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?, ?)",
+        "target, status, note, created_at, direction, exit_mode, paid_price, paid_qty) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?, ?, ?, ?)",
         (signal["id"], signal["market"], signal["symbol"], signal["setup"], sector, opened_at.isoformat(), entry, qty,
          signal["stop"], signal["stop"], signal.get("target_2r"), note, _now(), signal.get("direction") or "long",
-         signal.get("exit_mode") or "fixed"))
+         signal.get("exit_mode") or "fixed", entry, qty))
     conn.commit()
     return int(cur.lastrowid)
 

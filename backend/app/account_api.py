@@ -6,11 +6,12 @@ from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app import db
 from app.config import get_param
-from app.engine import money, mybook
+from app.engine import money, mybook, tradebook
 from app.engine.account import account_curve
 from app.engine.actions import open_risk
 from app.engine.expect import BILLS, expect
@@ -55,20 +56,31 @@ def make_account_router(get_conn: Callable, store: BarStore) -> APIRouter:
                                   None if spy is None else pd.Series(spy["close"].to_numpy(dtype=float), index=spy.index.date).dropna())
         out["money"] = rows
         out["contributions"] = mybook.grouped(out["contributions"], book)
-        sold = sum(c["total"] for c in out["contributions"] if c["status"] == "closed")
+        gains = mybook.realised(placed)                    # a holding sold in part counts with that part
+        realised = {m: sum(c["total"] for c in out["contributions"] if c["status"] == "closed" and c["market"] == m and not c.get("portfolio"))
+                    + sum(gains.get(t["id"], 0.0) for t in placed if (t["market"] == "crypto") == (m == "crypto")) for m in ("stocks", "crypto")}
+        sold = sum(realised.values())
         out["realized_pnl"], out["open_pnl"] = round(sold, 2), round(out["total_pnl"] - sold, 2)
         open_ = [p for p in positions if p["status"] == "open"]
         out["positions_open"] = len(open_) + len(mybook.holdings(placed))
         # after-tax estimate on realised profit, each market at its own rate (U5; per market 2026-12-23 G3)
         rates = {m: float(get_param(f"account.tax_pct_{m}") or 0) / 100 for m in ("stocks", "crypto")}
-        realised = {m: sum(c["total"] for c in out["contributions"] if c["status"] == "closed" and c["market"] == m)
-                    for m in rates}
         tax = sum(rates[m] * max(0.0, realised[m]) for m in rates)
         out["tax"] = {"stocks_pct": rates["stocks"] * 100, "crypto_pct": rates["crypto"] * 100, "amount": round(tax, 2)}
         out["tax_pct"] = rates["stocks"] * 100 if rates["stocks"] == rates["crypto"] else None
         out["after_tax_value"] = round(out["value"] - tax, 2) if any(rates.values()) else None
         out["open_risk_pct"] = round(open_risk(open_) / capital * 100, 2) if capital else 0.0
         return out
+
+    @r.get("/trades")
+    def your_trades(conn=Depends(get_conn)):
+        rows = tradebook.lines(conn)
+        return {"years": tradebook.by_year(rows), "trades": rows[::-1]}
+
+    @r.get("/trades.csv", response_class=PlainTextResponse)
+    def your_trades_csv(conn=Depends(get_conn)):
+        return PlainTextResponse(tradebook.as_csv(tradebook.lines(conn)), media_type="text/csv",
+                                 headers={"Content-Disposition": 'attachment; filename="my-trades.csv"'})
 
     @r.post("/money")
     def money_add(body: MoneyIn, conn=Depends(get_conn)):

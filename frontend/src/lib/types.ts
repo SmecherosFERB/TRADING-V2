@@ -350,6 +350,11 @@ export interface PortfolioFillRow { client_order_id: string; key: string; symbol
 /** Synced paper fills vs the plan's entry (design 2026-12-12, U6). */
 export interface AlpacaSlippage { n: number; avg_pct: number | null; avg_r: number | null; suggested_cost: number | null }
 export interface ProBrain { alive: boolean; seconds_ago: number | null; last_seen: string | null; info: Record<string, unknown> | null }
+/** Every trade you recorded, newest first, at the prices you entered. */
+export interface YourTrades {
+  years: { year: number; trades: number; stocks: number; crypto: number }[]
+  trades: { on: string; symbol: string; market: Market | 'europe'; source: string; side: string; units: number; price: number; amount: number; profit: number | null }[]
+}
 interface ProTestPart { trades: number; win_rate: number; avg_pct_of_notional: number; avg_pct_of_balance: number; t: number }
 export interface ProTest { made: string; from: string; to: string; coins: string[]; passes: boolean
   timeframes: Record<string, { all: ProTestPart; to_2025: ProTestPart; '2026': ProTestPart; no_costs: ProTestPart

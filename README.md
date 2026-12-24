@@ -105,6 +105,10 @@ Portfolios are checked weekly, and nearly every week a few shares change: about 
 **Money added or taken out** goes under *My positions → Money added or taken out*, with its date. The trades are then sized on the right amount, and
 neither the curve's step nor the return counts it as a profit or a loss. Small amounts wait in T-bills until a change is big enough to trade.
 
+**Your trades and each year's profit** are at the bottom of the same card (*Trades and profit by year*), with a CSV file of every trade: date,
+units, the price you entered, and the profit of each sale against the average price you had paid. Dividends and splits don't change these prices.
+Dividends, interest and fees aren't in the file; for tax, your broker's yearly statement is what counts.
+
 **Next to SPY:** the same card shows what the same money, paid in on the same days, would be worth in SPY with dividends, before costs and tax. It is
 the question the whole app has to answer, asked about your own account. Less than a year of it says little.
 

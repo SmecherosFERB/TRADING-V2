@@ -8,6 +8,7 @@ import { fmtDate } from '../lib/format'
 import { AnimatedNumber } from './motion'
 import { Fold } from './Fold'
 import { MoneyMoved } from './MoneyMoved'
+import { TradesByYear } from './TradesByYear'
 import { Segmented, Skeleton } from './ui'
 
 type Range = '1m' | '3m' | '1y' | 'all'
@@ -137,7 +138,7 @@ function WhatMoved({ d }: { d: AccountEquity }) {
       <p aria-label="How the value is made" className="num flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-zinc-950/50 px-3 py-2.5 text-sm text-zinc-400">
         <span className="font-medium text-zinc-50">{money(d.value)}</span>=
         <span>{d.added ? 'money put in' : 'starting capital'} <span className="text-zinc-200">{money(d.capital)}</span></span>+
-        <span>profit from positions you sold <span className={tone(d.realized_pnl)}>{signedMoney(d.realized_pnl)}</span></span>+
+        <span>profit from what you sold <span className={tone(d.realized_pnl)}>{signedMoney(d.realized_pnl)}</span></span>+
         <span>open profit at the last close <span className={tone(d.open_pnl)}>{signedMoney(d.open_pnl)}</span></span>
       </p>
       {d.after_tax_value != null && (
@@ -236,7 +237,7 @@ export function AccountHero() {
         <Cell label="Open profit" hint={`${d.positions_open} ${d.positions_open === 1 ? 'position' : 'positions'} open`}>
           <span className={tone(d.open_pnl)}><AnimatedNumber value={d.open_pnl} format={signedMoney} /></span>
         </Cell>
-        <Cell label="Realised" hint="from positions you sold">
+        <Cell label="Realised" hint="from what you sold">
           <span className={tone(d.realized_pnl)}><AnimatedNumber value={d.realized_pnl} format={signedMoney} /></span>
         </Cell>
         <Cell label="Since start" hint={d.since ? `since ${fmtDate(d.since)}` : 'no positions yet'}>
@@ -252,6 +253,7 @@ export function AccountHero() {
       </div>
       {has && <WhatMoved d={d} />}
       {has && <MoneyMoved rows={d.money ?? []} />}
+      {has && <TradesByYear />}
     </section>
   )
 }

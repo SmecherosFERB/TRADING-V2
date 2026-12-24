@@ -63,7 +63,7 @@ test('“What moved it” shows where the value comes from and each position’s
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(toggle)
   expect(within(hero).getByLabelText('How the value is made')).toHaveTextContent(
-    '$10,150=starting capital $10,000+profit from positions you sold +$100+open profit at the last close +$50')
+    '$10,150=starting capital $10,000+profit from what you sold +$100+open profit at the last close +$50')
   const rows = within(within(hero).getByRole('table')).getAllByRole('row')
   expect(within(rows[1]).getByRole('link', { name: 'AAA' })).toHaveAttribute('href', '#position-1')   // jumps to its row below
   expect(rows[1]).toHaveTextContent(/AAA\s*Holding\s*\+\$50\s*\+\$50/)

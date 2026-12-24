@@ -21,11 +21,21 @@ NAMES = {"core_book": "Core book", "crypto_trend": "Fast crypto trend", "momentu
          "momentum_portfolio:crypto": "Momentum, crypto"}
 DDL = """CREATE TABLE IF NOT EXISTS my_portfolio_trades(id INTEGER PRIMARY KEY, batch TEXT NOT NULL, key TEXT NOT NULL,
   symbol TEXT NOT NULL, market TEXT NOT NULL, qty REAL NOT NULL, price REAL NOT NULL, traded_on TEXT NOT NULL,
-  rebalance TEXT NOT NULL)"""
+  rebalance TEXT NOT NULL, paid_price REAL, paid_qty REAL)"""
+
+
+def _table(conn) -> None:
+    """`price` and `qty` follow the price history (dividends, splits), so that returns are right; `paid_…` stay as you entered them."""
+    conn.execute(DDL)
+    if "paid_price" not in {r[1] for r in conn.execute("PRAGMA table_info(my_portfolio_trades)")}:
+        conn.execute("ALTER TABLE my_portfolio_trades ADD COLUMN paid_price REAL")
+        conn.execute("ALTER TABLE my_portfolio_trades ADD COLUMN paid_qty REAL")
+        conn.execute("UPDATE my_portfolio_trades SET paid_price = price, paid_qty = qty")
+        conn.commit()
 
 
 def trades(conn) -> list[dict]:
-    conn.execute(DDL)
+    _table(conn)
     return [dict(r) for r in conn.execute("SELECT * FROM my_portfolio_trades ORDER BY traded_on, id")]
 
 
@@ -34,6 +44,23 @@ def holdings(rows: list[dict]) -> dict[tuple[str, str], float]:
     for t in rows:
         out[(t["key"], t["symbol"])] = out.get((t["key"], t["symbol"]), 0.0) + t["qty"]
     return {k: q for k, q in out.items() if abs(q) > 1e-9}
+
+
+def realised(rows: list[dict], as_paid: bool = False) -> dict[int, float]:
+    """Sale (its trade id) → profit against the average price of what was held then. `as_paid`: with the prices you entered, the same
+    symbol of two portfolios counted together, as in your broker account; otherwise on the scale the returns use."""
+    pools: dict[tuple, list[float]] = {}
+    out = {}
+    for t in rows:
+        pool = pools.setdefault((t["market"], t["symbol"]) if as_paid else (t["key"], t["symbol"]), [0.0, 0.0])      # units, cost
+        amount = abs(t["paid_price"] * t["paid_qty"] if as_paid else t["price"] * t["qty"])
+        if t["qty"] > 0:
+            pool[0], pool[1] = pool[0] + t["qty"], pool[1] + amount
+            continue
+        cost = pool[1] * min(1.0, -t["qty"] / pool[0]) if pool[0] > 1e-9 else amount
+        out[t["id"]] = amount - cost
+        pool[0], pool[1] = pool[0] + t["qty"], pool[1] - cost
+    return out
 
 
 def _done(rows: list[dict]) -> dict[str, str]:
@@ -194,16 +221,17 @@ def record(conn, store: BarStore, fills: list[dict], traded_on: date) -> int:
             raise ValueError(f"{f['symbol']} is not on the list of trades any more: reload the page")
         if f["side"] == "sell" and f["qty"] > held.get(k, 0.0) * 1.000001:
             raise ValueError(f"You hold {held.get(k, 0.0):g} {f['symbol']} in this portfolio, less than the {f['qty']:g} sold")
-        lines.append((batch, *k, market[k], f["qty"] if f["side"] == "buy" else -f["qty"], f["price"], traded_on.isoformat(), on[f["key"]]))
-    conn.executemany("INSERT INTO my_portfolio_trades(batch, key, symbol, market, qty, price, traded_on, rebalance)"
-                     " VALUES (?,?,?,?,?,?,?,?)", lines)
+        qty = f["qty"] if f["side"] == "buy" else -f["qty"]
+        lines.append((batch, *k, market[k], qty, f["price"], traded_on.isoformat(), on[f["key"]], f["price"], qty))
+    conn.executemany("INSERT INTO my_portfolio_trades(batch, key, symbol, market, qty, price, traded_on, rebalance, paid_price, paid_qty)"
+                     " VALUES (?,?,?,?,?,?,?,?,?,?)", lines)
     conn.commit()
     return len(lines)
 
 
 def undo(conn) -> int:
     """Take back the last confirmed list. Returns how many trades were removed."""
-    conn.execute(DDL)
+    _table(conn)
     conn.execute("DELETE FROM settings WHERE key LIKE 'meta.my_check.%'")          # decided with those trades in hand
     n = conn.execute("DELETE FROM my_portfolio_trades WHERE batch = (SELECT max(batch) FROM my_portfolio_trades)").rowcount
     conn.commit()
@@ -213,7 +241,7 @@ def undo(conn) -> int:
 def rescale(conn, market: str, symbol: str, factor: float, day: date) -> None:
     """Keep the trades from before `day` on the price history's new scale: a dividend lowers what you paid (that is how it counts as
     profit, T-bill interest included); a split also changes the number of shares."""
-    conn.execute(DDL)
+    _table(conn)
     conn.execute("UPDATE my_portfolio_trades SET price=price*?, qty=qty/? WHERE market=? AND symbol=? AND traded_on < ?",
                  (factor, factor if is_split(factor) else 1.0, market, symbol, day.isoformat()))
     conn.commit()
