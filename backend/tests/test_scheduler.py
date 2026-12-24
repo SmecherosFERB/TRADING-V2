@@ -55,7 +55,7 @@ def test_scheduler_has_hourly_catch_up_job(tmp_path):
     r = FakeRunner()
     sched = setup_scheduler(r, lambda: db.connect(tmp_path / "t.db"))
     jobs = {j.id: j for j in sched.get_jobs()}
-    assert set(jobs) == {"stocks", "crypto", "catch_up"}
+    assert set(jobs) == {"stocks", "crypto", "catch_up", "alerts"}
     jobs["catch_up"].func(*jobs["catch_up"].args)
     assert sorted(r.started) == ["crypto", "stocks"]  # empty db -> both stale
 

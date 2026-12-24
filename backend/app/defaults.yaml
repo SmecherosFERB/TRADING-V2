@@ -198,6 +198,9 @@ strategies:
 alerts:               # phone alerts through ntfy (design 2026-12-23, G6); nothing is sent until a topic is set
   ntfy_topic: ""
   ntfy_server: https://ntfy.sh
+  quiet: true          # alerts that come at night wait for the morning (the server's time zone)
+  quiet_from: {hour: 23, minute: 0}
+  quiet_until: {hour: 8, minute: 0}
 
 alpaca:               # Alpaca PAPER trading (Admin → Connections); paper-api.alpaca.markets only
   enabled: false

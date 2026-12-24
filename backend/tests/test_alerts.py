@@ -1,7 +1,9 @@
 """Phone alerts through ntfy and the stale-data alarm (design 2026-12-23, G6)."""
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
-from app import alerts
+import pytest
+
+from app import alerts, db
 from app.config import set_overrides
 
 
@@ -69,3 +71,89 @@ def test_the_test_alert_endpoint_needs_a_topic_and_reports_a_refusal(tmp_path, m
 def test_a_price_source_disagreement_is_pushed():
     text = alerts.run_message("stocks", [], 0, None, None, mismatch=["SPY 2026-12-21: 105 here vs 99 elsewhere (+6.06%)", "AAPL …"])
     assert "PRICE SOURCES DISAGREE: SPY 2026-12-21: 105 here vs 99 elsewhere (+6.06%) (+1 more)." in text
+
+
+class Down(FakeNtfy):
+    def __init__(self):
+        super().__init__()
+        self.down = True
+
+    def post(self, *a, **kw):
+        if self.down:
+            raise alerts.requests.ConnectionError
+        return super().post(*a, **kw)
+
+
+NOON, NIGHT = (datetime(2026, 12, 23, h, 15).astimezone() for h in (12, 2))
+
+
+@pytest.fixture
+def conn(tmp_path):
+    set_overrides({"alerts.ntfy_topic": "t"})
+    c = db.connect(tmp_path / "t.db")
+    yield c
+    c.close()
+    set_overrides({})
+
+
+def test_an_alert_that_cannot_go_out_waits_and_goes_with_the_next(conn):
+    ntfy = Down()
+    assert alerts.deliver(conn, NOON, "Trades to place", session=ntfy) is False
+    ntfy.down = False
+    assert alerts.deliver(conn, NOON + timedelta(minutes=10), session=ntfy) is True
+    assert [x[1] for x in ntfy.sent] == ["Trades to place"]
+    assert alerts.deliver(conn, NOON + timedelta(minutes=20), session=ntfy) is False and len(ntfy.sent) == 1      # once
+
+
+def test_a_day_old_alert_is_not_news_any_more(conn):
+    ntfy = Down()
+    alerts.deliver(conn, NOON, "old", session=ntfy)
+    ntfy.down = False
+    assert alerts.deliver(conn, NOON + timedelta(hours=25), session=ntfy) is False and ntfy.sent == []
+
+
+def test_the_night_is_quiet_and_the_morning_tells_all_at_once(conn):
+    ntfy = FakeNtfy()
+    alerts.deliver(conn, NIGHT, "one", session=ntfy)
+    alerts.deliver(conn, NIGHT + timedelta(hours=1), "two", "high", session=ntfy)
+    assert ntfy.sent == []
+    assert alerts.deliver(conn, NIGHT.replace(hour=8, minute=0), session=ntfy) is True
+    assert ntfy.sent[0][1] == "one\ntwo" and ntfy.sent[0][2]["Priority"] == "high"
+    set_overrides({"alerts.ntfy_topic": "t", "alerts.quiet": False})
+    assert alerts.deliver(conn, NIGHT, "three", session=ntfy) is True
+
+
+def test_a_source_that_is_down_all_day_is_told_once_and_so_is_its_return(conn):
+    ntfy = FakeNtfy()
+    for hour in range(5):
+        alerts.after_run(conn, "stocks", None, "ConnectionError: yahoo", now=NOON + timedelta(hours=hour), session=ntfy)
+    assert len(ntfy.sent) == 1 and "FAILED" in ntfy.sent[0][1]
+    alerts.after_run(conn, "stocks", {}, None, now=NOON + timedelta(hours=6), session=ntfy)
+    alerts.after_run(conn, "stocks", {}, None, now=NOON + timedelta(hours=7), session=ntfy)
+    assert [x[1] for x in ntfy.sent[1:]] == ["US stocks run works again."]
+    alerts.after_run(conn, "stocks", None, "again", now=NOON + timedelta(hours=8), session=ntfy)                     # a new failure is news
+    assert len(ntfy.sent) == 3
+
+
+def test_a_repeated_run_does_not_repeat_its_buys(conn, monkeypatch):
+    rows = [{"symbol": "NVDA", "action_now": {"action": "buy"}}]
+    monkeypatch.setattr("app.db.latest_signal_date", lambda *a: date(2026, 12, 23))
+    monkeypatch.setattr("app.engine.actions.apply_limits", lambda *a, **k: rows)
+    ntfy = FakeNtfy()
+    alerts.after_run(conn, "stocks", {}, None, now=NOON, session=ntfy)
+    alerts.after_run(conn, "stocks", {}, None, now=NOON, session=ntfy)
+    rows.append({"symbol": "AMD", "action_now": {"action": "buy"}})
+    alerts.after_run(conn, "stocks", {}, None, now=NOON, session=ntfy)
+    assert ["BUY: NVDA." in ntfy.sent[0][1], "BUY: AMD." in ntfy.sent[1][1], len(ntfy.sent)] == [True, True, 2]
+
+
+def test_a_run_that_never_ends_is_told_once(conn):
+    ntfy = FakeNtfy()
+    db.start_run(conn, "crypto", date(2026, 12, 23))
+    now = datetime.now(UTC)
+    set_overrides({"alerts.ntfy_topic": "t", "alerts.quiet": False})
+    alerts.stuck(conn, now + timedelta(hours=1), ntfy)
+    assert ntfy.sent == []
+    for h in (5, 6):
+        alerts.stuck(conn, now + timedelta(hours=h), ntfy)
+    assert len(ntfy.sent) == 1 and "probably stuck" in ntfy.sent[0][1]

@@ -4,13 +4,14 @@
   ntfy phone app. The app then posts short messages to that topic only: portfolio trades to place, new BUYs, SELL/review alerts on your positions,
   a failed run, stale price data. Nothing is sent until a topic is set; the message holds symbols and actions, nothing
   about you. A topic name works like a password: use something long that nobody guesses.
+- An alert that can't go out, or comes at night, waits and is sent later. Each piece of news is told once.
 - Stale data: after a run, if the benchmark's newest stored bar is more than 3 trading sessions (stocks) or 2 days
   (crypto) behind the session, the data has frozen somewhere — signals on frozen data are false.
 """
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import requests
 
@@ -18,6 +19,8 @@ from app.config import get_param
 
 log = logging.getLogger(__name__)
 MAX_BEHIND = {"stocks": 3, "crypto": 2}
+OUTBOX = "alerts.outbox"
+KEEP, STUCK = timedelta(hours=24), timedelta(hours=4)
 LABEL = {"stocks": "US stocks", "crypto": "Crypto"}
 
 
@@ -99,27 +102,90 @@ def new_trades(conn, store, now: datetime | None = None) -> str | None:
     return text + (opening(now) if any(o["market"] != "crypto" for o in fresh) else "")
 
 
-def after_run(conn, market: str, summary: dict | None, error: str | None, store=None) -> None:
+def quiet(now: datetime) -> bool:
+    """Night where the server is (TZ in docker-compose.yml): nothing can be done about an alert then, so it waits."""
+    if not get_param("alerts.quiet"):
+        return False
+    start, end = (get_param(f"alerts.{k}")["hour"] * 60 + get_param(f"alerts.{k}")["minute"] for k in ("quiet_from", "quiet_until"))
+    t = now.astimezone()
+    minute = t.hour * 60 + t.minute
+    return start <= minute < end if start <= end else minute >= start or minute < end
+
+
+def deliver(conn, now: datetime | None = None, text: str | None = None, priority: str = "default", session=None) -> bool:
+    """Send what is waiting, and `text` with it, as one push. What can't go now (night, no internet, ntfy down) stays for the
+    next try, every ten minutes, for a day."""
+    from app import db
+    now = now or datetime.now(UTC)
+    topic = str(get_param("alerts.ntfy_topic") or "").strip()
+    old = db.get_meta(conn, OUTBOX) or []
+    out = [m for m in old if topic and now - datetime.fromisoformat(m["at"]) < KEEP]
+    if text and topic:
+        out.append({"text": text, "priority": priority, "at": now.isoformat()})
+    if out != old:
+        db.set_meta(conn, OUTBOX, out)          # written down first: a restart doesn't lose it
+    if not out or quiet(now):
+        return False
+    if not send("TRADING-V2", "\n".join(m["text"] for m in out), "high" if any(m["priority"] == "high" for m in out) else "default", session):
+        return False
+    db.set_meta(conn, OUTBOX, [])
+    return True
+
+
+def _new(conn, key: str, value) -> bool:
+    """True when this wasn't told yet: a run that is repeated, or fails every hour, is told once."""
+    from app import db
+    if db.get_meta(conn, f"alerts.told.{key}") == value:
+        return False
+    db.set_meta(conn, f"alerts.told.{key}", value)
+    return True
+
+
+def after_run(conn, market: str, summary: dict | None, error: str | None, store=None, now: datetime | None = None, session=None) -> None:
     """Called by the scheduler after every run (never fails the run)."""
-    buys: list[str] = []
+    from app import db
+    if not str(get_param("alerts.ntfy_topic") or "").strip():
+        return
+    now = now or datetime.now(UTC)
+    day = now.astimezone().date().isoformat()
+    if error is not None:
+        if _new(conn, f"failed.{market}", day):                  # one a day; the hourly retries go on in silence
+            deliver(conn, now, run_message(market, [], 0, None, error), "high", session)
+        return
+    buys, trades = [], None
     try:
-        if error is None:
-            from app import db
-            from app.engine.actions import apply_limits
-            from app.engine.health import paused
-            d = db.latest_signal_date(conn, market)
-            latest = db.list_signals(conn, market=market, signal_date=d) if d else []
-            rows = apply_limits(latest, db.list_positions(conn, "open"), db.get_settings(conn), paused=paused(conn))
-            buys = sorted({r["symbol"] for r in rows if r["action_now"]["action"] in ("buy", "buy_half")})
+        from app.engine.actions import apply_limits
+        from app.engine.health import paused
+        d = db.latest_signal_date(conn, market)
+        latest = db.list_signals(conn, market=market, signal_date=d) if d else []
+        rows = apply_limits(latest, db.list_positions(conn, "open"), db.get_settings(conn), paused=paused(conn))
+        found = {r["symbol"] for r in rows if r["action_now"]["action"] in ("buy", "buy_half")}
+        told = db.get_meta(conn, f"alerts.told.buys.{market}") or {}
+        before = set(told["symbols"]) if told.get("day") == str(d) else set()
+        buys = sorted(found - before)
+        db.set_meta(conn, f"alerts.told.buys.{market}", {"day": str(d), "symbols": sorted(found | before)})
     except Exception:  # noqa: BLE001
         log.exception("alert: could not list today's BUYs")
-    trades = None
-    if error is None and store is not None and str(get_param("alerts.ntfy_topic") or "").strip():
+    if store is not None:
         try:
-            trades = new_trades(conn, store)
+            trades = new_trades(conn, store, now)
         except Exception:  # noqa: BLE001
             log.exception("alert: could not list the portfolio trades")
     s = summary or {}
-    msg = run_message(market, buys, int(s.get("position_alerts") or 0), s.get("stale_data"), error, s.get("source_mismatch"), trades)
-    if msg:
-        send("TRADING-V2", msg, priority="high" if (error or s.get("stale_data") or s.get("source_mismatch")) else "default")
+    stale, mismatch = s.get("stale_data"), s.get("source_mismatch")
+    stale = stale if stale and _new(conn, f"stale.{market}", day) else None
+    mismatch = mismatch if mismatch and _new(conn, f"mismatch.{market}", day) else None
+    msg = run_message(market, buys, int(s.get("position_alerts") or 0), stale, None, mismatch, trades)
+    if db.get_meta(conn, f"alerts.told.failed.{market}"):
+        db.set_meta(conn, f"alerts.told.failed.{market}", None)
+        msg = msg or f"{LABEL[market]} run works again."
+    deliver(conn, now, msg, "high" if stale or mismatch else "default", session)
+
+
+def stuck(conn, now: datetime | None = None, session=None) -> None:
+    """A run that never ends blocks every later run of its market, and nothing else would say so."""
+    now = now or datetime.now(UTC)
+    for r in conn.execute("SELECT id, market, started_at FROM runs WHERE status = 'running'").fetchall():
+        if now - datetime.fromisoformat(r["started_at"]) > STUCK and _new(conn, f"stuck.{r['market']}", r["id"]):
+            log.error("the %s run #%d has been running since %s: restart the app", r["market"], r["id"], r["started_at"])
+            deliver(conn, now, f"{LABEL[r['market']]} run has been running for more than {STUCK.seconds // 3600} hours and is probably stuck. Restart the app.", "high", session)

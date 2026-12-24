@@ -165,6 +165,9 @@ SCHEMA: list[Field] = [
     F("reddit.client_secret", "Integrations", "Reddit app secret (optional)", "The secret of the same Reddit app. Stored in this app's database, never shown again here, used only for requests to reddit.com. Leave empty to keep the stored one.", "text", secret=True, section="Reddit news (optional)"),
     F("alerts.ntfy_topic", "Integrations", "Phone alerts: ntfy topic", "Install the free ntfy app, subscribe to a topic name only you know (long and random, like a password) and paste it here. After each run you get one push: portfolio trades to place, new BUYs, SELL alerts on your positions, a failed run or stale price data. Empty = off. Only symbols and actions are sent.", "text", section="Phone alerts"),
     F("alerts.ntfy_server", "Integrations", "ntfy server", "Leave as is, or use your own ntfy server.", "text", section="Phone alerts"),
+    F("alerts.quiet", "Integrations", "Hold alerts at night", "The crypto run ends after midnight in Europe. Alerts from the night are then sent together in the morning.", "bool", section="Phone alerts"),
+    F("alerts.quiet_from", "Integrations", "Night starts", "In the time zone of the server (TZ in docker-compose.yml).", "time", section="Phone alerts"),
+    F("alerts.quiet_until", "Integrations", "Night ends", "Waiting alerts go out within ten minutes after this.", "time", section="Phone alerts"),
     F("crypto_pro.enabled", "Integrations", "Crypto Pro enabled", "Off hides Crypto Pro from the menu and stops it trading everywhere: the always-on brain goes idle and open pages stop. Its database, trades and settings are kept; an open position stays as it is (its SL/TP are not watched while off), so close it first if needed. Switch back on to continue.", "bool", section="Crypto Pro"),
     *signal_strategy("pullback", "Trend pullback", [
         F("setups.pullback.min_pullback", "Setups", "Pullback minimum depth", "Distance from the prior 20-day high.", "float", 0.01, 0.3),
