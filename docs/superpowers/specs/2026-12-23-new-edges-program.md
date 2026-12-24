@@ -675,3 +675,16 @@ A year, Sharpe above T-bills, worst drop, at 0.05% a side (0.10% changes no verd
 - **Rule D:** both fail. Sharpe is lower than today's in 1987–2007, and the worst drops of 2007–2017 are 9 and 24 points deeper.
 - **Rule O:** A1 fails (less a year than today in 1987–2007 at the lower cost). A2 meets everything but one point: its Sharpe since 2018 is 0.61, SPY's 0.63. A miss by a hair is a miss.
 - **What A2 is:** more stocks, not more skill. It earns more because stocks rose, and it pays for that with twice the drop in 2008. In the whole account it looks best because 2017–2026 holds no 2008.
+
+## Round 15: known dates (written 00:39 UTC, 24 December, before any run)
+Again people who must trade, or wait, on a day everybody knows. New sources, free and without a key: the Treasury's own auction list (fiscaldata.treasury.gov) and the Fed's meeting calendar.
+
+- **T1, Treasury auctions** (Lou, Yan & Zhang, Review of Financial Studies 2013): prices fall in the few days before an auction, because dealers make room, and recover soon after.
+  IEF, every auction of 10-year notes: short for the 5 trading days up to and including the auction day, long for the 5 after it; where two auctions overlap the positions add up, at most ±1.
+  Money sits in T-bills. 0.01% a side, 0.3% a year to borrow. I could not read the paper's exact windows, so 5 and 5 are mine; they are fixed here. After the paper: from 2013-09.
+- **F2, the day before the Fed speaks** (Lucca & Moench, Journal of Finance 2015; data to 2011-03): SPY from 14:00 the day before a scheduled decision to 13:55 on the day (minute bars, 2007-04 to 2026-03),
+  else T-bills. 0.01% a side. Reported too, not judged: close to close since 1994. After the paper: from 2011-04.
+- **N1, only the nights:** SPY from each close to the next open, nothing during the day, no interest. 0.005% a side, as for the Nasdaq strategy. From 1993; there is no single paper, so its last check is 2015 on.
+
+**Rule 1** as in round 5: Sharpe above T-bills at least 0.5 older and recent, at least 0.3 in both at ×2 costs, t ≥ 3, and at least 0.5 after the paper. Whatever passes gets the same extra checks
+as round 5 (without the ten best days ≥ 0.3; three of four nearby settings ≥ 0.5 in both periods) and then Rule 2. Trials 117 → 120.
