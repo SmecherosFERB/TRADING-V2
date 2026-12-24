@@ -85,6 +85,7 @@ export default function Today() {
 
   return (
     <div className="space-y-6">
+      {(!signals.data || !positions.data) && !signals.isError && !positions.isError && <Skeleton className="h-32" />}
       {signals.data && positions.data && (
         <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} checkedNext={trades.data?.checked_next} />
       )}

@@ -8,7 +8,7 @@ import type { PortfolioOrder, TradingHours, YearlyFees } from '../lib/types'
 import { fmtDate, fmtPrice, todayLocal } from '../lib/format'
 import { ASSET_NAME } from '../lib/labels'
 import { useToast } from './Toast'
-import { Button, Card, CardHeader } from './ui'
+import { Button, Card, CardHeader, Skeleton } from './ui'
 
 const usd = (x: number | null) => (x == null ? '—' : `$${x.toLocaleString('en-US', { maximumFractionDigits: 0 })}`)
 const units = (o: PortfolioOrder) => Number(o.qty.toFixed(o.market === 'crypto' ? 6 : 4))
@@ -70,6 +70,8 @@ export function TradesCard() {
     onError: (e) => toast((e as Error).message, 'error'),
   })
   const d = q.data
+  if (q.isPending) return <Skeleton className="h-40" />
+  if (q.isError && !d) return <Card className="px-4 py-3 text-sm text-rose-300">Could not load your trades: {q.error.message}. This does not mean there is nothing to trade; the page tries again every minute.</Card>
   if (d?.waiting && !d.orders.length) return <Card className="px-4 py-3 text-sm text-zinc-300">The list of trades is not ready. {d.waiting}. It appears here once a run has fetched good prices.</Card>
   if (!d || (!d.orders.length && !d.holdings.length)) return null
   const orders = draft?.orders ?? d.orders        // the list stays still while you type

@@ -100,3 +100,9 @@ test('the price to confirm keeps the cents of a cheap fund', async () => {
   expect(screen.getByLabelText('Price of DTLA for Core book')).toHaveValue('4.4155')
   expect(screen.getByLabelText('Price of VUAA for Core book')).toHaveValue('1143.44')
 })
+
+test('a failed load never looks like an empty list', async () => {
+  vi.spyOn(api, 'getPortfolioTrades').mockRejectedValue(new Error('Server error'))
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><ToastProvider><TradesCard /></ToastProvider></MemoryRouter></QueryClientProvider>)
+  expect(await screen.findByText(/Could not load your trades: Server error/)).toBeInTheDocument()
+})
