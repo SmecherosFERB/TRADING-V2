@@ -1,6 +1,6 @@
 """Backups of what can't be downloaded again: your trades, settings, signals, the live trial and the Crypto Pro bots.
 
-One zip a day in `backups/` of the data folder. The files hold no secrets (Alpaca, Reddit), so they can be downloaded;
+One zip a day in `backups/` of the data folder. The files hold no secrets (Alpaca, Reddit, the password), so they can be downloaded;
 a restore keeps the secrets stored now. Prices aren't included: the next run downloads them again.
 """
 from __future__ import annotations
@@ -67,6 +67,7 @@ def _without_secrets(copy: Path) -> None:
         c.row_factory = sqlite3.Row
         if (ov := db.get_overrides(c)).keys() & set(SECRETS):
             db.delete_overrides(c, [k for k in SECRETS if k in ov])
+        db.set_meta(c, "access", None)      # the password and its key
         c.execute("VACUUM")                 # otherwise the old text stays readable in the file's free pages
 
 
@@ -168,11 +169,13 @@ def restore(data: Path, content: bytes, now: datetime) -> Path:
         undo = make(data, now, "before-restore")
         with closing(db.connect(data / MAIN)) as c:
             secrets = {k: v for k, v in db.get_overrides(c).items() if k in SECRETS}
+            access = db.get_meta(c, "access")
         with closing(db.connect(folder / MAIN)) as c:
             db.upgrade(c)                    # a backup from an older version of the app
             db.close_interrupted_runs(c)     # saved in the middle of a run
             db.delete_overrides(c, SECRETS)
             db.put_overrides(c, secrets)
+            db.set_meta(c, "access", access)
         if PRO in names:
             _newer_versions(folder / PRO, data / PRO)
         for n in names:

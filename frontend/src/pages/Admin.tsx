@@ -11,6 +11,7 @@ import { AlpacaTab } from '../components/admin/AlpacaTab'
 import { StrategiesTab } from '../components/admin/StrategiesTab'
 import { HealthTab } from '../components/admin/HealthTab'
 import { AlertsCard } from '../components/admin/AlertsCard'
+import { PasswordCard } from '../components/admin/PasswordCard'
 import { focusRing } from '../components/ui'
 import Settings from './Settings'
 
@@ -23,7 +24,7 @@ const SECTIONS: { id: Section; label: string; icon: ComponentType<{ className?: 
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal, title: 'Settings',
     sub: 'Rules every strategy shares: schedule and universe, scoring, trade plan limits, costs, data checks and news vetoes.' },
   { id: 'connections', label: 'Connections', icon: PlugZap, title: 'Connections',
-    sub: 'Alpaca paper trading, the optional Reddit key and the separate Crypto Pro app.' },
+    sub: 'Alpaca paper trading, phone alerts, the optional Reddit key, the separate Crypto Pro app, and a password for the app.' },
   { id: 'health', label: 'Health', icon: Activity, title: 'Health',
     sub: 'Is the app working? Latest runs and their logs, data sources, data quality and storage.' },
 ]
@@ -86,6 +87,7 @@ export default function Admin() {
             <AlpacaTab />
             <AlertsCard />
             <SettingsTab only={['Integrations']} />
+            <PasswordCard />
           </div>
         )}
         {section === 'health' && <HealthTab runId={runId} onRunId={(r) => go('health', r)} />}

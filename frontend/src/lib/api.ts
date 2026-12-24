@@ -15,6 +15,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
+  if (r.status === 401) {                    // a password was set, or the login ended: the server answers with the login page
+    const last = Number(sessionStorage.getItem('tv2-login') ?? 0)
+    if (Date.now() - last > 10_000) { sessionStorage.setItem('tv2-login', String(Date.now())); location.reload() }
+  }
   if (!r.ok) {
     let msg = r.statusText
     let detail: unknown
@@ -78,6 +82,8 @@ export const putAdminSettings = (patch: Record<string, unknown>) =>
 export const resetAdminSetting = (key: string) => req<AdminField[]>(`/admin/settings/${encodeURIComponent(key)}`, { method: 'DELETE' })
 /** General settings back to defaults; every strategy keeps its own (Admin → Strategies has a reset per strategy). */
 export const resetAllAdminSettings = () => req<AdminField[]>('/admin/settings?keep_strategies=true', { method: 'DELETE' })
+export const getAccess = () => req<{ password: boolean }>('/access')
+export const setPassword = (body: { new: string; current: string }) => req<{ password: boolean }>('/access/password', { method: 'POST', body: JSON.stringify(body) })
 export const getBackups = () => req<{ backups: Backup[] }>('/admin/backups')
 export const makeBackup = () => req<{ name: string }>('/admin/backups', { method: 'POST' })
 export const restoreBackup = (file: File) => req<{ undo: string }>('/admin/backups/restore', { method: 'POST', body: file, headers: { 'Content-Type': 'application/zip' } })

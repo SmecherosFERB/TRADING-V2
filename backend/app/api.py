@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from pydantic import BaseModel, Field, field_validator
 
 from app import db
+from app.access import Access, Gate, make_access_router
 from app.account_api import make_account_router
 from app.admin_api import make_admin_router
 from app.config import get_param, set_overrides, strategy_scope
@@ -182,7 +183,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     app = FastAPI(title="TRADING-V2", lifespan=lifespan)
     app.state.sched = None
+    access = Access(db_path)
     app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=5)     # lists are large, phones are slow
+    app.add_middleware(Gate, access=access)                                    # added last: it runs first
+    app.include_router(make_access_router(access))
     app.include_router(make_admin_router(db_path, store, run_ctl, lambda: app.state.sched))
 
     def get_conn():

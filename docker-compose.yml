@@ -16,6 +16,8 @@ services:
     environment:
       TV2_URL: http://trading:8000
       TZ: Europe/Bucharest
+    volumes:
+      - ./data/brain:/auth:ro   # its key, when the app has a password
     depends_on:
       - trading
     restart: unless-stopped

@@ -303,7 +303,7 @@ at live prices, the moment their rules decide, for a year.
 - **Tax per market:** separate stock and crypto rates (Settings → Costs) for the after-tax estimate.
 - **Crypto cap** (all crypto ≤ a share of capital): tested, **not adopted** by its rule (the worst drop was 0.03
   points larger), available in Settings → Trade plan.
-- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button) and a
+- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button; each piece of news once, alerts from the night in the morning, and an alert that can't go out is sent later) and a
   **stale-data alarm**: a run whose newest benchmark bar is too old is flagged on Health and pushed to your phone.
 - **Price cross-check:** after each run the benchmark's and your open positions' last 5 closes are compared with a
   second, independent source (stocks: Stooq, or Alpaca's free IEX data with your paper keys; crypto: Yahoo vs
@@ -560,6 +560,19 @@ Once a day (and with *Admin → Health → Back up now*) the app saves your trad
 Alpaca and Reddit secrets are left out too, so the file is safe to keep elsewhere. **Download one now and then to another device:** a copy on
 the same disk doesn't help when the disk breaks. *Restore from a file* puts everything back, on the same machine or on a new one; the state before it is saved
 first, and the secrets stored now stay.
+
+## Password (optional)
+
+The app has no login: anyone on your network can open it. If others share the network, or the app is reachable from outside, set a password under
+*Admin → Connections → Password*. Every page then asks for it once per device, for 90 days; five wrong tries mean a wait of five minutes. The Crypto Pro
+brain keeps running with its own key (`data/brain/token`, mounted read-only in `docker-compose.yml`), which opens Crypto Pro and nothing else.
+Put HTTPS in front of the app (a reverse proxy, or a VPN such as Tailscale) before you open it to the internet: without it the password travels in clear.
+
+Forgotten? On the server, then restart the app:
+
+```bash
+docker compose exec trading python -m app.access remove
+```
 
 ## Data quality
 

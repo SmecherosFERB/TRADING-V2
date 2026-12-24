@@ -2,6 +2,7 @@
 // in "brain" mode, so they trade (paper) even when nobody has them open. Each bot's state and trades go to the Crypto
 // Pro database through the app's /api/pro endpoints. Every 30 s it opens tabs for new or resumed bots, closes tabs of
 // paused or deleted ones, reloads a tab whose heartbeat stopped, and restarts the browser if it dies.
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const APP = (process.env.TV2_URL || 'http://trading:8000').replace(/\/$/, '');
@@ -11,8 +12,15 @@ const CHECK_MS = Number(process.env.BRAIN_CHECK_MS || 30_000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
+// With a password on the app (Admin → Connections), the app writes this key for the brain into data/brain (mounted at
+// /auth in docker-compose.yml). It opens Crypto Pro only. No file: no password.
+const KEY_FILE = process.env.BRAIN_KEY_FILE || '/auth/token';
+const key = async () => { try { return (await readFile(KEY_FILE, 'utf8')).trim(); } catch { return ''; } };
+
 async function getJSON(path) {
-  const r = await fetch(`${APP}${path}`);
+  const k = await key();
+  const r = await fetch(`${APP}${path}`, k ? { headers: { cookie: `tv2=${k}` } } : {});
+  if (r.status === 401) throw new Error('the app has a password and the brain has no valid key: is data/brain mounted at /auth (docker-compose.yml)?');
   if (!r.ok) throw new Error(`HTTP ${r.status} for ${path}`);
   return r.json();
 }
@@ -38,6 +46,8 @@ async function waitUntilEnabled() {
 
 async function openBot(browser, bot) {
   const context = await browser.newContext();  // own storage per bot
+  const k = await key();
+  if (k) await context.addCookies([{ name: 'tv2', value: k, url: APP }]);  // for the app only, never sent to a price source
   const page = await context.newPage();
   const tag = `[${bot.name}]`;
   page.on('pageerror', (e) => log(tag, 'page error:', e.message));
@@ -45,7 +55,7 @@ async function openBot(browser, bot) {
   page.on('crash', () => log(tag, 'page crashed'));
   await page.goto(pageUrl(bot.id), { waitUntil: 'domcontentloaded', timeout: 60_000 });
   log(tag, 'running:', pageUrl(bot.id));
-  return { context, page, tag, lastReload: Date.now(), lastMode: '' };
+  return { context, page, tag, key: k, lastReload: Date.now(), lastMode: '' };
 }
 
 async function runOnce() {
@@ -75,6 +85,11 @@ async function runOnce() {
         saidEmpty = !bots.length;
       }
       for (const t of tabs.values()) {
+        const now = await key();                       // the password was set, changed or removed while the tab was open
+        if (now !== t.key) {
+          t.key = now;
+          if (now) await t.context.addCookies([{ name: 'tv2', value: now, url: APP }]).catch(() => {});
+        }
         // 'brain' = trading; 'standby' = another brain is already trading this bot, this one waits to take over
         const mode = await t.page.evaluate(() => (typeof PRO_BRIDGE === 'object' ? PRO_BRIDGE.mode : '?')).catch(() => '?');
         if (mode !== t.lastMode) { log(t.tag, 'mode:', mode === 'standby' ? 'standby (another brain is trading)' : mode); t.lastMode = mode; }
@@ -92,6 +107,9 @@ async function runOnce() {
     await browser.close().catch(() => {});
   }
 }
+
+// a container stop or an update: end at once instead of being killed after ten seconds
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { log('stopping'); process.exit(0); });
 
 for (;;) {
   await waitForApp();
