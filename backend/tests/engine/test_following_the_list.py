@@ -68,6 +68,8 @@ def test_following_the_list_gives_the_recorded_result(tmp_path, prices, whole):
             assert {(o["market"], o["symbol"]) for o in todo} <= live.keys()
             placed += mybook.record(conn, store, [{**{f: o[f] for f in ("key", "symbol", "side", "qty")}, "price": o["price"]} for o in todo], following)
             assert mybook.orders(conn, store, live) == []             # nothing is asked twice
+            store.cut = {"stocks": following, "crypto": following}
+            assert sum(h["value"] for h in mybook.held_now(conn, store)) <= mybook.capital_now(conn, store) + 5       # and nothing on credit
     store.cut = {"stocks": sessions[-2], "crypto": sessions[-2]}
     total = list(mine.values())[-1] / 50_000 - 1
     record = pt.live_account(conn, store)

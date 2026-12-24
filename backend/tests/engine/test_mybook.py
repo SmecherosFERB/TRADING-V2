@@ -230,3 +230,20 @@ def test_a_sale_newer_than_the_last_close_counts_at_its_own_price(world):
     plan.update(weights={"BIL": 1.0}, on="2026-12-24")
     mybook.record(conn, store, [fill("SPY", "sell", 10, close + 2)], date.fromordinal(day.toordinal() + 1))
     assert mybook.profit(conn, store) == 70
+
+
+def test_the_list_never_costs_more_than_the_cash_there_is(world):
+    """Coins that grew past their share leave less for the Core book: T-bills first, then the rest."""
+    conn, store, plan = world
+    store.save("crypto", "BTC", bars(100, 100))
+    mybook.trades(conn)
+    conn.execute("INSERT INTO my_portfolio_trades(batch, key, symbol, market, qty, price, traded_on, rebalance, paid_price, paid_qty)"
+                 " VALUES ('a','crypto_trend','BTC','crypto',5,100,'2026-12-21','2026-12-20',100,5)")
+    todo = {o["symbol"]: o for o in mybook.orders(conn, store)}
+    assert todo["SPY"]["amount"] == 6000 and todo["BIL"]["amount"] == pytest.approx(3500, abs=0.05)
+    conn.execute("UPDATE my_portfolio_trades SET qty = 50, paid_qty = 50")
+    todo = {o["symbol"]: o for o in mybook.orders(conn, store)}
+    assert "BIL" not in todo and todo["SPY"]["amount"] == pytest.approx(5000, abs=0.1)
+    set_overrides({"account.whole_shares": True})
+    todo = {o["symbol"]: o for o in mybook.orders(conn, store)}
+    assert todo["SPY"]["qty"] == 8 and todo["SPY"]["amount"] == 4800

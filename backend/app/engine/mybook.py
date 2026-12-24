@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 
 from app import db
-from app.alpaca_portfolios import BILLS, current_targets, plan_orders, whole_value
+from app.alpaca_portfolios import BILLS, MIN_ORDER_USD, current_targets, plan_orders, whole_value
 from app.config import get_param
 from app.engine.funds import EUROPEAN, believable, stands_for, to_buy
 from app.engine.portfolio_track import WILD
@@ -172,6 +172,27 @@ def _possible(market: str, price: float, usual: float) -> bool:
     return believable(price, usual) if market == "europe" else abs(price / usual - 1) < WILD[market]
 
 
+def _affordable(out: list[dict], cash: float, whole: bool) -> list[dict]:
+    """The purchases never cost more than the cash there is and what the sales bring in. One portfolio can have grown past its share of the
+    account (coins, between two of their checks) while another still plans with its full share: T-bills are then bought for less first,
+    the other purchases in proportion after that."""
+    short = sum(o["amount"] * (1 if o["side"] == "buy" else -1) for o in out if o["amount"]) - max(0.0, cash)
+    if short < 1:
+        return out
+    buys = [o for o in out if o["side"] == "buy" and o["amount"]]
+    for group in ([o for o in buys if o["symbol"] in BILLS], [o for o in buys if o["symbol"] not in BILLS]):
+        total = sum(o["amount"] for o in group)
+        if short <= 0 or not total:
+            continue
+        keep = max(0.0, 1 - short / total)
+        short -= total
+        for o in group:
+            step = 1 if whole and o["market"] != "crypto" else 1e-6 if o["market"] == "crypto" else 1e-4
+            o["qty"] = round(math.floor(o["qty"] * keep / step + 1e-6) * step, 6)
+            o["amount"] = round(o["qty"] * o["price"], 2)
+    return [o for o in out if o["side"] == "sell" or o["amount"] is None or o["amount"] >= MIN_ORDER_USD]
+
+
 def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = None) -> list[dict]:
     """The trades still to place, sells first. `live` prices replace the last close when given."""
     rows, live = trades(conn), live or {}
@@ -196,7 +217,8 @@ def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = Non
                     "amount": round(abs(o["delta"]) * price, 2) if price else None, "rebalance": on[o["key"]],
                     "live_at": live.get(k, {}).get("at"), "stands_for": us, "name": EUROPEAN[us].name if us else None,
                     "isin": EUROPEAN[us].isin if us else None})
-    return out
+    last = {k: float(s.iloc[-1]) for k, s in _closes(rows, store).items()}
+    return _affordable(out, capital - sum(t["qty"] * last[(t["market"], t["symbol"])] for t in rows), get_param("account.whole_shares"))
 
 
 def wanted_symbols(conn, store: BarStore) -> list[tuple[str, str]]:

@@ -999,3 +999,15 @@ No new edge came out of rounds 20–22, so most of the time went into what a per
 - **Pages.** Stats split into the plan and the daily signals; holdings with names, shares of the account and cash; labels and contrast for screen readers;
   browser tests for money, backups, the password and every page's width.
 - **Containers.** Logs are capped, the image has a health check, and the README's Dockge example has the Crypto Pro brain.
+- **Following the list, day by day.** A replay with the app's own decisions, lists and confirmations over real prices, January 2020 to December 2026: 1,754
+  sessions, 1,493 trades at the next close. The follower ended at +191% (worst fall −18.3%), the app's record at +178% (−19.1%), SPY at +147% (−33.7%).
+  The record pays trading costs and the follower here did not. Someone always three sessions late: +182%. These are the years the rules were partly built on,
+  with a strong run of the coins in 2020–2021: a check of the machinery, not new evidence of an edge. From 2024 on the follower is behind SPY (+52%, SPY +60%).
+- **What the replay found:** when the coins had grown past their share, the list asked for up to 3% more than the account's cash. Purchases now never cost more than
+  the cash plus the sales; T-bills give way first. A shorter version of the replay runs with the tests.
+- **When things break.** A first start without internet says so; a run without one price fails instead of saying "ok"; without CoinGecko's list Bitcoin and Ethereum
+  still come. A price file cut short by a power failure is downloaded again. A damaged database stops the start with the steps to put the backup back, and is never
+  backed up over good copies; three days without a backup are told on the phone.
+- **News** counts for a stock only when it names it: "(SWX:ROP)" is another company.
+- **Screens.** Tablets get the bottom menu (their header overlapped); every page fits from 320 px, checked at five widths. After an update a browser loads 28 kB of
+  new code instead of 155. Between runs the server holds about 380 MB instead of 700.
