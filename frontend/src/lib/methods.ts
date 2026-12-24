@@ -2,7 +2,7 @@
 export type Place = 'used' | 'trial' | 'out'
 export interface Method { name: string; place: Place; older: number | null; recent: number | null; why: string }
 
-export const TRIED = 123
+export const TRIED = 127
 export const SPY = { older: 0.56, recent: 0.82 }
 
 export const METHODS: Method[] = [
@@ -18,6 +18,8 @@ export const METHODS: Method[] = [
   { name: 'Stock picking by momentum, low risk or reversal', place: 'out', older: null, recent: null, why: 'Six versions on every US stock, dead ones included. None beat simply holding the same 500 reliably.' },
   { name: 'Buying after good company news', place: 'out', older: 0.04, recent: -0.40, why: 'Nothing left after costs.' },
   { name: 'Intraday moves in ten markets', place: 'out', older: 0.65, recent: -0.38, why: 'The effect is real, but smaller than the cost of trading it.' },
+  { name: 'A momentum or quality fund instead of SPY', place: 'out', older: null, recent: null, why: 'Inside the Core book momentum was better until 2017 and worse since; quality the other way round.' },
+  { name: 'Bonds and stocks by the economy: yield curve, unemployment', place: 'out', older: null, recent: null, why: 'The yield curve changed nothing. Unemployment helped the Core book for thirty years and hurt it since 2018.' },
   { name: 'Turn of the month', place: 'out', older: 0.37, recent: 0.36, why: 'Worse than holding SPY all month.' },
   { name: 'The day before the Fed speaks', place: 'out', older: 0.74, recent: 0.44, why: 'Close, but it lost 0.6% on the six meetings of 2026 that nobody had looked at.' },
   { name: 'Around Treasury auctions', place: 'out', older: 0.36, recent: 0.74, why: 'Too small to stand alone, and good only lately.' },

@@ -890,3 +890,16 @@ trading by the user. The question here is only: **which fund should the equity p
 - **Adopted only if** (a) in the book, Sharpe above T-bills is higher than today's in **all three** periods (1987–2007, 2007–2017, 2018–2026) at both costs, worst drop at most 1.5 points deeper in each, gain over the 40 years ≥ 0.03;
   (b) with the real fund alone from 2013 to now, the equity part has at least the Sharpe it has with SPY; (c) M only: the equity rule on 1927–1956 and 1957–1986 with the portfolio is not below the same rule on all stocks.
   If both pass, the one with the higher Sharpe in its worst period. Trials 125 → 127.
+
+## Results 26: round 21 (19:26 UTC): neither fund is better, SPY stays
+The Core book with each fund in its equity part: a year, Sharpe above T-bills, worst drop (`scripts/stock_fund_lab.py`):
+
+| 0.05% a side | 1987–2007 | 2007–2017 | 2018–2026 | 40 years |
+|---|---|---|---|---|
+| SPY | +10.2%, 0.707, −16.9% | +6.8%, 0.746, −11.9% | +6.9%, 0.482, −15.2% | +8.6%, 0.663 |
+| M momentum | +10.8%, 0.754, −16.9% | +7.3%, 0.773, −12.6% | +6.3%, **0.408**, −16.9% | +8.9%, 0.674 |
+| Q quality | +9.9%, **0.679**, −17.0% | +7.0%, 0.777, −11.3% | +7.0%, 0.489, −15.8% | +8.5%, 0.660 |
+
+- 0.10% a side gives the same verdicts. The equity part alone with the real funds since 2014: MTUM 0.597 against SPY's 0.679; QUAL 0.693 against 0.648.
+- Momentum earned more before 1987 as well (0.583 against 0.463 in 1957–1986, 0.695 against 0.702 in 1927–1956). Since 2018 its sharp turns met a rule that reacts to volatility: out late, back in late.
+- The stand-ins are fair: they moved with the funds at 0.95 and 0.97. Trials: 127.

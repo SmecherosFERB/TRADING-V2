@@ -223,7 +223,7 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **The lead in Sharpe comes entirely from the 10% in Bitcoin and Ethereum.** Without it the account has SPY's Sharpe or
   a little less, at half the risk. The rule itself (hold a coin only while its last 28 days are up) held up on data it was never tested on:
   Bitcoin 2012–2017 and 388 other coins, dead ones included. How much coins will still rise is what nobody knows: they may never repeat 2020–21.
-- **Every method tested, 123 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
+- **Every method tested, 127 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
 - **The trades to place wait for good prices:** if one fund or coin the plan chooses from has no price from the check day, or one that can't be right, the list says so
   instead of asking for wrong trades.
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the
