@@ -661,3 +661,17 @@ than chosen between. **Known beforehand:** I have seen what each half did in eve
 - **Rule O, offered as a choice ("Growth"), never the default:** more a year than today's book in each of the three periods at both costs; Sharpe above SPY's in each; a worst drop at most
   three quarters of SPY's in each; and the same three in the whole account. If both pass, the one that earns more.
 - If neither rule passes, nothing is built, and I write down what the mix would have done.
+
+## Results 18: round 14, half rule and half market: both fail, nothing is built
+A year, Sharpe above T-bills, worst drop, at 0.05% a side (0.10% changes no verdict; `scripts/corebook_mix_lab.py`):
+
+| | 1987–2007 | 2007–2017 | 2018–2026 | Whole account, older | recent |
+|---|---|---|---|---|---|
+| Today | +10.2%, 0.71, −16.9% | +6.8%, 0.75, −11.9% | +6.9%, 0.48, −15.2% | +11.9%, 0.85, −21.5% | +14.1%, 0.86, −11.1% |
+| A1 half 60/40 | +10.1%, 0.63, −19.4% | +7.0%, 0.76, −21.2% | +7.8%, 0.55, −17.7% | +12.9%, 0.92, −18.9% | +14.0%, 0.90, −9.6% |
+| A2 half SPY | +10.8%, 0.56, −28.6% | +7.3%, 0.57, −35.8% | +10.3%, 0.61, −22.8% | +15.2%, 0.90, −23.0% | +16.8%, 0.93, −12.9% |
+| SPY | +11.1%, 0.44, −47.5% | +7.6%, 0.44, −55.2% | +13.6%, 0.63, −33.7% | +12.0%, 0.57, −33.7% | +17.4%, 0.81, −18.8% |
+
+- **Rule D:** both fail. Sharpe is lower than today's in 1987–2007, and the worst drops of 2007–2017 are 9 and 24 points deeper.
+- **Rule O:** A1 fails (less a year than today in 1987–2007 at the lower cost). A2 meets everything but one point: its Sharpe since 2018 is 0.61, SPY's 0.63. A miss by a hair is a miss.
+- **What A2 is:** more stocks, not more skill. It earns more because stocks rose, and it pays for that with twice the drop in 2008. In the whole account it looks best because 2017–2026 holds no 2008.
