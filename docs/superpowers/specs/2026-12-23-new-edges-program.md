@@ -688,3 +688,18 @@ Again people who must trade, or wait, on a day everybody knows. New sources, fre
 
 **Rule 1** as in round 5: Sharpe above T-bills at least 0.5 older and recent, at least 0.3 in both at ×2 costs, t ≥ 3, and at least 0.5 after the paper. Whatever passes gets the same extra checks
 as round 5 (without the ten best days ≥ 0.3; three of four nearby settings ≥ 0.5 in both periods) and then Rule 2. Trials 117 → 120.
+
+## Results 19: round 15 (00:39 UTC; Sharpe above T-bills): none passes, one near miss
+| | From | Older | Recent | t | ×2 costs, older / recent | After the paper | A year (recent) | Worst drop | Rule 1 |
+|---|---|---|---|---|---|---|---|---|---|
+| T1 Treasury auctions, IEF | 2002 | 0.36 | 0.74 | 2.0 | 0.24 / 0.60 | 0.46 | +3.6% (+7.8%) | −12.6% | fail |
+| F2 before the Fed, SPY | 2007 | 0.74 | **0.44** | **3.1** | 0.70 / 0.36 | **0.68** | +3.8% (+5.4%) | −5.8% | fail (recent) |
+| N1 only the nights, SPY | 1993 | 0.47 | 0.82 | 2.9 | 0.23 / 0.58 | 0.44 | +7.4% (+12.8%) | −35.9% | fail |
+
+- Auctions: the pattern is there after the paper too (IEF −1.4 bp a day before, +2.8 bp after, +0.7 bp on other days), but too small for a strategy alone.
+- Fed days: the whole gain now comes before the announcement. Close to close, Fed days have lost 16 bp on average since the end of 2023.
+
+**F2 on meetings nobody here has looked at (written 00:40 UTC, before fetching a single price).** The minute file ends in March 2026; six scheduled decisions followed (29 April, 17 June, 29 July,
+16 September, 28 October, 9 December). Six trades prove nothing either way, so this cannot turn the fail into a pass. It only decides whether F2 is worth **watching** live on the Trial page, outside
+the bundle and its verdict: yes if the six together made money after costs **and** three of four nearby settings (from 15:00; from the close; until 13:30; QQQ) keep a Sharpe of 0.5 over all
+years; otherwise it is dropped.
