@@ -727,3 +727,9 @@ Cboe publishes daily values of its strategy indices without a key. The fear prem
 | SPY | 2007 | 0.50 | 0.80 | 2.4 | +10.6% (+17.2%) | −55.2% | |
 
 Cboe gives daily values of PUT only from 2007, so its test starts there and not in 2002. Selling puts was 60% of the stock market and nothing on top. Dropped, no account test.
+
+## Old and impossible prices (00:47 UTC): a gap in the real trade list, closed
+Found by asking what one failed download does. Only SPY's date was checked before the weekly trades were listed. With DBC, EFA or ETH behind, the weights changed without a word (EFA 14.2% → 15.6%
+with a price 15 days old, ETH 2.7% → 4.1% with one 40 days old). Now every fund and coin a portfolio chooses from must have its price of the check day (coins of the Core book: the day before, because
+on a Friday evening their day isn't over). A close more than 30% (funds) or 60% (coins) from the median of the five before it holds the list back as well, and its history is downloaded again; the
+largest real ones since 2005 and 2017 were 23.8% (VNQ, November 2008) and 48.7% (ETH, December 2017). Same rule for the saved decisions, the phone alert and the Alpaca orders.

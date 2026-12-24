@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { StrategyPerformance } from '../components/StrategyPerformance'
 import { AccountTestCard } from '../components/AccountTestCard'
+import { MethodsCard } from '../components/MethodsCard'
 import { JournalCard } from '../components/JournalCard'
 import { ReadinessCard } from '../components/ReadinessCard'
 import { useQuery } from '@tanstack/react-query'
@@ -86,6 +87,7 @@ export default function Stats() {
       </div>
       <ReadinessCard />
       <AccountTestCard />
+      <MethodsCard />
       <JournalCard />
       <StrategyPerformance />
       {q.isError && !s ? <Card><EmptyState title="Could not load stats">{(q.error as Error).message}</EmptyState></Card> : q.isLoading || !s ? <Skeleton className="h-64" /> : (
