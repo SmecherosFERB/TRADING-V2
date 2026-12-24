@@ -14,6 +14,7 @@ from app import db
 from app.alpaca_portfolios import BILLS, current_targets, plan_orders
 from app.config import get_param
 from app.engine.funds import EUROPEAN, believable, stands_for, to_buy
+from app.engine.portfolio_track import WILD
 from app.store import BarStore, is_split
 
 NAMES = {"core_book": "Core book", "crypto_trend": "Fast crypto trend", "momentum_portfolio:stocks": "Momentum, stocks",
@@ -131,13 +132,18 @@ def _decided(conn, targets: list[dict], capital: float) -> dict[str, set[str]]:
     return out
 
 
+def _possible(market: str, price: float, usual: float) -> bool:
+    """A live price far from the last close is a mistake of the source: the list then keeps the close."""
+    return believable(price, usual) if market == "europe" else abs(price / usual - 1) < WILD[market]
+
+
 def orders(conn, store: BarStore, live: dict[tuple[str, str], dict] | None = None) -> list[dict]:
     """The trades still to place, sells first. `live` prices replace the last close when given."""
     rows, live = trades(conn), live or {}
     capital = capital_now(conn, store)
     targets = _targets(conn, store, capital)
     usual = {(t["market"], t["symbol"]): t["close"] for t in targets}
-    live = {k: q for k, q in live.items() if k[0] != "europe" or k not in usual or believable(q["price"], usual[k])}
+    live = {k: q for k, q in live.items() if k not in usual or _possible(k[0], q["price"], usual[k])}
     on = {t["key"]: t["rebalanced_on"] for t in targets}
     decided = _decided(conn, targets, capital)
     where = {(t["key"], t["symbol"]): t["market"] for t in rows}         # a holding that left the plan

@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 BENCH = {"stocks": "SPY", "crypto": "BTC"}
 KEYS = ("momentum_portfolio:stocks", "momentum_portfolio:crypto", "core_book", "crypto_trend")
 PER_YEAR = {"stocks": 252, "crypto": 365}
+WILD = {"stocks": 0.30, "crypto": 0.60}   # further from the 5 closes before it than any real one since 2005 (funds) and 2017 (coins)
 TOO_EARLY_DAYS = 90  # under three months of live results: too early to judge
 
 
@@ -83,6 +84,22 @@ def missing_prices(store: BarStore, key: str) -> list[str]:
     return [s for m, s in _chosen_from(key) if not store.path(m, s).exists()]
 
 
+def wild(closes: pd.Series, market: str) -> pd.Series:
+    """The closes of the last week that can't be right: a split that was missed, a slipped decimal point."""
+    c = closes.dropna().iloc[-10:]
+    away = (c / c.shift(1).rolling(5, min_periods=3).median() - 1).abs().iloc[-5:]
+    return c[away[away > WILD[market]].index]
+
+
+def wrong_prices(store: BarStore, key: str) -> list[str]:
+    out = []
+    for m, s in _chosen_from(key):
+        b = store.load(m, s)
+        if b is not None and len(bad := wild(b["close"], m)):
+            out.append(f"{s} ({bad.iloc[-1]:g} on {bad.index[-1].date()})")
+    return out
+
+
 def old_prices(store: BarStore, key: str, check: date) -> list[str]:
     """Symbols whose newest price is from before the weekly check, with its date: one failed download is enough to change every
     weight. On a Friday evening the Core book takes the coins' Thursday close, because their Friday isn't over yet."""
@@ -119,6 +136,8 @@ def waiting(store: BarStore, now: datetime | None = None) -> dict[str, str]:
         if old := old_prices(store, key, _last_check(key, now)):
             shown = ", ".join(old[:3]) + (f" and {len(old) - 3} more" if len(old) > 3 else "")
             out[key] = f"{name}: prices from before the last weekly check for {shown}"
+        elif wrong := wrong_prices(store, key):
+            out[key] = f"{name}: a price that looks wrong for {', '.join(wrong)}"
     return out
 
 
@@ -130,7 +149,7 @@ def _last_completed(days: list[pd.Timestamp], last_index: pd.Timestamp) -> pd.Ti
 
 def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | None:
     """(period end, target weights, settings used) of the last completed rebalance period, or None (no data / off)."""
-    if missing_prices(store, key):
+    if missing_prices(store, key) or wrong_prices(store, key):
         return None
     if key == "core_book":
         cb = get_param("strategies.core_book")

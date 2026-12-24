@@ -44,6 +44,11 @@ test('shows why the list is not there yet', async () => {
   expect(await screen.findByText(/not ready\. VUAA has no price yet/)).toBeInTheDocument()
 })
 
+test('says so when one portfolio is still waiting while the other has trades', async () => {
+  setup({ waiting: 'Core book: prices from before the last weekly check for GLD (2026-12-15)', orders: [o('ETH', 'buy', 1, 3000)] })
+  expect(await screen.findByText(/Not complete yet\. Core book: prices from before.*GLD/)).toBeInTheDocument()
+})
+
 test('confirms only the ticked trades, at your own price', async () => {
   const { place } = setup({ orders: [o('GLD', 'sell', 2, 400), o('SPY', 'buy', 4.5, 700)] })
   await userEvent.click(await screen.findByRole('button', { name: 'I placed these' }))

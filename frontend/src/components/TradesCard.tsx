@@ -47,7 +47,7 @@ export function TradesCard() {
     onError: (e) => toast((e as Error).message, 'error'),
   })
   const d = q.data
-  if (d?.waiting && !d.orders.length) return <Card className="px-4 py-3 text-sm text-zinc-300">The list of trades is not ready. {d.waiting}. It appears here once a run has fetched them.</Card>
+  if (d?.waiting && !d.orders.length) return <Card className="px-4 py-3 text-sm text-zinc-300">The list of trades is not ready. {d.waiting}. It appears here once a run has fetched good prices.</Card>
   if (!d || (!d.orders.length && !d.holdings.length)) return null
   const orders = draft?.orders ?? d.orders        // the list stays still while you type
   const start = () => setDraft({ orders: d.orders, day: todayLocal(), on: Object.fromEntries(d.orders.map((o) => [id(o), true])),
@@ -67,7 +67,7 @@ export function TradesCard() {
   if (!orders.length) return (
     <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <p className="flex items-center gap-2 text-sm text-zinc-300"><Check className="size-4 text-emerald-400" />
-        <span>Your portfolios match their plan: {d.holdings.length} holding{d.holdings.length === 1 ? '' : 's'}, {usd(held)}. Nothing to trade until the next check.</span></p>
+        <span>{d.waiting ? 'No trades listed' : 'Your portfolios match their plan'}: {d.holdings.length} holding{d.holdings.length === 1 ? '' : 's'}, {usd(held)}. {d.waiting ? `Not complete yet: ${d.waiting}.` : 'Nothing to trade until the next check.'}</span></p>
       {last}
     </Card>
   )
@@ -76,6 +76,7 @@ export function TradesCard() {
       <CardHeader title={`Trades to place (${orders.length})`}
         sub={`What the portfolios ask for since their last weekly check, sized on ${usd(d.capital)} at ${orders.some((o) => o.live_at) ? 'live prices' : 'the last closing prices'}. Place them at your broker, sells first, then confirm them here.`}
         right={draft ? undefined : <Button size="sm" onClick={start}>I placed these</Button>} />
+      {d.waiting && <p className="px-4 pb-3 text-sm text-amber-300">Not complete yet. {d.waiting}. Those trades appear once a run has fetched good prices.</p>}
       <div className="overflow-x-auto">
         <table aria-label="Trades to place" className="w-full text-sm">
           <thead className="text-xs text-zinc-500"><tr>

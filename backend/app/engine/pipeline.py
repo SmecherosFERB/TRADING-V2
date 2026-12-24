@@ -22,7 +22,7 @@ from app.engine.costs import cost_of
 from app.engine.lookups import look_up
 from app.engine.odds import monte_carlo, setup_stats, symbol_history
 from app.engine.plan import build_plan
-from app.engine.portfolio_track import core_symbols
+from app.engine.portfolio_track import core_symbols, wild
 from app.engine.positions import news_alerts, price_alerts
 from app.engine.regime_crypto import compute_crypto_regime
 from app.engine.regime_stocks import compute_stock_regime
@@ -323,7 +323,8 @@ def _check_quality(market: Market, bars: dict[str, pd.DataFrame], benchmarks: se
     for sym in sorted(bars):
         try:
             issues = check_bars(bars[sym], market, session)
-            if any(i["severity"] == "error" for i in issues) and sym not in benchmarks:
+            broken = any(i["severity"] == "error" for i in issues) and sym not in benchmarks
+            if broken or (sym in benchmarks and len(wild(bars[sym]["close"], market))):
                 fresh = _redownload(market, sym, ctx)  # a stored bad tick would otherwise stay for ~300 bars
                 if fresh is not None:
                     bars[sym] = fresh

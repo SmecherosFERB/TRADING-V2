@@ -72,3 +72,22 @@ def test_on_friday_evening_the_core_book_takes_the_coins_of_thursday(store):
         store.save("crypto", x, bars(400, "2026-12-17", "D"))
     assert "core_book" not in pt.waiting(store, datetime(2026, 12, 18, 21, 30, tzinfo=UTC))
     assert pt.decision(store, "core_book")[0] == "2026-12-18"
+
+
+def test_a_price_that_cannot_be_right_holds_the_list_back(store):
+    at = datetime(2026, 12, 23, 15, tzinfo=UTC)
+    b = bars(300, "2026-12-22")
+    b.iloc[-1, b.columns.get_loc("close")] = 12.0                 # a slipped decimal point
+    store.save("stocks", "VNQ", b)
+    assert pt.waiting(store, at)["core_book"] == "Core book: a price that looks wrong for VNQ (12 on 2026-12-22)"
+    assert pt.decision(store, "core_book") is None and "crypto_trend" not in pt.waiting(store, at)
+
+
+def test_a_real_crash_does_not(store):
+    c = bars(400, "2026-12-21", "D")
+    c.iloc[-1, c.columns.get_loc("close")] *= 0.56                # Ethereum on 12 March 2020
+    store.save("crypto", "ETH", c)
+    b = bars(300, "2026-12-22")
+    b.iloc[-1, b.columns.get_loc("close")] *= 0.80                # property funds in November 2008
+    store.save("stocks", "VNQ", b)
+    assert pt.waiting(store, datetime(2026, 12, 23, 15, tzinfo=UTC)) == {}
