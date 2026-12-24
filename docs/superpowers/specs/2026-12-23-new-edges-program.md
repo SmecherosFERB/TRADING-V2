@@ -749,3 +749,13 @@ Its whole clock on 207 real sessions (June 2025 to March 2026), with prices fail
   the verdict stay as fixed on 23 December.
 - An outside check on round 3: Darmanin, "Retail Trader's Ruin" (arXiv 2607.20093, July 2026), tests moving-average crosses, RSI, candlestick patterns, volume and calendar rules on US stocks and indices.
   None shows an edge after costs.
+
+## Round 17: the Core book's stock rules on 1927–1986 (written 01:00 UTC, 24 December, after downloading the file and before looking at a price)
+New source: Kenneth French's data library, daily return of all US stocks and of T-bills from July 1926, free and without a key. Nothing in this app has ever seen a day before 1985.
+Bonds, gold and other markets have no such daily history, so only the two stock rules can be checked, exactly as they are in the code and with the same simulator, week and 2.5% band:
+
+- **E:** the "equity" part (SPY at 15% volatility, half of it below the 200-day average). **T:** the "trend" part's rule on stocks alone, with its 30% limit per market lifted, because there is only one.
+- Costs 0.05% a side, as in the other long test, and 0.25% too: trading was dear in those years.
+- **Passes, for each rule:** in 1927–1956 **and** in 1957–1986, at 0.05%: Sharpe above T-bills not below that of simply holding, and a worst drop of at most two thirds of holding's.
+- **What follows:** nothing is switched off by a fail (the whole book was judged on 1987–2026), but the README and the Core book's page then say that its stock rules did not work before 1987. A pass is
+  written down the same way. No new trials: nothing is chosen.
