@@ -132,16 +132,27 @@ def fetch_news_between(symbol: str, market: Market, start: date, end: date, limi
     return sorted(items, key=lambda i: i["published"])[:limit]
 
 
+_LISTED = re.compile(r"\(([\w .]+?)\s*:\s*([\w .]+?)\)")       # "(NYSE:ACM)", "(DOCU:NASDAQ)"
+_US = re.compile(r"NASDAQ|NYSE|AMEX|OTC|CBOE|BATS", re.I)
+_MARKET_WORDS = re.compile(r"\b(stocks?|shares?|shareholders?|offering|dilut\w+|registration|downgrade[sd]?|upgrade[sd]?|price target|pt|earnings|dividend|q[1-4]|"
+                           r"guidance|analysts?|investors?|underperforms?|outperforms?|revenue|warrants?|notes)\b", re.I)
+
+
 def mentions_ticker(title: str, symbol: str) -> bool:
-    """The ticker as an upper-case word ("ON", "(NASDAQ:ON)", "$ON"); lower-case words like "on" and parts of
-    names like "E.ON" do not count. In an all-caps headline only "EXCHANGE:SYM" or "$SYM" counts."""
+    """Whether a headline is about this US stock. "(NASDAQ:ON)", "(ON)" and "$ON" are; a headline that names another listing, like
+    "(SWX:ON)" or "(NYSE:XYZ)", is not. The bare upper-case word counts for four letters or more; shorter ones are too often
+    something else (BRO: road builders, ROP: a police force, TW: terawatts), so the headline must also talk about a share.
+    Lower-case words and parts of names like "E.ON" never count, nor does a bare word in an all-caps headline."""
     sym = re.escape(symbol)
-    tagged = rf"(?:\$|\b(?:NASDAQ|NYSE|AMEX|NYSE ?AMERICAN|OTC)\s*:\s*){sym}(?![A-Za-z0-9])"
-    if re.search(tagged, title):
+    if re.search(rf"(?:\$|\b(?:NASDAQ\w*|NYSE|AMEX|NYSE ?AMERICAN|OTC)\s*:\s*|\(){sym}(?![A-Za-z0-9])", title):
         return True
-    if not re.search(r"[a-z]", title):  # all caps: a bare word is not evidence
+    listed = _LISTED.findall(title)
+    if any(symbol in pair and _US.match(pair[1 - pair.index(symbol)]) for pair in listed):
+        return True
+    if listed or not re.search(r"[a-z]", title):
         return False
-    return re.search(rf"(?<![A-Za-z0-9.]){sym}(?![A-Za-z0-9])", title) is not None
+    bare = re.search(rf"(?<![A-Za-z0-9.:]){sym}(?![A-Za-z0-9])", title)
+    return bare is not None and (len(symbol) >= 4 or _MARKET_WORDS.search(title) is not None)
 
 
 def fetch_dilution_news(symbol: str, now: datetime) -> list[dict]:

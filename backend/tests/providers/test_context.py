@@ -153,3 +153,28 @@ def test_mentions_ticker_edge_cases():
     assert not m("SEABOURN ANNOUNCES SALE OFFERING BENEFITS ON NEARLY ALL VOYAGES", "ALL")
     assert m("XYZ CORP (NYSE:ALL) ANNOUNCES PUBLIC OFFERING OF COMMON STOCK", "ALL")
     assert m("$ALL PRICES SECONDARY OFFERING", "ALL")
+
+
+@pytest.mark.parametrize("symbol, title", [
+    ("BRO", "Fresh Snowfall Turns J&K's Bhaderwah, Guldanda into Winter Wonderlands; BRO Clears Snowbound Roads - Republic World"),
+    ("ROP", "ROP warns public as cyber fraud methods become more complex - Times of Oman"),
+    ("ROP", "What Could Roche Holding (SWX:ROP) Gain From Its New MS Therapy Deal? - Simply Wall St"),
+    ("ACM", "ACM Research (NasdaqGM:ACMR) Stock Forecast & Analyst Predictions - Simply Wall St"),
+    ("ACM", "What AI Job Postings Ask For - Communications of the ACM"),
+    ("VNT", "Ventia (ASX:VNT): ASX 100 Services Group Extends Its Defence Contract - Kalkine Media"),
+    ("TW", "Agrivoltaics could generate 32.8 TW using 1% of global agricultural land - pv magazine Global"),
+])
+def test_a_headline_about_something_else_with_the_same_letters_does_not_count(symbol, title):
+    assert not context.mentions_ticker(title, symbol)
+
+
+@pytest.mark.parametrize("symbol, title", [
+    ("ROP", "Is Roper Technologies (NASDAQ:ROP) Gaining Momentum From Raised Guidance and a Smaller Share Count? - kalkine.com"),
+    ("DOCU", "DocuSign climbs 19% on Q3 beat and raised full-year outlook (DOCU:NASDAQ) - Seeking Alpha"),
+    ("AXS", "AXS Downgraded by Wells Fargo to Equal-Weight, PT Cut to $106 - GuruFocus"),
+    ("BBIO", "BBIO: Three launches, hypoparathyroidism data, and ATTRUBY acceleration define the next 18 months - TradingView"),
+    ("VNT", "Vontier Corporation (VNT) Stock Price, News & Analysis - StockTitan"),
+    ("DXC", "DXC prices $500 million notes offering"),
+])
+def test_a_headline_about_the_company_counts(symbol, title):
+    assert context.mentions_ticker(title, symbol)
