@@ -51,6 +51,16 @@ def test_signals_list_and_detail(setup):
     assert client.get("/api/signals?status=no_buy").json() == []
 
 
+def test_headlines_come_with_the_signal_not_with_the_list(setup):
+    client, conn, *_ = setup
+    ids = seed(conn)
+    conn.execute("UPDATE signals SET context_json=? WHERE id=?", ('{"news": [{"title": "AAA beats"}], "earnings_date": "2026-12-28"}', ids[0]))
+    conn.commit()
+    row = next(s for s in client.get("/api/signals").json() if s["symbol"] == "AAA")
+    assert row["context"] == {"news": [], "earnings_date": "2026-12-28"}
+    assert client.get(f"/api/signals/{ids[0]}").json()["context"]["news"] == [{"title": "AAA beats"}]
+
+
 def test_signal_404(setup):
     client, *_ = setup
     assert client.get("/api/signals/12345").status_code == 404

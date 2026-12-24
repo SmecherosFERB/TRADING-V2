@@ -391,8 +391,10 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             if d is None:
                 continue
             out += db.list_signals(conn, market=m, status=status, signal_date=d)
-        for s in out:                                # the past cases behind the odds are only shown on the signal's own page
+        for s in out:                                # the past cases and the headlines are only shown on the signal's own page
             s["odds_symbol"] = {**(s["odds_symbol"] or {}), "cases": []}
+            if (s.get("context") or {}).get("news"):
+                s["context"] = {**s["context"], "news": []}
         return sorted(_with_names(conn, _with_actions(conn, out)), key=lambda s: -(s["score"] or 0))
 
     @app.get("/api/signals/{signal_id}")
