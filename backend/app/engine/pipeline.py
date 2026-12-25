@@ -490,7 +490,9 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         if market == "stocks" and not db.get_meta(ctx.conn, again):
             ctx.store.stale_history |= {(market, s) for s in extras | set(benchmarks)}
             db.set_meta(ctx.conn, again, session.isoformat())
-        bars, failed, report = _update_bars(market, sorted(set(universe) | set(benchmarks) | tracked | extras), ctx, session)
+        first = extras | set(benchmarks)                 # what the portfolios need comes first: a new user's list is there after seconds
+        symbols = sorted(set(universe) | tracked | first, key=lambda s: (s not in first, s))
+        bars, failed, report = _update_bars(market, symbols, ctx, session)
         summary.update(updated=len(bars), failed_symbols=failed, bars=report)
         if not bars:
             why = next((r["reason"] for r in report["skipped"]), "no data")

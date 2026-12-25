@@ -111,6 +111,7 @@ body {
     radial-gradient(1100px 520px at 0% -12%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 62%),
     radial-gradient(900px 480px at 100% 0%, color-mix(in oklab, var(--color-zinc-800) 35%, transparent), transparent 70%);
   background-attachment: fixed;
+  overflow-wrap: break-word;                     /* a long link in a message never widens the page */
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);   /* the notch, with the phone on its side */
   transition: background-color 0.2s ease, color 0.2s ease;
 }

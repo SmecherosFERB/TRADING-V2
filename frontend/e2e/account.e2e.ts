@@ -66,3 +66,23 @@ test('with a password every other device has to log in', async ({ browser }) => 
   }
   expect((await (await browser.newContext()).request.get(`${APP}/api/positions`)).status()).toBe(200)
 })
+
+test('five questions, a fee that is too much for the account, and the simple mix instead', async ({ page }) => {
+  await page.goto(APP)
+  await page.getByLabel('Money for the plan, in US dollars').fill('2500')
+  await page.getByRole('button', { name: 'US or elsewhere' }).click()
+  await page.getByLabel('Smallest fee per order, in dollars').fill('1,50')
+  await page.getByRole('button', { name: 'Save my answers' }).click()
+  const list = page.getByRole('table', { name: 'Trades to place' })
+  try {
+    await expect(page.getByText('Five questions before your first trades')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Use the simple 60/40' }).click()
+    await expect(list.locator('tbody tr').filter({ hasText: 'Core book' })).toHaveCount(2)
+    await expect(list).toContainText(/Buy IEF/)
+    await expect(list).toContainText(/Buy SPY/)
+    await expect(page.getByText(/simple 60\/40 costs about \$1\.50 a year/)).toBeVisible()
+  } finally {                                         // as it was, for the other tests
+    await page.request.put(`${APP}/api/admin/settings`, { data: { 'strategies.core_book.rules': 'trend', 'costs.per_order_usd': 0 } })
+    await page.request.put(`${APP}/api/settings`, { data: { capital: 10000, setup_done: false } })
+  }
+})

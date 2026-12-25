@@ -159,3 +159,15 @@ test('a new installation shows the first download, not an empty plan, until both
   expect(await screen.findByRole('region', { name: 'First download' })).toHaveTextContent('5 of 10')
   expect(screen.queryByText(/Nothing to do today/)).toBeNull()
 })
+
+test('the list of trades is there as soon as the funds have prices, while the rest is still downloading', async () => {
+  vi.spyOn(api, 'getRegime').mockResolvedValue({ stocks: null, crypto: null })
+  vi.spyOn(api, 'getPositions').mockResolvedValue({ open: [], closed: [], summary: { n: 0, win_rate: null, avg_r: null, total_pnl: 0 }, risk: { open_risk: 0, open_risk_pct: 0, max_pct: 6, positions: 0, max_positions: 8 } })
+  vi.spyOn(api, 'getSignals').mockResolvedValue([])
+  vi.spyOn(api, 'getRuns').mockResolvedValue({ runs: [], running: { stocks: true, crypto: true }, progress: { stocks: { done: 40, total: 1790 } }, sources: [] })
+  const order = { key: 'core_book', portfolio: 'Core book', symbol: 'SPY', market: 'stocks' as const, side: 'buy' as const, qty: 4.5, price: 700, amount: 3150, rebalance: '2026-12-24', live_at: null }
+  vi.spyOn(api, 'getPortfolioTrades').mockResolvedValue({ orders: [order], holdings: [], capital: 10000 })
+  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><Today /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  expect(await screen.findByRole('table', { name: 'Trades to place' })).toHaveTextContent(/Buy SPY/)
+  expect(screen.getByRole('region', { name: 'First download' })).toHaveTextContent('40 of 1790')
+})

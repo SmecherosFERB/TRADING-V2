@@ -30,7 +30,7 @@ function Row({ it, i }: { it: FeedItem; i: number }) {
   const showText = it.text && !it.text.startsWith(it.title.replace(/…$/, ''))
   return (
     <motion.li initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(i, 15) * 0.03, duration: 0.25, ease: 'easeOut' }} className="space-y-1 px-4 py-3">
+      transition={{ delay: Math.min(i, 15) * 0.03, duration: 0.25, ease: 'easeOut' }} className="wrap-anywhere space-y-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
         <Badge tone={p.tone}>{p.label}</Badge>
         <span className="text-zinc-300">{it.source}</span>

@@ -60,7 +60,8 @@ export default function Today() {
   const [market, setMarket] = useState<MarketFilter>('all')
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
   const portfolios = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios })
-  const trades = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades })
+  const trades = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades,
+    refetchInterval: (x) => ((runs.data?.running.stocks || runs.data?.running.crypto) && !x.state.data?.orders.length ? 10_000 : false) })
   const [statuses, setStatuses] = useState<Chip[]>(['buy', 'short', 'wait'])
 
   const [showAll, setShowAll] = useState(false)
@@ -90,7 +91,7 @@ export default function Today() {
     return [{ market: m, regime: r, blocked }]
   })
 
-  if (fresh && runs.data) return <div className="space-y-4"><h1 className="sr-only">Today</h1><FirstRunCard runs={runs.data} /><SetupCard /></div>
+  if (fresh && runs.data) return <div className="space-y-4"><h1 className="sr-only">Today</h1><FirstRunCard runs={runs.data} /><SetupCard />{!!trades.data?.orders.length && !trades.data.waiting && <TradesCard />}</div>
   return (
     <div className="space-y-6">
       <h1 className="sr-only">Today</h1>

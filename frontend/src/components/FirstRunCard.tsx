@@ -36,8 +36,8 @@ export function FirstRunCard({ runs }: { runs: RunsInfo }) {
         <div className="space-y-1">
           <h2 className="text-lg font-semibold text-zinc-100">{runs.running.stocks || runs.running.crypto ? 'The app is getting its first prices' : 'The app needs its first prices'}</h2>
           <p className="text-sm text-zinc-300">
-            The list of trades for your portfolios appears here once both downloads are done. The first one takes several minutes, because it fetches years of
-            history; after that it is a short update every day. You can close this page.
+            The funds and coins of your portfolios come first, so the list of trades appears below within a minute or so. The rest takes several minutes, because it
+            fetches years of history; after that it is a short update every day. You can close this page.
           </p>
         </div>
         <ul className="space-y-3">

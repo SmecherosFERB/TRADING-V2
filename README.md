@@ -86,9 +86,9 @@ Generates **fictional** signals with the real engine on synthetic prices. The UI
 **Five questions first.** Today asks how much money the plan gets, whether your broker is in the EU or the UK (then the list names the European funds), whether it sells parts of a
 share, its smallest fee per order, and your currency. The list of trades is worked out from the answers; all of them can be changed later in Admin.
 
-On first start the app downloads **10 years of history** for ~1,800 stocks and 100 coins. This takes from a
-few minutes up to an hour depending on the free sources' rate limits (six minutes in our last test). **Today** shows how far
-it is and fills in by itself when both markets are done; if a source doesn't answer, it says so and tries again every hour.
+On first start the app downloads **10 years of history** for ~1,800 stocks and 100 coins. The funds and coins of your portfolios come first, so **the list of trades is there within a
+minute** (20 seconds in our last test). The rest takes from a few minutes up to an hour, depending on the free sources' rate limits (seven minutes in our last test). **Today** shows how
+far it is and fills in by itself; if a source doesn't answer, it says so and tries again every hour.
 Later runs are incremental. You can start a run manually with **Run now**.
 
 Automatic runs (while the app is running):
