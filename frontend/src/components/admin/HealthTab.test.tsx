@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, vi } from 'vitest'
 import * as api from '../../lib/api'
 import { fmtDateTime } from '../../lib/format'
+import { needsAttention } from '../../lib/health'
 import { HealthTab } from './HealthTab'
 
 vi.mock('./RunsTab', () => ({ RunsTab: () => null }))
@@ -26,6 +27,12 @@ test('an interrupted repeat of a day that is already in is no failure; a failed 
   show([run(3, 'stocks', 'failed', '2026-12-24'), run(2, 'crypto', 'failed', '2026-12-24'), run(1, 'stocks', 'ok', '2026-12-24'), run(0, 'crypto', 'ok', '2026-12-23')])
   expect(await screen.findByText('Up to date')).toBeInTheDocument()
   expect(screen.getAllByText('Last run failed')).toHaveLength(1)
+})
+
+test('the menu dot follows the same rule', () => {
+  const info = (runs: unknown[]) => ({ runs, sources: [], running: { stocks: false, crypto: false } }) as never
+  expect(needsAttention(info([run(2, 'stocks', 'failed', '2026-12-24'), run(1, 'stocks', 'ok', '2026-12-24')]))).toBe(false)
+  expect(needsAttention(info([run(2, 'stocks', 'failed', '2026-12-24'), run(1, 'stocks', 'ok', '2026-12-23')]))).toBe(true)
 })
 
 test('the next run is the earliest in time, whatever its time zone', async () => {

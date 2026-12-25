@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { ScrollText } from 'lucide-react'
 import { getRuns, getSystem } from '../../lib/api'
 import { fmtDateTime } from '../../lib/format'
+import { alreadyIn } from '../../lib/health'
 import type { Market } from '../../lib/types'
 import { Drawer } from '../Drawer'
 import { SourcesCard } from '../SourcesCard'
@@ -43,7 +44,7 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
     if (stale && r.status !== 'failed') return <Tile label={label} value="Stale price data" hint={stale} tone="warn" />
     const disputed = r.summary?.source_mismatch as string[] | undefined
     if (disputed?.length && r.status !== 'failed') return <Tile label={label} value="Price sources disagree" hint={disputed.join('; ')} tone="warn" />
-    if (r.status === 'failed' && runs.data?.runs.some((x) => x.market === m && x.status === 'ok' && x.session_date === r.session_date))
+    if (alreadyIn(runs.data?.runs ?? [], r))
       return <Tile label={label} value="Up to date" hint={`a repeated run on ${fmtDateTime(r.started_at)} did not finish; that day was already in`} tone="ok" />
     return <Tile label={label} value={r.status === 'ok' ? 'Last run succeeded' : r.status === 'failed' ? 'Last run failed' : 'Running'}
       hint={fmtDateTime(r.started_at)} tone={r.status === 'failed' ? 'warn' : 'ok'} />
