@@ -2,7 +2,7 @@
 export type Place = 'used' | 'trial' | 'out'
 export interface Method { name: string; place: Place; older: number | null; recent: number | null; why: string }
 
-export const TRIED = 132
+export const TRIED = 134
 export const SPY = { older: 0.56, recent: 0.82 }
 
 export const METHODS: Method[] = [
@@ -16,6 +16,7 @@ export const METHODS: Method[] = [
   { name: 'Strongest coins (crypto momentum)', place: 'out', older: 0.68, recent: -0.79, why: 'The old profit came from leaving out coins that died.' },
   { name: 'Collecting crypto funding payments', place: 'out', older: 6.39, recent: 0.15, why: 'It was excellent until everybody did it.' },
   { name: 'Stock picking by momentum, low risk or reversal', place: 'out', older: null, recent: null, why: 'Six versions on every US stock, dead ones included. None beat simply holding the same 500 reliably.' },
+  { name: 'Cheap US stocks, and cheap profitable ones', place: 'out', older: 0.35, recent: 1.09, why: 'Ahead of the market from 1963 to 2006 and again since 2024, behind it from 2007 to 2023. The page Find lists such stocks for your own research.' },
   { name: 'Buying after good company news', place: 'out', older: 0.04, recent: -0.40, why: 'Nothing left after costs.' },
   { name: 'Intraday moves in ten markets', place: 'out', older: 0.65, recent: -0.38, why: 'The effect is real, but smaller than the cost of trading it.' },
   { name: 'A momentum or quality fund instead of SPY', place: 'out', older: null, recent: null, why: 'Inside the Core book momentum was better until 2017 and worse since; quality the other way round.' },

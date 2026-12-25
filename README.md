@@ -232,9 +232,25 @@ Vetoed signals are still tracked, and **Stats → Daily signals → Vetoed vs no
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
 All windows, thresholds and each veto can be changed in **Admin → Advanced settings → News & sentiment**.
 
+## Undervalued stocks (Find)
+
+**Find**, in the menu. Twice a day at most, the app asks TradingView's scanner for the figures of every US company (one request, no account, nothing about you)
+and compares the ~2,000 worth $1 billion or more:
+
+- **Cheap** is the mean of three ranks: operating profit for what the whole business costs, free cash flow and net profit for what the shares cost. A profit that came only once doesn't count.
+  Banks, insurers and property are ranked by profit and book value.
+- **Sound** means it passes six health checks: profit, cash, return on assets, debt, sales and the Piotroski score. The list holds the twenty cheapest sound ones, at most five from a sector.
+  *All the cheapest* shows the rest too, with the checks they fail.
+- Tap one for what $100 of it buys, what it would cost at the price of its peers (a comparison, not a forecast), and what to know first: a fallen price, a one-off profit, results due soon.
+- **Look up** any US stock and the card *Is it cheap?* says where it stands.
+
+**It is for your own research; the plan buys none of them.** Portfolios of cheap US stocks (Ken French's library, dead companies included, after costs) made 13.6% a year since July 1963 against
+10.8% for all stocks, but 8.9% against 10.9% since 2007. They failed the rule written down before the test (`backend/scripts/value_lab.py`). Each month's list is written down once and followed next
+to SPY, so in a year you can see whether it was worth anything.
+
 ## Look up any stock, fund or coin
 
-The magnifier at the top (or **Look up** on Today and on any signal page). Type a name or a symbol: US stocks and funds, foreign listings
+**Find**, in the menu (or **Look up** on Today and on any signal page). Type a name or a symbol: US stocks and funds, foreign listings
 (TLV.RO, VWCE.DE) and coins, whether the app follows them or not. The page shows, in plain words:
 
 - the price and a chart; its 1, 3, 6 and 12-month trends, as the Core book counts them;
@@ -277,7 +293,7 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **What to expect from your money** (Stats → Your plan): a starting sum and a monthly deposit in 4,000 futures made of whole years of the last forty, next to a simple 60/40, SPY and
   T-bills. A quarter of the past gain is taken away from each, your fee per order is taken off for as many orders as each one needs, coins are left out, before tax. In the middle case SPY ends with more; in a bad one the plan does, with about a third of the drop.
   **Always in SPY** (same card, or Admin → Strategies → Core book) is your own choice between the two: 0 is the tested plan, 100 is plain SPY. More of it has meant more money in the middle case and deeper drops.
-- **Every method tested, 132 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
+- **Every method tested, 134 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
 - **The trades to place wait for good prices:** if one fund or coin the plan chooses from has no price from the check day, or one that can't be right, the list says so
   instead of asking for wrong trades.
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the

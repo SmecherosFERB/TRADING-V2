@@ -8,12 +8,13 @@ import { getHealth, getProEnabled, getRuns } from '../lib/api'
 import { Freshness } from './Freshness'
 import { RunButton } from './RunButton'
 import { MarketTape } from './MarketTape'
-import { buttonClass, focusRing, IconButton } from './ui'
+import { focusRing, IconButton } from './ui'
 import { setTheme, useTheme } from '../lib/theme'
 
 const links = [
   { to: '/', label: 'Today', icon: LayoutDashboard },
   { to: '/positions', label: 'Positions', icon: Briefcase },
+  { to: '/look', label: 'Find', icon: Search },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
   { to: '/trial', label: 'Trial', icon: FlaskConical },
   { to: '/pro', label: 'Crypto Pro', icon: Zap },
@@ -82,7 +83,6 @@ export function AppShell() {
               <span className={clsx('size-2 rounded-full animate-pulse-dot', failing.length ? 'bg-amber-400 text-amber-400' : 'bg-emerald-500 text-emerald-500')} />
               {failing.length ? `${failing.length} ${failing.length === 1 ? 'source' : 'sources'} failing` : 'Sources OK'}
             </span>
-            <Link to="/look" aria-label="Look up a stock or coin" title="Look up a stock or coin" className={buttonClass('ghost', 'sm', 'w-9 px-0! text-zinc-400')}><Search className="size-4" /></Link>
             <IconButton label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               icon={theme === 'light' ? Moon : Sun} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} />
             <RunButton running={runs.data?.running} />
@@ -106,7 +106,7 @@ export function AppShell() {
         )}
       </main>
       <nav aria-label="Primary mobile"
-        className={clsx('fixed inset-x-0 bottom-0 z-20 grid border-t', nav.length === 6 ? 'grid-cols-6' : 'grid-cols-5',
+        className={clsx('fixed inset-x-0 bottom-0 z-20 grid border-t', nav.length === 7 ? 'grid-cols-7' : 'grid-cols-6',
           'border-zinc-800/80 bg-zinc-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden')}>
         {nav.map((l) => (
           <NavLink key={l.to} to={l.to} end

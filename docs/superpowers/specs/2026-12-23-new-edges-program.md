@@ -1148,3 +1148,20 @@ Otherwise the finder is information: a list for the user's own research, outside
 - **The list:** the twenty with the highest cheap rank that are sound, at most five from a sector. All the others stay visible, with the checks they fail.
 - **"Priced like its sector":** the price at which its three measures would equal the middle of its sector; the middle of the three. A comparison, not a forecast.
 - **Tracked from now on:** on the first run of each month the twenty are written down with their prices and followed next to SPY. Judged after 12 months at the earliest.
+- **Added before the first list was looked at:** figures come from TradingView's scanner, which the app already asks for its list of stocks (one request, no account, no name). A figure it doesn't have counts as a
+  check not passed, except the Piotroski score of Finance, which it doesn't work out. The sector is too wide for "priced like" (a bank next to a property fund): the industry is used when it has ten companies or
+  more in the list, otherwise the sector.
+
+**Result (data to October 2026, after 0.5% a year):**
+
+| | Cheap | Cheap and profitable | Whole market |
+|---|---|---|---|
+| 1963–1989, a year (Sharpe) | 15.5% (0.52) | 15.3% (0.48) | 10.7% (0.30) |
+| 1990–2006 | 16.3% (0.78) | 18.9% (0.82) | 10.9% (0.51) |
+| 2007–now | 8.9% (0.43) | 8.9% (0.41) | 10.9% (0.64) |
+| Whole time | 13.6% (0.54) | 14.2% (0.54) | 10.8% (0.46) |
+| Worst fall | −54.5% | −54.9% | −50.3% |
+
+Cheap stocks ended ahead of the market in 77% of all ten-year stretches, but since 2007 they earned 2% a year less, with a lower Sharpe ratio. **Both versions fail the rule.** Since January 2024 alone (looked at afterwards, no part of the rule): 23.6% against 18.8%
+a year. The finder is a list for the user's own
+research, outside the plan. 134 versions tested.

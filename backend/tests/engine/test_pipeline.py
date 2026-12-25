@@ -715,3 +715,17 @@ def test_what_has_money_on_it_is_saved_even_if_the_signals_fail(tmp_path, monkey
     with pytest.raises(RuntimeError):
         run_market("stocks", c)
     assert db.portfolio_decisions(c.conn, "momentum_portfolio:stocks") and db.last_ok_run(c.conn, "stocks") is None
+
+
+def test_the_months_undervalued_stocks_are_written_down_and_their_prices_kept(tmp_path):
+    from tests.engine.test_value import company
+
+    c = ctx(tmp_path)
+    c.fetch_stock = lambda s, start=None: fake_fetch_stock("AAA" if s == "DDD" else s, start)
+    c.fetch_figures = lambda *_: (_ for _ in ()).throw(ValueError("only 3 companies in the answer"))
+    assert "undervalued_list" not in run_market("stocks", c)                    # a missing source never fails the run
+    c.fetch_figures = lambda *_: [company(s, worth=w) for s, w in (("AAA", 9e9), ("DDD", 5e9), ("BBB", 12e9))]
+    assert run_market("stocks", c)["undervalued_list"] is True
+    assert c.store.load("stocks", "DDD") is None                                # not in the list of scanned stocks
+    assert run_market("stocks", c)["undervalued_list"] is False                 # one list a month
+    assert c.store.load("stocks", "DDD") is not None

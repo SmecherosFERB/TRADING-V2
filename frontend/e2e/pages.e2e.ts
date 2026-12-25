@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { company, undervalued } from './companies'
 
 // Every page with demo data, from a narrow phone to a desktop: nothing sticks out past the page's margin, nothing in the header overlaps, nothing crashes.
 const APP = 'http://127.0.0.1:8014'
@@ -11,6 +12,8 @@ for (const [name, width] of [['narrow phone', 320], ['phone', 390], ['tablet', 7
     const link = `https://example.com/${'a-very-long-address-without-a-space'.replaceAll('-', '')}${'x'.repeat(60)}`          // posts are written by strangers
     await page.route('**/api/news/**', (r) => r.fulfill({ json: { fetched_at: new Date().toISOString(), cached: false, sources: [{ name: 'StockTwits', status: 'ok', count: 1 }],
       items: [{ platform: 'stocktwits', source: 'StockTwits', author: 'someone', title: `$NVDA ${link}`, text: `look ${link}`, url: link, published: new Date().toISOString(), tags: [], also_in: [] }] } }))
+    await page.route('**/api/value', (r) => r.fulfill({ json: undervalued }))
+    await page.route('**/api/value/*', (r) => r.fulfill({ json: { ...company('NVDA', null), as_of: undervalued.as_of, compared: 1964, checks_named: undervalued.checks } }))
     const id = (await (await request.get(`${APP}/api/signals`)).json())[0].id
     for (const path of [`/signal/${id}`, '/', '/positions', '/stats', '/stats?view=signals', '/trial', '/look', '/look?symbol=NVDA&market=stocks', '/admin', '/admin?tab=health', '/admin?tab=settings']) {
       await page.goto(APP + path)

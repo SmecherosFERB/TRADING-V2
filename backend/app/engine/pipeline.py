@@ -16,7 +16,7 @@ import pandas as pd
 
 from app import alpaca_portfolios, db
 from app.config import get_param, strategy_scope
-from app.engine import funds, mybook
+from app.engine import funds, mybook, value
 from app.engine.context import EVENT_HORIZON_DAYS, build_context
 from app.engine.costs import cost_of
 from app.engine.lookups import look_up
@@ -70,6 +70,7 @@ class Context:
     fetch_dilution_news: Callable | None = fetch_dilution_news
     fetch_filings: Callable | None = fetch_filings
     fetch_profile: Callable | None = fetch_profile
+    fetch_figures: Callable | None = None  # company figures for the undervalued stocks (the app sets it; tests don't)
     fetch_second: Callable | None = None  # second price source for the cross-check (the app sets it; tests don't)
     context_delay: float = 0.3  # seconds between per-symbol context requests (rate limits)
 
@@ -486,6 +487,8 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         tracked |= {p["symbol"] for p in db.list_positions(ctx.conn, "open") if p["market"] == market}
         # the Core book's assets are downloaded with the market (never scanned for signals)
         extras = set(core_symbols()[market]) if get_param("strategies.core_book.enabled") else set()
+        if market == "stocks":
+            tracked |= value.symbols(ctx.conn)           # the lists of undervalued stocks are followed next to SPY
         again = f"{market}_dividends_redone"             # once: histories saved while small dividends were missed
         if market == "stocks" and not db.get_meta(ctx.conn, again):
             ctx.store.stale_history |= {(market, s) for s in extras | set(benchmarks)}
@@ -605,6 +608,11 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             summary["compared_with_chance"] = update_chance(ctx.conn, ctx.store, market)
         except Exception:  # noqa: BLE001
             log.exception("comparison with chance failed")
+        if market == "stocks" and ctx.fetch_figures is not None:
+            try:   # the month's list of undervalued stocks, written down once
+                summary["undervalued_list"] = value.write_down(ctx.conn, value.rate(ctx.fetch_figures(value.MIN_PRICE, value.MIN_WORTH)), session)
+            except Exception as e:  # noqa: BLE001 - tried again with the next run
+                log.warning("the month's undervalued stocks could not be listed: %s: %s", type(e).__name__, e)
         summary["position_alerts"] = _check_positions(market, ctx, session)
         summary["earnings_refreshed"] = _refresh_waiting_earnings(market, ctx, session)
         db.finish_run(ctx.conn, run_id, "ok", summary)

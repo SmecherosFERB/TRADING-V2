@@ -175,8 +175,10 @@ def make_access_router(access: Access) -> APIRouter:
             if len(body) > 4096:
                 raise HTTPException(413, "Too long")
         password = parse_qs(body.decode("utf-8", "replace")).get("password", [""])[0]
+        if access.blocked(who(request)):          # others sent at the same moment
+            return _page(to, f"Too many wrong passwords. Try again in {WAIT // 60} minutes.", 429)
+        access.wrong.setdefault(who(request), []).append(_clock())       # counted before it is checked, taken back when it is right
         if not await run_in_threadpool(access.is_right, password):
-            access.wrong.setdefault(who(request), []).append(_clock())
             return _page(to, "That is not the password.")
         access.wrong.pop(who(request), None)
         return let_in(request, RedirectResponse(to, 303))
@@ -188,9 +190,10 @@ def make_access_router(access: Access) -> APIRouter:
         if access.saved is not None:
             if access.blocked(who(request)):
                 raise HTTPException(429, f"Too many wrong passwords. Try again in {WAIT // 60} minutes.")
+            access.wrong.setdefault(who(request), []).append(_clock())
             if not access.is_right(body.current):
-                access.wrong.setdefault(who(request), []).append(_clock())
                 raise HTTPException(403, "That is not the present password")
+            access.wrong.pop(who(request), None)
         access.set(body.new)
         answer = JSONResponse({"password": access.saved is not None})
         return let_in(request, answer) if access.saved else answer

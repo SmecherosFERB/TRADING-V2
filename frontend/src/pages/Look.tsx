@@ -9,6 +9,7 @@ import { fmtDate, fmtPrice } from '../lib/format'
 import { ASSET_NAME, SETUP_LABEL } from '../lib/labels'
 import { NewsFeed } from '../components/NewsFeed'
 import { PriceChart, type Level } from '../components/PriceChart'
+import { Undervalued, ValuationCard } from '../components/Undervalued'
 import { SymbolSearch } from '../components/SymbolSearch'
 import { useToast } from '../components/Toast'
 import { Button, Card, CardHeader, EmptyState, Segmented, Skeleton, buttonClass } from '../components/ui'
@@ -27,7 +28,7 @@ function remember(s: Seen) {
 }
 
 const to = (s: Seen) => `/look?symbol=${encodeURIComponent(s.symbol)}&market=${s.market}`
-const chip = 'rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-1.5 text-sm font-medium text-zinc-200 transition hover:border-zinc-600'
+const chip = 'shrink-0 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-1.5 text-sm font-medium text-zinc-200 transition hover:border-zinc-600'
 
 function Start() {
   const held = useQuery({ queryKey: ['portfolio-trades'], queryFn: getPortfolioTrades }).data?.holdings ?? []
@@ -42,7 +43,7 @@ function Start() {
       {groups.filter(([, list]) => list.length).map(([title, list]) => (
         <section key={title} aria-label={title}>
           <h2 className="mb-2 text-sm font-medium text-zinc-300">{title}</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             {list.map((s) => <Link key={`${s.market}${s.symbol}`} to={to(s)} className={chip}>{s.symbol}{ASSET_NAME[s.symbol] && <span className="ml-1.5 font-normal text-zinc-500">{ASSET_NAME[s.symbol]}</span>}</Link>)}
           </div>
         </section>
@@ -176,7 +177,7 @@ function Result({ d, news }: { d: LookData; news: ReactNode }) {
           <InTheApp d={d} />
           <div className="order-3">{news}</div>
         </div>
-        <div className="order-2 space-y-5"><Trend d={d} /><Risk d={d} /><Grown d={d} /></div>
+        <div className="order-2 space-y-5">{d.market === 'stocks' && <ValuationCard symbol={d.symbol} />}<Trend d={d} /><Risk d={d} /><Grown d={d} /></div>
       </div>
     </>
   )
@@ -194,11 +195,11 @@ export default function Look() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-50">Look up</h1>
-        <p className="mb-3 text-sm text-zinc-400">Any stock, fund or coin: its trend, its risk in dollars, and what is said about it. To inform you, not a signal to buy.</p>
+        <h1 className="text-xl font-semibold text-zinc-50">{symbol ? 'Look up' : 'Find'}</h1>
+        <p className="mb-3 text-sm text-zinc-400">Any stock, fund or coin: its trend, its risk in dollars, and what is said about it.{!symbol && ' Below: companies whose price is low for what they earn.'} To inform you, not a signal to buy.</p>
         <SymbolSearch value={symbol} onPick={(s, m) => setParams({ symbol: s, market: m })} autoFocus={!symbol} />
       </div>
-      {!symbol ? <Start /> : (
+      {!symbol ? <><Start /><Undervalued /></> : (
         q.isPending ? <Skeleton className="h-96" /> : q.isError ? <Card><EmptyState title={`Nothing found for ${symbol}`}>{(q.error as Error).message}</EmptyState></Card>
           : <Result key={`${market}${symbol}`} d={q.data} news={<NewsFeed symbol={symbol} market={market} start={Number(params.get('hours'))} />} />
       )}

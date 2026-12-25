@@ -153,3 +153,24 @@ def test_another_website_cannot_press_a_button_here(site, headers, status):
     r = site[0]().post("/api/access/password", json={"new": ""}, headers=headers)
     assert r.status_code == status, r.text
     assert site[0]().get("/api/settings", headers={"origin": "https://evil.example"}).status_code == 200     # it can't read the answer anyway
+
+
+def test_many_guesses_at_the_same_moment_do_not_get_past_the_limit(site, monkeypatch):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    c = site[0]()
+    c.post("/api/access/password", json={"new": WORD})
+    other, tried, lock = TestClient(c.app), [], threading.Lock()
+
+    def slow(self, password):
+        with lock:
+            tried.append(password)
+        time.sleep(0.05)
+        return False
+
+    monkeypatch.setattr(access.Access, "is_right", slow)
+    with other, ThreadPoolExecutor(20) as ex:
+        codes = list(ex.map(lambda i: _login(other, f"guess{i}").status_code, range(20)))
+    assert len(tried) == access.TRIES and codes.count(429) == 20 - access.TRIES

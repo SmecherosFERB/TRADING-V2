@@ -35,6 +35,7 @@ from app.logs import install_logging
 from app.look_api import make_look_router
 from app.models import MARKETS
 from app.performance import MIN_TRADES, performance, report_html
+from app.providers import figures
 from app.providers.base import source_status
 from app.providers.context import fetch_news_between
 from app.providers.enrich import (
@@ -48,6 +49,7 @@ from app.providers.newsfeed import check_news, lookup_name
 from app.providers.stocks import fetch_stock_daily
 from app.scheduler import Runner, catch_up, setup_scheduler
 from app.store import BarStore
+from app.value_api import Companies, make_value_router
 
 log = logging.getLogger(__name__)
 DEFAULT_DATA = Path(__file__).resolve().parent.parent / "var"
@@ -164,7 +166,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     def ctx_factory(market: str) -> Context:
         from app.engine.crosscheck import second_opinion
-        return Context(store=store, conn=db.connect(db_path), now=datetime.now(UTC), fetch_second=second_opinion)
+        return Context(store=store, conn=db.connect(db_path), now=datetime.now(UTC), fetch_second=second_opinion, fetch_figures=figures.fetch)
 
     run_ctl = runner or Runner(ctx_factory)
 
@@ -811,6 +813,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     app.include_router(make_account_router(get_conn, store))
     app.include_router(make_look_router(get_conn, store, _name_or_lookup))
+    app.include_router(make_value_router(get_conn, store, Companies(data / "figures.json")))
     app.include_router(make_alpaca_router(db_path, store))  # Alpaca paper trading: stock BUYs and the portfolios
 
     app.include_router(make_pro_router(data / "crypto_pro.db", bars=store))  # Crypto Pro: its own database; it only reads the stored prices

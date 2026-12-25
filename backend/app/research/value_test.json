@@ -1,0 +1,112 @@
+{
+ "from": "1963-07",
+ "to": "2026-10",
+ "source": "Kenneth R. French Data Library",
+ "cost_year": 0.005,
+ "periods": {
+  "1963–1989": {
+   "cheap": {
+    "year": 0.1548,
+    "sharpe": 0.52,
+    "worst": -0.382
+   },
+   "profitable": {
+    "year": 0.1528,
+    "sharpe": 0.48,
+    "worst": -0.549
+   },
+   "market": {
+    "year": 0.1067,
+    "sharpe": 0.3,
+    "worst": -0.465
+   }
+  },
+  "1990–2006": {
+   "cheap": {
+    "year": 0.1631,
+    "sharpe": 0.78,
+    "worst": -0.267
+   },
+   "profitable": {
+    "year": 0.1892,
+    "sharpe": 0.82,
+    "worst": -0.351
+   },
+   "market": {
+    "year": 0.1094,
+    "sharpe": 0.51,
+    "worst": -0.45
+   }
+  },
+  "2007–now": {
+   "cheap": {
+    "year": 0.0888,
+    "sharpe": 0.43,
+    "worst": -0.545
+   },
+   "profitable": {
+    "year": 0.0889,
+    "sharpe": 0.41,
+    "worst": -0.524
+   },
+   "market": {
+    "year": 0.1094,
+    "sharpe": 0.64,
+    "worst": -0.503
+   }
+  }
+ },
+ "whole": {
+  "cheap": {
+   "year": 0.1359,
+   "sharpe": 0.54,
+   "worst": -0.545
+  },
+  "profitable": {
+   "year": 0.1419,
+   "sharpe": 0.54,
+   "worst": -0.549
+  },
+  "market": {
+   "year": 0.1083,
+   "sharpe": 0.46,
+   "worst": -0.503
+  }
+ },
+ "ahead": {
+  "cheap": {
+   "1": 0.633,
+   "5": 0.676,
+   "10": 0.772,
+   "20": 0.885
+  },
+  "profitable": {
+   "1": 0.623,
+   "5": 0.692,
+   "10": 0.754,
+   "20": 0.891
+  }
+ },
+ "recent": {
+  "from": "2024-01",
+  "cheap": {
+   "year": 0.2361,
+   "sharpe": 1.09,
+   "worst": -0.149
+  },
+  "profitable": {
+   "year": 0.234,
+   "sharpe": 1.05,
+   "worst": -0.106
+  },
+  "market": {
+   "year": 0.1879,
+   "sharpe": 1.12,
+   "worst": -0.085
+  }
+ },
+ "passed": {
+  "cheap": false,
+  "profitable": false
+ }
+}
