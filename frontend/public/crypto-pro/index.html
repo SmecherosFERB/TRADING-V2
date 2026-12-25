@@ -598,6 +598,7 @@
       <option value="3m">3m candles</option>
       <option value="5m" selected>5m candles</option>
       <option value="15m">15m candles</option>
+      <option value="1d">1 day candles</option>
     </select>
     <button id="pauseBtn">⏸ Pause</button>
     <button id="refreshBtn">🔄 Refresh now</button>
@@ -828,7 +829,7 @@ const PRO_BRIDGE = (() => {
     window.managePosition = () => {};
     window.retroReplayPosition = async () => {};
     window.retroEvaluateAll = async () => {};
-    window.runMaCross = (res) => { if (res && res.barTime) state.maLastBar = res.barTime; };
+    window.runMaCross = () => {};
     if (!banner) return;
     const bar = document.createElement('div');
     bar.id = 'proBrainBar';
@@ -847,7 +848,7 @@ const PRO_BRIDGE = (() => {
     catch (e) { return String(e.message) === '404' ? 'deleted' : 'ok'; }
   }
   const STOPPED = {
-    off: ['Crypto Pro is switched off', 'It is not trading. Switch it back on in TRADING-V2 Admin → Advanced settings (Crypto Pro enabled). Its trades and settings are kept.'],
+    off: ['Crypto Pro is switched off', 'It is not trading. Switch it back on in TRADING-V2 Admin → Connections (Crypto Pro enabled). Its trades and settings are kept.'],
     nobot: ['No bot chosen', 'Open Crypto Pro in TRADING-V2 and pick or create a bot.'],
     paused: ['This bot is paused', 'It is not trading. Resume it in TRADING-V2 → Crypto Pro. Its trades and settings are kept.'],
     deleted: ['This bot was deleted', 'Pick another bot in TRADING-V2 → Crypto Pro.'],
@@ -942,7 +943,7 @@ const PRO_BRIDGE = (() => {
    ============================================================ */
 const CONFIG = {
   refreshMs: 10000, candleLimit: 200, chartCandles: 60,
-  htfMap: { '1m':'5m', '3m':'15m', '5m':'15m', '15m':'1h' },
+  htfMap: { '1m':'5m', '3m':'15m', '5m':'15m', '15m':'1h', '1d':'1d' },
   signalMaxStore: 200, historyDisplay: 20, simHistoryDisplay: 30,
   stalePriceMs: 30000, maxPriceAgeMs: 60000, positionPriceMaxAgeMs: 4000
 };
@@ -1443,7 +1444,7 @@ function analyze(candles, htfCandles){
 /* ============================================================
    DATA FETCH
    ============================================================ */
-const BYBIT_INTERVAL = { '1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60' };
+const BYBIT_INTERVAL = { '1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60','1d':'D' };
 
 // TRADING-V2: gold (XAU/USD spot) comes from the app's own feed — the exchanges have no spot gold
 const GOLD = 'XAUUSD';
@@ -2941,8 +2942,9 @@ function runMaCross(res, symbol, interval, candles){
   const S = settings;
   if (res.decision==='WAIT'){ setWhy(res.why); return; }
   const dir = res.decision==='BUY' ? 1 : -1, name = dir>0 ? 'LONG' : 'SHORT';
-  const first = state.maLastBar == null, newBar = state.maLastBar !== res.barTime;
-  state.maLastBar = res.barTime;
+  const chart = `${symbol}|${interval}|`, bar = chart + res.barTime;
+  const first = !String(state.maLastBar || '').startsWith(chart), newBar = state.maLastBar !== bar;   // another coin or timeframe starts afresh
+  state.maLastBar = bar;
   const sig = createSignal(res, symbol, interval, candles);   // recorded for the statistics
   let reversed = false;
   const pos = simState.position;
@@ -2952,6 +2954,7 @@ function runMaCross(res, symbol, interval, candles){
   }
   if (simState.position){ setWhy(simState.position.symbol===symbol ? null : 'A position on another coin is open'); return; }
   if (!S.autoTrade){ setWhy('Auto-trade is off'); return; }
+  if (S.allowedDir!=='both' && S.allowedDir!==(dir>0 ? 'long' : 'short')){ setWhy(`In cash: SMA ${S.maFast} is ${dir>0?'above':'below'} SMA ${S.maSlow}, and the setting is ${S.allowedDir.toUpperCase()} only`); return; }
   // re-enter at a candle close or right after start, not straight after you closed it by hand
   if (!(first || newBar || reversed)){ setWhy(`Waiting for the next candle close to go ${name}`); return; }
   const openSig = sig || signalHistory.find(s => s.symbol===symbol && s.interval===interval && s.status==='OPEN' && s.direction===dir);

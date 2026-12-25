@@ -255,7 +255,7 @@ def test_the_single_crypto_pro_from_before_bots_becomes_a_bot(tmp_path):
 def test_api_bots(tmp_path):
     client = api(tmp_path)
     assert client.get("/api/pro/bots").json() == []
-    assert {p["id"] for p in client.get("/api/pro/presets").json()} == {"default", "gold_ma"}
+    assert {p["id"] for p in client.get("/api/pro/presets").json()} == {"slow_trend", "default", "gold_ma"}
     g = client.post("/api/pro/bots", json={"name": "Gold", "preset": "gold_ma"})
     assert g.status_code == 201
     gid = g.json()["id"]

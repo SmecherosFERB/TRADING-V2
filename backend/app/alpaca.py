@@ -136,8 +136,12 @@ def send_buys(client: Alpaca, signals: list[dict], sent_log: dict) -> list[dict]
             r = client.submit(order)
             res = base | {"status": "sent", "order_id": r.get("id"), "qty": order["qty"], "order": order}
         except AlpacaError as e:
-            if e.status == 422 and "client_order_id" in e.message:
+            if e.status == 422 and "client_order_id" in e.message:         # the reply to an earlier try was lost
                 res = base | {"status": "already sent", "reason": "Alpaca already has this order"}
+                try:
+                    res["order_id"] = client.order_by_client_id(order["client_order_id"]).get("id")
+                except (AlpacaError, requests.RequestException):
+                    pass
             else:
                 res = base | {"status": "error", "reason": e.message, "order": order}
         except requests.RequestException as e:
@@ -176,8 +180,9 @@ def load_log(conn) -> dict:
 def save_results(conn, results: list[dict]) -> None:
     now = datetime.now(UTC).isoformat()
     for r in results:
-        if r["status"] == "skipped":
-            continue
+        if r["status"] == "skipped" or (r["status"] == "already sent" and conn.execute(
+                "SELECT 1 FROM alpaca_orders WHERE signal_id=? AND status IN ('sent', 'already sent')", (r["signal_id"],)).fetchone()):
+            continue                                      # its row stays: it may hold the fill by now
         conn.execute("INSERT OR REPLACE INTO alpaca_orders(signal_id, symbol, status, json, updated_at) VALUES (?,?,?,?,?)",
                      (r["signal_id"], r["symbol"], r["status"], json.dumps(r), now))
     conn.commit()

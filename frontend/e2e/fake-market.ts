@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 
 type Params = Record<string, { drift: number; wave: number; vol?: number }>
-const STEP: Record<string, number> = { '1m': 60e3, '3m': 180e3, '5m': 300e3, '15m': 900e3, '1h': 3600e3 }
+const STEP: Record<string, number> = { '1m': 60e3, '3m': 180e3, '5m': 300e3, '15m': 900e3, '1h': 3600e3, '1d': 86400e3 }
 
 /** Deterministic candles (Binance kline rows): each symbol has its own drift and noise, the same on every run. */
 export function candles(symbol: string, interval: string, limit: number, params: Params) {

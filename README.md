@@ -508,7 +508,7 @@ Sends the stock BUYs as real orders to your free Alpaca **paper** account: real 
 futures, paper trades only. It shares nothing with the main signal engine — no tables, settings or code paths.
 - **Bots:** Crypto Pro runs any number of separate bots. Each has its own balance, settings, admin panel,
   trades and stats, and bots never touch each other. There are none on a fresh install.
-  - **Create:** Crypto Pro → **+ New bot** → name → preset (**Default**, or **Gold MA 20/60**), or copy another
+  - **Create:** Crypto Pro → **+ New bot** → name → preset (**Slow trend, no leverage**, **Default**, or **Gold MA 20/60**), or copy another
     bot's settings. Every new bot starts with a fresh paper account.
   - **Manage:** rename, pause/resume or delete a bot from its page. **All bots** compares them: balance, position,
     trades, win rate vs break-even, P&L and drawdown.
@@ -530,6 +530,8 @@ futures, paper trades only. It shares nothing with the main signal engine — no
     candle close.
   - **Sizing and costs:** "Fixed size in units" (e.g. 10 oz = 0.1 lot) and swap per unit per night, charged at
     17:00 New York, Mon–Fri, triple on Wednesday.
+- **Slow trend preset:** daily candles, holds the coin while its 10-day average is above the 50-day one, long only, no leverage. Tested once, by a rule
+  written beforehand (`backend/scripts/crypto_pro_slow_lab.py`): ahead of holding Bitcoin and Ether after costs, with smaller falls, but still −71% at worst.
 - **Gold MA 20/60 preset:** XAU/USD 15m, SMA 20/60 crossover, no stop loss, no take profit, 10 oz, 10× leverage,
   $10,000 start, spread + commission as fees, swap −$0.50 / −$0.10 per oz per night.
   - The rules come from a social-media clip. Our pre-registered check

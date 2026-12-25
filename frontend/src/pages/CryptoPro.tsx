@@ -186,7 +186,7 @@ function DefaultTested() {
 function NewBotForm({ bots, onDone, onCancel }: { bots: ProBot[]; onDone: (id: string) => void; onCancel?: () => void }) {
   const presets = useQuery({ queryKey: ['pro-presets'], queryFn: getProPresets })
   const [name, setName] = useState('')
-  const [preset, setPreset] = useState('default')
+  const [preset, setPreset] = useState('slow_trend')
   const [copyFrom, setCopyFrom] = useState('')
   const toast = useToast()
   const qc = useQueryClient()

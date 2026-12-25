@@ -1057,3 +1057,15 @@ Crypto Pro's own rules lose because they trade twenty times a day. Its engine ca
 - **It becomes a preset only if**, for both coins and in both halves (2018–June 2022, July 2022–2026), it made money after costs and its worst fall was smaller
   than holding the coin. Its label then says what it did next to holding, better or worse. Otherwise no preset, and the page says that this didn't pass either.
 - Trials 128 → 129. Known beforehand: trends in these two coins paid in earlier rounds, so a pass is no new evidence of an edge.
+
+**Result (11:30 UTC): passed, now a preset.** After costs, next to holding the coin:
+
+| | 2018 – June 2022 | July 2022 – 2026 | All |
+|---|---|---|---|
+| Bitcoin, rule | +288%, −71% | +148%, −40% | +863%, −71% |
+| Bitcoin, held | +45%, −81% | +147%, −65% | +259%, −81% |
+| Ether, rule | +1,064%, −72% | +96%, −49% | +2,176%, −72% |
+| Ether, held | +46%, −94% | +46%, −73% | +113%, −94% |
+
+- In the newer half it made as much as holding Bitcoin, no more; the lead comes from sitting out 2018 and 2022. About ten trades a year, in the market half the time.
+- Two coins chosen because they survived. It is the calmer way to hold them, not a machine for profit, and the preset's text gives the worst fall.

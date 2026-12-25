@@ -249,3 +249,11 @@ def test_the_exit_of_a_position_older_than_alpacas_list_is_still_seen(tmp_path):
     later.data[0]["old"] = True
     assert alpaca.sync_fills(conn, alpaca.Alpaca("KEY", "SECRET", session=later))["closed"] == 1
     assert db.list_positions(conn, "closed")[0]["exit_price"] == 110.2
+
+
+def test_sending_again_keeps_the_fill_already_read(tmp_path):
+    conn, sid = make_db(tmp_path)
+    alpaca.save_results(conn, [{"signal_id": sid, "symbol": "AAA", "status": "sent", "order_id": "ord-1"}])
+    alpaca._record_fill(conn, sid, "AAA", {"price": 101.0, "slippage_pct": 1.0})
+    alpaca.save_results(conn, [{"signal_id": sid, "symbol": "AAA", "status": "already sent", "order_id": "ord-1"}])
+    assert alpaca.load_log(conn)[sid]["fill"]["price"] == 101.0

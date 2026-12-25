@@ -9,7 +9,7 @@ import { useToast } from './Toast'
 const NAMES: Record<string, string> = { USD: 'US dollar (nothing to convert)', EUR: 'Euro', RON: 'Romanian leu', GBP: 'British pound', CHF: 'Swiss franc', PLN: 'Polish zloty', HUF: 'Hungarian forint', CZK: 'Czech koruna', SEK: 'Swedish krona', NOK: 'Norwegian krone', DKK: 'Danish krone' }
 const tone = (x: number) => (x > 0 ? 'text-emerald-400' : x < 0 ? 'text-rose-400' : 'text-zinc-400')
 const signed = (x: number, text: string) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${text}`
-const pct = (x: number) => signed(x, `${Math.abs(x).toFixed(1)}%`)
+const pct = (x: number) => signed(Math.round(x * 10), `${Math.abs(x).toFixed(1)}%`)
 export const inCurrency = (x: number, currency: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Math.abs(x))
 
 /** scripts/currency_lab.py (2026-12-25): a year, and the worst fall between month ends, of the Core book without coins. */
