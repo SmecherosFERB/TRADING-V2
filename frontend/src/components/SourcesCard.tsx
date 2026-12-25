@@ -13,7 +13,8 @@ const SOURCE_LABEL: Record<string, string> = {
   google_news_dated: 'Google News (past dates)', stocktwits: 'StockTwits', nasdaq_filings: 'SEC filings (Nasdaq)',
   nasdaq_insiders: 'Insider trades (Nasdaq)', nasdaq_short_interest: 'Short interest (Nasdaq)',
   nasdaq_earnings: 'Earnings dates (Nasdaq)', tradingview_earnings: 'Earnings dates (TradingView)',
-  tradingview_profile: 'Company profile (TradingView)', news_finviz: 'Finviz news', news_hn: 'Hacker News',
+  tradingview_profile: 'Company profile (TradingView)', company_figures: 'Company figures (TradingView)', news_yahoo: 'Yahoo Finance news', news_google: 'Google News search',
+  news_nasdaq: 'Nasdaq news', news_benzinga: 'Benzinga', news_cointelegraph: 'Cointelegraph', news_coindesk: 'CoinDesk', news_finviz: 'Finviz news', news_hn: 'Hacker News',
   news_reddit: 'Reddit', news_stocktwits: 'StockTwits feed',
   cboe: 'CBOE (VIX)', fred: 'FRED (VIX fallback)', yahoo_vix: 'Yahoo (VIX fallback)', binance_funding: 'Binance funding', okx_funding: 'OKX funding',
 }
@@ -29,7 +30,7 @@ export function SourcesCard({ info }: { info: RunsInfo | undefined }) {
           {info.sources.map((s) => (
             <li key={s.name} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2">
               <span className={clsx('size-2 shrink-0 rounded-full', s.ok ? 'bg-emerald-500' : 'bg-rose-500')} />
-              <span className="min-w-48 text-zinc-200">{SOURCE_LABEL[s.name] ?? s.name}</span>
+              <span className="min-w-48 text-zinc-200">{SOURCE_LABEL[s.name] ?? s.name.replace(/^ccxt_/, '').replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())}</span>
               <span className="text-xs text-zinc-500">last success: {fmtDateTime(s.last_success)}</span>
               {!s.ok && s.last_error && <span className="w-full truncate pl-5 sm:ml-auto sm:w-auto sm:max-w-sm sm:pl-0 text-xs text-rose-300" title={s.last_error}>{s.last_error}</span>}
             </li>

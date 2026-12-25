@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from app.providers import http
+from app.providers.base import record_failure, record_success
 from app.providers.universe import TV_SCAN
 
 # our name → theirs
@@ -16,7 +17,7 @@ COLUMNS = {
     "year": "Perf.Y", "average_200": "SMA200", "high_52w": "price_52_week_high", "reports_on": "earnings_release_next_date", "quarter": "fiscal_period_end_fq",
 }
 TEXT = {"symbol", "name", "sector", "industry", "country", "kind"}
-LIMIT = 5000
+LIMIT, NAME = 5000, "company_figures"
 
 
 def _value(key: str, x):
@@ -28,6 +29,16 @@ def _value(key: str, x):
 
 
 def fetch(min_price: float, min_worth: float) -> list[dict]:
+    try:
+        rows = _ask(min_price, min_worth)
+    except Exception as e:
+        record_failure(NAME, f"{type(e).__name__}: {e}")
+        raise
+    record_success(NAME)
+    return rows
+
+
+def _ask(min_price: float, min_worth: float) -> list[dict]:
     r = http.post(TV_SCAN, json={
         "filter": [{"left": "type", "operation": "equal", "right": "stock"}, {"left": "exchange", "operation": "in_range", "right": ["NASDAQ", "NYSE", "AMEX"]},
                    {"left": "close", "operation": "egreater", "right": min_price}, {"left": "market_cap_basic", "operation": "egreater", "right": min_worth}],

@@ -144,6 +144,7 @@ export default function Today() {
             <span className="font-semibold text-zinc-200">Watch only.</span> In our tests these signals did no better than random stocks or coins bought
             on the same day, so the app puts no money on them. It keeps tracking every one against such random picks; the live score is on
             the <Link to="/stats?view=signals" className="text-zinc-200 underline underline-offset-2">Stats page</Link>.
+            Looking for a company yourself? <Link to="/look" className="text-zinc-200 underline underline-offset-2">Find</Link> lists the undervalued ones.
           </p>
         )}
         {signals.isLoading ? (
