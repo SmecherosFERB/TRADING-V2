@@ -78,9 +78,10 @@ export function ExpectCard() {
           <p className="mb-1.5 text-xs text-zinc-400">Part of the plan that always stays in SPY, whatever its rules say</p>
           <div className="flex flex-wrap items-center gap-3">
             <Segmented value={String(kept)} onChange={setChoice} options={parts.map((p) => ({ value: String(p), label: p === 0 ? 'None' : `${p}%` }))} />
-            {core?.enabled && kept !== now && <Button variant="secondary" size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Use {kept}% in my plan</Button>}
+            {core?.enabled && !core.simple && kept !== now && <Button variant="secondary" size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Use {kept}% in my plan</Button>}
           </div>
         </div>
+        {core?.simple && <p role="note" className="max-w-prose text-sm text-amber-300">Your Core book follows the simple 60/40 now. The figures here are for the tested plan and for SPY.</p>}
         {!ready && text !== '' ? <p className="text-sm text-zinc-400">Enter an amount to start with or to add.</p>
           : q.isError ? <p className="text-sm text-rose-300">{(q.error as Error).message}</p>
           : !d ? <Skeleton className="h-48" /> : (

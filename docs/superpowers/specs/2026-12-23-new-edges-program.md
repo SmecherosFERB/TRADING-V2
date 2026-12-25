@@ -1110,3 +1110,6 @@ The app checks once a week and trades what is far enough off; the 60/40 above wa
 - **One version:** 60% US stocks, 40% medium US bonds, checked weekly, traded only when the split is off by 10 points or more. 0.05% a side, no coins, the same three periods.
 - **Offered only if**, in each period, its Sharpe above T-bills is at most 0.03 below the yearly one's, its worst drop at most 1.5 points deeper, and it asks for no more than two orders a year on
   average. Otherwise the app keeps only the statement. It is a choice; the default stays the tested plan. Trials 131 → 132.
+
+**Result: offered.** Kept the app's way +9.9%, 0.525, −23.8% | +7.6%, 0.679, −30.3% | +8.8%, 0.569, −21.4%, next to +9.9%, 0.523, −23.8% | +7.3%, 0.694, −30.0% | +8.7%, 0.577, −21.3% set
+back once a year; 0.4 to 1.0 orders a year. It is *Admin → Strategies → Core book → What it follows*, and a button next to the statement about fees. Trials: 132.

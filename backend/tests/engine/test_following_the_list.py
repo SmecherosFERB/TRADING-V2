@@ -46,9 +46,9 @@ def prices():
     return out
 
 
-@pytest.mark.parametrize("whole", [False, True])
-def test_following_the_list_gives_the_recorded_result(tmp_path, prices, whole):
-    set_overrides({"account.whole_shares": whole})
+@pytest.mark.parametrize(("whole", "rules", "trades"), [(False, "trend", 12), (True, "trend", 12), (False, "simple", 2), (True, "simple", 2)])
+def test_following_the_list_gives_the_recorded_result(tmp_path, prices, whole, rules, trades):
+    set_overrides({"account.whole_shares": whole, "strategies.core_book.rules": rules})
     store, conn = Past(prices), db.connect(tmp_path / "t.db")
     db.put_settings(conn, {"capital": 50_000})
     sessions = [d.date() for d in _nyse().schedule(start_date=START, end_date=END).index]
@@ -73,7 +73,7 @@ def test_following_the_list_gives_the_recorded_result(tmp_path, prices, whole):
     store.cut = {"stocks": sessions[-2], "crypto": sessions[-2]}
     total = list(mine.values())[-1] / 50_000 - 1
     record = pt.live_account(conn, store)
-    assert placed > 12 and record["days"] > 30
+    assert placed > trades and record["days"] > 30
     assert total == pytest.approx(record["total_return"], abs=0.012)  # the record pays costs, and buys one close after the decision
     assert min(q for q in mybook.holdings(mybook.trades(conn)).values()) >= 0
     conn.close()

@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 from datetime import date
 
@@ -35,8 +36,10 @@ def test_old_rates_are_shown_while_new_ones_are_fetched(tmp_path, monkeypatch):
     path = tmp_path / "fx" / "RON.csv"
     os.utime(path, (time.time() - 86400,) * 2)
     monkeypatch.setattr(fx, "_asked", {})
-    monkeypatch.setattr(fx, "_ecb", lambda c: pd.Series({date(2026, 12, 25): 6.0}))
+    answer = threading.Event()                                  # the source answers only after the page has been served
+    monkeypatch.setattr(fx, "_ecb", lambda c: answer.wait(5) and pd.Series({date(2026, 12, 25): 6.0}))
     assert fx.rates(store, "RON").iloc[-1] == 5.0
+    answer.set()
     for _ in range(100):
         if fx.rates(store, "RON").iloc[-1] == 6.0:
             break

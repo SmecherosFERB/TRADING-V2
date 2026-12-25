@@ -139,6 +139,8 @@ after fees, the Core book alone, without coins, on 2018–2026:
 **With any fee per order, a plain 60/40 has been the better choice** (60% US stocks, 40% medium US bonds, set back once a year). Compared by its worst of three periods since
 1987, it was ahead at every fee, and slightly ahead even without one (Sharpe 0.52 against 0.48; the Core book was better in the other two periods). Its price is the drop: −30%
 against −12% in 2007–2017. Coins are left out of both. Today shows the figures at your own fee as soon as you enter it. Reproduce with `scripts/small_account_lab.py`.
+The button next to them (or *Admin → Strategies → Core book → What it follows*) makes the app keep that mix instead: it trades only when the split is 10 points off, about one order a year, and
+puts each deposit into the fund that is furthest below its share. In the test this did the same as setting it back once a year. The tested plan stays the default.
 
 If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
 and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
@@ -275,7 +277,7 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **What to expect from your money** (Stats → Your plan): a starting sum and a monthly deposit in 4,000 futures made of whole years of the last forty, next to SPY and
   T-bills. A quarter of the past gain is taken away from both, coins are left out, before tax. In the middle case SPY ends with more; in a bad one the plan does, with about a third of the drop.
   **Always in SPY** (same card, or Admin → Strategies → Core book) is your own choice between the two: 0 is the tested plan, 100 is plain SPY. More of it has meant more money in the middle case and deeper drops.
-- **Every method tested, 131 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
+- **Every method tested, 132 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
 - **The trades to place wait for good prices:** if one fund or coin the plan chooses from has no price from the check day, or one that can't be right, the list says so
   instead of asking for wrong trades.
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the

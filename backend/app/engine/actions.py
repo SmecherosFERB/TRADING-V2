@@ -64,7 +64,7 @@ def crypto_portfolio_pct() -> float:
     pct = float(mp["crypto"]["capital_pct"]) if mp["enabled"] and mp["markets"].get("crypto", True) else 0.0
     if get_param("strategies.crypto_trend.enabled"):
         pct += float(get_param("strategies.crypto_trend.capital_pct"))
-    if get_param("strategies.core_book.enabled"):
+    if get_param("strategies.core_book.enabled") and get_param("strategies.core_book.rules") != "simple":
         pct += float(get_param("strategies.core_book.capital_pct")) * COIN_SHARE
     return pct
 

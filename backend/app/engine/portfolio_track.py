@@ -16,7 +16,7 @@ from app import db
 from app.config import get_param
 from app.engine import portfolios as pf
 from app.engine.corebook import book
-from app.engine.corebook.live import upcoming_session, week_is_over, weights_now
+from app.engine.corebook.live import kept_as, upcoming_session, week_is_over, weights_now
 from app.engine.corebook.sleeves import COINS
 from app.engine.costs import cost_of
 from app.engine.setups.base import clean
@@ -73,6 +73,8 @@ def crypto_trend_inputs(store: BarStore) -> dict[str, pd.Series]:
 
 def _chosen_from(key: str) -> list[tuple[str, str]]:
     if key == "core_book":
+        if get_param("strategies.core_book.rules") == "simple":
+            return [("stocks", s) for s in (*book.SIMPLE, book.BILLS)]
         return [(m, s) for m, syms in core_symbols().items() for s in syms]
     if key == "crypto_trend":
         return [("crypto", s) for s, on in get_param("strategies.crypto_trend")["assets"].items() if on]
@@ -166,8 +168,9 @@ def decision(store: BarStore, key: str) -> tuple[str, dict[str, float], dict] | 
         return None
     if key == "core_book":
         cb = get_param("strategies.core_book")
-        d = weights_now(core_inputs(store), cb["market_pct"]) if cb["enabled"] else None
-        return None if d is None or old_prices(store, key, d[0].date()) else (d[0].date().isoformat(), d[1], {"capital_pct": cb["capital_pct"], "market_pct": cb["market_pct"], "assets": sorted(d[1])})
+        how = kept_as(cb)
+        d = weights_now(core_inputs(store), how["market_pct"], how["simple"]) if cb["enabled"] else None
+        return None if d is None or old_prices(store, key, d[0].date()) else (d[0].date().isoformat(), d[1], {"capital_pct": cb["capital_pct"], "market_pct": how["market_pct"], "simple": how["simple"], "assets": sorted(d[1])})
     if key == "crypto_trend":
         ct = get_param("strategies.crypto_trend")
         lb = int(ct["lookback_days"])
@@ -244,7 +247,7 @@ def _equities(store: BarStore, key: str, rows: list[dict]) -> tuple[pd.Series, p
         closes = load_closes(store, market, sorted(syms | {BENCH[market]}))
     start = pd.Timestamp(rows[0]["decided_on"])
     held = {s: c for s, c in closes.items() if s in syms}
-    bands = {"band_abs": float(get_param("strategies.core_book.band_pct")) / 100} if key == "core_book" else {"band": band()}
+    bands = {"band_abs": kept_as(get_param("strategies.core_book"))["band"]} if key == "core_book" else {"band": band()}
     if not held:  # every decision so far was cash
         held = {BENCH[market]: closes[BENCH[market]]} if BENCH[market] in closes else {}
     eq, _ = pf.run_schedule(held, schedule, cost, **bands) if held else (pd.Series(dtype=float), 0.0)

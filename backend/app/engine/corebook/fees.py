@@ -50,4 +50,6 @@ def yours(capital: float) -> dict | None:
     if not fee or not cb["enabled"]:
         return None
     band, budget = float(cb["band_pct"]), capital * cb["capital_pct"] / 100
+    if cb["rules"] == "simple":
+        return {"per_order": fee, "band_pct": 10.0, "orders": 1, "usd": fee, "pct": round(fee / budget * 100, 2) if budget else None, "wide": None, "simple": True}
     return {**yearly(fee, band, budget), "mix": against_the_simple_mix(fee, band, budget)}

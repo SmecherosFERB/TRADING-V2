@@ -312,10 +312,12 @@ export interface PortfolioOrder { key: string; portfolio: string; symbol: string
 /** What a minimum fee per order costs the Core book in a year; `wide`: with fewer, larger trades. */
 export interface YearlyFees { per_order: number; band_pct: number; orders: number; usd: number; pct: number | null
   wide: { band_pct: number; orders: number; usd: number; pct: number | null } | null
+  /** The Core book follows the simple 60/40: about one order a year. */
+  simple?: boolean
   /** Per period, a year after this fee: the Core book and a plain 60/40 set back once a year. */
   mix?: { period: string; book: number; mix: number; book_drop: number; mix_drop: number }[] }
 export interface TradingHours { city: string; opens_at: string; closes_at: string; open: boolean; early: boolean }
-export interface PortfolioTrades { fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; money_waiting?: number; checked_next?: Record<string, string>; hours?: TradingHours; waiting?: string | null; funds?: 'us' | 'european'
+export interface PortfolioTrades { simple?: boolean; fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; money_waiting?: number; checked_next?: Record<string, string>; hours?: TradingHours; waiting?: string | null; funds?: 'us' | 'european'
   holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; price: number; value: number | null; profit: number; stands_for?: string | null }[] }
 export interface PortfolioFills { traded_on: string; fills: { key: string; symbol: string; side: 'buy' | 'sell'; qty: number; price: number }[] }
 export interface Portfolios {
@@ -324,7 +326,7 @@ export interface Portfolios {
     crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
     stocks_brake_research?: BrakeResearch; crypto_brake_research?: BrakeResearch }
   core: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
-    assets: CoreAsset[]; buy_as?: Record<string, string>; capital_pct: number; market_pct?: number; band?: number; live?: LivePortfolio
+    assets: CoreAsset[]; buy_as?: Record<string, string>; capital_pct: number; market_pct?: number; simple?: boolean; band?: number; live?: LivePortfolio
     research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number
       history?: { years: number; from: number; cagr: number; sharpe: number; max_dd: number; balanced_cagr: number; balanced_sharpe: number; balanced_max_dd: number; stocks_cagr: number; stocks_sharpe: number; stocks_max_dd: number } } }
   crypto_trend?: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number

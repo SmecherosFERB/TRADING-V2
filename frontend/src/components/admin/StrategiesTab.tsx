@@ -40,8 +40,8 @@ function useValues(fields?: AdminField[]) {
 }
 
 /** Every strategy with its own switch and its own settings drawer; nothing one strategy sets reaches another. */
-const TESTED = /^strategies\.(core_book|crypto_trend)\.(enabled|capital_pct|market_pct)$|^strategies\.momentum_portfolio\.(enabled|markets\.\w+)$|\.money$/
-const show = (x: unknown) => (x === true ? 'on' : x === false ? 'off' : `${x}%`)
+const TESTED = /^strategies\.(core_book|crypto_trend)\.(enabled|capital_pct|market_pct|rules)$|^strategies\.momentum_portfolio\.(enabled|markets\.\w+)$|\.money$/
+const show = (x: unknown) => (x === true ? 'on' : x === false ? 'off' : typeof x === 'string' ? x : `${x}%`)
 
 export function StrategiesTab() {
   const q = useQuery({ queryKey: ['admin-settings'], queryFn: getAdminSettings })
@@ -132,6 +132,7 @@ export function StrategiesTab() {
       const coins = ['BTC', 'ETH'].filter((c) => v(`${p}.assets.${c}`) === true).join(' + ') || 'no coin'
       return `${v(`${p}.capital_pct`)}% of capital · ${coins} · ${v(`${p}.lookback_days`)}-day return · weekly`
     }
+    if (v(`${p}.rules`) === 'simple') return `${v(`${p}.capital_pct`)}% of capital · simple mix: 60% US stocks, 40% US bonds · about one order a year`
     return `${v(`${p}.capital_pct`)}% of capital · 10 markets + T-bills · weekly${Number(v(`${p}.market_pct`)) > 0 ? ` · ${v(`${p}.market_pct`)}% always in SPY` : ''}`
   }
 

@@ -249,3 +249,50 @@ def test_the_list_never_costs_more_than_the_cash_there_is(world):
     assert todo["SPY"]["qty"] == 8 and todo["SPY"]["amount"] == 4800
     conn.execute("UPDATE my_portfolio_trades SET qty = 101, paid_qty = 101")           # more than the account: buy nothing on top
     assert mybook.orders(conn, store) == []
+
+
+@pytest.fixture
+def simple(world, monkeypatch):
+    """60% SPY at 600, 40% IEF at 90, T-bills only for what whole shares leave over."""
+    conn, store, plan = world
+    store.save("stocks", "IEF", bars(90, 90))
+    plan["weights"] = {"SPY": 0.6, "IEF": 0.4, "BIL": 0.0}
+    whole = mybook.current_targets
+    monkeypatch.setattr(mybook, "current_targets", lambda *a: [t | {"band_usd": 0.1 * a[2], "simple": True} for t in whole(*a)])
+    mybook.record(conn, store, [fill("SPY", "buy", 10, 600), fill("IEF", "buy", 44.4444, 90)], date(2026, 12, 21))
+    return conn, store, plan
+
+
+def listed(conn, store):
+    return [(o["side"], o["symbol"], round(o["amount"])) for o in mybook.orders(conn, store)]
+
+
+def test_a_deposit_in_the_simple_mix_is_one_order_and_never_t_bills(simple):
+    conn, store, plan = simple
+    plan["on"] = "2026-12-24"
+    assert listed(conn, store) == []                                                         # nothing moved: nothing to do
+    db.put_settings(conn, {"capital": 10_100})
+    assert listed(conn, store) == []                                                         # 1% waits for more
+    db.put_settings(conn, {"capital": 10_300})
+    assert listed(conn, store) == [("buy", "SPY", 300)]
+    mybook.decide(conn, store)
+    assert listed(conn, store) == [("buy", "SPY", 300)]                                      # the same once it is written down
+    db.put_settings(conn, {"capital": 20_000})
+    assert listed(conn, store) == [("buy", "IEF", 4000), ("buy", "SPY", 6000)]
+
+
+def test_the_simple_mix_is_set_back_when_it_is_ten_points_off(simple):
+    conn, store, plan = simple
+    plan["on"] = "2026-12-24"
+    store.save("stocks", "SPY", bars(600, 800))                                              # 8,000 of 12,000: 7 points off
+    assert listed(conn, store) == []
+    store.save("stocks", "SPY", bars(600, 1000))                                             # 10,000 of 14,000: 11 points off
+    assert listed(conn, store) == [("sell", "SPY", 1600), ("buy", "IEF", 1600)]
+
+
+def test_whole_shares_in_the_simple_mix_leave_the_rest_in_t_bills(simple):
+    conn, store, plan = simple
+    set_overrides({"account.whole_shares": True})
+    plan["on"] = "2026-12-24"
+    db.put_settings(conn, {"capital": 11_000})
+    assert listed(conn, store) == [("buy", "IEF", 270), ("buy", "SPY", 600)]          # what is left buys no whole share

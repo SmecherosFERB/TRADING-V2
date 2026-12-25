@@ -79,8 +79,11 @@ test('says what a minimum fee costs in a year and which setting helps', async ()
 test('with a fee it says plainly that a 60/40 has been the better choice, and what that costs', async () => {
   setup({ orders: [o('SPY', 'buy', 4.5, 700)], fees: { per_order: 1, band_pct: 10, orders: 72, usd: 72, pct: 0.8, wide: null,
     mix: [{ period: '2007–2017', book: 0.057, mix: 0.073, book_drop: -0.119, mix_drop: -0.3 }] } })
+  const use = vi.spyOn(api, 'putAdminSettings').mockResolvedValue([])
   expect(await screen.findByText('With this fee, a plain 60/40 has been the better choice.')).toBeInTheDocument()
   expect(screen.getByRole('table', { name: /next to a plain 60\/40/ })).toHaveTextContent('2007–2017+5.7% (−11.9%)+7.3% (−30.0%)')
+  await userEvent.click(screen.getByRole('button', { name: 'Use the simple 60/40' }))
+  await waitFor(() => expect(use).toHaveBeenCalledWith({ 'strategies.core_book.rules': 'simple' }))
 })
 
 test('the day before a new check it says to wait, and stops saying so while you confirm', async () => {

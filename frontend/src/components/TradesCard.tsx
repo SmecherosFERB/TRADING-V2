@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Link } from 'react-router'
 import { Check } from 'lucide-react'
-import { getPortfolioTrades, placePortfolioTrades, undoPortfolioTrades } from '../lib/api'
+import { getPortfolioTrades, placePortfolioTrades, putAdminSettings, undoPortfolioTrades } from '../lib/api'
 import type { PortfolioOrder, TradingHours, YearlyFees } from '../lib/types'
 import { fmtDate, fmtPrice, todayLocal } from '../lib/format'
 import { ASSET_NAME } from '../lib/labels'
@@ -19,11 +19,17 @@ const pct = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x * 100).toFixed(1)
 
 /** With a fee per order a plain mix that hardly trades was the better choice (rule and test: small_account_lab.py). Said plainly, with its price. */
 function SimpleMix({ fees: f }: { fees?: YearlyFees | null }) {
+  const qc = useQueryClient(), toast = useToast()
+  const use = useMutation({
+    mutationFn: () => putAdminSettings({ 'strategies.core_book.rules': 'simple' }),
+    onSuccess: () => { toast('The Core book now follows the simple 60/40. This is its list'); void qc.invalidateQueries() },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
   if (!f?.mix?.length) return null
   const deeper = f.mix.every((m) => m.mix_drop < m.book_drop)
   return (
     <div role="note" className="mx-4 my-3 max-w-3xl rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-zinc-200">
-      <p><b className="font-semibold">With this fee, a plain 60/40 has been the better choice.</b> That is 60% in US stocks and 40% in medium US bonds, set back once a year: two orders.</p>
+      <p><b className="font-semibold">With this fee, a plain 60/40 has been the better choice.</b> That is 60% in US stocks and 40% in medium US bonds, traded only when the split is 10 points off: about one order a year.</p>
       <table className="mt-2 w-full max-w-md text-xs" aria-label="The Core book next to a plain 60/40, after your fee">
         <thead className="text-left text-zinc-400"><tr><th className="py-1 font-medium">A year, after your fee (worst drop)</th><th className="pl-3 text-right font-medium">Core book</th><th className="pl-3 text-right font-medium">60/40</th></tr></thead>
         <tbody>{f.mix.map((m) => (
@@ -32,7 +38,8 @@ function SimpleMix({ fees: f }: { fees?: YearlyFees | null }) {
             <td className="num pl-3 text-right">{pct(m.mix)} <span className="text-zinc-400">({pct(m.mix_drop)})</span></td></tr>
         ))}</tbody>
       </table>
-      <p className="mt-2 text-xs text-zinc-400">{deeper && 'Its price is the deeper drop. '}Coins are left out of both. What helps: a broker without a minimum fee, more money in the plan, or the simple mix itself, which you can keep without this app.</p>
+      <p className="mt-2 text-xs text-zinc-400">{deeper && 'Its price is the deeper drop. '}Coins are left out of both. What helps: a broker without a minimum fee, more money in the plan, or the simple mix itself. You can go back at any time in Admin.</p>
+      <Button size="sm" variant="secondary" className="mt-2" disabled={use.isPending} onClick={() => use.mutate()}>Use the simple 60/40</Button>
     </div>
   )
 }
@@ -44,6 +51,7 @@ function FeeLine({ fees: f }: { fees?: YearlyFees | null }) {
     return <span className="mt-1 block">Does your broker charge a minimum per order? <Link to="/admin?tab=settings" className={link}>Enter it under Costs</Link>:
       with a small account it can cost more than the portfolio earns.</span>
   }
+  if (f.simple) return <span className="mt-1 block">At ${f.per_order.toFixed(2)} an order, the simple 60/40 costs about ${f.usd.toFixed(2)} a year.</span>
   const much = (f.pct ?? 0) >= 0.5
   return (
     <span className={clsx('mt-1 block', much && 'text-amber-300')}>At ${f.per_order.toFixed(2)} an order, the Core book’s {f.orders} or so orders cost about {usd(f.usd)} a year, {f.pct}% of what it holds.
@@ -177,7 +185,7 @@ export function TradesCard() {
         </div>
       ) : (<>
         {!!d.holdings.length && <SimpleMix fees={d.fees} />}
-        {!d.holdings.length && <AllAtOnce />}
+        {!d.holdings.length && !d.simple && <AllAtOnce />}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'
             ? 'European funds in US dollars, London Stock Exchange; search by the code (ISIN) if your broker lists another exchange, and enter the price in dollars. Coins any time.'

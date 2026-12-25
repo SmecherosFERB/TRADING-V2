@@ -416,7 +416,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         """The portfolio strategies today: momentum (stocks, crypto), the Core book and the fast crypto trend."""
         import time as _time
 
-        from app.engine.corebook.live import core_now
+        from app.engine.corebook.live import core_now, kept_as
         from app.engine.mybook import capital_now
         from app.engine.portfolio_track import missing_prices
         from app.engine.portfolios import crypto_trend_now, momentum_now
@@ -454,13 +454,13 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             momentum[m] = {**res, "settings": p, "live": live[f"momentum_portfolio:{m}"]}
             momentum[f"{m}_research"] = mp["research"][m]
             momentum[f"{m}_brake_research"] = mp["brake_research"][m]
-        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100, cb["market_pct"]),
+        core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital, **kept_as(cb)),
                  "enabled": True} if cb["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
         if get_param("account.funds") == "european":
             from app.engine.funds import EUROPEAN
             core["buy_as"] = {us: f.symbol for us, f in EUROPEAN.items()}
-        core.update(research=cb["research"], capital_pct=cb["capital_pct"], market_pct=cb["market_pct"], live=live["core_book"])
+        core.update(research=cb["research"], capital_pct=cb["capital_pct"], market_pct=kept_as(cb)["market_pct"], live=live["core_book"])
         fast = ({**crypto_trend_now(crypto_trend_inputs(store), ct, capital), "enabled": True} if ct["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
         fast.update(research=ct["research"], capital_pct=ct["capital_pct"], lookback_days=ct["lookback_days"],
@@ -498,7 +498,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
             orders, late = [], {**late, "funds": str(e)}
         capital = mybook.capital_now(conn, store)
         return {"fees": yours(capital), "orders": orders, "waiting": "; ".join(late.values()) or None, "funds": get_param("account.funds"), "holdings": mybook.held_now(conn, store),
-                "capital": round(capital, 2), "money_waiting": money.since_last_trades(conn), "checked_next": {k: d.isoformat() for k, d in checked_next().items() if any(o["key"] == k for o in orders)},
+                "capital": round(capital, 2), "simple": get_param("strategies.core_book.rules") == "simple", "money_waiting": money.since_last_trades(conn), "checked_next": {k: d.isoformat() for k, d in checked_next().items() if any(o["key"] == k for o in orders)},
                 "hours": trading_hours(get_param("account.funds"))}
 
     @app.post("/api/portfolios/trades")

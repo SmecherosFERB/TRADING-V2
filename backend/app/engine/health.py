@@ -68,13 +68,14 @@ def paused(conn) -> dict[tuple[str, str], str]:
 
 
 def worst_drops() -> dict[str, float]:
-    """Portfolio key → the worst drop of its backtest. The part of the Core book kept in SPY falls as SPY did."""
+    """Portfolio key → the worst drop of its backtest. The part of the Core book kept in SPY falls as SPY did, the simple mix as it did since 1987."""
     from app.config import get_param
 
     mp, cb, ct = (get_param(f"strategies.{k}") for k in ("momentum_portfolio", "core_book", "crypto_trend"))
     kept, core = cb["market_pct"] / 100, cb["research"]
+    core_drop = core["history"]["balanced_max_dd"] if cb["rules"] == "simple" else (1 - kept) * core["max_dd"] + kept * core["bh_max_dd"]
     return {"momentum_portfolio:stocks": mp["research"]["stocks"]["max_dd"], "momentum_portfolio:crypto": mp["research"]["crypto"]["max_dd"],
-            "core_book": (1 - kept) * core["max_dd"] + kept * core["bh_max_dd"], "crypto_trend": ct["research"]["max_dd"]}
+            "core_book": core_drop, "crypto_trend": ct["research"]["max_dd"]}
 
 
 def portfolio_warnings(conn, store) -> dict[str, str]:

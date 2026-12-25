@@ -131,14 +131,15 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
   const ev = `On its own: Sharpe above T-bills ${r.older_sharpe.toFixed(2)} (older) and ${r.recent_sharpe.toFixed(2)} (recent) vs ${r.bh_older_sharpe.toFixed(2)} and ${r.bh_recent_sharpe.toFixed(2)} for SPY; worst fall since 2007 ${pct(r.max_dd)} vs ${pct(r.bh_max_dd)}. It earns less than SPY; the whole account did better with it.`
   const share = (x: number) => `${(x * 100).toFixed(1)}%`
   const rows = t.assets.filter((a) => a.held || a.weight_next >= 0.005)
-  const out = t.assets.filter((a) => !rows.includes(a))
+  const out = t.simple ? [] : t.assets.filter((a) => !rows.includes(a))
   const band = t.band ?? 0
   const changes = t.assets.filter((a) => a.symbol !== 'BIL' && (Math.abs(a.weight_next - a.weight) >= band || (a.held && a.weight_next === 0)))
   return (
     <Card>
       <CardHeader title="Core book"
-        sub={`US stocks, bonds, gold, commodities and coins, sized by trend and by how calm they are; the rest earns T-bill interest. Checked weekly. ${t.capital_pct}% of capital (${money(t.budget)}).`}
-        right={<Evidence supported={r.supported} title={ev} />} />
+        sub={`${t.simple ? 'The simple mix, as you chose: 60% US stocks, 40% medium US bonds, traded only when the split is 10 points off.'
+          : 'US stocks, bonds, gold, commodities and coins, sized by trend and by how calm they are; the rest earns T-bill interest. Checked weekly.'} ${t.capital_pct}% of capital (${money(t.budget)}).`}
+        right={t.simple ? undefined : <Evidence supported={r.supported} title={ev} />} />
       {!t.available ? <p className="p-4 text-sm text-zinc-500">Not enough price history yet — it fills in after the next runs.</p> : (
         <div className="space-y-2 p-4">
           <p className="text-xs text-zinc-500">Held since {day(t.rebalanced_on)} · next check {day(t.next_rebalance)} · invested {money(t.invested)} of {money(t.budget)}</p>
@@ -147,7 +148,7 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
           <table aria-label="Core book assets" className="w-full text-sm">
             <thead className="text-xs text-zinc-500"><tr><th className="py-1 text-left font-medium">Hold</th>
               <th className="hidden py-1 sm:table-cell"><span className="sr-only">Weight bar</span></th>
-              <th className="py-1 pl-2 text-right font-medium">Weight</th><th className="py-1 pl-2 text-right font-medium">Trend</th>
+              <th className="py-1 pl-2 text-right font-medium">Weight</th>{!t.simple && <th className="py-1 pl-2 text-right font-medium">Trend</th>}
               <th className="py-1 pl-2 text-right font-medium">Amount</th></tr></thead>
             <tbody className="divide-y divide-zinc-800/60">{rows.map((a) => (
               <tr key={a.symbol}>
@@ -155,8 +156,8 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
                   <span className="ml-1.5 text-xs max-[359px]:ml-0 max-[359px]:block text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}{t.buy_as?.[a.symbol] && <span className="whitespace-nowrap">, bought as <b className="font-medium text-zinc-300">{t.buy_as[a.symbol]}</b></span>}</span></td>
                 <td className="hidden w-1/4 px-3 sm:table-cell"><WeightBar now={a.weight} next={a.weight_next} /></td>
                 <td className="num py-1 pl-2 text-right">{share(a.weight)}</td>
-                <td className="num whitespace-nowrap py-1 pl-2 text-right text-xs text-zinc-400" title="How many of its 1, 3, 6 and 12-month returns are positive">
-                  {a.trend == null ? '—' : `${Math.round(a.trend * 4)} of 4`}</td>
+                {!t.simple && <td className="num whitespace-nowrap py-1 pl-2 text-right text-xs text-zinc-400" title="How many of its 1, 3, 6 and 12-month returns are positive">
+                  {a.trend == null ? '—' : `${Math.round(a.trend * 4)} of 4`}</td>}
                 <td className="num py-1 pl-2 text-right">{a.held ? money(a.amount) : '—'}</td>
               </tr>
             ))}</tbody>

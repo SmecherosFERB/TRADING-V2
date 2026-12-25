@@ -9,6 +9,8 @@ BILLS = "BIL"
 SYMBOLS = (*TREND_ASSETS, BILLS)
 SHARES = {"trend": 0.625, "equity": 0.375}   # 50 : 30, after the index-dip sleeve failed its test and was removed
 COIN_SHARE = 0.033                           # BTC + ETH, average weight in the backtest
+SIMPLE = {"SPY": 0.6, "IEF": 0.4}            # the owner's other choice: a plain mix (scripts/small_account_lab.py)
+SIMPLE_BAND = 0.10                           # traded only when the split is off by this much: about one order a year
 MIN_DAYS = 253                               # the longest look-back (252 days) plus one
 
 
@@ -26,6 +28,11 @@ def with_market(weights: pd.DataFrame, market: float) -> pd.DataFrame:
     out = weights * (1 - market)
     out["SPY"] += market
     return out
+
+
+def simple_mix(closes: pd.DataFrame) -> pd.DataFrame:
+    """The same weights every day, without any rule."""
+    return pd.DataFrame({c: SIMPLE.get(c, 0.0) for c in closes if c != BILLS}, index=closes.index)
 
 
 def targets(closes: pd.DataFrame, shares: dict[str, float] | None = None) -> pd.DataFrame:

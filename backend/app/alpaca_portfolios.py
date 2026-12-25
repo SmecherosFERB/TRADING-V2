@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 
 MIN_ORDER_USD = 10.0
 BILLS = {"BIL", EUROPEAN["BIL"].symbol}
+TOP_UP = 0.025        # of the simple mix: less than this waits for the next deposit
 SHORT = {"momentum_portfolio:stocks": "mps", "momentum_portfolio:crypto": "mpc", "core_book": "cb", "crypto_trend": "ct"}
 
 DDL = """CREATE TABLE IF NOT EXISTS alpaca_portfolio(key TEXT NOT NULL, symbol TEXT NOT NULL, market TEXT NOT NULL,
@@ -53,9 +54,37 @@ def ready_targets(conn, store) -> list[dict]:
     return [t for t in current_targets(conn, store) if t["key"] not in late]
 
 
+def _top_up(want: dict[str, dict], held: dict[str, float], budget: float, whole: bool) -> dict[str, dict]:
+    """The simple mix holds no T-bills: money not at work yet (a deposit) goes to the fund furthest below its share, once it is 2.5% of
+    the book. Its wide band alone would leave a monthly deposit idle for a year. T-bills only take what whole shares leave over."""
+    now = {s: held.get(s, 0.0) * x["close"] for s, x in want.items()}
+    funds = [s for s in want if s not in BILLS]
+    after = {s: now[s] if want[s]["amount"] > 0 and now[s] > 0 and abs(want[s]["amount"] - now[s]) <= want[s].get("band_usd", 0.0) else want[s]["amount"]
+             for s in funds}
+    rest = budget - sum(after.values())
+    small, bought = TOP_UP * budget, [s for s in funds if after[s] - now[s] >= MIN_ORDER_USD]
+    if rest >= small or (rest > 0 and bought):
+        for s in sorted(bought if rest < small else funds, key=lambda s: after[s] - want[s]["amount"]):
+            gap = max(0.0, want[s]["amount"] - after[s])
+            more = rest if rest - gap < small else gap             # a few dollars over its share rather than a second order
+            more = whole_value(more, want[s]["close"]) if whole else more
+            after[s], rest = after[s] + more, rest - more
+            if rest < small:
+                break
+    elif rest < 0:
+        after = {s: a * budget / sum(after.values()) for s, a in after.items()} if any(after[s] > now[s] + MIN_ORDER_USD for s in funds) else after
+        after = {s: whole_value(a, want[s]["close"]) if whole and abs(a - now[s]) > 0.01 else a for s, a in after.items()}
+    moved = any(abs(after[s] - now[s]) >= MIN_ORDER_USD for s in funds)
+    for s in want.keys() & BILLS:
+        after[s] = whole_value(max(0.0, budget - sum(after[f] for f in funds)), want[s]["close"]) if whole and moved else now[s] if not moved else 0.0
+    return {s: x | {"amount": after[s], "band_usd": 0.0} for s, x in want.items()}
+
+
 def _settle(want: dict[str, dict], held: dict[str, float], whole: bool) -> dict[str, dict]:
     """The Core book's targets with small changes taken out and T-bills as what the other funds really leave, as in its simulation
     (`corebook.simulate.next_weights`): without this a wide band could ask for a buy and not for the T-bills that pay for it."""
+    if any(x.get("simple") for x in want.values()):
+        return _top_up(want, held, sum(x["amount"] for x in want.values()), whole)
     bills = next((s for s in (*want, *held) if s in BILLS), None)
     if bills not in want:
         return want
@@ -263,7 +292,7 @@ def costs(conn) -> dict[str, dict]:
 
 def current_targets(conn, store, capital: float | None = None) -> list[dict]:
     """What each enabled portfolio holds now, in money, on `capital` (your capital setting when not given)."""
-    from app.engine.corebook.live import core_now
+    from app.engine.corebook.live import core_now, kept_as
     from app.engine.portfolio_track import (
         PER_YEAR,
         band,
@@ -291,10 +320,11 @@ def current_targets(conn, store, capital: float | None = None) -> list[dict]:
                             "close": 1.0, "rebalanced_on": r["rebalanced_on"]})
     cb = get_param("strategies.core_book")
     if cb["enabled"]:
-        r = core_now(core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100, cb["market_pct"])
+        r = core_now(core_inputs(store), cb["capital_pct"], capital, **kept_as(cb))
         if r["available"]:
             out += [{"key": "core_book", "symbol": a["symbol"], "market": a["market"], "amount": a["amount"], "close": a["close"],
-                     "rebalanced_on": r["rebalanced_on"], "band_usd": r["band"] * r["budget"]} for a in r["assets"]]
+                     "rebalanced_on": r["rebalanced_on"], "band_usd": r["band"] * r["budget"], "simple": r["simple"]} for a in r["assets"]
+                    if not r["simple"] or a["amount"] > 0 or a["symbol"] == "BIL"]
     ct = get_param("strategies.crypto_trend")
     if ct["enabled"]:
         r = crypto_trend_now(crypto_trend_inputs(store), ct, capital)
