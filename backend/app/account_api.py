@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.engine import money, tradebook
 from app.engine.account_now import account_now
+from app.engine.corebook.fees import yearly
 from app.engine.expect import BILLS, expect
 from app.store import BarStore
 
@@ -28,7 +29,8 @@ def make_account_router(get_conn: Callable, store: BarStore) -> APIRouter:
         """The range of ends for a starting sum and a monthly deposit, next to SPY and T-bills. `market_pct`: always kept in SPY."""
         b = store.load("stocks", "BIL")
         year = None if b is None or len(b) < 253 else float(b["close"].iloc[-1] / b["close"].iloc[-253] - 1)
-        return expect(start, monthly, years, BILLS if year is None else min(max(year, 0.0), 0.15), market_pct / 100)
+        fee, band = float(get_param("costs.per_order_usd") or 0), float(get_param("strategies.core_book.band_pct"))
+        return {**expect(start, monthly, years, BILLS if year is None else min(max(year, 0.0), 0.15), market_pct / 100, fee, yearly(fee, band, 0)["orders"]), "fee": fee}
 
     @r.get("/equity")
     def account_equity(conn=Depends(get_conn)):

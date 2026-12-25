@@ -1113,3 +1113,11 @@ The app checks once a week and trades what is far enough off; the 60/40 above wa
 
 **Result: offered.** Kept the app's way +9.9%, 0.525, −23.8% | +7.6%, 0.679, −30.3% | +8.8%, 0.569, −21.4%, next to +9.9%, 0.523, −23.8% | +7.3%, 0.694, −30.0% | +8.7%, 0.577, −21.3% set
 back once a year; 0.4 to 1.0 orders a year. It is *Admin → Strategies → Core book → What it follows*, and a button next to the statement about fees. Trials: 132.
+
+### "What to expect" with the simple mix and your own fee (assumptions committed before any output)
+
+- A third line, the simple 60/40, made like the other two: its monthly returns above T-bills since June 1987, kept the app's way (weekly check, 10 points), 0.10% a side, a quarter of the average
+  gain taken away, the same twelve-month pieces.
+- The fee per order from the settings is taken from the money every month: for the plan its orders a year at the band in use (213 at 2.5%, 72 at 10%), for the mix one order a year, and for the mix
+  and SPY one more for each deposit. The drop shown stays the one of the returns alone.
+- Description only: no rule depends on it, no version is added.
