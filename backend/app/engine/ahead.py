@@ -3,11 +3,26 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from app.config import get_param
 from app.engine.hours import EXCHANGE, _calendar
 
 DAYS = 14
 CHECKS = {"core_book": "Core book check", "crypto_trend": "Fast crypto trend check", "momentum_portfolio:stocks": "Momentum check, stocks",
           "momentum_portfolio:crypto": "Momentum check, crypto"}
+
+
+def next_checks(store) -> dict[str, str]:
+    """The next check of the two weekly portfolios, when they are on and have prices."""
+    from app.engine.corebook.live import core_now
+    from app.engine.portfolio_track import core_inputs, crypto_trend_inputs, missing_prices
+    from app.engine.portfolios import crypto_trend_now
+
+    cb, ct, found = get_param("strategies.core_book"), get_param("strategies.crypto_trend"), {}
+    if cb["enabled"] and not missing_prices(store, "core_book"):
+        found["core_book"] = core_now(core_inputs(store), cb["capital_pct"], 1.0, cb["band_pct"] / 100, cb["market_pct"])
+    if ct["enabled"] and not missing_prices(store, "crypto_trend"):
+        found["crypto_trend"] = crypto_trend_now(crypto_trend_inputs(store), ct, 1.0)
+    return {k: r["next_rebalance"] for k, r in found.items() if r.get("next_rebalance")}
 
 
 def sessions(funds: str, start: date, end: date) -> dict[date, bool]:

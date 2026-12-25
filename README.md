@@ -117,7 +117,7 @@ three weeks ended within two points of the app's own record.
 units, the price you entered, and the profit of each sale against the average price you had paid. Dividends and splits don't change these prices.
 Dividends, interest and fees aren't in the file; for tax, your broker's yearly statement is what counts.
 
-**Next to SPY:** the same card shows what the same money, paid in on the same days, would be worth in SPY with dividends, before costs and tax. It is
+**Next to SPY:** the same card shows what the same money, paid in on the same days, would be worth in SPY with dividends, before costs and tax. SPY is bought halfway between that day's open and close. It is
 the question the whole app has to answer, asked about your own account. Less than a year of it says little.
 
 **If your broker charges a minimum per order, this matters more than anything else on this page.** At $1 an order that is about 2.1% a year of a
@@ -345,7 +345,7 @@ at live prices, the moment their rules decide, for a year.
 - **Tax per market:** separate stock and crypto rates (Settings → Costs) for the after-tax estimate.
 - **Crypto cap** (all crypto ≤ a share of capital): tested, **not adopted** by its rule (the worst drop was 0.03
   points larger), available in Settings → Trade plan.
-- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button; each piece of news once, trades you have not confirmed once more two sessions later, alerts from the night in the morning, a run that is stuck, three days without a backup, and an alert that can't go out is sent later) and a
+- **Phone alerts** through the free ntfy app (Admin → Connections → Phone alerts, with a test button; each piece of news once, trades you have not confirmed once more two sessions later, alerts from the night in the morning, on Saturday your week next to SPY in percent, a run that is stuck, three days without a backup, and an alert that can't go out is sent later) and a
   **stale-data alarm**: a run whose newest benchmark bar is too old is flagged on Health and pushed to your phone.
 - **Price cross-check:** after each run the benchmark's and your open positions' last 5 closes are compared with a
   second, independent source (stocks: Stooq, or Alpaca's free IEX data with your paper keys; crypto: Yahoo vs

@@ -155,11 +155,13 @@ def _trial_job(conn_factory: Callable, store) -> None:
         conn.close()
 
 
-def _alerts_job(conn_factory: Callable) -> None:
+def _alerts_job(conn_factory: Callable, store=None) -> None:
     from app import alerts
     conn = conn_factory()
     try:
         alerts.stuck(conn)
+        if store is not None:
+            alerts.weekly(conn, store)
         alerts.deliver(conn)                    # what waited for the morning, or for ntfy to answer again
     except Exception:  # noqa: BLE001
         log.exception("waiting alerts could not be sent")
@@ -190,7 +192,7 @@ def setup_scheduler(runner: Runner, conn_factory: Callable, store=None) -> Backg
                   args=["crypto"], id="crypto")
     # Recovers sessions whose scheduled run was skipped (e.g. another run was still in progress).
     sched.add_job(_catch_up_job, IntervalTrigger(hours=1), args=[runner, conn_factory], id="catch_up")
-    sched.add_job(_alerts_job, IntervalTrigger(minutes=10), args=[conn_factory], id="alerts")
+    sched.add_job(_alerts_job, IntervalTrigger(minutes=10), args=[conn_factory, store], id="alerts")
     if store is not None:
         if os.environ.get("TV2_DEMO") != "1":
             sched.add_job(_backup_job, IntervalTrigger(hours=1), args=[store.root.parent, conn_factory], id="backup",

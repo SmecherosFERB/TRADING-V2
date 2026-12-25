@@ -51,8 +51,10 @@ def test_the_same_money_in_spy():
     points = [{"d": d, "v": 0} for d in ("2026-11-03", "2026-11-04", "2026-11-05", "2026-11-07")]
     spy = closes("2026-11-02", 100, 110, 121, 121)                                        # Mon … Thu
     got = money.in_spy(points, 1000, [(date(2026, 11, 5), 1210)], spy)
-    assert got["points"] == [1100, 1210, 2420, 2420]                                        # bought at the close before
+    assert got["points"] == [1100, 1210, 2420, 2420]                                        # without opening prices: at the close before
     assert got["value"] == 2420 and got["return_pct"] == pytest.approx(21)
+    middle = money.in_spy(points, 1050, [], spy, closes("2026-11-02", 100, 100, 110, 121))       # Tuesday opened at 100, closed at 110
+    assert middle["points"][0] == 1100 and middle["return_pct"] == pytest.approx((121 / 105 - 1) * 100)
     assert money.in_spy(points, 1000, [], closes("2026-11-04", 100)) is None                # no price from before the start
     assert money.in_spy([], 1000, [], spy) is None
     assert money.in_spy([{"d": "2026-12-24", "v": 0}], 1000, [], spy) is None              # prices too old to compare with
@@ -112,7 +114,7 @@ def test_the_account_page_gets_both(app):
     c.post("/api/account/money", json={"on": idx[3].date().isoformat(), "amount": 1000})
     d = c.get("/api/account/equity").json()
     assert d["value"] == 11100 and d["total_pnl"] == 100 and d["added"] == 1000 and d["capital"] == 11000
-    assert d["spy"]["value"] == pytest.approx(10000 * 1.1 + 1000 * 110 / 101, abs=0.01) and len(d["spy"]["points"]) == len(d["points"])
+    assert d["spy"]["value"] == pytest.approx(10000 * 1.1 + 1000 * 110 / 102, abs=0.01) and len(d["spy"]["points"]) == len(d["points"])
 
 
 def test_a_payment_and_the_capital_are_saved_together_or_not_at_all(tmp_path, monkeypatch):
@@ -141,3 +143,13 @@ def test_the_account_in_your_own_currency_splits_off_the_dollar():
     assert got["dollar_pct"] == pytest.approx(25) and got["return_pct"] == pytest.approx(37.5) and got["rate_on"] == "2026-12-24"
     assert "profit" not in money.in_currency("RON", 1000.0, 0.0, None, 1000.0, [], rate)
     assert money.in_currency("RON", 1000.0, 0.0, None, 1000.0, [], None) is None
+
+
+def test_the_last_week_next_to_spy_leaves_payments_out():
+    from app.engine.account_now import last_week
+    days = [f"2026-12-{d:02}" for d in range(1, 16)]
+    d = {"points": [{"d": x, "v": 1000.0} for x in days[:-1]] + [{"d": days[-1], "v": 2100.0}], "money": [{"on": "2026-12-10", "amount": 1000}],
+         "spy": {"points": [1000.0] * 14 + [1900.0]}}
+    got = last_week(d)
+    assert got["from"] == "2026-12-08" and got["account"] == pytest.approx(5) and got["spy"] == pytest.approx(-5)
+    assert last_week({**d, "points": d["points"][:1]}) is None and last_week({**d, "spy": None}) is None

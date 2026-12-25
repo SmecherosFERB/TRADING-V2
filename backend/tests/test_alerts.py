@@ -180,3 +180,21 @@ def test_a_failed_backup_job_reports_and_does_not_raise(conn, tmp_path, monkeypa
     monkeypatch.setattr(alerts, "no_backup", lambda c, data, why: told.append(why))
     scheduler._backup_job(tmp_path, lambda: conn)
     assert told == ["disk full"]
+
+
+def test_saturdays_summary_is_told_once_and_only_in_percent(conn, monkeypatch):
+    from app.engine import account_now, ahead
+    account = {"since": "2026-10-01", "positions_open": 3, "total_pct": 4.44, "spy": {"return_pct": -2.0, "points": []}, "points": [], "money": []}
+    monkeypatch.setattr(account_now, "account_now", lambda *_: account)
+    monkeypatch.setattr(account_now, "last_week", lambda _: {"account": 0.81, "spy": -1.2})
+    monkeypatch.setattr(ahead, "next_checks", lambda _: {"core_book": "2026-12-31", "crypto_trend": "2027-01-10"})
+    ntfy, saturday = FakeNtfy(), datetime(2026, 12, 26, 12, tzinfo=UTC)
+    assert alerts.weekly(conn, None, saturday - timedelta(days=1), ntfy) is False                       # Friday
+    assert alerts.weekly(conn, None, saturday, ntfy) is True
+    assert ntfy.sent[0][1] == "Your week: +0.8%, SPY −1.2%. Since Oct 1, 2026: +4.4%, SPY −2.0%. Coming: Core book check on Thursday."
+    assert alerts.weekly(conn, None, saturday + timedelta(hours=2), ntfy) is False and len(ntfy.sent) == 1
+    account["positions_open"] = 0                                                                       # nothing of yours to tell
+    assert alerts.weekly(conn, None, saturday + timedelta(days=7), ntfy) is False
+    account["positions_open"] = 3
+    set_overrides({"alerts.ntfy_topic": "t", "alerts.weekly": False})
+    assert alerts.weekly(conn, None, saturday + timedelta(days=7), ntfy) is False

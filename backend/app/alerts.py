@@ -212,6 +212,32 @@ def after_run(conn, market: str, summary: dict | None, error: str | None, store=
     deliver(conn, now, msg, "high" if stale or mismatch else "default", session)
 
 
+def _signed(pct: float) -> str:
+    return f"{pct:+.1f}%".replace("-", "−")
+
+
+def weekly(conn, store, now: datetime | None = None, session=None) -> bool:
+    """Once a week, on Saturday: how your account did next to SPY, and which checks come. In percent only: ntfy may be public."""
+    from app.engine.account_now import account_now, last_week
+    from app.engine.ahead import CHECKS, next_checks
+    now = now or datetime.now(UTC)
+    local = now.astimezone()
+    if not (get_param("alerts.weekly") and str(get_param("alerts.ntfy_topic") or "").strip()) or local.weekday() != 5 or quiet(now):
+        return False
+    d = account_now(conn, store)
+    week = last_week(d)
+    if week is None or not d["positions_open"] or not _new(conn, "weekly", local.date().isoformat()):
+        return False
+    since = datetime.fromisoformat(d["since"])
+    text = f"Your week: {_signed(week['account'])}, SPY {_signed(week['spy'])}."
+    if (local.replace(tzinfo=None) - since).days > 13:
+        text += f" Since {since:%b %-d, %Y}: {_signed(d['total_pct'])}, SPY {_signed(d['spy']['return_pct'])}."
+    soon = [(on, CHECKS[k]) for k, on in next_checks(store).items() if 0 <= (date.fromisoformat(on) - local.date()).days < 7]
+    if soon:
+        text += " Coming: " + ", ".join(f"{name} on {date.fromisoformat(on):%A}" for on, name in sorted(soon)) + "."
+    return deliver(conn, now, text, session=session)
+
+
 def stuck(conn, now: datetime | None = None, session=None) -> None:
     """A run that never ends blocks every later run of its market, and nothing else would say so."""
     now = now or datetime.now(UTC)

@@ -77,24 +77,29 @@ def in_currency(currency: str, value: float, return_pct: float, since: date | No
     return out | {"profit": round(value * now - put_in, 2), "return_pct": ((1 + return_pct / 100) * (1 + dollar) - 1) * 100, "dollar_pct": dollar * 100}
 
 
-def in_spy(points: list[dict], start: float, paid: list[tuple[date, float]], spy: pd.Series | None) -> dict | None:
-    """The same money on the same days in SPY, dividends included. Every payment buys (or sells) at the close before its day."""
+def in_spy(points: list[dict], start: float, paid: list[tuple[date, float]], spy: pd.Series | None, opens: pd.Series | None = None) -> dict | None:
+    """The same money on the same days in SPY, dividends included. Every payment buys (or sells) halfway between the open and the
+    close of its day, as nobody knows the minute you traded; on a day without a price yet, at the close before."""
     if not points or spy is None or spy.empty:
         return None
     days = [date.fromisoformat(p["d"]) for p in points]
     if spy.index[0] >= days[0] or (days[-1] - spy.index[-1]).days > OLDEST_SPY:
         return None
 
-    def close(d: date, before: bool = False) -> float:
-        s = spy[spy.index < d] if before else spy[spy.index <= d]
-        return float(s.iloc[-1])
+    def close(d: date) -> float:
+        return float(spy[spy.index <= d].iloc[-1])
 
-    first = close(days[0], before=True)
+    def bought(d: date) -> float:
+        if d in spy.index and opens is not None and opens.get(d, 0) > 0:
+            return (float(opens[d]) + float(spy[d])) / 2
+        return float(spy[spy.index < d].iloc[-1])
+
+    first = bought(days[0])
     units = start / first
     left, out = sorted(paid), []
     for d in days:
         while left and left[0][0] <= d:
             on, amount = left.pop(0)
-            units += amount / (close(on, before=True) if on > days[0] else first)
+            units += amount / (bought(on) if on > days[0] else first)
         out.append(round(units * close(d), 2))
     return {"points": out, "value": out[-1], "return_pct": (close(days[-1]) / first - 1) * 100}
