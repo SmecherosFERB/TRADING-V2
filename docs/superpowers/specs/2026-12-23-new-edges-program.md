@@ -1165,3 +1165,11 @@ Otherwise the finder is information: a list for the user's own research, outside
 Cheap stocks ended ahead of the market in 77% of all ten-year stretches, but since 2007 they earned 2% a year less, with a lower Sharpe ratio. **Both versions fail the rule.** Since January 2024 alone (looked at afterwards, no part of the rule): 23.6% against 18.8%
 a year. The finder is a list for the user's own
 research, outside the plan. 134 versions tested.
+
+**Checked against a second source (Yahoo's company accounts, December 25):** for the twenty of the list and seven large companies, net profit, market value and book value agree within a few percent for nearly all;
+operating profit and free cash flow differ where the two sources define them differently (leases, one-off items).
+
+### Cheap and strong together (rule committed before any result)
+
+- **V3:** half in V1 (cheapest tenth, less 0.5% a year), half in the tenth of US stocks that rose most over the last twelve months without the last one (Ken French's momentum deciles, value-weighted, less 2.5% a
+  year because it changes every month), set back to halves monthly. Same periods, same market, **same rule** as V1 and V2: Sharpe above the market's in all three periods and more a year in the last. One more version.
