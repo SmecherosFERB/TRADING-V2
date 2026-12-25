@@ -47,6 +47,15 @@ def main() -> None:
             worst[name] = min(x["sharpe"] for x in s)
             print(f"  {name:13}", " | ".join(f"{x['a_year']:+.1%} {x['sharpe']:.2f} {x['worst']:.1%}" for x in s), f"  worst {worst[name]:.2f}")
         print("  best:", max(worst, key=worst.get))
+    print("\n60/40 kept the app's way: checked weekly, traded when 10 points off")
+    ok = True
+    for (px, bills, a, b), (eq, _, _) in zip(periods, lines["60/40"], strict=True):
+        p = pd.DataFrame({"SPY": px["SPY"], "IEF": (1 + bond_returns(px).fillna(0.0)).cumprod()})[a:b]
+        kept, n = replay(p, pd.DataFrame({"SPY": 0.6, "IEF": 0.4}, index=p.index), bills[a:b], 0.10, week_ends(p.index))
+        k, y = stats(kept, bills, None, None), stats(eq, bills, None, None)
+        ok &= k["sharpe"] >= y["sharpe"] - 0.03 and k["worst"] >= y["worst"] - 0.015 and n <= 2
+        print(f"  {k['a_year']:+.1%} {k['sharpe']:.3f} {k['worst']:.1%} {n:.1f} orders a year | yearly {y['a_year']:+.1%} {y['sharpe']:.3f} {y['worst']:.1%}")
+    print("  offered" if ok else "  not offered")
 
 
 if __name__ == "__main__":

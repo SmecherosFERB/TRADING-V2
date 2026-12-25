@@ -20,6 +20,7 @@ const pct = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x * 100).toFixed(1)
 /** With a fee per order a plain mix that hardly trades was the better choice (rule and test: small_account_lab.py). Said plainly, with its price. */
 function SimpleMix({ fees: f }: { fees?: YearlyFees | null }) {
   if (!f?.mix?.length) return null
+  const deeper = f.mix.every((m) => m.mix_drop < m.book_drop)
   return (
     <div role="note" className="mx-4 my-3 max-w-3xl rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-zinc-200">
       <p><b className="font-semibold">With this fee, a plain 60/40 has been the better choice.</b> That is 60% in US stocks and 40% in medium US bonds, set back once a year: two orders.</p>
@@ -31,7 +32,7 @@ function SimpleMix({ fees: f }: { fees?: YearlyFees | null }) {
             <td className="num pl-3 text-right">{pct(m.mix)} <span className="text-zinc-400">({pct(m.mix_drop)})</span></td></tr>
         ))}</tbody>
       </table>
-      <p className="mt-2 text-xs text-zinc-400">Its price is the deeper drop. Coins are left out of both. What helps: a broker without a minimum fee, more money in the plan, or the simple mix itself, which you can keep without this app.</p>
+      <p className="mt-2 text-xs text-zinc-400">{deeper && 'Its price is the deeper drop. '}Coins are left out of both. What helps: a broker without a minimum fee, more money in the plan, or the simple mix itself, which you can keep without this app.</p>
     </div>
   )
 }
@@ -135,6 +136,7 @@ export function TradesCard() {
         right={draft ? undefined : <Button size="sm" onClick={start}>I placed these</Button>} />
       {d.waiting && <p className="px-4 pb-3 text-sm text-amber-300">Not complete yet. {d.waiting}. Those trades appear once a run has fetched good prices.</p>}
       {!draft && <CheckSoon next={d.checked_next} orders={orders} />}
+      {!draft && !d.holdings.length && <SimpleMix fees={d.fees} />}
       <div className="overflow-x-auto">
         <table aria-label="Trades to place" className="w-full text-sm">
           <thead className="text-xs text-zinc-500"><tr>
@@ -174,7 +176,7 @@ export function TradesCard() {
           <p className="text-xs text-zinc-500">Unticked trades are left out until the next check.</p>
         </div>
       ) : (<>
-        <SimpleMix fees={d.fees} />
+        {!!d.holdings.length && <SimpleMix fees={d.fees} />}
         {!d.holdings.length && <AllAtOnce />}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'

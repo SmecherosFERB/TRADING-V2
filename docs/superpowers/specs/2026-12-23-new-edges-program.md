@@ -1102,3 +1102,11 @@ A new user with $2,500 and a fee of $1.50 per order is told that fees take 14% a
 - **Coins were left out**, as announced. *Looked at afterwards, outside the rule, so it proves nothing:* on 2018–2026, 60/40 with 10% in the crypto trend made +13.2% a year, Sharpe 0.89, worst
   −19.0%; the app's account in the same simplified replay +12.3%, 0.84, −21.4%; the Core book without its coins and with the crypto trend +11.5%, 0.84, −20.4%. The two that are not the app
   are new versions of the account, so they count: trials 129 → 131. The default stays: these are the years in which the 60/40 is known to have done better, and in 2008 it fell 30%.
+
+### The simple mix as a choice in the app (rule committed before any output)
+
+The app checks once a week and trades what is far enough off; the 60/40 above was set back once a year. The choice is offered only if the app's way of keeping it does the same:
+
+- **One version:** 60% US stocks, 40% medium US bonds, checked weekly, traded only when the split is off by 10 points or more. 0.05% a side, no coins, the same three periods.
+- **Offered only if**, in each period, its Sharpe above T-bills is at most 0.03 below the yearly one's, its worst drop at most 1.5 points deeper, and it asks for no more than two orders a year on
+  average. Otherwise the app keeps only the statement. It is a choice; the default stays the tested plan. Trials 131 → 132.

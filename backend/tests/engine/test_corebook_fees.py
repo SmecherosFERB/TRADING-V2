@@ -19,4 +19,6 @@ def test_the_plan_next_to_a_plain_60_40_after_the_same_fee():
     assert [r["book"] for r in rows] == near(0.084, 0.045, 0.047)
     assert [r["mix"] for r in rows] == near(0.099, 0.073, 0.087)
     assert [r["book"] for r in against_the_simple_mix(1.0, 10, 10_000)] == near(0.087, 0.057, 0.061)
+    assert [r["book_drop"] for r in rows] == [-0.174, -0.138, -0.165]
+    assert against_the_simple_mix(1.0, 2.5, 2_000)[1]["book_drop"] == -0.391         # a fee that eats the book deepens its fall too
     assert against_the_simple_mix(1.0, 2.5, 0) == []
