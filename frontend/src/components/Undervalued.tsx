@@ -7,7 +7,7 @@ import { getUndervalued, getValuation } from '../lib/api'
 import type { CompanyValue, Undervalued as Data } from '../lib/types'
 import { fmtDate, fmtPrice } from '../lib/format'
 import { Fold } from './Fold'
-import { Card, CardHeader, EmptyState, Segmented, Skeleton, buttonClass, focusRing } from './ui'
+import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass, focusRing } from './ui'
 
 const pct = (x: number, digits = 1) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(digits)}%`
 const plain = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`
@@ -97,7 +97,7 @@ function Row({ r, names, ranked }: { r: CompanyValue; names: Record<string, stri
       {open && (
         <div className="grid gap-4 border-t border-zinc-800/60 bg-zinc-950/30 px-4 py-4 md:grid-cols-2">
           <div className="space-y-3">
-            <p className="text-sm text-zinc-300">${fmtPrice(r.price)} a share, cheaper than <b className="num text-zinc-100">{Math.floor(r.cheap ?? 0)}%</b> of all companies.</p>
+            <p className="text-sm text-zinc-300">${fmtPrice(r.price)} a share, cheaper than <b className="num text-zinc-100">{Math.floor(r.cheap ?? 0)}%</b> of all companies.{r.rising && ' It is above its average of the last 200 days and up over the year: the market has started to agree.'}</p>
             <Dollars r={r} /><Peers r={r} />
             <Link to={`/look?symbol=${encodeURIComponent(r.symbol)}&market=stocks`} className={buttonClass('secondary', 'sm')}>Chart, risk and news of {r.symbol}</Link>
           </div>
@@ -114,29 +114,38 @@ function Tested({ t }: { t: Data['test'] }) {
     <div className="space-y-3 text-sm text-zinc-300">
       <p className="max-w-prose">A list like this can’t be tested on the past: free company figures from back then, with the companies that went bankrupt, don’t exist. Portfolios of cheap US stocks do, dead companies included. Yearly gain after costs:</p>
       <table className="w-full max-w-xl text-sm">
-        <thead className="text-xs text-zinc-500"><tr><th className="py-1.5 text-left font-medium">Years</th><th className="px-2 py-1.5 text-right font-medium">Cheapest tenth</th><th className="px-2 py-1.5 text-right font-medium">Cheap and profitable</th><th className="py-1.5 pl-2 text-right font-medium">All US stocks</th></tr></thead>
+        <thead className="text-xs text-zinc-500"><tr><th className="py-1.5 text-left font-medium">Years</th><th className="px-2 py-1.5 text-right font-medium">Cheapest tenth</th><th className="px-2 py-1.5 text-right font-medium">Cheap and profitable</th><th className="px-2 py-1.5 text-right font-medium">Half cheap, half fastest risers</th><th className="py-1.5 pl-2 text-right font-medium">All US stocks</th></tr></thead>
         <tbody className="divide-y divide-zinc-800/60">{rows.map(([label, p]) => (
-          <tr key={label}><td className="py-1.5 text-zinc-300">{label}</td>{(['cheap', 'profitable', 'market'] as const).map((k) => (
-            <td key={k} className={clsx('num py-1.5 text-right last:pl-2 [&:not(:last-child)]:px-2', p[k].year === Math.max(p.cheap.year, p.profitable.year, p.market.year) ? 'font-semibold text-zinc-100' : 'text-zinc-400')}>{plain(p[k].year)}</td>))}</tr>))}</tbody>
+          <tr key={label}><td className="py-1.5 text-zinc-300">{label}</td>{(['cheap', 'profitable', 'strong_too', 'market'] as const).map((k) => (
+            <td key={k} className={clsx('num py-1.5 text-right last:pl-2 [&:not(:last-child)]:px-2', p[k].year === Math.max(p.cheap.year, p.profitable.year, p.strong_too.year, p.market.year) ? 'font-semibold text-zinc-100' : 'text-zinc-400')}>{plain(p[k].year)}</td>))}</tr>))}</tbody>
       </table>
-      <p className="max-w-prose">Cheap stocks ended ahead in {plain(t.ahead.cheap['10'], 0)} of all ten-year stretches, and their worst fall was {plain(-t.whole.cheap.worst, 0)} (all stocks {plain(-t.whole.market.worst, 0)}). Our rule asked for better results in every one of the three periods. They failed it in the last one, so your plan buys none of them. Since {t.recent.from.slice(0, 4)} alone they were ahead again ({plain(t.recent.cheap.year)} a year against {plain(t.recent.market.year)}), which is too short to change that.</p>
+      <p className="max-w-prose">Cheap stocks ended ahead in {plain(t.ahead.cheap['10'], 0)} of all ten-year stretches, and their worst fall was {plain(-t.whole.cheap.worst, 0)} (all stocks {plain(-t.whole.market.worst, 0)}). Our rule asked for better results in every one of the three periods. All three ways failed it in the last one, so your plan buys none of them. Since {t.recent.from.slice(0, 4)} alone they were ahead again ({plain(t.recent.cheap.year)} a year against {plain(t.recent.market.year)}), which is too short to change that.</p>
       <p className="text-xs text-zinc-500">Source: {t.source}, to {t.to}.</p>
     </div>
   )
 }
 
 function Followed({ f }: { f: Data['followed'] }) {
+  const [shown, setShown] = useState(f.lists[0]?.month)
+  const list = f.lists.find((l) => l.month === shown) ?? f.lists[0]
+  const before = list && f.lists[f.lists.indexOf(list) + 1]
+  const fresh = before ? list.symbols.filter((s) => !before.symbols.some((b) => b.symbol === s.symbol)).map((s) => s.symbol) : []
   if (!f.lists.length) return <p className="max-w-prose text-sm text-zinc-300">The first list is written down with the next run of the US market. From then on you see here what each month’s list made, next to SPY. No list is ever changed afterwards.</p>
   return (
     <div className="space-y-3 text-sm text-zinc-300">
       <table className="w-full max-w-xl text-sm">
         <thead className="text-xs text-zinc-500"><tr><th className="py-1.5 text-left font-medium">List of</th><th className="px-2 py-1.5 text-right font-medium">Its stocks since</th><th className="py-1.5 pl-2 text-right font-medium">SPY</th></tr></thead>
         <tbody className="divide-y divide-zinc-800/60">{f.lists.map((l) => (
-          <tr key={l.month}><td className="py-1.5">{month(l.month)}<span className="block text-xs text-zinc-500">from {fmtDate(l.on)}</span></td>
+          <tr key={l.month}><td className="py-1.5"><button type="button" aria-pressed={l === list} onClick={() => setShown(l.month)} className={clsx('rounded underline-offset-4 hover:underline', focusRing, l === list && 'font-semibold text-zinc-100')}>{month(l.month)}</button><span className="block text-xs text-zinc-500">from {fmtDate(l.on)}</span></td>
             <td className={clsx('num px-2 py-1.5 text-right', l.made == null ? 'text-zinc-500' : tone(l.made))}>{l.made == null ? 'no prices yet' : pct(l.made)}</td>
             <td className="num py-1.5 pl-2 text-right text-zinc-300">{l.spy == null ? '–' : pct(l.spy)}</td></tr>))}</tbody>
       </table>
       <p className="text-xs text-zinc-500">{f.lists.length < f.judged_after ? `Too early to judge: it takes ${f.judged_after} monthly lists.` : `Ahead of SPY with ${f.ahead} of ${f.of} lists.`} In equal parts, dividends included, costs not.</p>
+      <div>
+        <h3 className="mb-2 text-xs font-medium text-zinc-400">The stocks of {month(list.month)}{fresh.length > 0 && `, new on it: ${fresh.join(', ')}`}</h3>
+        <ul className="flex flex-wrap gap-1.5">{list.symbols.map((s) => (
+          <li key={s.symbol} title={s.name} className="rounded-md border border-zinc-800 px-2 py-1 text-xs"><Link to={`/look?symbol=${encodeURIComponent(s.symbol)}&market=stocks`} className="font-medium text-zinc-200 hover:underline">{s.symbol}</Link>{s.made != null && <span className={clsx('num ml-1.5', tone(s.made))}>{pct(s.made)}</span>}</li>))}</ul>
+      </div>
     </div>
   )
 }
@@ -147,6 +156,7 @@ const COLS = ['Company', 'Profit per $100', 'Cash per $100', 'At its peers’ pr
 export function Undervalued() {
   const [view, setView] = useState<'list' | 'all'>('list')
   const [sector, setSector] = useState('')
+  const [rising, setRising] = useState(false)
   const [more, setMore] = useState(40)
   const q = useQuery({ queryKey: ['undervalued'], queryFn: getUndervalued, staleTime: 600_000, retry: 1 })
   const d = q.data
@@ -156,7 +166,7 @@ export function Undervalued() {
   if (q.isPending) return <Skeleton className="h-96" />
   if (q.isError) return <Card><CardHeader title="Undervalued stocks" /><EmptyState title="The company figures could not be loaded">{(q.error as Error).message}</EmptyState></Card>
   const t = q.data.test, last = Object.values(t.periods).at(-1)!
-  const chosen = view === 'list' ? listed : all.filter((r) => !sector || r.sector === sector)
+  const chosen = (view === 'list' ? listed : all.filter((r) => !sector || r.sector === sector)).filter((r) => !rising || r.rising)
   const note = (label: string): ReactNode => <span key={label} className={label === 'Company' ? '' : 'text-right'}>{label}</span>
   return (
     <Card>
@@ -166,7 +176,7 @@ export function Undervalued() {
         <span className="font-semibold text-zinc-100">A place to start your own research, not a part of your plan.</span> Cheap US stocks made {plain(t.whole.cheap.year)} a year since 1963 and all US stocks {plain(t.whole.market.year)}. Since 2007 it was the other way round: {plain(last.cheap.year)} against {plain(last.market.year)}. Buy several or none: a single one can stay cheap for years.
       </p>
       {view === 'list'
-        ? <p className="px-4 pt-3 text-xs text-zinc-500">The {listed.length} cheapest that pass every health check, at most five from a sector. Cheap means a low price for the profit, the cash and the operating profit together. Tap one for its checks.</p>
+        ? <p className="max-w-prose px-4 pt-3 text-xs text-zinc-500">The {listed.length} cheapest that pass every health check, at most five from a sector. Cheap means a low price for the profit, the cash and the operating profit together. Tap one for its checks.</p>
         : (
           <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
             <label className="flex items-center gap-2 text-xs text-zinc-400">Sector
@@ -176,9 +186,10 @@ export function Undervalued() {
             </label>
             <span className="text-xs text-zinc-500">{chosen.length} companies, broken ones too: what fails says so.</span>
           </div>)}
+      <div className="px-4 pt-3"><ToggleChip pressed={rising} onClick={() => setRising((x) => !x)} dot="green">Only those already rising</ToggleChip></div>
       <div aria-hidden className="mt-2 hidden gap-x-4 border-b border-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-500 sm:grid sm:grid-cols-[minmax(0,1fr)_6rem_6rem_7rem_4.5rem_1rem]">{COLS.map(note)}<span /></div>
       {chosen.length ? <ul aria-label="Undervalued stocks" className="divide-y divide-zinc-800/60">{chosen.slice(0, view === 'list' ? undefined : more).map((r) => <Row key={`${view}${r.symbol}`} r={r} names={q.data.checks} ranked={view === 'list'} />)}</ul>
-        : <EmptyState title="No company passes every check today" />}
+        : <EmptyState title={rising ? 'None of them is rising now' : 'No company passes every check today'} />}
       {view === 'all' && chosen.length > more && <div className="border-t border-zinc-800/60 p-3 text-center"><button type="button" onClick={() => setMore((m) => m + 60)} className={buttonClass('secondary', 'sm')}>Show more</button></div>}
       <Fold title="Does buying cheap stocks work?" note="1963 to today"><Tested t={t} /></Fold>
       <Fold title="How the lists did" note={q.data.followed.lists.length ? `${q.data.followed.lists.length} so far` : 'starts with the next run'}><Followed f={q.data.followed} /></Fold>

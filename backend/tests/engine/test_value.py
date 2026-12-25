@@ -71,6 +71,11 @@ def test_more_cash_than_the_company_costs_is_cheap_not_an_error():
     assert d.at["CASH", "operating_yield"] == pytest.approx(0.8 / 0.5) and d.at["CASH", "sound"]
 
 
+def test_rising_again_is_above_its_average_and_up_over_the_year():
+    d = market(company("UP"), company("FELL", year=-3.0), company("BELOW", average_200=60.0), company("NEW", average_200=None, year=None))
+    assert d["rising"][["UP", "FELL", "BELOW", "NEW"]].tolist() == [True, False, False, False]
+
+
 def test_priced_like_its_peers():
     same = market(company("AVG", worth=29.5e9, whole_value=31.5e9))
     assert same.at["AVG", "peer_price"] == pytest.approx(50, rel=0.02)
@@ -120,5 +125,5 @@ def test_a_list_is_written_down_once_a_month_and_followed_next_to_spy(tmp_path):
 
 def test_the_result_of_the_test_is_shown_as_it_was():
     t = value.test()
-    assert t["passed"] == {"cheap": False, "profitable": False}
+    assert t["passed"] == {"cheap": False, "profitable": False, "strong_too": False}
     assert t["whole"]["cheap"]["year"] > t["whole"]["market"]["year"] and t["periods"]["2007–now"]["cheap"]["year"] < t["periods"]["2007–now"]["market"]["year"]

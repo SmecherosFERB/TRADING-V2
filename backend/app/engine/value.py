@@ -60,6 +60,7 @@ def rate(rows: list[dict]) -> pd.DataFrame:
     ranks = d[list(MEASURES)].rank(pct=True) * 100
     used = pd.DataFrame({m: (fin if m == "book_yield" else ~fin if m != "profit_yield" else True) for m in MEASURES}, index=d.index)
     d["cheap"] = ranks.where(used).mean(axis=1).where((ranks.notna() | ~used).all(axis=1))
+    d["rising"] = (d["price"] > d["average_200"]) & (d["year"] > 0)            # the market has started to agree
     d["cheap_in_sector"] = d.groupby("sector")["cheap"].rank(pct=True) * 100
 
     middle = d["on_assets"].median()
@@ -142,7 +143,7 @@ def row(d: pd.DataFrame, symbol: str, today: date, rank: int | None = None) -> d
     r = d.loc[symbol]
     return {
         "symbol": symbol, "name": r["name"], "sector": r["sector"], "industry": r["industry"], "country": r["country"], "price": _number(r["price"], 4),
-        "worth": _number(r["worth"], 0), "cheap": _number(r["cheap"], 1), "cheap_in_sector": _number(r["cheap_in_sector"], 0), "sound": bool(r["sound"]), "listed": rank,
+        "worth": _number(r["worth"], 0), "cheap": _number(r["cheap"], 1), "cheap_in_sector": _number(r["cheap_in_sector"], 0), "sound": bool(r["sound"]), "rising": bool(r["rising"]), "listed": rank,
         **{m: _number(r[m], 4) for m in MEASURES}, "peers": r["peers"], "peer_price": _number(r["peer_price"], 2),
         "dividend": _number(r["dividend"], 2), "year": _number(r["year"], 1), "debt_years": _number(r["debt_years"], 1), "piotroski": _number(r["piotroski"], 0),
         "sales_growth": _number(r["sales_growth"], 1), "on_assets": _number(r["on_assets"], 1), "checks": r["checks"], "notes": notes(r, today)}

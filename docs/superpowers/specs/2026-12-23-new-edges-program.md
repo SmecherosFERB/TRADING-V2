@@ -1173,3 +1173,6 @@ operating profit and free cash flow differ where the two sources define them dif
 
 - **V3:** half in V1 (cheapest tenth, less 0.5% a year), half in the tenth of US stocks that rose most over the last twelve months without the last one (Ken French's momentum deciles, value-weighted, less 2.5% a
   year because it changes every month), set back to halves monthly. Same periods, same market, **same rule** as V1 and V2: Sharpe above the market's in all three periods and more a year in the last. One more version.
+
+**Result:** 16.4% a year (Sharpe 0.55) in 1963–1989, 15.9% (0.71) in 1990–2006, 10.0% (0.50) since 2007, against 10.7% (0.30), 10.9% (0.51) and 10.9% (0.64) for the market. Better than cheap alone in two of three periods,
+and **it fails the rule** in the last one. The finder marks the cheap stocks that rise again (price above its 200-day average and up over the year); no money follows. 135 versions tested.

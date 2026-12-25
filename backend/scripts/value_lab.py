@@ -16,8 +16,9 @@ import requests
 
 URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/{}_CSV.zip"
 OUT = Path(__file__).resolve().parents[1] / "app" / "research" / "value_test.json"
-COST = 0.005 / 12                                          # a year of trading, taken off month by month
+COST, COST_STRONG = 0.005 / 12, 0.025 / 12                 # a year of trading, taken off month by month; momentum changes every month
 PERIODS = {"1963–1989": ("1963-07", "1989-12"), "1990–2006": ("1990-01", "2006-12"), "2007–now": ("2007-01", None)}
+VERSIONS = ("cheap", "profitable", "strong_too")
 RECENT = "2024-01"                                         # only shown next to the periods, no part of the rule
 CHEAP_AND_PROFITABLE = ["BM4 OP4", "BM4 OP5", "BM5 OP4", "HiBM HiOP"]
 
@@ -38,11 +39,12 @@ def table(name: str, title: str = "") -> pd.DataFrame:
 
 
 def returns() -> pd.DataFrame:
-    """Monthly returns after costs: both versions, the market and T-bills."""
+    """Monthly returns after costs: the versions, the market and T-bills."""
     f = table("F-F_Research_Data_Factors")
     tenth = {n: table(f"Portfolios_Formed_on_{n}", "Value Weight Returns -- Monthly")["Hi 10"] for n in ("E-P", "CF-P", "BE-ME")}
     both = table("25_Portfolios_BEME_OP_5x5", "Average Value Weighted Returns -- Monthly")[CHEAP_AND_PROFITABLE]
-    d = pd.DataFrame({"cheap": pd.DataFrame(tenth).mean(axis=1, skipna=False) - COST, "profitable": both.mean(axis=1) - COST,
+    cheap, strong = pd.DataFrame(tenth).mean(axis=1, skipna=False) - COST, table("10_Portfolios_Prior_12_2")["Hi PRIOR"] - COST_STRONG
+    d = pd.DataFrame({"cheap": cheap, "strong_too": (cheap + strong) / 2, "profitable": both.mean(axis=1) - COST,
                       "market": f["Mkt-RF"] + f["RF"], "bills": f["RF"]})
     return d["1963-07":].dropna()
 
@@ -66,13 +68,13 @@ def main() -> None:
     out = {"from": str(d.index[0]), "to": str(d.index[-1]), "source": "Kenneth R. French Data Library", "cost_year": 0.005, "periods": {}, "whole": {}, "ahead": {}}
     for label, (a, b) in {**PERIODS, "whole": ("1963-07", None)}.items():
         x = d[a:b]
-        row = {n: figures(x[n], x["bills"]) for n in ("cheap", "profitable", "market")}
+        row = {n: figures(x[n], x["bills"]) for n in (*VERSIONS, "market")}
         if label == "whole":
             out["whole"] = row
         else:
             out["periods"][label] = row
-    out["recent"] = {"from": RECENT, **{n: figures(d[RECENT:][n], d[RECENT:]["bills"]) for n in ("cheap", "profitable", "market")}}
-    for n in ("cheap", "profitable"):
+    out["recent"] = {"from": RECENT, **{n: figures(d[RECENT:][n], d[RECENT:]["bills"]) for n in (*VERSIONS, "market")}}
+    for n in VERSIONS:
         out["ahead"][n] = {str(y): windows(d, n, y) for y in (1, 5, 10, 20)}
         last = out["periods"]["2007–now"]
         out.setdefault("passed", {})[n] = all(p[n]["sharpe"] > p["market"]["sharpe"] for p in out["periods"].values()) and last[n]["year"] > last["market"]["year"]

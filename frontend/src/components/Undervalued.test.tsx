@@ -37,11 +37,21 @@ it('shows the broken ones too, by sector, with how many checks they fail', async
   expect(within(screen.getByRole('list', { name: 'Undervalued stocks' })).getAllByRole('listitem')).toHaveLength(5)
 })
 
+it('can show only those that rise again', async () => {
+  vi.spyOn(api, 'getUndervalued').mockResolvedValue(undervalued as never)
+  show(<Undervalued />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Only those already rising' }))
+  expect(within(screen.getByRole('list', { name: 'Undervalued stocks' })).getAllByRole('listitem')).toHaveLength(1)
+})
+
 it('follows the lists without judging them too early', async () => {
   vi.spyOn(api, 'getUndervalued').mockResolvedValue(undervalued as never)
   show(<Undervalued />)
   await userEvent.click(await screen.findByRole('button', { name: /How the lists did/ }))
   expect(screen.getByRole('row', { name: /December 2026/ })).toHaveTextContent('+1.2%+2.0%')
+  expect(screen.getByRole('heading', { name: 'The stocks of January 2027, new on it: NEW' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'December 2026' }))
+  expect(screen.getByRole('link', { name: 'GONE' })).toBeInTheDocument()
   expect(screen.getByText(/Too early to judge: it takes 12 monthly lists/)).toBeInTheDocument()
 })
 
