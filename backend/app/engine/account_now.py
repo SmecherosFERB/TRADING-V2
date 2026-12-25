@@ -10,6 +10,7 @@ from app.config import get_param
 from app.engine import money, mybook
 from app.engine.account import account_curve
 from app.engine.actions import open_risk
+from app.engine.portfolio_track import plan_curve
 from app.providers import fx
 from app.store import BarStore
 
@@ -33,6 +34,7 @@ def account_now(conn, store: BarStore) -> dict:
     dated = None if spy is None else spy.set_axis(spy.index.date)
     out["spy"] = money.in_spy(out["points"], out["start"], [f for f in paid if since and f[0] > since],
                               None if dated is None else dated["close"].dropna(), None if dated is None else dated["open"])
+    out["plan"] = money.in_plan(out["points"], out["start"], [f for f in paid if since and f[0] > since], plan_curve(conn, store)) if len(out["points"]) > 1 else None
     currency = get_param("account.currency")
     out["currency"] = currency
     out["own"] = money.in_currency(currency, out["value"], out["total_pct"], since, out["start"], [f for f in paid if since and f[0] > since], fx.rates(store, currency))

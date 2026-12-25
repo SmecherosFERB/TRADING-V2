@@ -16,7 +16,7 @@ const base: AccountEquity = {
 function show(data: AccountEquity) {
   vi.spyOn(api, 'getAccountEquity').mockResolvedValue(data)
   // reduced motion: numbers show their final value at once
-  render(<MotionConfig reducedMotion="always"><QueryClientProvider client={new QueryClient()}><MemoryRouter><AccountHero /></MemoryRouter></QueryClientProvider></MotionConfig>)
+  return render(<MotionConfig reducedMotion="always"><QueryClientProvider client={new QueryClient()}><MemoryRouter><AccountHero /></MemoryRouter></QueryClientProvider></MotionConfig>)
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -76,6 +76,17 @@ test('next to SPY: the same money, and what the difference is', async () => {
   const hero = await screen.findByRole('region', { name: 'Account value' })
   const line = await within(hero).findByText(/The same money in SPY/)
   expect(line).toHaveTextContent('The same money in SPY would be $10,250 (+2.50%): you have $150 less. Less than a year says little')
+})
+
+test('next to the plan: whether the rules or the trades left out made the difference', async () => {
+  const points = [{ d: '2026-11-02', v: 10000 }, { d: '2026-11-03', v: 10100 }]
+  const shown = { ...base, value: 10100, since: '2026-11-02', points, total_pct: 1, positions_open: 1, plan: { value: 10300, return_pct: 3 } }
+  const page = show(shown)
+  const line = await screen.findByText(/Following the plan to the letter/)
+  expect(line).toHaveTextContent('$10,300 (+3.00%). You have $200 less, from trades left out')
+  page.unmount()
+  show({ ...shown, plan: { value: 10110, return_pct: 1.1 } })
+  expect(await screen.findByText(/Following the plan to the letter/)).toHaveTextContent('You are as good as level with it.')
 })
 
 test('money added is not a gain, and can be entered and removed', async () => {

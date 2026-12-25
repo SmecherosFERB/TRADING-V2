@@ -120,6 +120,9 @@ Dividends, interest and fees aren't in the file; for tax, your broker's yearly s
 **Next to SPY:** the same card shows what the same money, paid in on the same days, would be worth in SPY with dividends, before costs and tax. SPY is bought halfway between that day's open and close. It is
 the question the whole app has to answer, asked about your own account. Less than a year of it says little.
 
+**Next to the plan:** below that, what the same money would be worth had every trade been placed as the plan asked. It tells whether a gap comes from the
+rules or from trades left out, placed late or at other prices. A few tenths of a percent, and up to about 1% a year, are normal.
+
 **If your broker charges a minimum per order, this matters more than anything else on this page.** At $1 an order that is about 2.1% a year of a
 $10,000 account, at $3 it is more than the Core book earns above T-bills. Enter the fee under *Admin → Settings → Costs* and Today shows what it costs you.
 *Admin → Strategies → Core book → Smallest change to trade* at 10% asks for about 72 orders a year. Before fees it did worse on older years;
@@ -510,8 +513,8 @@ futures, paper trades only. It shares nothing with the main signal engine — no
   trades and stats, and bots never touch each other. There are none on a fresh install.
   - **Create:** Crypto Pro → **+ New bot** → name → preset (**Slow trend, no leverage**, **Default**, or **Gold MA 20/60**), or copy another
     bot's settings. Every new bot starts with a fresh paper account.
-  - **Manage:** rename, pause/resume or delete a bot from its page. **All bots** compares them: balance, position,
-    trades, win rate vs break-even, P&L and drawdown.
+  - **Manage:** rename, pause/resume or delete a bot from its page. **All bots** compares them: return next to
+    holding the same coin since the bot started, balance, position, trades, win rate vs break-even, P&L and drawdown.
   - **Upgrading:** the single Crypto Pro from before bots became a bot named "Crypto Pro", with all its trades.
 - **The app:** runs in its own frame from `frontend/public/crypto-pro/index.html?bot=<id>`, with its own API paths
   (`/api/pro/bots/<id>/...`) and its own browser storage per bot. Crypto prices come from Binance/Bybit straight

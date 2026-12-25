@@ -12,6 +12,7 @@ from app import db
 
 DDL = """CREATE TABLE IF NOT EXISTS account_money(id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, amount REAL NOT NULL,
   created_at TEXT NOT NULL)"""
+LATE_PLAN = 7                        # days: an account much older than the plan's record can't be compared with it
 OLDEST_SPY = 7                       # days: older prices would compare your value today with SPY's of last week
 
 
@@ -75,6 +76,24 @@ def in_currency(currency: str, value: float, return_pct: float, since: date | No
     put_in = start * on(since) + sum(amount * on(max(d, since)) for d, amount in paid)
     dollar = now / on(since) - 1
     return out | {"profit": round(value * now - put_in, 2), "return_pct": ((1 + return_pct / 100) * (1 + dollar) - 1) * 100, "dollar_pct": dollar * 100}
+
+
+def in_plan(points: list[dict], start: float, paid: list[tuple[date, float]], plan: pd.Series) -> dict | None:
+    """The same money on the same days, had it followed the portfolios' own record. It grows from the close of the day you paid it in."""
+    if not points or plan.empty:
+        return None
+    first, last = (date.fromisoformat(points[k]["d"]) for k in (0, -1))
+    plan = plan.set_axis(plan.index.date)
+    if (plan.index[0] - first).days > LATE_PLAN or (last - plan.index[-1]).days > OLDEST_SPY:
+        return None
+
+    def level(d: date) -> float:
+        s = plan[plan.index <= d]
+        return float(s.iloc[-1]) if len(s) else 1.0
+
+    now = level(last)
+    value = start * now / level(first) + sum(amount * now / level(max(d, first)) for d, amount in paid)
+    return {"value": round(value, 2), "return_pct": (now / level(first) - 1) * 100}
 
 
 def in_spy(points: list[dict], start: float, paid: list[tuple[date, float]], spy: pd.Series | None, opens: pd.Series | None = None) -> dict | None:

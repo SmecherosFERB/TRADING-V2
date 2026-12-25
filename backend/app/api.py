@@ -812,7 +812,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     app.include_router(make_look_router(get_conn, store, _name_or_lookup))
     app.include_router(make_alpaca_router(db_path, store))  # Alpaca paper trading: stock BUYs and the portfolios
 
-    app.include_router(make_pro_router(data / "crypto_pro.db"))  # Crypto Pro: its own database, nothing shared
+    app.include_router(make_pro_router(data / "crypto_pro.db", bars=store))  # Crypto Pro: its own database; it only reads the stored prices
 
     if static.is_dir() and (static / "index.html").exists():
         @app.get("/{path:path}", include_in_schema=False)

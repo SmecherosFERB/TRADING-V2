@@ -58,7 +58,7 @@ const tone = (x: number | null | undefined) => (x == null || x === 0 ? undefined
 function Verdict({ s, need }: { s: ProBreakdown['summary']; need: number }) {
   if (s.n < need) return <p className="text-sm text-zinc-300">{`Too few trades to judge yet: ${s.n} of ${need}. Results before that are mostly luck.`}</p>
   if (s.win_rate == null || s.breakeven_win_rate == null)
-    return <p className="text-sm text-zinc-300">{s.total_pnl >= 0 ? 'No losing trades yet — keep watching.' : 'No winning trades yet.'}</p>
+    return <p className="text-sm text-zinc-300">{s.total_pnl >= 0 ? 'No losing trades yet. Keep watching.' : 'No winning trades yet.'}</p>
   const above = s.win_rate > s.breakeven_win_rate
   return (
     <p className={clsx('text-sm font-medium', above ? 'text-emerald-300' : 'text-rose-300')}>
@@ -151,7 +151,7 @@ function BrainStatus({ bot }: { bot: string }) {
       {`Always-on brain: running · ${i.multiCoin ? `scanning ${i.scanCoins} coins` : i.coin ?? '?'} ${i.tf ?? ''} · ${i.leverage ?? '?'}× · auto-trade ${i.autoTrade ? 'on' : 'off'} · last heartbeat ${Math.round(b.seconds_ago ?? 0)}s ago`}
     </p>
   ) : (
-    <p className="text-xs text-amber-300">Always-on brain: not running — Crypto Pro trades only while this page is open. Start the crypto-pro-brain service in Dockge to keep it on 24/7.</p>
+    <p className="text-xs text-amber-300">Always-on brain: not running. Crypto Pro trades only while this page is open. Start the crypto-pro-brain service in Dockge to keep it on 24/7.</p>
   )
 }
 
@@ -201,7 +201,7 @@ function NewBotForm({ bots, onDone, onCancel }: { bots: ProBot[]; onDone: (id: s
       <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate() }}>
         <label className="block text-sm">
           <span className="text-zinc-300">Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Gold 15m"
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Bitcoin slow trend"
             className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100" />
         </label>
         <fieldset disabled={!!copyFrom} className={clsx('space-y-2', copyFrom && 'opacity-50')}>
@@ -223,7 +223,7 @@ function NewBotForm({ bots, onDone, onCancel }: { bots: ProBot[]; onDone: (id: s
             <span className="text-zinc-300">Or copy the settings of</span>
             <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}
               className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100">
-              <option value="">— no, use the preset —</option>
+              <option value="">No, use the preset</option>
               {bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </label>
@@ -243,18 +243,25 @@ function botStatus(b: ProBot) {
   return <Badge tone="amber">Only while open</Badge>
 }
 
+const pct1 = (x: number | null | undefined) => {
+  if (x == null) return '—'
+  const r = Math.round(x * 10) / 10
+  return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toFixed(1)}%`
+}
+
 /** Every bot side by side: is any of them making money? */
 function CompareBots({ bots, open }: { bots: ProBot[]; open: (id: string) => void }) {
   return (
     <Card>
-      <CardHeader title="All bots" sub="Each bot trades its own paper account. Click a bot to open it." />
+      <CardHeader title="All bots" sub="Each bot trades its own paper account. The one to beat is holding its coin since the day it started. Click a bot to open it." />
       <div className="overflow-x-auto px-2 pb-2">
         <table aria-label="All bots" className="w-full sm:min-w-[820px] text-left text-sm">
           <thead className="text-xs text-zinc-400"><tr>
             <th className="px-2 py-1.5 font-medium">Bot</th><th className="px-2 py-1.5 font-medium">Status</th>
-            <th className="px-2 py-1.5 text-right font-medium">Balance</th><th className="px-2 py-1.5 font-medium max-sm:hidden">Position</th>
+            <th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Balance</th><th className="px-2 py-1.5 font-medium max-sm:hidden">Position</th>
             <th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Trades</th><th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Wins / needed</th>
-            <th className="px-2 py-1.5 text-right font-medium">P&L</th><th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Worst drawdown</th>
+            <th className="px-2 py-1.5 text-right font-medium">Return</th><th className="px-2 py-1.5 text-right font-medium">Holding the coin</th>
+            <th className="px-2 py-1.5 text-right font-medium max-sm:hidden">P&L</th><th className="px-2 py-1.5 text-right font-medium max-sm:hidden">Worst drawdown</th>
           </tr></thead>
           <tbody className="divide-y divide-zinc-800/70">
             {bots.map((b) => {
@@ -264,13 +271,15 @@ function CompareBots({ bots, open }: { bots: ProBot[]; open: (id: string) => voi
                   <td className="px-2 py-2"><span className="font-medium text-zinc-100">{b.name}</span>
                     {b.coin && <span className="ml-1.5 text-xs text-zinc-500">{coinName(b.coin)} {b.tf}</span>}</td>
                   <td className="px-2 py-2">{botStatus(b)}</td>
-                  <td className="num px-2 py-2 text-right">{usd(b.balance)}</td>
+                  <td className="num px-2 py-2 text-right max-sm:hidden">{usd(b.balance)}</td>
                   <td className="px-2 py-2 max-sm:hidden">{b.position ? `${b.position.direction > 0 ? 'Long' : 'Short'} ${coinName(b.position.symbol)}` : <span className="text-zinc-500">—</span>}</td>
                   <td className="num px-2 py-2 text-right max-sm:hidden">{st?.n ?? 0}</td>
                   <td className={clsx('num px-2 py-2 text-right max-sm:hidden', st && st.n >= 20 && st.win_rate != null && st.breakeven_win_rate != null
                     && (st.win_rate > st.breakeven_win_rate ? 'text-emerald-300' : 'text-rose-300'))}>
                     {pct(st?.win_rate)} / {pct(st?.breakeven_win_rate)}</td>
-                  <td className={clsx('num px-2 py-2 text-right', (st?.total_pnl ?? 0) > 0 && 'text-emerald-300', (st?.total_pnl ?? 0) < 0 && 'text-rose-300')}>{usd(st?.total_pnl)}</td>
+                  <td className={clsx('num px-2 py-2 text-right', b.return_pct != null && b.hold_pct != null && (b.return_pct > b.hold_pct ? 'text-emerald-300' : 'text-rose-300'))}>{pct1(b.return_pct)}</td>
+                  <td className="num px-2 py-2 text-right text-zinc-400">{pct1(b.hold_pct)}</td>
+                  <td className={clsx('num px-2 py-2 text-right max-sm:hidden', (st?.total_pnl ?? 0) > 0 && 'text-emerald-300', (st?.total_pnl ?? 0) < 0 && 'text-rose-300')}>{usd(st?.total_pnl)}</td>
                   <td className="num px-2 py-2 text-right max-sm:hidden">{usd(st?.max_drawdown)}</td>
                 </tr>
               )
@@ -336,7 +345,7 @@ export default function CryptoPro() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold text-zinc-50">Crypto Pro</h1>
-        <p className="text-sm text-zinc-400">Separate short-term trading bots, each with its own balance, settings and database. Paper trades only.</p>
+        <p className="text-sm text-zinc-400">Separate trading bots, each with its own balance, settings and trades. Paper money only.</p>
       </div>
       {botsQ.isError && <Card><EmptyState title="Could not load the bots">{(botsQ.error as Error).message}</EmptyState></Card>}
       {botsQ.data && (
@@ -368,7 +377,7 @@ export default function CryptoPro() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-zinc-100">{bot.name} {bot.coin && <span className="text-sm font-normal text-zinc-500">{coinName(bot.coin)} {bot.tf}</span>}</h2>
-            {bot.enabled ? <BrainStatus bot={bot.id} /> : <p className="text-xs text-zinc-400">Paused — not trading. Its trades and settings are kept.</p>}
+            {bot.enabled ? <BrainStatus bot={bot.id} /> : <p className="text-xs text-zinc-400">Paused, not trading. Its trades and settings are kept.</p>}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <BotHeader key={bot.id} bot={bot} onDeleted={() => open(null)} />

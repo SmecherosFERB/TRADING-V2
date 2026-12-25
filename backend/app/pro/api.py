@@ -3,6 +3,7 @@ own paths under /api/pro/bots/{bot}/..."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,8 @@ from app.config import get_param
 from app.pro.gold import GoldFeed, make_gold_router
 from app.pro.presets import PRESETS, public_presets
 from app.pro.store import KEYS, ProStore, UnknownBot
+from app.pro.yardstick import next_to_holding
+from app.store import BarStore
 
 
 class NewBot(BaseModel):
@@ -27,7 +30,7 @@ class BotPatch(BaseModel):
     enabled: bool | None = None
 
 
-def make_pro_router(db_path: Path, extra: list[APIRouter] | None = None) -> APIRouter:
+def make_pro_router(db_path: Path, extra: list[APIRouter] | None = None, bars: BarStore | None = None) -> APIRouter:
     with explained(db_path):
         store = ProStore(db_path)
     r = APIRouter(prefix="/api/pro", tags=["crypto-pro"])
@@ -54,7 +57,11 @@ def make_pro_router(db_path: Path, extra: list[APIRouter] | None = None) -> APIR
     # ---- bots -------------------------------------------------------------------------------------------
     @r.get("/bots")
     def bots():
-        return store.bot_summaries()
+        rows = store.bot_summaries()
+        if bars is None:
+            return rows
+        today = datetime.now(UTC).date()
+        return [b | next_to_holding(b, store.get_state(b["id"]), bars, today) for b in rows]
 
     @r.post("/bots", status_code=201)
     def create_bot(body: NewBot):

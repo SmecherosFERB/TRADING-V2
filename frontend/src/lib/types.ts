@@ -383,6 +383,7 @@ export interface ProBot {
   position?: { symbol: string; direction: number } | null; brain?: ProBrain
   stats?: { n: number; win_rate: number | null; breakeven_win_rate: number | null; total_pnl: number; expectancy: number | null
     profit_factor: number | null; max_drawdown: number; total_fees: number }
+  return_pct?: number | null; hold_pct?: number | null; hold_symbol?: string | null   // next to holding its coin since the day it started
 }
 export interface ProStats { n: number; wins: number; win_rate: number | null; total_pnl: number; avg_pnl: number | null; max_drawdown: number; profit_factor: number | null }
 
@@ -395,6 +396,7 @@ export interface AccountEquity {
   start?: number; added?: number   // money before the first trade, and added (less taken out) since
   money?: { id: number; on: string; amount: number }[]
   spy?: { points: number[]; value: number; return_pct: number } | null   // the same money on the same days in SPY; one value per point
+  plan?: { value: number; return_pct: number } | null       // the same money, had it followed the portfolios' own record
   currency?: string; own?: { currency: string; rate: number; rate_on: string; value: number; profit?: number; return_pct?: number; dollar_pct?: number } | null
   tax_pct?: number | null; after_tax_value?: number | null   // after-tax estimate on realised profit (U5)
   tax?: { stocks_pct: number; crypto_pct: number; amount: number }   // per market (2026-12-23, G3)

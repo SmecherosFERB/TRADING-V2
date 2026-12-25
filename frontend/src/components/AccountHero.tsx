@@ -185,6 +185,19 @@ function NextToSpy({ d }: { d: AccountEquity }) {
   )
 }
 
+/** The rules or you: how much of the result comes from placing other trades, on other days or at other prices than the plan. */
+function NextToPlan({ d }: { d: AccountEquity }) {
+  const gap = d.value - d.plan!.value
+  const years = (Date.parse(d.points[d.points.length - 1].d) - Date.parse(d.points[0].d)) / 31_557_600_000
+  return (
+    <p className="num mt-1.5 max-w-prose text-sm text-zinc-400">
+      Following the plan to the letter: <span className="text-zinc-200">{money(d.plan!.value)}</span> ({signedPct(d.plan!.return_pct)}).{' '}
+      {Math.abs(gap) < d.value * (0.0025 + 0.01 * years) ? 'You are as good as level with it.'
+        : <>You have <span className={tone(gap)}>{money(gap)} {gap > 0 ? 'more' : 'less'}</span>, from trades left out, placed late or at other prices, and from anything else you bought.</>}
+    </p>
+  )
+}
+
 export function AccountHero() {
   const q = useQuery({ queryKey: ['positions', 'equity'], queryFn: getAccountEquity })
   const [range, setRange] = useState<Range>('3m')
@@ -228,6 +241,7 @@ export function AccountHero() {
               {fmtDate(pts[0].d)} to {fmtDate(pts[pts.length - 1].d)}: <span className={tone(rangeChange)}>{signedMoney(rangeChange)}</span>
             </p>
             {d.spy && <NextToSpy d={d} />}
+            {d.plan && <NextToPlan d={d} />}
           </>
         ) : (
           <p className="max-w-prose pb-2 text-sm text-zinc-400">

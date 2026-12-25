@@ -101,7 +101,7 @@ test('no bots yet: the page offers to create one from a preset', async () => {
   wrap('/pro', [])
   expect(await screen.findByText('New bot')).toBeInTheDocument()
   expect(await screen.findByText(/NOT supported by our check/)).toBeInTheDocument()
-  await userEvent.type(screen.getByPlaceholderText('e.g. Gold 15m'), 'Gold')
+  await userEvent.type(screen.getByPlaceholderText('e.g. Bitcoin slow trend'), 'Gold')
   await userEvent.click(screen.getByText('Gold MA 20/60'))
   await userEvent.click(screen.getByRole('button', { name: 'Create bot' }))
   expect(create).toHaveBeenCalledWith({ name: 'Gold', preset: 'gold_ma' })

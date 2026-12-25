@@ -153,3 +153,13 @@ def test_the_last_week_next_to_spy_leaves_payments_out():
     got = last_week(d)
     assert got["from"] == "2026-12-08" and got["account"] == pytest.approx(5) and got["spy"] == pytest.approx(-5)
     assert last_week({**d, "points": d["points"][:1]}) is None and last_week({**d, "spy": None}) is None
+
+
+def test_the_same_money_following_the_plan():
+    points = [{"d": d, "v": 0} for d in ("2026-11-03", "2026-11-04", "2026-11-05")]
+    plan = pd.Series([1.0, 1.0, 1.1, 1.21], index=pd.date_range("2026-11-02", periods=4))
+    got = money.in_plan(points, 1000, [(date(2026, 11, 4), 100)], plan)
+    assert got["value"] == pytest.approx(1210 + 110) and got["return_pct"] == pytest.approx(21)
+    assert money.in_plan(points, 1000, [], plan.iloc[2:])["value"] == pytest.approx(1210)             # its record starts two days later
+    late = pd.Series([1.0], index=[pd.Timestamp("2026-11-20")])
+    assert money.in_plan(points, 1000, [], late) is None and money.in_plan(points, 1000, [], late[:0]) is None

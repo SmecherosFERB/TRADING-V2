@@ -295,16 +295,13 @@ def _share(key: str, rows: list[dict], days: pd.DatetimeIndex) -> pd.Series:
     return s
 
 
-def live_account(conn, store: BarStore) -> dict:
-    """All portfolios together, each at the share of the capital it had that day, next to SPY; what no portfolio held is
-    counted as cash without interest. This is the record that shows whether the whole thing makes money."""
+def plan_curve(conn, store: BarStore) -> pd.Series:
+    """All portfolios together, each at the share of the capital it had that day, in daily values from 1; what no portfolio held is
+    counted as cash without interest."""
     parts = {k: rows for k in KEYS if (rows := db.portfolio_decisions(conn, k))}
-    spy = load_closes(store, "stocks", ["SPY"]).get("SPY")
-    empty = {"started_on": None, "days": 0, "total_return": None, "benchmark_return": None, "max_drawdown": None,
-             "benchmark": "SPY", "points": [], "benchmark_points": [], "verdict": "not_started"}
     curves = {k: eq for k, rows in parts.items() if len(eq := _equities(store, k, rows)[0])}
-    if not curves or spy is None:
-        return empty
+    if not curves:
+        return pd.Series(dtype=float)
     starts = [c.index[0] for c in curves.values()]
     # a new installation gets its crypto a day or more before its stocks: SPY must not run ahead while most of the money had no plan yet
     start = max(s for s in starts if (s - min(starts)).days <= FIRST_WEEK)
@@ -314,7 +311,18 @@ def live_account(conn, store: BarStore) -> dict:
     for k, c in curves.items():
         r = c.reindex(days).ffill().pct_change().fillna(0.0)
         ret = ret + r * _share(k, parts[k], days).shift(1).fillna(0.0)
-    eq = (1 + ret).cumprod()
+    return (1 + ret).cumprod()
+
+
+def live_account(conn, store: BarStore) -> dict:
+    """The plan next to SPY: the record that shows whether the whole thing makes money."""
+    spy = load_closes(store, "stocks", ["SPY"]).get("SPY")
+    empty = {"started_on": None, "days": 0, "total_return": None, "benchmark_return": None, "max_drawdown": None,
+             "benchmark": "SPY", "points": [], "benchmark_points": [], "verdict": "not_started"}
+    eq = plan_curve(conn, store)
+    if eq.empty or spy is None:
+        return empty
+    days, start = eq.index, eq.index[0]
     base = spy.loc[:start].dropna()
     beq = (spy / base.iloc[-1]).reindex(days).ffill().fillna(1.0) if len(base) else pd.Series(1.0, index=days)
     n = (days[-1] - start).days

@@ -291,3 +291,24 @@ def test_the_replay_still_finds_the_code_of_the_page(tmp_path):
     stops = [pnl / notional for _, _, _, why, pnl, notional in out if why == "SL"]
     assert len(out) > 30 and len(stops) > 5
     assert max(stops) < -0.0055 and np.median(stops) == pytest.approx(-0.006, abs=2e-4)
+
+
+def test_each_bot_is_measured_against_holding_its_coin(tmp_path):
+    import pandas as pd
+
+    from app.pro.yardstick import next_to_holding
+    from app.store import BarStore
+    store, day = BarStore(tmp_path / "bars"), pd.Timestamp("2026-12-01")
+    idx = pd.date_range(day, periods=5, name="date")
+    store.save("crypto", "BTC", pd.DataFrame({k: [100.0, 110, 120, 130, 150] for k in ("open", "high", "low", "close")} | {"volume": 1.0}, index=idx))
+    bot = {"preset": "default", "created_at": "2026-12-02T10:00:00+00:00"}
+    at = idx[2].timestamp() * 1000
+    pos = {"symbol": "BTCUSDT", "entryPrice": 120.0, "size": 2.0, "direction": 1, "margin": 240.0, "entryTime": at}
+    state = {"sim": {"balance": 1000, "position": pos, "netDeposits": 0, "riskResetAt": 0}, "view": {"coin": "BTCUSDT"}}
+    got = next_to_holding(bot, state, store, idx[-1].date())
+    assert got["return_pct"] == pytest.approx(6) and got["hold_pct"] == pytest.approx((150 / 110 - 1) * 100) and got["hold_symbol"] == "BTCUSDT"
+    state["sim"] |= {"riskResetAt": at, "netDeposits": 1000, "position": None}                 # a reset starts the comparison again
+    got = next_to_holding(bot, state, store, idx[-1].date())
+    assert got["return_pct"] == pytest.approx(-50) and got["hold_pct"] == pytest.approx(25)
+    assert next_to_holding(bot, {}, store, idx[-1].date())["return_pct"] is None
+    assert next_to_holding(bot, state | {"view": {"coin": "NEWUSDT"}}, store, idx[-1].date())["hold_pct"] is None
