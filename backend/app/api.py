@@ -119,6 +119,7 @@ class SettingsPatch(BaseModel):
     risk_pct: float | None = Field(default=None, gt=0, le=5)
     watchlist_stocks: list[str] | None = None
     watchlist_crypto: list[str] | None = None
+    setup_done: bool | None = None                       # the questions before the first list of trades
 
     @field_validator("watchlist_stocks", "watchlist_crypto")
     @classmethod

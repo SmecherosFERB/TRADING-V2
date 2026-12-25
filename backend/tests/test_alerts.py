@@ -198,3 +198,13 @@ def test_saturdays_summary_is_told_once_and_only_in_percent(conn, monkeypatch):
     account["positions_open"] = 3
     set_overrides({"alerts.ntfy_topic": "t", "alerts.weekly": False})
     assert alerts.weekly(conn, None, saturday + timedelta(days=7), ntfy) is False
+
+
+def test_a_run_that_failed_still_tells_the_trades(conn, monkeypatch):
+    waiting = ["sell GLD; buy SPY", None]
+    monkeypatch.setattr(alerts, "new_trades", lambda *a: waiting.pop(0))
+    monkeypatch.setattr(alerts, "forgotten_trades", lambda *a: None)
+    ntfy = FakeNtfy()
+    for hour in range(2):
+        alerts.after_run(conn, "stocks", None, "KeyError: news", object(), NOON + timedelta(hours=hour), ntfy)
+    assert len(ntfy.sent) == 1 and "FAILED" in ntfy.sent[0][1] and "Portfolio trades to place: sell GLD; buy SPY." in ntfy.sent[0][1]

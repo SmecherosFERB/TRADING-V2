@@ -136,6 +136,7 @@ export interface Settings {
   risk_pct: number
   watchlist_stocks: string[]
   watchlist_crypto: string[]
+  setup_done?: boolean   // the questions before the first list of trades were answered
 }
 
 export interface Health { ok: boolean; demo: boolean }

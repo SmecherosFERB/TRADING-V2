@@ -7,6 +7,7 @@ import { actionOf, hasNoMoney, isWatchOnly } from '../components/ActionBadge'
 import { TradesCard } from '../components/TradesCard'
 import { ComingUpCard } from '../components/ComingUpCard'
 import { FirstRunCard } from '../components/FirstRunCard'
+import { SetupCard } from '../components/SetupCard'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
 import { fmtDateTime } from '../lib/format'
@@ -89,7 +90,7 @@ export default function Today() {
     return [{ market: m, regime: r, blocked }]
   })
 
-  if (fresh && runs.data) return <div><h1 className="sr-only">Today</h1><FirstRunCard runs={runs.data} /></div>
+  if (fresh && runs.data) return <div className="space-y-4"><h1 className="sr-only">Today</h1><FirstRunCard runs={runs.data} /><SetupCard /></div>
   return (
     <div className="space-y-6">
       <h1 className="sr-only">Today</h1>
@@ -98,6 +99,7 @@ export default function Today() {
         <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} checkedNext={trades.data?.checked_next} moneyWaiting={trades.data?.money_waiting ?? 0} />
       )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
+      <SetupCard />
       <TradesCard />
       {portfolios.data && (portfolios.data.momentum.stocks.enabled || portfolios.data.momentum.crypto.enabled || portfolios.data.core.enabled || portfolios.data.crypto_trend?.enabled) && (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">

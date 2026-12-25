@@ -703,3 +703,15 @@ def test_a_first_start_without_the_coin_list_still_gets_the_portfolios_coins(tmp
     s = run_market("crypto", c)
     assert {"BTC", "ETH"} <= set(asked) and s["universe_source"] == "essentials"
     assert s["bars"]["incomplete"] and not s["setup_stats_refreshed"]           # tried again soon; no statistics from two coins
+
+
+def test_what_has_money_on_it_is_saved_even_if_the_signals_fail(tmp_path, monkeypatch):
+    from app.engine import pipeline
+
+    def broken(*a, **k):
+        raise RuntimeError("a signal part broke")
+    monkeypatch.setattr(pipeline, "_refresh_setup_stats", broken)
+    c = ctx(tmp_path)
+    with pytest.raises(RuntimeError):
+        run_market("stocks", c)
+    assert db.portfolio_decisions(c.conn, "momentum_portfolio:stocks") and db.last_ok_run(c.conn, "stocks") is None

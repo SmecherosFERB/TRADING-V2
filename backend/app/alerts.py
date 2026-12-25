@@ -170,6 +170,16 @@ def _new(conn, key: str, value) -> bool:
     return True
 
 
+def _trades_told(conn, store, now: datetime) -> tuple[str | None, str | None]:
+    if store is None:
+        return None, None
+    try:
+        return new_trades(conn, store, now), forgotten_trades(conn, store, now)
+    except Exception:  # noqa: BLE001
+        log.exception("alert: could not list the portfolio trades")
+        return None, None
+
+
 def after_run(conn, market: str, summary: dict | None, error: str | None, store=None, now: datetime | None = None, session=None) -> None:
     """Called by the scheduler after every run (never fails the run)."""
     from app import db
@@ -178,10 +188,12 @@ def after_run(conn, market: str, summary: dict | None, error: str | None, store=
     now = now or datetime.now(UTC)
     day = now.astimezone().date().isoformat()
     if error is not None:
-        if _new(conn, f"failed.{market}", day):                  # one a day; the hourly retries go on in silence
-            deliver(conn, now, run_message(market, [], 0, None, error), "high", session)
+        trades = _trades_told(conn, store, now)[0]               # the prices may be there although the signals failed
+        news = _new(conn, f"failed.{market}", day)               # one a day; the hourly retries go on in silence
+        if news or trades:
+            deliver(conn, now, run_message(market, [], 0, None, error, trades=trades), "high", session)
         return
-    buys, trades, forgotten = [], None, None
+    buys = []
     try:
         from app.engine.actions import apply_limits
         from app.engine.health import paused
@@ -195,12 +207,7 @@ def after_run(conn, market: str, summary: dict | None, error: str | None, store=
         db.set_meta(conn, f"alerts.told.buys.{market}", {"day": str(d), "symbols": sorted(found | before)})
     except Exception:  # noqa: BLE001
         log.exception("alert: could not list today's BUYs")
-    if store is not None:
-        try:
-            trades = new_trades(conn, store, now)
-            forgotten = forgotten_trades(conn, store, now)
-        except Exception:  # noqa: BLE001
-            log.exception("alert: could not list the portfolio trades")
+    trades, forgotten = _trades_told(conn, store, now)
     s = summary or {}
     stale, mismatch = s.get("stale_data"), s.get("source_mismatch")
     stale = stale if stale and _new(conn, f"stale.{market}", day) else None

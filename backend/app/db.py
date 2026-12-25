@@ -463,7 +463,7 @@ def dominance_history(conn) -> list[tuple[date, float]]:
 def default_settings() -> dict:
     acc = load_defaults()["account"]
     return {"capital": acc["capital"], "risk_pct": acc["risk_pct"], "watchlist_stocks": [],
-            "watchlist_crypto": []}
+            "watchlist_crypto": [], "setup_done": False}
 
 
 OVERRIDES_KEY = "overrides"

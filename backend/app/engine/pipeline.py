@@ -513,6 +513,18 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
                 alpaca_portfolios.rescale(ctx.conn, mk, sym, factor)
                 ctx.store.adjustments.pop((mk, sym))
 
+        # first what has money on it: nothing that goes wrong with the news or the signals below can hold up the weekly trades
+        try:  # live tracking of the portfolio strategies: save the new rebalance decisions (never rewritten)
+            from app.engine.portfolio_track import record_decisions
+
+            summary["portfolio_decisions"] = [d["key"] for d in record_decisions(ctx.conn, ctx.store, market, session)]
+        except Exception:  # noqa: BLE001 - never fails the run
+            log.exception("portfolio decisions could not be saved")
+        try:
+            mybook.decide(ctx.conn, ctx.store)
+        except Exception:  # noqa: BLE001 - the list then goes by today's prices
+            log.exception("the trades to place could not be saved")
+
         regime = _regime(market, bars, universe, ctx, session)
         db.save_regime(ctx.conn, regime)
         summary["regime"] = regime.score
@@ -593,16 +605,6 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
             log.exception("comparison with chance failed")
         summary["position_alerts"] = _check_positions(market, ctx, session)
         summary["earnings_refreshed"] = _refresh_waiting_earnings(market, ctx, session)
-        try:  # live tracking of the portfolio strategies: save the new rebalance decisions (never rewritten)
-            from app.engine.portfolio_track import record_decisions
-
-            summary["portfolio_decisions"] = [d["key"] for d in record_decisions(ctx.conn, ctx.store, market, session)]
-        except Exception:  # noqa: BLE001 - never fails the run
-            log.exception("portfolio decisions could not be saved")
-        try:
-            mybook.decide(ctx.conn, ctx.store)
-        except Exception:  # noqa: BLE001 - the list then goes by today's prices
-            log.exception("the trades to place could not be saved")
         db.finish_run(ctx.conn, run_id, "ok", summary)
         log.info("run finished: %s", summary)
         db.prune_logs(ctx.conn)
