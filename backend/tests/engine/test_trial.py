@@ -194,7 +194,7 @@ def test_short_days_end_early():
     assert (770, "flows") in slots(c)
 
 
-def test_coins_trade_once_a_day_after_their_day_is_in(world):
+def test_coins_trade_once_a_day_after_their_day_is_in(world, caplog):
     conn, store = world
     up = pd.Series(100 * 1.01 ** np.arange(500), pd.date_range(end="2026-12-22", periods=500))
     down = pd.Series(100 * 0.99 ** np.arange(500), up.index)
@@ -203,10 +203,12 @@ def test_coins_trade_once_a_day_after_their_day_is_in(world):
     save("ETH", down)
     feed, noon = Fake(BTC=float(up.iloc[-1]), ETH=1.0), datetime(2026, 12, 23, 0, 27, tzinfo=UTC)
     Trial(conn, store, noon, feed).tick()
-    assert book.fills(conn) == []                                                                 # yesterday isn't here yet
+    assert book.fills(conn) == [] and "isn't here yet" not in caplog.text                         # yesterday isn't here yet, as every night
+    Trial(conn, store, noon + timedelta(minutes=20), feed).tick()
+    assert book.fills(conn) == [] and "isn't here yet" in caplog.text                             # but now it should be
     save("BTC", up)
     Trial(conn, store, noon, feed).tick()
-    Trial(conn, store, noon + timedelta(minutes=20), feed).tick()
+    Trial(conn, store, noon + timedelta(minutes=40), feed).tick()
     f = book.fills(conn)
     assert [x["symbol"] for x in f] == ["BTC"] and "9 of 9" in f[0]["reason"]
     assert f[0]["units"] * f[0]["price"] == pytest.approx(10000)                                    # half × 200%, capped at all of it

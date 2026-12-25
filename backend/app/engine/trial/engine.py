@@ -28,6 +28,7 @@ BORROW = 0.003                  # a year, for what is sold short
 LATE = 4                        # minutes after which an intraday decision is missed; the ones before the close can wait until FLAT
 BEFORE_CLOSE, FLAT, MARK = 10, 2, 5
 COINS_UNTIL = 12                # UTC hour after which the coins' decision of the night is missed
+COINS_EXPECTED = 45            # minutes after midnight UTC: until then the nightly run (00:15) is still bringing their prices, which is no news
 INDEX, STOCK, BOND, CALM = "QQQ", "SPY", "IEF", "SVXY"
 
 
@@ -164,7 +165,9 @@ class Trial:
             note = decide()
         except NoPrice as e:
             self.conn.rollback()
-            if (day, name, str(e)) not in _said:
+            utc = self.now.astimezone(UTC)
+            early = name == "coins" and utc.hour * 60 + utc.minute < COINS_EXPECTED
+            if not early and (day, name, str(e)) not in _said:
                 _said.add((day, name, str(e)))       # once, not every minute
                 log.warning("live trial, %s: %s", name, e)
             return                                   # tried again next minute, until it is too late

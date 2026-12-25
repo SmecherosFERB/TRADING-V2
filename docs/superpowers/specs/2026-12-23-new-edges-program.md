@@ -1015,3 +1015,5 @@ No new edge came out of rounds 20–22, so most of the time went into what a per
 - **News** counts for a stock only when it names it: "(SWX:ROP)" is another company.
 - **Screens.** Tablets get the bottom menu (their header overlapped); every page fits from 320 px, checked at five widths. After an update a browser loads 28 kB of
   new code instead of 155. Between runs the server holds about 380 MB instead of 700.
+- **A real night.** On a fresh installation with real prices the crypto run started by itself at 00:15 UTC on December 25 and took 48 seconds: 100 of 100 coins, although
+  CoinGecko refused its list (the saved one was used) and Binance's main address is blocked where this ran (its mirror answered). The day's backup had been made too.
