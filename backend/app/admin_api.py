@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from app import backup, db
 from app.config import set_overrides
 from app.models import MARKETS
-from app.scheduler import Runner, reschedule
+from app.scheduler import Runner, next_run, reschedule
 from app.settings_schema import changes_stats, current, validate
 from app.store import BarStore
 
@@ -125,7 +125,7 @@ def make_admin_router(db_path: Path, store: BarStore, runner: Runner,
         next_runs = {}
         for job_id in ("stocks", "crypto", "catch_up"):
             job = sched.get_job(job_id) if sched is not None else None
-            nrt = getattr(job, "next_run_time", None) if job else None
+            nrt = next_run(job) if job else None
             next_runs[job_id] = nrt.isoformat() if nrt else None
         return {
             "version": os.environ.get("TV2_VERSION", "dev"),

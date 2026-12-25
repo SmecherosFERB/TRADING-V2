@@ -43,11 +43,13 @@ export function HealthTab({ runId, onRunId }: { runId: string | null; onRunId: (
     if (stale && r.status !== 'failed') return <Tile label={label} value="Stale price data" hint={stale} tone="warn" />
     const disputed = r.summary?.source_mismatch as string[] | undefined
     if (disputed?.length && r.status !== 'failed') return <Tile label={label} value="Price sources disagree" hint={disputed.join('; ')} tone="warn" />
+    if (r.status === 'failed' && runs.data?.runs.some((x) => x.market === m && x.status === 'ok' && x.session_date === r.session_date))
+      return <Tile label={label} value="Up to date" hint={`a repeated run on ${fmtDateTime(r.started_at)} did not finish; that day was already in`} tone="ok" />
     return <Tile label={label} value={r.status === 'ok' ? 'Last run succeeded' : r.status === 'failed' ? 'Last run failed' : 'Running'}
       hint={fmtDateTime(r.started_at)} tone={r.status === 'failed' ? 'warn' : 'ok'} />
   }
   const failing = runs.data?.sources.filter((s) => !s.ok) ?? []
-  const next = [sys.data?.next_runs.stocks, sys.data?.next_runs.crypto].filter(Boolean).sort()[0] ?? null
+  const next = [sys.data?.next_runs.stocks, sys.data?.next_runs.crypto].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

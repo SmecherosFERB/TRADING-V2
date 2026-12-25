@@ -114,10 +114,23 @@ def catch_up(runner, conn, now: datetime) -> list[str]:
     return started
 
 
+def _trading_day(day) -> bool:
+    return len(_nyse().schedule(start_date=day, end_date=day)) > 0
+
+
 def _stocks_job(runner: Runner) -> None:
-    today = datetime.now(NY).date()
-    if len(_nyse().schedule(start_date=today, end_date=today)):
+    if _trading_day(datetime.now(NY).date()):
         runner.start("stocks")
+
+
+def next_run(job) -> datetime | None:
+    """When a job really does something next: the stocks run is skipped on days New York is closed."""
+    at = getattr(job, "next_run_time", None)
+    for _ in range(10):
+        if at is None or job.id != "stocks" or _trading_day(at.astimezone(NY).date()):
+            break
+        at = job.trigger.get_next_fire_time(at, at + timedelta(seconds=1))
+    return at
 
 
 def _catch_up_job(runner, conn_factory: Callable) -> None:

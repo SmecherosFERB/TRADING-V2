@@ -86,3 +86,17 @@ def test_catch_up_reruns_an_incomplete_session_at_most_three_times(tmp_path):
     r2 = FakeRunner()
     catch_up(r2, conn, NOW)
     assert r2.started == []                              # three runs for this session: stop retrying
+
+
+def test_the_next_stocks_run_skips_the_days_new_york_is_closed():
+    from types import SimpleNamespace
+
+    from apscheduler.triggers.cron import CronTrigger
+
+    from app.scheduler import next_run
+    from app.store import NY
+    trigger = CronTrigger(day_of_week="mon-fri", hour=16, minute=20, timezone=NY)
+    christmas = datetime(2026, 12, 25, 16, 20, tzinfo=NY)                       # a Friday
+    assert next_run(SimpleNamespace(id="stocks", next_run_time=christmas, trigger=trigger)) == datetime(2026, 12, 28, 16, 20, tzinfo=NY)
+    assert next_run(SimpleNamespace(id="crypto", next_run_time=christmas, trigger=trigger)) == christmas
+    assert next_run(SimpleNamespace(id="stocks", next_run_time=None, trigger=trigger)) is None
