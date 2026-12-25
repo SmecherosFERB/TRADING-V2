@@ -459,4 +459,4 @@ export interface Trial {
 
 export interface ExpectRange { bad: number; middle: number; good: number; lose: number; drop: number; drop_bad: number }
 /** The range of ends for a starting sum and a monthly deposit. */
-export interface Expect { years: number; paid: number; bills: number; bills_pct: number; from: string; to: string; plan: ExpectRange; spy: ExpectRange }
+export interface Expect { years: number; paid: number; bills: number; bills_pct: number; from: string; to: string; fee?: number; plan: ExpectRange; mix?: ExpectRange; spy: ExpectRange }

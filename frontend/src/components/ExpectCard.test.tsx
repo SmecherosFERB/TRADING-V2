@@ -17,7 +17,7 @@ const show = () => render(<QueryClientProvider client={new QueryClient({ default
 
 it('starts from the account’s value and says first where SPY is better', async () => {
   show()
-  expect(await screen.findByText(/In the middle case SPY ends \$9,167 ahead of this plan\. In a bad one the plan ends \$5,420 ahead/)).toBeInTheDocument()
+  expect(await screen.findByText(/In the middle case SPY ends \$9,167 ahead of the plan\. In a bad one the plan ends \$5,420 ahead/)).toBeInTheDocument()
   expect(api.getExpect).toHaveBeenCalledWith(12346, 100, 10, 0)
   expect(screen.getByText(/You put in \$34,000/)).toBeInTheDocument()
   expect(screen.getByText(/Almost no future ends below/)).toBeInTheDocument()

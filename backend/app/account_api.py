@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
+from app.config import get_param
 from app.engine import money, tradebook
 from app.engine.account_now import account_now
 from app.engine.corebook.fees import yearly

@@ -18,11 +18,11 @@ const id = (o: PortfolioOrder) => `${o.key}|${o.symbol}`
 const pct = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x * 100).toFixed(1)}%`
 
 /** With a fee per order a plain mix that hardly trades was the better choice (rule and test: small_account_lab.py). Said plainly, with its price. */
-function SimpleMix({ fees: f }: { fees?: YearlyFees | null }) {
+function SimpleMix({ fees: f, placed }: { fees?: YearlyFees | null; placed?: boolean }) {
   const qc = useQueryClient(), toast = useToast()
   const use = useMutation({
     mutationFn: () => putAdminSettings({ 'strategies.core_book.rules': 'simple' }),
-    onSuccess: () => { toast('The Core book now follows the simple 60/40. This is its list'); void qc.invalidateQueries() },
+    onSuccess: () => { toast(`The Core book now follows the simple 60/40. ${placed ? 'Its trades come with the next weekly check' : 'This is its list'}`); void qc.invalidateQueries() },
     onError: (e: Error) => toast(e.message, 'error'),
   })
   if (!f?.mix?.length) return null
@@ -184,7 +184,7 @@ export function TradesCard() {
           <p className="text-xs text-zinc-500">Unticked trades are left out until the next check.</p>
         </div>
       ) : (<>
-        {!!d.holdings.length && <SimpleMix fees={d.fees} />}
+        {!!d.holdings.length && <SimpleMix fees={d.fees} placed />}
         {!d.holdings.length && !d.simple && <AllAtOnce />}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'

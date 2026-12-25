@@ -77,3 +77,26 @@ def test_following_the_list_gives_the_recorded_result(tmp_path, prices, whole, r
     assert total == pytest.approx(record["total_return"], abs=0.012)  # the record pays costs, and buys one close after the decision
     assert min(q for q in mybook.holdings(mybook.trades(conn)).values()) >= 0
     conn.close()
+
+
+@pytest.mark.parametrize("whole", [False, True])
+def test_changing_to_the_simple_mix_and_back_is_never_bought_on_credit(tmp_path, prices, whole):
+    base = {"account.whole_shares": whole, "strategies.crypto_trend.enabled": False, "strategies.core_book.capital_pct": 90}
+    set_overrides(base)
+    store, conn = Past(prices), db.connect(tmp_path / "t.db")
+    db.put_settings(conn, {"capital": 10_000})
+    sessions = [d.date() for d in _nyse().schedule(start_date=START, end_date=END).index]
+    simple = {"SPY", "IEF", "BIL"} if whole else {"SPY", "IEF"}
+    for i, (d, following) in enumerate(zip(sessions, sessions[1:], strict=False)):
+        if i in (8, 18):
+            set_overrides(base | ({"strategies.core_book.rules": "simple"} if i == 8 else {}))
+        store.cut = {"stocks": d, "crypto": d - timedelta(days=1)}
+        pt.record_decisions(conn, store, "stocks", d)
+        mybook.decide(conn, store)
+        if todo := mybook.orders(conn, store):
+            mybook.record(conn, store, [{**{f: o[f] for f in ("key", "symbol", "side", "qty")}, "price": o["price"]} for o in todo], following)
+            held = {h["symbol"]: h["value"] for h in mybook.held_now(conn, store)}
+            budget = 0.9 * mybook.capital_now(conn, store)
+            assert 0.96 * budget <= sum(held.values()) <= budget + 0.004 * 10_000            # its own profit since the last check included
+            assert set(held) <= simple if 8 <= i < 18 else len(held) > 5
+    conn.close()

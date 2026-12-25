@@ -41,3 +41,18 @@ def test_a_part_always_in_spy_lies_between_the_two():
     none, half, all_ = (e.expect(10_000, 100, 10, 0.04, kept) for kept in (0, 0.5, 1))
     assert all_["plan"] == all_["spy"] == none["spy"]
     assert none["plan"]["middle"] < half["plan"]["middle"] < none["spy"]["middle"] and none["plan"]["drop"] > half["plan"]["drop"] > none["spy"]["drop"]
+
+
+def test_a_fee_per_order_is_taken_from_each_line_for_the_orders_it_needs():
+    free, paying = e.expect(2500, 0, 10, 0.035), e.expect(2500, 0, 10, 0.035, fee=1.5, plan_orders=213)
+    assert paying["spy"] == free["spy"]                                       # bought once
+    assert 0 < free["mix"]["middle"] - paying["mix"]["middle"] < 30           # an order a year
+    assert paying["plan"]["middle"] < 1000 < 2500 < free["plan"]["middle"]    # 213 orders a year eat $2,500
+    assert paying["plan"]["bad"] >= 0
+    monthly = e.expect(2500, 100, 10, 0.035, fee=1.5, plan_orders=213)
+    assert monthly["spy"]["middle"] < e.expect(2500, 100, 10, 0.035)["spy"]["middle"]      # each deposit is an order
+
+
+def test_the_simple_mix_lies_between_the_plan_and_spy_in_good_futures():
+    x = e.expect(10_000, 0, 10, 0.035)
+    assert x["plan"]["good"] < x["mix"]["good"] < x["spy"]["good"] and x["mix"]["drop"] < 0
