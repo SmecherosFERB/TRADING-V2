@@ -1176,3 +1176,12 @@ operating profit and free cash flow differ where the two sources define them dif
 
 **Result:** 16.4% a year (Sharpe 0.55) in 1963–1989, 15.9% (0.71) in 1990–2006, 10.0% (0.50) since 2007, against 10.7% (0.30), 10.9% (0.51) and 10.9% (0.64) for the market. Better than cheap alone in two of three periods,
 and **it fails the rule** in the last one. The finder marks the cheap stocks that rise again (price above its 200-day average and up over the year); no money follows. 135 versions tested.
+
+### Europe, Bucharest included (rules committed before any result)
+
+- **Same list for Europe:** the same measures, checks, twenty places and five per sector, compared among European companies only (main listings in Germany, France, the UK, Italy, Spain, the Netherlands, Belgium, Switzerland,
+  Sweden, Norway, Denmark, Finland, Austria, Portugal, Ireland, Poland, Greece, Romania, Czechia and Hungary). Figures in dollars, share price in its own currency.
+- **Compared:** worth $100 million or more, traded for $50,000 a day or more; no lowest price (small prices are normal there). **On the list of twenty** only: worth $500 million or more and $1 million or more a day.
+  A country can be chosen, so every company of the Bucharest exchange that is big enough to compare is seen with its place in Europe.
+- **The test, E1:** the large European companies with the highest book value for their price (Ken French, Europe, 6 portfolios ME × BE/ME, "BIG HiBM", value-weighted, in dollars), less 0.5% a year, against his European
+  market. Periods: Jul 1990–2006 and 2007–latest. **Rule:** as before, a higher Sharpe ratio in every period and more a year in the last. One more version.
