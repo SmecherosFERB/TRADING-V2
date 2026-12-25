@@ -1,10 +1,11 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Market, PortfolioOrder, Portfolios, Position, Regime, Signal } from '../lib/types'
-import { MARKET_LABEL } from '../lib/labels'
+import { ASSET_NAME, MARKET_LABEL } from '../lib/labels'
 import { actionOf, hasNoMoney } from './ActionBadge'
 import { Card } from './ui'
 
+const usd = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`
 const BUY = new Set(['buy', 'buy_half'])
 const SHORT = new Set(['short', 'short_half'])
 
@@ -19,8 +20,8 @@ function names(items: { key: string | number; label: string; to: string; note?: 
 }
 
 /** What to do today in a few lines, from data the page already has: sells, buys/shorts, paused markets, portfolios. */
-export function TodayPlan({ positions, signals, regime, portfolios, orders = [], checkedNext }: {
-  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios; orders?: PortfolioOrder[]; checkedNext?: Record<string, string>
+export function TodayPlan({ positions, signals, regime, portfolios, orders = [], checkedNext, moneyWaiting = 0 }: {
+  positions: Position[]; signals: Signal[]; regime: Partial<Record<Market, Regime | null>> | undefined; portfolios?: Portfolios; orders?: PortfolioOrder[]; checkedNext?: Record<string, string>; moneyWaiting?: number
 }) {
   const sells = positions.flatMap((p) => p.alerts.filter((a) => a.level === 'sell' && !a.dismissed)
     .map((a) => ({ key: a.id, label: p.symbol, to: '/positions', note: `— ${a.text.replace(/^(SELL|COVER)( HALF)? — /, '').split(' (')[0]}` })))
@@ -51,7 +52,7 @@ export function TodayPlan({ positions, signals, regime, portfolios, orders = [],
   const cb = portfolios?.core
   if (cb?.enabled && cb.available) {
     const held = cb.assets.filter((a) => a.held && a.symbol !== 'BIL')
-    lines.push(<>Core book: {held.map((a) => `${a.symbol} ${Math.round(a.weight * 100)}%`).join(', ') || 'all in T-bills'}
+    lines.push(<>Core book: {held.map((a) => `${ASSET_NAME[a.symbol] ?? a.symbol} ${Math.round(a.weight * 100)}%`).join(', ') || 'all in T-bills'}
       {due(cb.next_rebalance) ? <> — <b className="text-zinc-100">check {short(cb.next_rebalance)}</b></> : `, next check ${short(cb.next_rebalance)}`}</>)
   }
   const ct = portfolios?.crypto_trend
@@ -65,7 +66,7 @@ export function TodayPlan({ positions, signals, regime, portfolios, orders = [],
     <Card className="p-4">
       <section aria-label="Your plan for today" className="space-y-2">
         <h2 className="text-sm font-semibold text-zinc-100">Your plan for today</h2>
-        {quiet && <p className="text-sm text-zinc-300">Nothing to do today: no sells, no buys.</p>}
+        {quiet && <p className="text-sm text-zinc-300">Nothing to do today: no sells, no buys.{moneyWaiting >= 1 && ` The ${usd(moneyWaiting)} you added is put to work at the next check.`}{moneyWaiting <= -1 && ` The next check sells for the ${usd(-moneyWaiting)} you took out.`}</p>}
         {lines.length > 0 && (
           <ul className="space-y-1 text-sm text-zinc-300">
             {lines.map((l, i) => <li key={i}>{l}</li>)}

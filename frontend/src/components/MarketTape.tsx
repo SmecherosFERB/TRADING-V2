@@ -1,12 +1,13 @@
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { getPortfolios, getPositions, getRegime, getSignals } from '../lib/api'
+import { getPositions, getRegime, getSignals, getTape } from '../lib/api'
 import { actionOf } from './ActionBadge'
 import { scoreColor } from './ScoreRing'
+import { fmtPrice } from '../lib/format'
 import { MARKET_LABEL } from '../lib/labels'
 
-type Item = { key: string; to?: string; tone: 'gain' | 'loss' | 'short' | 'muted'; parts: [string, string, string?] }
+type Item = { key: string; to?: string; tone: 'gain' | 'loss' | 'short' | 'muted'; parts: [string, string, string?]; change?: number }
 
 const TONE = { gain: 'text-emerald-300', loss: 'text-rose-300', short: 'text-violet-300', muted: 'text-zinc-400' }
 const ACTION = { buy: 'Buy', buy_half: 'Buy ½', short: 'Short', short_half: 'Short ½' } as Record<string, string>
@@ -15,7 +16,7 @@ function useItems(): Item[] {
   const signals = useQuery({ queryKey: ['signals'], queryFn: () => getSignals() })
   const positions = useQuery({ queryKey: ['positions'], queryFn: getPositions })
   const regime = useQuery({ queryKey: ['regime'], queryFn: getRegime })
-  const portfolios = useQuery({ queryKey: ['portfolios'], queryFn: getPortfolios })
+  const prices = useQuery({ queryKey: ['tape'], queryFn: getTape, refetchInterval: 120_000, retry: false })
   const items: Item[] = []
   for (const p of positions.data?.open ?? []) {
     for (const a of p.alerts.filter((x) => x.level === 'sell' && !x.dismissed)) {
@@ -34,16 +35,9 @@ function useItems(): Item[] {
     if (r) items.push({ key: `regime-${m}`, to: '/', tone: r.entries === 'yes' ? 'gain' : r.entries === 'no' ? 'loss' : 'muted',
       parts: [MARKET_LABEL[m], r.zone, String(Math.round(r.score))] })
   }
-  const core = portfolios.data?.core
-  for (const a of core?.enabled && core.available ? core.assets.filter((x) => x.symbol !== 'BIL') : []) {
-    const up = a.weight_next > 0 ? '▲' : '▼'
-    items.push({ key: `core-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
-      parts: [a.symbol, a.held ? 'core held' : 'core out', up] })
-  }
-  const fast = portfolios.data?.crypto_trend
-  for (const a of fast?.enabled && fast.available ? fast.assets : []) {
-    items.push({ key: `fast-${a.symbol}`, to: '/', tone: a.held ? 'gain' : 'muted',
-      parts: [a.symbol, a.held ? 'fast trend held' : 'fast trend cash', a.return_now > 0 ? '▲' : '▼'] })
+  for (const p of prices.data ?? []) {
+    items.push({ key: `price-${p.market}-${p.symbol}`, to: `/look?symbol=${encodeURIComponent(p.look)}&market=${p.market}`, tone: 'muted', change: p.change,
+      parts: [p.symbol, fmtPrice(p.price)] })
   }
   return items
 }
@@ -54,6 +48,7 @@ function Entry({ it, hidden }: { it: Item; hidden?: boolean }) {
       <span className="font-semibold text-zinc-100">{it.parts[0]}</span>{' '}
       <span className={TONE[it.tone]}>{it.parts[1]}</span>{' '}
       {it.parts[2] && <span className="num" style={/^\d+$/.test(it.parts[2]) ? { color: scoreColor(Number(it.parts[2])) } : undefined}>{it.parts[2]}</span>}
+      {it.change != null && <span className={clsx('num', it.change >= 0 ? TONE.gain : TONE.loss)}>{it.change >= 0 ? '+' : '−'}{Math.abs(it.change * 100).toFixed(2)}%</span>}
     </>
   )
   const cls = 'inline-flex shrink-0 items-center gap-1.5 px-4 text-xs'
@@ -66,7 +61,7 @@ function Entry({ it, hidden }: { it: Item; hidden?: boolean }) {
 }
 
 /** An exchange-style ticker of what matters today: sells on your positions, BUY/SHORT signals, market state and the
- *  Core book. Pauses on hover or focus; still with reduced motion. */
+ *  prices of what you hold. Pauses on hover or focus; still with reduced motion. */
 export function MarketTape() {
   const items = useItems()
   if (!items.length) return null

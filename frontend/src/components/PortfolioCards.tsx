@@ -152,7 +152,7 @@ export function CoreBookCard({ data }: { data?: Portfolios }) {
             <tbody className="divide-y divide-zinc-800/60">{rows.map((a) => (
               <tr key={a.symbol}>
                 <td className="py-1"><span className="font-medium text-zinc-100">{a.symbol}</span>
-                  <span className="ml-1.5 text-xs max-[359px]:ml-0 max-[359px]:block text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}</span></td>
+                  <span className="ml-1.5 text-xs max-[359px]:ml-0 max-[359px]:block text-zinc-500">{ASSET_NAME[a.symbol] ?? ''}{t.buy_as?.[a.symbol] && <span className="whitespace-nowrap">, bought as <b className="font-medium text-zinc-300">{t.buy_as[a.symbol]}</b></span>}</span></td>
                 <td className="hidden w-1/4 px-3 sm:table-cell"><WeightBar now={a.weight} next={a.weight_next} /></td>
                 <td className="num py-1 pl-2 text-right">{share(a.weight)}</td>
                 <td className="num whitespace-nowrap py-1 pl-2 text-right text-xs text-zinc-400" title="How many of its 1, 3, 6 and 12-month returns are positive">

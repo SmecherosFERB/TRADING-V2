@@ -76,7 +76,7 @@ test('explains when the market regime pauses longs and can show the blocked sign
 test('the momentum, core and trend portfolios show what to hold, and a News button sits next to the signal filters', async () => {
   vi.spyOn(api, 'getPortfolios').mockResolvedValue(PORTFOLIOS)
   setup()
-  expect(await screen.findByRole('link', { name: /News/ })).toHaveAttribute('href', '/news')
+  expect(await screen.findByRole('link', { name: 'Look up' })).toHaveAttribute('href', '/look')
   const holdings = await screen.findByRole('table', { name: 'Momentum Stocks holdings' })
   expect(within(holdings).getByText('NVDA')).toBeInTheDocument()
   expect(screen.getByText(/In cash: the market is below its 200-day average/)).toBeInTheDocument()   // crypto

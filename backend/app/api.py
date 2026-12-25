@@ -32,6 +32,7 @@ from app.engine.positions import position_metrics, positions_summary, price_aler
 from app.engine.validation import agg, calibration
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
+from app.look_api import make_look_router
 from app.models import MARKETS
 from app.performance import MIN_TRADES, performance, report_html
 from app.providers.base import source_status
@@ -424,7 +425,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         ct = get_param("strategies.crypto_trend")
         gone = missing_prices(store, "core_book")
         spy = store.path("stocks", "SPY")                        # written by every stocks run
-        key = (capital, repr(mp), repr(cb), repr(ct), tuple(gone), spy.stat().st_mtime if spy.exists() else 0)
+        key = (capital, get_param("account.funds"), repr(mp), repr(cb), repr(ct), tuple(gone), spy.stat().st_mtime if spy.exists() else 0)
         hit = _portfolio_cache.get("v")
         if hit and hit[0] == key and _time.time() - hit[1] < 600:
             return hit[2]
@@ -455,6 +456,9 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         core = ({**core_now({} if gone else core_inputs(store), cb["capital_pct"], capital, cb["band_pct"] / 100, cb["market_pct"]),
                  "enabled": True} if cb["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
+        if get_param("account.funds") == "european":
+            from app.engine.funds import EUROPEAN
+            core["buy_as"] = {us: f.symbol for us, f in EUROPEAN.items()}
         core.update(research=cb["research"], capital_pct=cb["capital_pct"], market_pct=cb["market_pct"], live=live["core_book"])
         fast = ({**crypto_trend_now(crypto_trend_inputs(store), ct, capital), "enabled": True} if ct["enabled"]
                 else {"available": False, "enabled": False, "assets": []})
@@ -463,6 +467,16 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
         out = {"momentum": momentum, "core": core, "crypto_trend": fast}
         _portfolio_cache["v"] = (key, _time.time(), out)
         return out
+
+    @app.get("/api/coming")
+    def coming_up(conn=Depends(get_conn)):
+        """The next two weeks: checks, days without trading, your events."""
+        from app.engine.ahead import coming
+
+        p = portfolios(conn)
+        parts = {"core_book": p["core"], "crypto_trend": p["crypto_trend"], "momentum_portfolio:stocks": p["momentum"]["stocks"], "momentum_portfolio:crypto": p["momentum"]["crypto"]}
+        checks = {k: v["next_rebalance"] for k, v in parts.items() if v.get("enabled") and v.get("next_rebalance")}
+        return coming(today_ny(), get_param("account.funds"), checks, db.list_events(conn, start=today_ny()))
 
     @app.get("/api/portfolios/trades")
     def portfolio_trades(live: bool = True, conn=Depends(get_conn)):
@@ -795,6 +809,7 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
     from app.pro.api import make_pro_router
 
     app.include_router(make_account_router(get_conn, store))
+    app.include_router(make_look_router(get_conn, store, _name_or_lookup))
     app.include_router(make_alpaca_router(db_path, store))  # Alpaca paper trading: stock BUYs and the portfolios
 
     app.include_router(make_pro_router(data / "crypto_pro.db"))  # Crypto Pro: its own database, nothing shared

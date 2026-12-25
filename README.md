@@ -220,13 +220,21 @@ Vetoed signals are still tracked, and **Stats → Daily signals → Vetoed vs no
 If a source is down, nothing is blocked — the card says which source was unavailable and the error is in **Admin → Logs**.
 All windows, thresholds and each veto can be changed in **Admin → Advanced settings → News & sentiment**.
 
-## News check
+## Look up any stock, fund or coin
 
-**News** (the button next to the Signals filters on Today) or **Check news** on any signal page: pick a window — **24h · 48h · 72h · 1 week** — and the app
-gathers, in about 10 seconds, what these say about the stock or coin, newest first, with the text and a link:
-Yahoo Finance, Google News, Nasdaq, Finviz, Benzinga (stocks) or Cointelegraph / CoinDesk (crypto), **StockTwits**,
-**Reddit** and **Hacker News**. Duplicates are merged ("also in …"), search results that don't name the company are
-dropped, and each source's count (or "unavailable") is shown. Results are cached for 10 minutes.
+The magnifier at the top (or **Look up** on Today and on any signal page). Type a name or a symbol: US stocks and funds, foreign listings
+(TLV.RO, VWCE.DE) and coins, whether the app follows them or not. The page shows, in plain words:
+
+- the price and a chart; its 1, 3, 6 and 12-month trends, as the Core book counts them;
+- what $1,000 in it feels like: a usual day, the worst day, the deepest fall, and how wild it is next to SPY;
+- what $1,000 put in 1, 5 and 10 years ago is worth, next to SPY;
+- whether you hold it, whether the portfolios can hold it, and its last signal. **Watch** adds it to the nightly scan;
+- the news: pick a window (24h, 48h, 72h, 1 week) and in about 10 seconds the app gathers Yahoo Finance, Google News, Nasdaq, Finviz, Benzinga
+  (stocks) or Cointelegraph / CoinDesk (crypto), **StockTwits**, **Reddit** and **Hacker News**, newest first. Duplicates are merged, results
+  that don't name the company are dropped, and each source's count (or "unavailable") is shown. Kept for 10 minutes.
+
+It informs you; it is not a signal to buy. Names are searched on Yahoo Finance, which receives only the text you type. Prices of symbols the app
+does not follow are downloaded for the page and not kept.
 
 **Reddit:** read through its public search, which Reddit may refuse from some connections. For reliable access, create
 a free app at reddit.com/prefs/apps (type "script") and paste its ID and secret in **Admin → Advanced settings → News**. They

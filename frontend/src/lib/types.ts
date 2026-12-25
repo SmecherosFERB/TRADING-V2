@@ -242,6 +242,23 @@ export interface FeedItem {
   platform: FeedPlatform; source: string; title: string; text: string; url: string; published: string
   author: string | null; tags: string[]; also_in: string[]
 }
+export interface SymbolHit { symbol: string; market: Market; name: string; kind: 'Stock' | 'Fund' | 'Coin'; where: string | null }
+/** One price on the strip at the top; `look`: the US fund a European one stands for */
+export interface TapePrice { symbol: string; market: Market; look: string; price: number; change: number }
+export interface ComingUp { on: string; kind: 'check' | 'closed' | 'short' | 'event'; title: string; detail: string }
+/** Any stock or coin in plain numbers (/api/look) */
+export interface Look {
+  symbol: string; market: Market; currency: string; name: string | null; live: { price: number; at: string } | null
+  price: number; on: string; change: number; since: string; days: number
+  returns: Record<'1' | '3' | '6' | '12', number | null>
+  average_200: number | null; high_52w: number; low_52w: number
+  day: { usual: number; worst: number }
+  worst_fall: { depth: number; from: string; to: string; now: number }
+  spy: { wild: number | null; together: number | null; grown: Partial<Record<'1' | '5' | '10', { own: number; spy: number }>>; worst_fall: number } | null
+  bars: Bar[]
+  app: { holds: { portfolio: string; value: number }[]; position: boolean; signal: { id: number; setup: string; signal_date: string } | null
+    scanned: boolean; watched: boolean; can_watch: boolean; can_hold: string[] }
+}
 export interface NewsCheck {
   symbol: string; market: Market; hours: number; name: string | null; items: FeedItem[]
   sources: { name: string; platform: FeedPlatform; status: 'ok' | 'unavailable'; count: number; error: string | null }[]
@@ -304,7 +321,7 @@ export interface Portfolios {
     crypto_research: { supported: boolean; older_cagr: number; recent_cagr: number; universe_older_cagr: number; universe_recent_cagr: number; max_dd: number }
     stocks_brake_research?: BrakeResearch; crypto_brake_research?: BrakeResearch }
   core: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number
-    assets: CoreAsset[]; capital_pct: number; market_pct?: number; band?: number; live?: LivePortfolio
+    assets: CoreAsset[]; buy_as?: Record<string, string>; capital_pct: number; market_pct?: number; band?: number; live?: LivePortfolio
     research: { supported: boolean; older_sharpe: number; recent_sharpe: number; bh_older_sharpe: number; bh_recent_sharpe: number; max_dd: number; bh_max_dd: number; cagr: number; bh_cagr: number
       history?: { years: number; from: number; cagr: number; sharpe: number; max_dd: number; balanced_cagr: number; balanced_sharpe: number; balanced_max_dd: number; stocks_cagr: number; stocks_sharpe: number; stocks_max_dd: number } } }
   crypto_trend?: { available: boolean; enabled: boolean; budget?: number; rebalanced_on?: string; next_rebalance?: string; invested?: number

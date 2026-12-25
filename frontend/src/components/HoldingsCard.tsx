@@ -39,7 +39,7 @@ export function HoldingsCard() {
         <tbody className="divide-y divide-zinc-800/70">
           {rows.map((h) => (
             <tr key={`${h.key}-${h.symbol}`}>
-              <td className="px-4 py-2 font-medium text-zinc-100">{h.symbol}
+              <td className="px-4 py-2 font-medium text-zinc-100"><Link to={`/look?symbol=${encodeURIComponent(h.stands_for ?? h.symbol)}&market=${h.market === 'crypto' ? 'crypto' : 'stocks'}`} className="underline-offset-2 hover:underline">{h.symbol}</Link>
                 <span className="block text-xs font-normal text-zinc-500">{[ASSET_NAME[h.stands_for ?? h.symbol], several && h.portfolio].filter(Boolean).join(', ')}</span></td>
               <td className="num px-2 py-2 text-right text-zinc-300">{h.qty.toLocaleString('en-US', { maximumFractionDigits: h.qty < 1 ? 6 : 4 })}</td>
               <td className="num hidden px-2 py-2 text-right text-zinc-300 sm:table-cell">{fmtPrice(h.price)}</td>

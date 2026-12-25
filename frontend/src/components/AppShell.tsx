@@ -1,14 +1,14 @@
-import { NavLink, useLocation, useOutlet } from 'react-router'
+import { Link, NavLink, useLocation, useOutlet } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { Activity, BarChart3, Briefcase, FlaskConical, LayoutDashboard, Moon, ShieldCheck, Sun, Zap } from 'lucide-react'
+import { Activity, BarChart3, Briefcase, FlaskConical, LayoutDashboard, Moon, Search, ShieldCheck, Sun, Zap } from 'lucide-react'
 import { getHealth, getProEnabled, getRuns } from '../lib/api'
 import { Freshness } from './Freshness'
 import { RunButton } from './RunButton'
 import { MarketTape } from './MarketTape'
-import { focusRing, IconButton } from './ui'
+import { buttonClass, focusRing, IconButton } from './ui'
 import { setTheme, useTheme } from '../lib/theme'
 
 const links = [
@@ -55,12 +55,12 @@ export function AppShell() {
       )}
       <header className="sticky top-0 z-10 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6">
-          <div className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-zinc-100">
+          <Link to="/" aria-label="TRADING-V2, to Today" className={clsx('flex shrink-0 items-center gap-2 rounded-lg font-semibold tracking-tight text-zinc-100', focusRing)}>
             <span className="grid size-7 place-items-center rounded-lg bg-accent/15 ring-1 ring-accent/35">
               <Activity className="size-4 text-accent" />
             </span>
-            <span>TRADING-V2</span>
-          </div>
+            <span className="max-[359px]:hidden">TRADING-V2</span>
+          </Link>
           <nav aria-label="Primary" className="hidden min-w-0 gap-1 lg:flex">
             {nav.map((l) => (
               <NavLink key={l.to} to={l.to} end
@@ -76,12 +76,13 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
             <span title={failing.length ? failing.map((s) => `${s.name}: ${s.last_error}`).join('\n') : 'All sources responding'}
               className={clsx('hidden items-center gap-1.5 whitespace-nowrap text-xs sm:flex lg:hidden xl:flex', failing.length ? 'text-amber-400' : 'text-zinc-500')}>
               <span className={clsx('size-2 rounded-full animate-pulse-dot', failing.length ? 'bg-amber-400 text-amber-400' : 'bg-emerald-500 text-emerald-500')} />
               {failing.length ? `${failing.length} ${failing.length === 1 ? 'source' : 'sources'} failing` : 'Sources OK'}
             </span>
+            <Link to="/look" aria-label="Look up a stock or coin" title="Look up a stock or coin" className={buttonClass('ghost', 'sm', 'w-9 px-0! text-zinc-400')}><Search className="size-4" /></Link>
             <IconButton label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               icon={theme === 'light' ? Moon : Sun} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} />
             <RunButton running={runs.data?.running} />

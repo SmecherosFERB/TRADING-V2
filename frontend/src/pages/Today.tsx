@@ -5,6 +5,7 @@ import { TodayPlan } from '../components/TodayPlan'
 import { ActionNeededCard } from '../components/ActionNeededCard'
 import { actionOf, hasNoMoney, isWatchOnly } from '../components/ActionBadge'
 import { TradesCard } from '../components/TradesCard'
+import { ComingUpCard } from '../components/ComingUpCard'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { ActionKind, Market, Regime, Signal } from '../lib/types'
 import { MARKET_LABEL } from '../lib/labels'
@@ -15,7 +16,7 @@ import { SignalCards, SignalsTable } from '../components/SignalsTable'
 import { groupBySymbol } from '../lib/group'
 import { Button, Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass } from '../components/ui'
 import { Link } from 'react-router'
-import { Newspaper } from 'lucide-react'
+import { Search } from 'lucide-react'
 
 type MarketFilter = 'all' | 'stocks' | 'crypto'
 type Chip = 'buy' | 'short' | 'wait' | 'skip' | 'expired'
@@ -94,7 +95,7 @@ export default function Today() {
       <h1 className="sr-only">Today</h1>
       {(!signals.data || !positions.data) && !signals.isError && !positions.isError && <Skeleton className="h-32" />}
       {signals.data && positions.data && (
-        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} checkedNext={trades.data?.checked_next} />
+        <TodayPlan positions={positions.data.open} signals={signals.data} regime={regime.data ?? undefined} portfolios={portfolios.data} orders={trades.data?.orders} checkedNext={trades.data?.checked_next} moneyWaiting={trades.data?.money_waiting ?? 0} />
       )}
       <ActionNeededCard positions={positions.data?.open ?? []} />
       <TradesCard />
@@ -104,6 +105,7 @@ export default function Today() {
           <div className="grid grid-cols-1 gap-4">
             <MomentumPortfolioCard data={portfolios.data} />
             <CryptoTrendCard data={portfolios.data} />
+            <ComingUpCard />
           </div>
         </div>
       )}
@@ -121,7 +123,7 @@ export default function Today() {
           sub={lastRun ? `Last successful run: ${fmtDateTime(lastRun)}` : 'No runs yet'}
           right={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-              <Link to="/news" className={buttonClass('secondary', 'sm')}><Newspaper className="size-3.5" />News</Link>
+              <Link to="/look" className={buttonClass('secondary', 'sm')}><Search className="size-3.5" />Look up</Link>
               <Segmented value={market} onChange={setMarket}
                 options={[{ value: 'all', label: 'All' }, { value: 'stocks', label: 'Stocks' }, { value: 'crypto', label: 'Crypto' }]} />
               <div className="flex flex-wrap gap-1.5">

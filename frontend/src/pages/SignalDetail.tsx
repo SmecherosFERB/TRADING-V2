@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Download, Newspaper } from 'lucide-react'
+import { ArrowLeft, Download, Search } from 'lucide-react'
 import { ApiError, getBars, getSignal, signalExportUrl } from '../lib/api'
 import { MARKET_LABEL, SETUP_LABEL } from '../lib/labels'
 import { fmtDate } from '../lib/format'
@@ -52,8 +52,8 @@ export default function SignalDetail() {
           <p className="mt-0.5 text-sm text-zinc-400">{SETUP_LABEL[s.setup] ?? s.setup}, {MARKET_LABEL[s.market]}, found {fmtDate(s.signal_date)}</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Link to={`/news?symbol=${encodeURIComponent(s.symbol)}&market=${s.market}&hours=72`} className={buttonClass('secondary', 'sm')}>
-            <Newspaper className="size-4" />Check news
+          <Link to={`/look?symbol=${encodeURIComponent(s.symbol)}&market=${s.market}&hours=72`} className={buttonClass('secondary', 'sm')}>
+            <Search className="size-4" />Look up
           </Link>
           <a href={signalExportUrl(s.id)} download
             title="Download everything about this signal as Markdown, to attach in a Claude chat"
