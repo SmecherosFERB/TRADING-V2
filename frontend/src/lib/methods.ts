@@ -20,6 +20,8 @@ export const METHODS: Method[] = [
   { name: 'Intraday moves in ten markets', place: 'out', older: 0.65, recent: -0.38, why: 'The effect is real, but smaller than the cost of trading it.' },
   { name: 'A momentum or quality fund instead of SPY', place: 'out', older: null, recent: null, why: 'Inside the Core book momentum was better until 2017 and worse since; quality the other way round.' },
   { name: 'Bonds and stocks by the economy: yield curve, unemployment', place: 'out', older: null, recent: null, why: 'The yield curve changed nothing. Unemployment helped the Core book for thirty years and hurt it since 2018.' },
+  { name: 'The Core book in funds that take the dollar out (EUR hedged)', place: 'out', older: null, recent: null, why: 'Better for a euro account until 2012, worse since 2013.' },
+  { name: 'Two averages on daily Bitcoin and Ether, no leverage', place: 'out', older: null, recent: null, why: 'Ahead of holding the coins, but it still fell 71%. A preset for Crypto Pro bots; the account already follows a coin trend.' },
   { name: 'Turn of the month', place: 'out', older: 0.37, recent: 0.36, why: 'Worse than holding SPY all month.' },
   { name: 'The day before the Fed speaks', place: 'out', older: 0.74, recent: 0.44, why: 'Close, but it lost 0.6% on the six meetings of 2026 that nobody had looked at.' },
   { name: 'Around Treasury auctions', place: 'out', older: 0.36, recent: 0.74, why: 'Too small to stand alone, and good only lately.' },
