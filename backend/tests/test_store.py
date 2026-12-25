@@ -170,3 +170,18 @@ def test_a_price_file_cut_short_by_a_power_failure_is_downloaded_again(tmp_path,
 
     out = store.update("stocks", "SPY", fetch, now=datetime(2026, 12, 1, 18, 0, tzinfo=NY))
     assert asked == [None] and len(out) == 50 == len(store.load("stocks", "SPY"))
+
+
+def test_a_short_history_from_a_backup_exchange_does_not_erase_the_older_years(tmp_path):
+    store = BarStore(tmp_path)
+    full = make_bars([100 + i for i in range(200)], start="2026-01-01")
+    store.save("crypto", "BTC", full)
+    other = full.copy()
+    other.iloc[-2, other.columns.get_loc("close")] *= 1.01                     # another exchange, one close off by 1%
+
+    def fetch(start):
+        return (other.iloc[-60:] if start is None else other.iloc[-6:]), "ccxt_kraken"
+
+    out = store.update("crypto", "BTC", fetch, now=datetime(2027, 6, 1, tzinfo=UTC))
+    assert len(out) == 200 and out.index.is_monotonic_increasing and out.index.is_unique
+    assert out["close"].iloc[0] == pytest.approx(100) and out["close"].iloc[-2] == pytest.approx(full["close"].iloc[-2] * 1.01)

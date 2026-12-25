@@ -76,6 +76,19 @@ def _adjustment_factor(cached: pd.DataFrame | None, fresh: pd.DataFrame, market:
     return None
 
 
+def _with_older(cached: pd.DataFrame, fresh: pd.DataFrame, factor: float) -> pd.DataFrame:
+    """A full download from a backup source can be much shorter (Kraken gives two years): the days before it are kept, on the new scale."""
+    if fresh.empty:
+        return cached
+    older = cached[cached.index < fresh.index[0]].copy()
+    if older.empty:
+        return fresh
+    older[["open", "high", "low", "close"]] *= factor
+    if is_split(factor):
+        older["volume"] /= factor
+    return pd.concat([older, fresh])
+
+
 def _safe(symbol: str) -> str:
     return symbol.replace(".", "_").replace("/", "_")
 
@@ -154,6 +167,8 @@ class BarStore:
             factor = _adjustment_factor(cached, fresh, market)
             if factor is not None or again:
                 fresh, source = fetch(None)
+                if market == "crypto" and factor is not None and not again:
+                    fresh = _with_older(cached, fresh, factor)
                 cached = None
                 self.stale_history.discard((market, symbol))
             if factor is not None:
