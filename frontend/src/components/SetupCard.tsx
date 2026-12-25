@@ -61,7 +61,7 @@ function Form({ capital, fields }: { capital: number; fields: AdminField[] }) {
         <Question title="Does it sell parts of a share?" hint="If not, the list asks for whole shares and puts what is left in T-bills.">
           <Segmented value={whole} onChange={setWhole} options={[{ value: 'parts', label: 'Yes' }, { value: 'whole', label: 'Whole shares only' }]} />
         </Question>
-        <Question title="Smallest fee per order, in dollars" hint="0 if there is none. With a small account this decides more than any strategy.">
+        <Question title="Smallest fee per order, in dollars" hint="0 if there is none. In a small account, fees can cost more than the plan earns.">
           <input aria-label="Smallest fee per order, in dollars" inputMode="decimal" className={input} value={fee} onChange={(e) => setFee(e.target.value)} />
         </Question>
         <Question title="Your currency" hint="My positions then also shows the account in it. Prices and trades stay in dollars.">

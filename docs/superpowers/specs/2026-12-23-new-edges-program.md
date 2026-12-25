@@ -1069,3 +1069,15 @@ Crypto Pro's own rules lose because they trade twenty times a day. Its engine ca
 
 - In the newer half it made as much as holding Bitcoin, no more; the lead comes from sitting out 2018 and 2022. About ten trades a year, in the market half the time.
 - Two coins chosen because they survived. It is the calmer way to hold them, not a machine for profit, and the preset's text gives the worst fall.
+
+## Which account is too small for the plan? (rule written 11:50 UTC, 25 December, before any output)
+
+A new user with $2,500 and a fee of $1.50 per order is told that fees take 14% a year, or 4.8% with the wider band. Nothing says what to do instead.
+
+- **Compared, all known already:** the Core book as it is (weekly, 2.5% band), with the 10% band, and a plain 60% US stocks / 40% medium US bonds, set back once a year (two
+  orders). Without coins, 0.05% a side, on 1987–2007, 2007–2017 and 2018–2026, as in round 13.
+- **What decides is one number:** the fee per order as a share of the money in the book. Tried from 0 to 0.2% (that is $1 on $500).
+- **Rule:** at each share, the app names the one with the highest Sharpe above T-bills in its **worst** of the three periods, after fees. From the first share at which the
+  60/40 is best on, the app says plainly that the plan isn't worth it for that account, shows the figures, and says what helps: a broker without a minimum fee, more
+  money, or the simple mix. If the 60/40 is best nowhere, the page keeps its present text.
+- Nothing is searched for or picked by its past return, so the count stays at 129.
