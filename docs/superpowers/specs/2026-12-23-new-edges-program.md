@@ -1020,7 +1020,7 @@ No new edge came out of rounds 20–22, so most of the time went into what a per
 - **Checks at the end.** 916 backend tests (also on Python 3.12, as in the container), 201 for the pages, 16 in a real browser at five widths, and a build and start from a clean
   copy of the branch. Not done: building the container image itself.
 
-## The dollar, seen from Europe (assumptions and rule written 11:15 UTC, 25 December, before any output)
+## The dollar, seen from Europe (assumptions and rule committed 11:08 UTC, 25 December, before any output)
 
 The app counts in dollars. Someone who earns and spends in euros or lei has a second bet in the account: the dollar itself. Over the last year it went from 4.23
 to 5.01 lei. Two questions, on the monthly returns of "What to expect" (Core book without coins, SPY) with the T-bill interest put back.
@@ -1033,7 +1033,7 @@ to 5.01 lei. Two questions, on the monthly returns of "What to expect" (Core boo
   above euro cash and a smaller worst fall than the unhedged one.** Otherwise the app says that hedging was not clearly better and nothing changes.
 - A question about the owner's currency, not a new strategy; but the hedged plan is one more version tried: trials 127 → 128.
 
-**Result (11:20 UTC).** Growth a year and worst fall between month ends:
+**Result (committed 11:11 UTC).** Growth a year and worst fall between month ends:
 
 | | Counted in | Plan | SPY |
 |---|---|---|---|
@@ -1048,7 +1048,7 @@ to 5.01 lei. Two questions, on the monthly returns of "What to expect" (Core boo
   (0.61 against 0.93, −16.4% against −10.3%). Trials: 128.
 - In the app: Positions shows the account in the currency you choose, each payment at the rate of its day, and says how much of the change was the dollar's.
 
-## A slow rule for Crypto Pro (rule written 11:25 UTC, 25 December, before any output)
+## A slow rule for Crypto Pro (rule committed 11:12 UTC, 25 December, before any output)
 
 Crypto Pro's own rules lose because they trade twenty times a day. Its engine can also follow two averages; on daily candles that is a few trades a year.
 
@@ -1058,7 +1058,7 @@ Crypto Pro's own rules lose because they trade twenty times a day. Its engine ca
   than holding the coin. Its label then says what it did next to holding, better or worse. Otherwise no preset, and the page says that this didn't pass either.
 - Trials 128 → 129. Known beforehand: trends in these two coins paid in earlier rounds, so a pass is no new evidence of an edge.
 
-**Result (11:30 UTC): passed, now a preset.** After costs, next to holding the coin:
+**Result (committed 11:18 UTC): passed, now a preset.** After costs, next to holding the coin:
 
 | | 2018 – June 2022 | July 2022 – 2026 | All |
 |---|---|---|---|
@@ -1070,7 +1070,7 @@ Crypto Pro's own rules lose because they trade twenty times a day. Its engine ca
 - In the newer half it made as much as holding Bitcoin, no more; the lead comes from sitting out 2018 and 2022. About ten trades a year, in the market half the time.
 - Two coins chosen because they survived. It is the calmer way to hold them, not a machine for profit, and the preset's text gives the worst fall.
 
-## Which account is too small for the plan? (rule written 11:50 UTC, 25 December, before any output)
+## Which account is too small for the plan? (rule committed 11:42 UTC, 25 December, before any output)
 
 A new user with $2,500 and a fee of $1.50 per order is told that fees take 14% a year, or 4.8% with the wider band. Nothing says what to do instead.
 
@@ -1081,3 +1081,24 @@ A new user with $2,500 and a fee of $1.50 per order is told that fees take 14% a
   60/40 is best on, the app says plainly that the plan isn't worth it for that account, shows the figures, and says what helps: a broker without a minimum fee, more
   money, or the simple mix. If the 60/40 is best nowhere, the page keeps its present text.
 - Nothing is searched for or picked by its past return, so the count stays at 129.
+
+**Result: the 60/40 is best at every share of the rule, also without any fee.** A year, Sharpe above T-bills, worst drop:
+
+| | 1987–2007 | 2007–2017 | 2018–2026 | Worst Sharpe |
+|---|---|---|---|---|
+| No fee: Core book | +10.2%, 0.71, −16.9% | +6.8%, 0.75, −11.9% | +6.9%, 0.48, −15.2% | 0.48 |
+| No fee: Core book, 10% band | +9.3%, 0.61, −18.6% | +6.4%, 0.75, −13.5% | +6.8%, 0.47, −15.7% | 0.47 |
+| No fee: 60/40 | +9.9%, 0.52, −23.8% | +7.3%, 0.69, −30.0% | +8.7%, 0.58, −21.3% | **0.52** |
+| $1 on $10,000: Core book | +8.4%, 0.50, −17.4% | +4.5%, 0.50, −13.8% | +4.7%, 0.26, −16.5% | 0.26 |
+| $1 on $10,000: 10% band | +8.7%, 0.55, −18.7% | +5.7%, 0.66, −14.4% | +6.1%, 0.40, −16.1% | 0.40 |
+| $1 on $5,000: 10% band | +8.2%, 0.48, −18.9% | +4.9%, 0.58, −15.4% | +5.3%, 0.32, −16.6% | 0.32 |
+| $1 on $2,000: 10% band | +6.5%, 0.28, −19.3% | +2.8%, 0.33, −18.3% | +3.1%, 0.09, −17.9% | 0.09 |
+
+(The 60/40 loses less than 0.1% a year to the same fees.)
+
+- **What the app says, by the rule:** with any fee per order, that a plain 60/40 has been the better choice, with the figures at the reader's own fee, and what helps. Without a fee, that it
+  was the better one by this measure too. That the drops were up to twice as deep is said with it: it is the price, not an excuse.
+- Without a fee the lead is small (0.52 against 0.48) and comes from one period; the Core book had the higher Sharpe in the other two. With a fee it is not close.
+- **Coins were left out**, as announced. *Looked at afterwards, outside the rule, so it proves nothing:* on 2018–2026, 60/40 with 10% in the crypto trend made +13.2% a year, Sharpe 0.89, worst
+  −19.0%; the app's account in the same simplified replay +12.3%, 0.84, −21.4%; the Core book without its coins and with the crypto trend +11.5%, 0.84, −20.4%. The two that are not the app
+  are new versions of the account, so they count: trials 129 → 131. The default stays: these are the years in which the 60/40 is known to have done better, and in 2008 it fell 30%.

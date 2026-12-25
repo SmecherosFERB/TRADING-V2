@@ -15,6 +15,27 @@ const units = (o: PortfolioOrder) => Number(o.qty.toFixed(o.market === 'crypto' 
 const input = 'num w-20 sm:w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-right text-sm text-zinc-100 outline-none focus:border-accent'
 const id = (o: PortfolioOrder) => `${o.key}|${o.symbol}`
 
+const pct = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x * 100).toFixed(1)}%`
+
+/** With a fee per order a plain mix that hardly trades was the better choice (rule and test: small_account_lab.py). Said plainly, with its price. */
+function SimpleMix({ fees: f }: { fees?: YearlyFees | null }) {
+  if (!f?.mix?.length) return null
+  return (
+    <div role="note" className="mx-4 my-3 max-w-3xl rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-zinc-200">
+      <p><b className="font-semibold">With this fee, a plain 60/40 has been the better choice.</b> That is 60% in US stocks and 40% in medium US bonds, set back once a year: two orders.</p>
+      <table className="mt-2 w-full max-w-md text-xs" aria-label="The Core book next to a plain 60/40, after your fee">
+        <thead className="text-left text-zinc-400"><tr><th className="py-1 font-medium">A year, after your fee (worst drop)</th><th className="pl-3 text-right font-medium">Core book</th><th className="pl-3 text-right font-medium">60/40</th></tr></thead>
+        <tbody>{f.mix.map((m) => (
+          <tr key={m.period}><td className="num py-0.5">{m.period}</td>
+            <td className="num pl-3 text-right">{pct(m.book)} <span className="text-zinc-400">({pct(m.book_drop)})</span></td>
+            <td className="num pl-3 text-right">{pct(m.mix)} <span className="text-zinc-400">({pct(m.mix_drop)})</span></td></tr>
+        ))}</tbody>
+      </table>
+      <p className="mt-2 text-xs text-zinc-400">Its price is the deeper drop. Coins are left out of both. What helps: a broker without a minimum fee, more money in the plan, or the simple mix itself, which you can keep without this app.</p>
+    </div>
+  )
+}
+
 /** Whether the broker's minimum fee eats the portfolio, and the setting that helps. */
 function FeeLine({ fees: f }: { fees?: YearlyFees | null }) {
   const link = 'text-accent underline-offset-2 hover:underline'
@@ -153,6 +174,7 @@ export function TradesCard() {
           <p className="text-xs text-zinc-500">Unticked trades are left out until the next check.</p>
         </div>
       ) : (<>
+        <SimpleMix fees={d.fees} />
         {!d.holdings.length && <AllAtOnce />}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <p className="max-w-3xl text-xs text-zinc-500"><Hours hours={d.hours} />{d.funds === 'european'

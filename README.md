@@ -83,6 +83,9 @@ Generates **fictional** signals with the real engine on synthetic prices. The UI
 
 ## First run
 
+**Five questions first.** Today asks how much money the plan gets, whether your broker is in the EU or the UK (then the list names the European funds), whether it sells parts of a
+share, its smallest fee per order, and your currency. The list of trades is worked out from the answers; all of them can be changed later in Admin.
+
 On first start the app downloads **10 years of history** for ~1,800 stocks and 100 coins. This takes from a
 few minutes up to an hour depending on the free sources' rate limits (six minutes in our last test). **Today** shows how far
 it is and fills in by itself when both markets are done; if a source doesn't answer, it says so and tries again every hour.
@@ -132,6 +135,10 @@ after fees, the Core book alone, without coins, on 2018–2026:
 |---|---|---|---|---|---|
 | Standard (2.5%) | +2.6% | −19.8% | +4.9% | −0.3% | +5.7% |
 | At 10% | +5.4% | +2.3% | +6.1% | +4.7% | +6.4% |
+
+**With any fee per order, a plain 60/40 has been the better choice** (60% US stocks, 40% medium US bonds, set back once a year). Compared by its worst of three periods since
+1987, it was ahead at every fee, and slightly ahead even without one (Sharpe 0.52 against 0.48; the Core book was better in the other two periods). Its price is the drop: −30%
+against −12% in 2007–2017. Coins are left out of both. Today shows the figures at your own fee as soon as you enter it. Reproduce with `scripts/small_account_lab.py`.
 
 If your broker doesn't sell parts of a share, turn on *Admin → Settings → Trade plan → Whole shares only*: the list then rounds to whole shares
 and puts what is left in T-bills. Until a run has fetched every price, up to the last weekly check, the page says so instead of listing trades.
@@ -268,7 +275,7 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **What to expect from your money** (Stats → Your plan): a starting sum and a monthly deposit in 4,000 futures made of whole years of the last forty, next to SPY and
   T-bills. A quarter of the past gain is taken away from both, coins are left out, before tax. In the middle case SPY ends with more; in a bad one the plan does, with about a third of the drop.
   **Always in SPY** (same card, or Admin → Strategies → Core book) is your own choice between the two: 0 is the tested plan, 100 is plain SPY. More of it has meant more money in the middle case and deeper drops.
-- **Every method tested, 129 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
+- **Every method tested, 131 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
 - **The trades to place wait for good prices:** if one fund or coin the plan chooses from has no price from the check day, or one that can't be right, the list says so
   instead of asking for wrong trades.
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the

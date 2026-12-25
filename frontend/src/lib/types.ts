@@ -311,7 +311,9 @@ export interface PortfolioOrder { key: string; portfolio: string; symbol: string
   stands_for?: string | null; name?: string | null; isin?: string | null }
 /** What a minimum fee per order costs the Core book in a year; `wide`: with fewer, larger trades. */
 export interface YearlyFees { per_order: number; band_pct: number; orders: number; usd: number; pct: number | null
-  wide: { band_pct: number; orders: number; usd: number; pct: number | null } | null }
+  wide: { band_pct: number; orders: number; usd: number; pct: number | null } | null
+  /** Per period, a year after this fee: the Core book and a plain 60/40 set back once a year. */
+  mix?: { period: string; book: number; mix: number; book_drop: number; mix_drop: number }[] }
 export interface TradingHours { city: string; opens_at: string; closes_at: string; open: boolean; early: boolean }
 export interface PortfolioTrades { fees?: YearlyFees | null; orders: PortfolioOrder[]; capital: number; money_waiting?: number; checked_next?: Record<string, string>; hours?: TradingHours; waiting?: string | null; funds?: 'us' | 'european'
   holdings: { key: string; portfolio: string; symbol: string; market: Market | 'europe'; qty: number; price: number; value: number | null; profit: number; stands_for?: string | null }[] }

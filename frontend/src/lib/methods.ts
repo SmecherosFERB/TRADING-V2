@@ -2,7 +2,7 @@
 export type Place = 'used' | 'trial' | 'out'
 export interface Method { name: string; place: Place; older: number | null; recent: number | null; why: string }
 
-export const TRIED = 129
+export const TRIED = 131
 export const SPY = { older: 0.56, recent: 0.82 }
 
 export const METHODS: Method[] = [
@@ -20,6 +20,8 @@ export const METHODS: Method[] = [
   { name: 'Intraday moves in ten markets', place: 'out', older: 0.65, recent: -0.38, why: 'The effect is real, but smaller than the cost of trading it.' },
   { name: 'A momentum or quality fund instead of SPY', place: 'out', older: null, recent: null, why: 'Inside the Core book momentum was better until 2017 and worse since; quality the other way round.' },
   { name: 'Bonds and stocks by the economy: yield curve, unemployment', place: 'out', older: null, recent: null, why: 'The yield curve changed nothing. Unemployment helped the Core book for thirty years and hurt it since 2018.' },
+  { name: '60% stocks and 40% bonds instead of the Core book, next to the crypto trend', place: 'out', older: 0.90, recent: 0.87, why: 'As good or better since 2018, but only looked at after that was known. Between 2007 and 2009 this mix fell 30%, the Core book 12%.' },
+  { name: 'The Core book without its coins, next to the crypto trend', place: 'out', older: 0.81, recent: 0.90, why: 'No clear difference, and only looked at afterwards.' },
   { name: 'The Core book in funds that take the dollar out (EUR hedged)', place: 'out', older: null, recent: null, why: 'Better for a euro account until 2012, worse since 2013.' },
   { name: 'Two averages on daily Bitcoin and Ether, no leverage', place: 'out', older: null, recent: null, why: 'Ahead of holding the coins, but it still fell 71%. A preset for Crypto Pro bots; the account already follows a coin trend.' },
   { name: 'Turn of the month', place: 'out', older: 0.37, recent: 0.36, why: 'Worse than holding SPY all month.' },
