@@ -1047,3 +1047,13 @@ to 5.01 lei. Two questions, on the monthly returns of "What to expect" (Core boo
 - **Hedging: not recommended, by the rule.** 1999–2012 the hedged plan was better (Sharpe 0.71 against 0.43, worst fall −9.7% against −23.9%); 2013–2026 it was worse
   (0.61 against 0.93, −16.4% against −10.3%). Trials: 128.
 - In the app: Positions shows the account in the currency you choose, each payment at the rate of its day, and says how much of the change was the dollar's.
+
+## A slow rule for Crypto Pro (rule written 11:25 UTC, 25 December, before any output)
+
+Crypto Pro's own rules lose because they trade twenty times a day. Its engine can also follow two averages; on daily candles that is a few trades a year.
+
+- **Rule tested, one version only:** daily candles (UTC), buy at the close when the 10-day average is above the 50-day one, sell at the close when it is below; long
+  only, no leverage, no stop, whole balance. Costs 0.12% a side (0.10% fee, 0.02% slippage). Bitcoin and Ethereum, each alone, January 2018 – December 2026.
+- **It becomes a preset only if**, for both coins and in both halves (2018–June 2022, July 2022–2026), it made money after costs and its worst fall was smaller
+  than holding the coin. Its label then says what it did next to holding, better or worse. Otherwise no preset, and the page says that this didn't pass either.
+- Trials 128 → 129. Known beforehand: trends in these two coins paid in earlier rounds, so a pass is no new evidence of an edge.
