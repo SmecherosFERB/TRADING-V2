@@ -1019,3 +1019,16 @@ No new edge came out of rounds 20–22, so most of the time went into what a per
   CoinGecko refused its list (the saved one was used) and Binance's main address is blocked where this ran (its mirror answered). The day's backup had been made too.
 - **Checks at the end.** 916 backend tests (also on Python 3.12, as in the container), 201 for the pages, 16 in a real browser at five widths, and a build and start from a clean
   copy of the branch. Not done: building the container image itself.
+
+## The dollar, seen from Europe (assumptions and rule written 11:15 UTC, 25 December, before any output)
+
+The app counts in dollars. Someone who earns and spends in euros or lei has a second bet in the account: the dollar itself. Over the last year it went from 4.23
+to 5.01 lei. Two questions, on the monthly returns of "What to expect" (Core book without coins, SPY) with the T-bill interest put back.
+
+- **How much does it change?** Growth a year and the worst fall between month ends of the plan and of SPY, in dollars, in euros (ECB rates since January 1999) and in lei
+  (since July 2005, when the new leu came). Only a description: shown in the app whichever way it comes out.
+- **Should the dollar be hedged?** Funds with an "EUR hedged" class take the dollar out. A hedged month = the return in dollars + a twelfth of (euro short rate −
+  dollar short rate) − 0.2% a year for the class. Euro short rate: 3-month interbank (FRED IR3TIB01EZM156N; after January 2026 its last value). Dollar: 3-month
+  T-bills. For the plan, 1999–2012 and 2013–2026 apart: **hedged classes are recommended only if, in both halves, the hedged plan has a higher Sharpe
+  above euro cash and a smaller worst fall than the unhedged one.** Otherwise the app says that hedging was not clearly better and nothing changes.
+- A question about the owner's currency, not a new strategy; but the hedged plan is one more version tried: trials 127 → 128.

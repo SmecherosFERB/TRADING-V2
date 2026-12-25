@@ -23,12 +23,17 @@ def monthly(daily: pd.Series) -> pd.Series:
     return (1 + daily).groupby(daily.index.to_period("M")).prod() - 1
 
 
-def main() -> None:
+def months() -> pd.DataFrame:
+    """Monthly returns in dollars: the Core book, SPY and T-bills."""
     parts = []
     for (px, bills), start in ((old_prices(), START), (new_prices(), SEAM)):
         days = pd.DataFrame({"core": book(px, bills, start, SIDE).pct_change(), "spy": px["SPY"].pct_change()[start:], "bills": bills[start:]}).dropna()
         parts.append(days if start == SEAM else days[days.index < SEAM])
-    m = pd.concat(parts).apply(monthly).loc["1987-06":LAST]
+    return pd.concat(parts).apply(monthly).loc["1987-06":LAST]
+
+
+def main() -> None:
+    m = months()
     ex = m[["core", "spy"]].sub(m["bills"], axis=0).round(5)
     assert (ex.index == pd.period_range(ex.index[0], ex.index[-1], freq="M")).all()
     OUT.write_text(json.dumps({"from": str(ex.index[0]), "to": str(ex.index[-1]), "core": ex["core"].tolist(), "spy": ex["spy"].tolist()}) + "\n", encoding="utf-8")
