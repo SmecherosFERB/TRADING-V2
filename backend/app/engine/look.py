@@ -43,7 +43,8 @@ def _corr(both: pd.DataFrame) -> float | None:
     return round(float(weeks["own"].corr(weeks["spy"])), 2) if len(weeks) >= 26 else None
 
 
-def facts(bars: pd.DataFrame, spy: pd.DataFrame | None = None) -> dict:
+def facts(bars: pd.DataFrame, spy: pd.DataFrame | None = None, dollars: pd.Series | None = None) -> dict:
+    """`dollars`: its closes in dollars, for the comparison of money; a stock of another currency has them when the rate is known."""
     c = bars["close"].astype(float).dropna()
     if len(c) < MIN_DAYS:
         raise ValueError(f"only {len(c)} days of prices: too few to say anything")
@@ -62,9 +63,9 @@ def facts(bars: pd.DataFrame, spy: pd.DataFrame | None = None) -> dict:
     if len(both) < MIN_DAYS:
         return out
     last = both[both.index > both.index[-1] - pd.DateOffset(years=1)].pct_change().dropna()
-    grown = {}
-    for y in YEARS:
-        own, other = _back(both["own"], 12 * y), _back(both["spy"], 12 * y)
+    grown, money = {}, both if dollars is None else _together(dollars, spy["close"].astype(float))
+    for y in YEARS if len(money) else ():
+        own, other = _back(money["own"], 12 * y), _back(money["spy"], 12 * y)
         if own is not None and other is not None:
             grown[str(y)] = {"own": round(1000 * (1 + own)), "spy": round(1000 * (1 + other))}
     wild = float(last["own"].std() / last["spy"].std()) if last["spy"].std() > 0 else None

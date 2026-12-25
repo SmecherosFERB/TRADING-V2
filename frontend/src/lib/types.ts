@@ -249,21 +249,24 @@ export interface TapePrice { symbol: string; market: Market; look: string; price
 export interface ComingUp { on: string; kind: 'check' | 'closed' | 'short' | 'event'; title: string; detail: string }
 /** One company next to all the others (/api/value). Shares are of what the whole company costs; a check is null when it isn't asked of its kind. */
 export interface CompanyValue {
-  symbol: string; name: string; sector: string; industry: string; country: string; price: number; worth: number; cheap: number | null; cheap_in_sector: number | null
+  symbol: string; name: string; sector: string; industry: string; country: string; place: string; currency: string; price: number; worth: number; cheap: number | null; cheap_in_sector: number | null
   sound: boolean; rising: boolean; listed: number | null; operating_yield: number | null; cash_yield: number | null; profit_yield: number | null; book_yield: number | null
   peers: string; peer_price: number | null; dividend: number | null; year: number | null; debt_years: number | null; piotroski: number | null
   sales_growth: number | null; on_assets: number | null; checks: Record<string, boolean | 'unknown' | null>; notes: string[]
 }
-export type Valuation = CompanyValue & { as_of: string; compared: number; checks_named: Record<string, string> }
+export type ValueRegion = 'us' | 'europe'
+export type Valuation = CompanyValue & { as_of: string; region: ValueRegion; compared: number; checks_named: Record<string, string> }
+type EuropeTest = Record<'cheap' | 'market', { year: number; sharpe: number; worst: number }>
 type ValueTest = Record<'cheap' | 'profitable' | 'strong_too' | 'market', { year: number; sharpe: number; worst: number }>
 export interface Undervalued {
-  as_of: string; compared: number; sound: number; checks: Record<string, string>; rows: CompanyValue[]
-  test: { from: string; to: string; source: string; periods: Record<string, ValueTest>; whole: ValueTest; recent: ValueTest & { from: string }; ahead: Record<'cheap' | 'profitable' | 'strong_too', Record<string, number>> }
-  followed: { lists: { month: string; on: string; stocks: number; priced: number; made: number | null; spy: number | null; symbols: { symbol: string; name: string; made: number | null }[] }[]; ahead: number; of: number; judged_after: number }
+  as_of: string; region: ValueRegion; places: string[]; compared: number; sound: number; checks: Record<string, string>; rows: CompanyValue[]
+  test: { from: string; to: string; source: string; periods: Record<string, ValueTest>; whole: ValueTest; recent: ValueTest & { from: string }; ahead: Record<'cheap' | 'profitable' | 'strong_too', Record<string, number>>
+    europe: { from: string; to: string; periods: Record<string, EuropeTest>; whole: EuropeTest; ahead: number } }
+  followed: { lists: { month: string; on: string; stocks: number; priced: number; made: number | null; beside: number | null; symbols: { symbol: string; name: string; made: number | null }[] }[]; ahead: number; of: number; judged_after: number; beside: string }
 }
 /** Any stock or coin in plain numbers (/api/look) */
 export interface Look {
-  symbol: string; market: Market; currency: string; name: string | null; live: { price: number; at: string } | null
+  symbol: string; market: Market; currency: string; grown_in: string; name: string | null; live: { price: number; at: string } | null
   price: number; on: string; change: number; since: string; days: number
   returns: Record<'1' | '3' | '6' | '12', number | null>
   average_200: number | null; high_52w: number; low_52w: number

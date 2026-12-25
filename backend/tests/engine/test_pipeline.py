@@ -723,9 +723,9 @@ def test_the_months_undervalued_stocks_are_written_down_and_their_prices_kept(tm
     c = ctx(tmp_path)
     c.fetch_stock = lambda s, start=None: fake_fetch_stock("AAA" if s == "DDD" else s, start)
     c.fetch_figures = lambda *_: (_ for _ in ()).throw(ValueError("only 3 companies in the answer"))
-    assert "undervalued_list" not in run_market("stocks", c)                    # a missing source never fails the run
+    assert "undervalued_lists" not in run_market("stocks", c)                    # a missing source never fails the run
     c.fetch_figures = lambda *_: [company(s, worth=w) for s, w in (("AAA", 9e9), ("DDD", 5e9), ("BBB", 12e9))]
-    assert run_market("stocks", c)["undervalued_list"] is True
+    assert run_market("stocks", c)["undervalued_lists"]["us"] is True
     assert c.store.load("stocks", "DDD") is None                                # not in the list of scanned stocks
-    assert run_market("stocks", c)["undervalued_list"] is False                 # one list a month
+    assert run_market("stocks", c)["undervalued_lists"]["us"] is False                 # one list a month
     assert c.store.load("stocks", "DDD") is not None

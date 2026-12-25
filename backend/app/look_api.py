@@ -19,6 +19,7 @@ from app.engine.funds import NoFundPrice, believable, stands_for
 from app.engine.look import facts
 from app.engine.portfolio_track import core_symbols
 from app.providers import look
+from app.providers.fx import in_dollars
 from app.providers.live import last_prices
 from app.store import BarStore, last_completed_session
 
@@ -116,14 +117,15 @@ def make_look_router(get_conn: Callable, store: BarStore, name_of: Callable) -> 
         bars, currency = bars_of(market, sym, now)
         spy = None if (market, sym) == ("stocks", "SPY") else store.load("stocks", "SPY")
         try:
-            out = facts(bars, spy)
+            dollars = in_dollars(store, bars["close"].dropna(), currency) if currency != "USD" else None
+            out = facts(bars, spy, dollars)
         except ValueError as e:
             raise HTTPException(404, f"{sym} has {e}") from None
         live = {} if look.is_foreign(sym) else last_prices([(market, sym)])
         signal = conn.execute("SELECT id, setup, signal_date FROM signals WHERE market=? AND symbol=? ORDER BY signal_date DESC, id DESC LIMIT 1", (market, sym)).fetchone()
         watched = sym in db.get_settings(conn)[f"watchlist_{market}"]
         return out | {
-            "symbol": sym, "market": market, "currency": currency, "name": name(conn, market, sym), "live": live.get((market, sym)),
+            "symbol": sym, "market": market, "currency": currency, "grown_in": "USD" if currency == "USD" or dollars is not None else currency, "name": name(conn, market, sym), "live": live.get((market, sym)),
             "bars": [{"time": ts.date().isoformat(), "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume}
                      for ts, b in bars.dropna(subset=["open", "high", "low", "close"]).fillna({"volume": 0}).iloc[-CHART_DAYS:].iterrows()],
             "app": {"holds": [{"portfolio": h["portfolio"], "value": h["value"]} for h in mybook.held_now(conn, store) if h["symbol"] == sym or h["stands_for"] == sym],

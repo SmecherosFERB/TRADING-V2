@@ -119,7 +119,7 @@ function Grown({ d }: { d: LookData }) {
   const usd = (x: number) => `$${x.toLocaleString('en-US')}`
   return (
     <Card>
-      <CardHeader title="$1,000 back then, today" sub={d.currency === 'USD' ? 'Dividends included, costs and tax not.' : `Counted in ${d.currency}; SPY in dollars. Dividends included, costs and tax not.`} />
+      <CardHeader title="$1,000 back then, today" sub={`${d.grown_in !== 'USD' ? `Counted in ${d.currency}; SPY in dollars. ` : d.currency !== 'USD' ? 'Both in dollars. ' : ''}Dividends included, costs and tax not.`} />
       <table className="w-full text-sm">
         <thead className="text-xs text-zinc-500"><tr><th className="px-4 py-1.5 text-left font-medium">Put in</th><th className="px-2 py-1.5 text-right font-medium">{d.symbol}</th><th className="px-4 py-1.5 text-right font-medium">SPY</th></tr></thead>
         <tbody className="divide-y divide-zinc-800/70">{rows.map((r) => (

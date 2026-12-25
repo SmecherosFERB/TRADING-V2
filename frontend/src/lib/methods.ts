@@ -2,7 +2,7 @@
 export type Place = 'used' | 'trial' | 'out'
 export interface Method { name: string; place: Place; older: number | null; recent: number | null; why: string }
 
-export const TRIED = 135
+export const TRIED = 136
 export const SPY = { older: 0.56, recent: 0.82 }
 
 export const METHODS: Method[] = [

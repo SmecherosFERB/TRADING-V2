@@ -1,4 +1,4 @@
-import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, Expect, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProTest, YourTrades, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, Look, Undervalued, Valuation, SymbolHit, ComingUp, TapePrice, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
+import type { Backup, PortfolioFills, PortfolioTrades, LivePortfolio, AccountEquity, AccountTest, Expect, JournalCheck, Readiness, AdminField, AlpacaResult, AlpacaSlippage, AlpacaStatus, Bar, CatalystEvent, PortfolioRisk, Portfolios, StrategyPerf, ProBot, ProBrain, ProBreakdown, ProPreset, ProTest, YourTrades, ProStats, ProTrade, CatalystEventIn, DataQuality, Health, Look, Undervalued, Valuation, ValueRegion, SymbolHit, ComingUp, TapePrice, NewsCheck, Performance, Position, PositionsResp, TrackedTrade, Validation, Insiders, LogRow, Regime, RunsInfo, Settings, Signal, Stats, SystemInfo, Trial } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -127,7 +127,7 @@ export const getTrackedTrades = (p: { market?: string; setup?: string } = {}) =>
 export const findSymbols = (q: string) => req<SymbolHit[]>(`/look/search?q=${encodeURIComponent(q)}`)
 export const getComing = () => req<ComingUp[]>('/coming')
 export const getTape = () => req<TapePrice[]>('/look/tape')
-export const getUndervalued = () => req<Undervalued>('/value')
+export const getUndervalued = (region: ValueRegion, place = '') => req<Undervalued>(`/value?region=${region}${place && `&place=${encodeURIComponent(place)}`}`)
 export const getValuation = (symbol: string) => req<Valuation>(`/value/${encodeURIComponent(symbol)}`)
 export const getLook = (market: string, symbol: string) => req<Look>(`/look/${market}/${encodeURIComponent(symbol)}`)
 export const getNewsCheck = (market: string, symbol: string, hours: number) =>

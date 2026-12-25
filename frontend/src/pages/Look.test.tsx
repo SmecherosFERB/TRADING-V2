@@ -11,7 +11,7 @@ import Look from './Look'
 vi.mock('../components/PriceChart', () => ({ PriceChart: ({ bars }: { bars: unknown[] }) => <div data-testid="chart">{bars.length}</div> }))
 
 const look: LookData = {
-  symbol: 'NVDA', market: 'stocks', currency: 'USD', name: 'NVIDIA Corporation', live: null, price: 141.83, on: '2026-12-24', change: 0.0072, since: '2016-12-21', days: 2516,
+  symbol: 'NVDA', market: 'stocks', currency: 'USD', grown_in: 'USD', name: 'NVIDIA Corporation', live: null, price: 141.83, on: '2026-12-24', change: 0.0072, since: '2016-12-21', days: 2516,
   returns: { '1': -0.0857, '3': -0.3675, '6': 0.02, '12': null }, average_200: 197.56, high_52w: 238.9, low_52w: 119.2, day: { usual: 0.0329, worst: -0.1401 },
   worst_fall: { depth: -0.6634, from: '2021-11-29', to: '2022-10-14', now: -0.4062 },
   spy: { wild: 3.47, together: 0.72, grown: { '1': { own: 755, spy: 1084 }, '5': { own: 4813, spy: 1681 } }, worst_fall: -0.3372 },

@@ -9,7 +9,7 @@ from app.api import create_app
 from app.config import set_overrides
 from app.engine.look import facts, worst_fall
 from app.look_api import day_change
-from app.providers import look
+from app.providers import fx, look
 from app.store import BarStore
 
 
@@ -36,6 +36,18 @@ def test_next_to_spy_on_the_days_both_traded():
     f = facts(bars(own), bars(spy))
     assert f["spy"]["wild"] == pytest.approx(3, abs=0.1) and f["spy"]["together"] > 0.98
     assert set(f["spy"]["grown"]) == {"1", "5"} and f["spy"]["grown"]["1"]["spy"] == pytest.approx(1000 * spy[-1] / spy[-262], rel=0.03)
+
+
+def test_money_in_another_currency_is_compared_in_dollars(monkeypatch):
+    own, spy = bars(np.full(600, 50.0)), bars(np.full(600, 100.0))
+    half = own.index[300]
+    monkeypatch.setattr(fx, "rates", lambda store, currency: pd.Series([4.0, 5.0], index=[own.index[0].date(), half.date()]) if currency == "GBP" else None)
+    f = facts(own, spy, fx.in_dollars(None, own["close"], "GBp"))
+    assert f["spy"]["grown"]["1"] == {"own": 1000, "spy": 1000} and f["returns"]["12"] == 0
+    monkeypatch.setattr(fx, "rates", lambda store, currency: pd.Series([4.0, 5.0], index=[own.index[0].date(), own.index[-100].date()]))
+    assert facts(own, spy, fx.in_dollars(None, own["close"], "RON"))["spy"]["grown"]["1"]["own"] == 800          # the leu fell, the price did not
+    monkeypatch.setattr(fx, "rates", lambda store, currency: None)
+    assert fx.in_dollars(None, own["close"], "TRY") is None
 
 
 def test_a_coin_is_compared_on_weekdays_only():

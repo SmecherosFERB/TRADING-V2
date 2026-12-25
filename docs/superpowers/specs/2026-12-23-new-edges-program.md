@@ -1185,3 +1185,6 @@ and **it fails the rule** in the last one. The finder marks the cheap stocks tha
   A country can be chosen, so every company of the Bucharest exchange that is big enough to compare is seen with its place in Europe.
 - **The test, E1:** the large European companies with the highest book value for their price (Ken French, Europe, 6 portfolios ME × BE/ME, "BIG HiBM", value-weighted, in dollars), less 0.5% a year, against his European
   market. Periods: Jul 1990–2006 and 2007–latest. **Rule:** as before, a higher Sharpe ratio in every period and more a year in the last. One more version.
+- **Result (not met):** 12.4% a year against 10.5% in 1990–2006 (Sharpe 0.56 against 0.48), 4.7% against 5.3% since 2007 (0.25 against 0.29), whole time 8.1% against 7.6%, worst fall −66% against −59%, ahead in 47%
+  of the ten-year stretches. Information only, like the US list.
+- **Followed:** the European list is written down once a month too and followed in dollars, dividends included, next to VGK (all of developed Europe).

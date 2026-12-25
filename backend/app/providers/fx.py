@@ -70,3 +70,13 @@ def rates(store: BarStore, currency: str) -> pd.Series | None:
         return None
     s = pd.read_csv(path, header=None, index_col=0).iloc[:, 0]
     return pd.Series(s.to_numpy(dtype=float), index=[date.fromisoformat(str(d)) for d in s.index])
+
+
+def in_dollars(store: BarStore, close: pd.Series, currency: str) -> pd.Series | None:
+    """Prices of another currency in dollars, day by day, since the first rate (pence change like pounds); None without rates."""
+    if currency == "USD":
+        return close
+    r = rates(store, {"GBp": "GBP", "GBX": "GBP"}.get(currency, currency))
+    if r is None:
+        return None
+    return (close / pd.Series(r.to_numpy(), index=pd.DatetimeIndex(r.index)).reindex(close.index, method="ffill")).dropna()

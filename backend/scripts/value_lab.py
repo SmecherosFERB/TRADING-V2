@@ -19,6 +19,7 @@ OUT = Path(__file__).resolve().parents[1] / "app" / "research" / "value_test.jso
 COST, COST_STRONG = 0.005 / 12, 0.025 / 12                 # a year of trading, taken off month by month; momentum changes every month
 PERIODS = {"1963–1989": ("1963-07", "1989-12"), "1990–2006": ("1990-01", "2006-12"), "2007–now": ("2007-01", None)}
 VERSIONS = ("cheap", "profitable", "strong_too")
+EUROPE = {"1990–2006": ("1990-07", "2006-12"), "2007–now": ("2007-01", None)}
 RECENT = "2024-01"                                         # only shown next to the periods, no part of the rule
 CHEAP_AND_PROFITABLE = ["BM4 OP4", "BM4 OP5", "BM5 OP4", "HiBM HiOP"]
 
@@ -47,6 +48,13 @@ def returns() -> pd.DataFrame:
     d = pd.DataFrame({"cheap": cheap, "strong_too": (cheap + strong) / 2, "profitable": both.mean(axis=1) - COST,
                       "market": f["Mkt-RF"] + f["RF"], "bills": f["RF"]})
     return d["1963-07":].dropna()
+
+
+def europe() -> pd.DataFrame:
+    """The large European companies with the most book value for their price, next to the European market, in dollars."""
+    f = table("Europe_3_Factors")
+    d = pd.DataFrame({"cheap": table("Europe_6_Portfolios_ME_BE-ME", "Average Value Weighted Returns -- Monthly")["BIG HiBM"] - COST, "market": f["Mkt-RF"] + f["RF"], "bills": f["RF"]})
+    return d["1990-07":].dropna()
 
 
 def figures(r: pd.Series, bills: pd.Series) -> dict:
@@ -78,6 +86,11 @@ def main() -> None:
         out["ahead"][n] = {str(y): windows(d, n, y) for y in (1, 5, 10, 20)}
         last = out["periods"]["2007–now"]
         out.setdefault("passed", {})[n] = all(p[n]["sharpe"] > p["market"]["sharpe"] for p in out["periods"].values()) and last[n]["year"] > last["market"]["year"]
+    e = europe()
+    periods = {label: {n: figures(e[a:b][n], e[a:b]["bills"]) for n in ("cheap", "market")} for label, (a, b) in EUROPE.items()}
+    now = periods["2007–now"]
+    out["europe"] = {"from": str(e.index[0]), "to": str(e.index[-1]), "periods": periods, "whole": {n: figures(e[n], e["bills"]) for n in ("cheap", "market")},
+                     "ahead": windows(e, "cheap", 10), "passed": all(p["cheap"]["sharpe"] > p["market"]["sharpe"] for p in periods.values()) and now["cheap"]["year"] > now["market"]["year"]}
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, ensure_ascii=False, indent=1))
 

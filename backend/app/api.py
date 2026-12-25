@@ -30,6 +30,7 @@ from app.engine.pipeline import Context
 from app.engine.plan import resize
 from app.engine.positions import position_metrics, positions_summary, price_alerts
 from app.engine.validation import agg, calibration
+from app.engine.value import EUROPE
 from app.export import export_filename, render_signal_markdown
 from app.logs import install_logging
 from app.look_api import make_look_router
@@ -813,7 +814,8 @@ def create_app(data_dir: Path | None = None, start_scheduler: bool = True, runne
 
     app.include_router(make_account_router(get_conn, store))
     app.include_router(make_look_router(get_conn, store, _name_or_lookup))
-    app.include_router(make_value_router(get_conn, store, Companies(data / "figures.json")))
+    app.include_router(make_value_router(get_conn, store, {
+        "us": Companies(data / "figures.json"), "europe": Companies(data / "figures_europe.json", region=EUROPE)}))
     app.include_router(make_alpaca_router(db_path, store))  # Alpaca paper trading: stock BUYs and the portfolios
 
     app.include_router(make_pro_router(data / "crypto_pro.db", bars=store))  # Crypto Pro: its own database; it only reads the stored prices

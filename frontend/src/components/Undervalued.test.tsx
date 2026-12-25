@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
-import { company, undervalued } from '../../e2e/companies'
+import { company, europe, undervalued } from '../../e2e/companies'
 import * as api from '../lib/api'
 import { Undervalued, ValuationCard } from './Undervalued'
 
@@ -44,6 +44,22 @@ it('can show only those that rise again', async () => {
   expect(within(screen.getByRole('list', { name: 'Undervalued stocks' })).getAllByRole('listitem')).toHaveLength(1)
 })
 
+it('has Europe too, each price in the money of its exchange, and one country at a time', async () => {
+  const get = vi.spyOn(api, 'getUndervalued').mockImplementation(async (r) => (r === 'europe' ? europe : undervalued) as never)
+  show(<Undervalued />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Europe' }))
+  expect(await screen.findByText(/2,099 European companies compared/)).toBeInTheDocument()
+  expect(screen.getByRole('note')).toHaveTextContent(/Cheap European stocks made 8\.1% a year since 1990 and all of Europe 7\.6%\. Since 2007 it was the other way round: 4\.7% against 5\.2%/)
+  await userEvent.click(screen.getByRole('button', { name: /FGP\.L/ }))
+  expect(screen.getByText(/a share, cheaper/)).toHaveTextContent('230.60p a share')
+  await userEvent.selectOptions(screen.getByLabelText('Exchange in'), 'Romania')
+  expect(get).toHaveBeenLastCalledWith('europe', 'Romania')
+  expect(within(screen.getByRole('list', { name: 'Undervalued stocks' })).getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: /EL\.RO/ }))
+  expect(screen.getByText(/a share, cheaper/)).toHaveTextContent('49.70 RON a share')
+  localStorage.clear()
+})
+
 it('follows the lists without judging them too early', async () => {
   vi.spyOn(api, 'getUndervalued').mockResolvedValue(undervalued as never)
   show(<Undervalued />)
@@ -56,7 +72,7 @@ it('follows the lists without judging them too early', async () => {
 })
 
 it('places one stock among all, and shows nothing for what is not compared', async () => {
-  const get = vi.spyOn(api, 'getValuation').mockResolvedValue({ ...company('NVDA', null), peer_price: 200, as_of: '', compared: 1964, checks_named: undervalued.checks } as never)
+  const get = vi.spyOn(api, 'getValuation').mockResolvedValue({ ...company('NVDA', null), peer_price: 200, as_of: '', region: 'us', compared: 1964, checks_named: undervalued.checks } as never)
   const { container, unmount } = show(<ValuationCard symbol="NVDA" />)
   expect(await screen.findByText(/Rather expensive: cheaper than 40% of 1,964 US companies, and than 90% of its sector\./)).toBeInTheDocument()
   expect(screen.getByText('more than double')).toBeInTheDocument()

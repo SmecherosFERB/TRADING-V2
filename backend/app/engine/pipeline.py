@@ -488,7 +488,7 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         # the Core book's assets are downloaded with the market (never scanned for signals)
         extras = set(core_symbols()[market]) if get_param("strategies.core_book.enabled") else set()
         if market == "stocks":
-            tracked |= value.symbols(ctx.conn)           # the lists of undervalued stocks are followed next to SPY
+            tracked |= value.followed_in_us(ctx.conn)    # the lists of undervalued stocks are followed next to SPY
         again = f"{market}_dividends_redone"             # once: histories saved while small dividends were missed
         if market == "stocks" and not db.get_meta(ctx.conn, again):
             ctx.store.stale_history |= {(market, s) for s in extras | set(benchmarks)}
@@ -609,10 +609,13 @@ def _run(market: Market, ctx: Context, session, run_id: int) -> dict:
         except Exception:  # noqa: BLE001
             log.exception("comparison with chance failed")
         if market == "stocks" and ctx.fetch_figures is not None:
-            try:   # the month's list of undervalued stocks, written down once
-                summary["undervalued_list"] = value.write_down(ctx.conn, value.rate(ctx.fetch_figures(value.MIN_PRICE, value.MIN_WORTH)), session)
-            except Exception as e:  # noqa: BLE001 - tried again with the next run
-                log.warning("the month's undervalued stocks could not be listed: %s: %s", type(e).__name__, e)
+            for region in value.REGIONS.values():        # the month's lists of undervalued stocks, written down once
+                try:
+                    d = value.rate(ctx.fetch_figures(region.name, region.min_price, region.min_worth), region)
+                    summary.setdefault("undervalued_lists", {})[region.name] = value.write_down(ctx.conn, d, session, region)
+                except Exception as e:  # noqa: BLE001 - tried again with the next run
+                    log.warning("the month's undervalued stocks (%s) could not be listed: %s: %s", region.name, type(e).__name__, e)
+            value.refresh_europe(ctx.conn, ctx.store, ctx.now, session)
         summary["position_alerts"] = _check_positions(market, ctx, session)
         summary["earnings_refreshed"] = _refresh_waiting_earnings(market, ctx, session)
         db.finish_run(ctx.conn, run_id, "ok", summary)

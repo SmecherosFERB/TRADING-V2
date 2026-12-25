@@ -8,13 +8,15 @@ import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 import requests
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.engine import value
 from app.providers import figures
+from app.providers.look import is_foreign
 from app.store import NY, BarStore
 
 log = logging.getLogger(__name__)
@@ -25,14 +27,14 @@ SHOWN = 300                        # the cheapest ones in the long table; any ot
 class Companies:
     """The figures of all companies, asked for twice a day at most and kept on disk for when the source doesn't answer."""
 
-    def __init__(self, file: Path, fetch: Callable = figures.fetch):
-        self.file, self.fetch, self.lock = file, fetch, threading.Lock()
+    def __init__(self, file: Path, fetch: Callable = figures.fetch, region: value.Region = value.US):
+        self.file, self.fetch, self.region, self.lock = file, fetch, region, threading.Lock()
         self.at: datetime | None = None
         self.tried: datetime | None = None
         self.rated: pd.DataFrame | None = None
 
     def _keep(self, rows: list[dict], at: datetime) -> None:
-        self.rated, self.at = value.rate(rows), at
+        self.rated, self.at = value.rate(rows, self.region), at
 
     def _saved(self) -> None:
         try:
@@ -51,7 +53,7 @@ class Companies:
             if old and (self.tried is None or now - self.tried > AGAIN or self.rated is None):
                 self.tried = now
                 try:
-                    rows = self.fetch(value.MIN_PRICE, value.MIN_WORTH)
+                    rows = self.fetch(self.region.name, self.region.min_price, self.region.min_worth)
                     self._keep(rows, now)
                     part = self.file.with_suffix(".part")
                     part.write_text(json.dumps({"at": now.isoformat(), "rows": rows}), encoding="utf-8")
@@ -63,27 +65,30 @@ class Companies:
             return self.rated, self.at
 
 
-def make_value_router(get_conn: Callable, store: BarStore, companies: Companies) -> APIRouter:
+def make_value_router(get_conn: Callable, store: BarStore, companies: dict[str, Companies]) -> APIRouter:
     r = APIRouter(prefix="/api/value")
 
     @r.get("")
-    def everything(conn=Depends(get_conn)):
+    def everything(region: Literal["us", "europe"] = "us", place: str = Query("", max_length=40), conn=Depends(get_conn)):
         now = datetime.now(UTC)
-        d, at = companies.get(now)
+        d, at = companies[region].get(now)
         today, listed = now.astimezone(NY).date(), value.pick(d)
-        place = {s: n for n, s in enumerate(listed, 1)}
-        cheapest = [s for s in d.index[:SHOWN] if d.at[s, "cheap"] == d.at[s, "cheap"]]
-        return {"as_of": at.isoformat(), "compared": int(d["cheap"].notna().sum()), "sound": int(d["sound"].sum()), "checks": value.CHECKS,
-                "rows": [value.row(d, s, today, place.get(s)) for s in dict.fromkeys([*listed, *cheapest])],
-                "test": value.test(), "followed": value.followed(conn, store)}
+        rank = {s: n for n, s in enumerate(listed, 1)}
+        known = d[d["cheap"].notna() & ((d["place"] == place) if place else True)]
+        cheapest = known.index[:SHOWN]
+        return {"as_of": at.isoformat(), "region": region, "compared": int(d["cheap"].notna().sum()), "sound": int(d["sound"].sum()), "checks": value.CHECKS,
+                "places": sorted(d.loc[d["cheap"].notna(), "place"].unique()) if region == "europe" else [],
+                "rows": [value.row(d, s, today, rank.get(s)) for s in dict.fromkeys([*listed, *cheapest])],
+                "test": value.test(), "followed": value.followed(conn, store, value.REGIONS[region])}
 
     @r.get("/{symbol}")
     def one(symbol: str):
         now, s = datetime.now(UTC), symbol.strip().upper()
-        d, at = companies.get(now)
+        region = "europe" if is_foreign(s) else "us"
+        d, at = companies[region].get(now)
         if s not in d.index:
-            raise HTTPException(404, f"{s} is not compared: only common stocks on a US exchange, of companies worth $1 billion or more and traded for $5 million a day")
+            raise HTTPException(404, f"{s} is not compared: only common stocks {'on a European' if region == 'europe' else 'on a US'} exchange, of companies big and traded enough")
         place = {x: n for n, x in enumerate(value.pick(d), 1)}
-        return {"as_of": at.isoformat(), "compared": int(d["cheap"].notna().sum()), "checks_named": value.CHECKS, **value.row(d, s, now.astimezone(NY).date(), place.get(s))}
+        return {"as_of": at.isoformat(), "region": region, "compared": int(d["cheap"].notna().sum()), "checks_named": value.CHECKS, **value.row(d, s, now.astimezone(NY).date(), place.get(s))}
 
     return r

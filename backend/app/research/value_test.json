@@ -140,5 +140,49 @@
   "cheap": false,
   "profitable": false,
   "strong_too": false
+ },
+ "europe": {
+  "from": "1990-07",
+  "to": "2026-10",
+  "periods": {
+   "1990–2006": {
+    "cheap": {
+     "year": 0.1243,
+     "sharpe": 0.56,
+     "worst": -0.394
+    },
+    "market": {
+     "year": 0.1054,
+     "sharpe": 0.48,
+     "worst": -0.446
+    }
+   },
+   "2007–now": {
+    "cheap": {
+     "year": 0.0468,
+     "sharpe": 0.25,
+     "worst": -0.658
+    },
+    "market": {
+     "year": 0.0525,
+     "sharpe": 0.29,
+     "worst": -0.59
+    }
+   }
+  },
+  "whole": {
+   "cheap": {
+    "year": 0.0813,
+    "sharpe": 0.36,
+    "worst": -0.658
+   },
+   "market": {
+    "year": 0.0762,
+    "sharpe": 0.36,
+    "worst": -0.59
+   }
+  },
+  "ahead": 0.467,
+  "passed": false
  }
 }

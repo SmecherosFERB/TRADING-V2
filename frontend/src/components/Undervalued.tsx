@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Check, ChevronDown, CircleHelp, X } from 'lucide-react'
 import { getUndervalued, getValuation } from '../lib/api'
-import type { CompanyValue, Undervalued as Data } from '../lib/types'
+import type { CompanyValue, Undervalued as Data, ValueRegion } from '../lib/types'
 import { fmtDate, fmtPrice } from '../lib/format'
 import { Fold } from './Fold'
 import { Card, CardHeader, EmptyState, Segmented, Skeleton, ToggleChip, buttonClass, focusRing } from './ui'
@@ -14,7 +14,11 @@ const plain = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`
 const tone = (x: number) => (x >= 0 ? 'text-emerald-300' : 'text-rose-300')
 /** What $100 of the company brings in a year. */
 const per100 = (x: number | null) => (x == null ? '–' : `${x < 0 ? '−' : ''}$${Math.abs(x * 100).toFixed(2)}`)
-const worth = (x: number) => (x >= 1e12 ? `$${(x / 1e12).toFixed(1)} trillion` : `$${(x / 1e9).toFixed(x < 1e10 ? 1 : 0)} billion`)
+const worth = (x: number) => (x >= 1e12 ? `$${(x / 1e12).toFixed(1)} trillion` : x < 1e9 ? `$${Math.round(x / 1e6)} million` : `$${(x / 1e9).toFixed(x < 1e10 ? 1 : 0)} billion`)
+const SIGN: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' }
+/** A share price in the money of its exchange; London counts in pence. */
+const priced = (x: number, currency: string) => (SIGN[currency] ? `${SIGN[currency]}${fmtPrice(x)}` : `${fmtPrice(x)}${currency === 'GBX' ? 'p' : ` ${currency}`}`)
+const OF = { us: 'US', europe: 'European' }
 const month = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 const isFinance = (r: CompanyValue) => r.sector === 'Finance'
 
@@ -60,7 +64,7 @@ function Peers({ r }: { r: CompanyValue }) {
   const gap = r.peer_price / r.price - 1
   return (
     <p className="text-sm text-zinc-300">
-      Priced like the middle company of its kind ({r.peers}) it would cost {gap > 1 ? <b className="text-zinc-100">more than double</b> : <><b className="num text-zinc-100">${fmtPrice(r.peer_price)}</b> ({pct(gap, 0)})</>}.
+      Priced like the middle company of its kind ({r.peers}) it would cost {gap > 1 ? <b className="text-zinc-100">more than double</b> : <><b className="num text-zinc-100">{priced(r.peer_price, r.currency)}</b> ({pct(gap, 0)})</>}.
       <span className="text-zinc-500"> A comparison, not a forecast: the market often has a reason for the difference.</span>
     </p>
   )
@@ -71,7 +75,7 @@ function Notes({ r }: { r: CompanyValue }) {
   return <ul className="list-disc space-y-1 pl-4 text-sm text-amber-300 marker:text-amber-400/60">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
 }
 
-function Row({ r, names, ranked }: { r: CompanyValue; names: Record<string, string>; ranked: boolean }) {
+function Row({ r, names, ranked, place }: { r: CompanyValue; names: Record<string, string>; ranked: boolean; place: boolean }) {
   const [open, setOpen] = useState(false)
   const failed = Object.values(r.checks).filter((v) => v === false || v === 'unknown').length
   return (
@@ -84,7 +88,7 @@ function Row({ r, names, ranked }: { r: CompanyValue; names: Record<string, stri
             <span className="font-semibold text-zinc-100">{r.symbol}</span><span className="truncate text-sm text-zinc-300">{r.name}</span>
           </span>
           <span className={clsx('block truncate text-xs text-zinc-500', ranked && 'pl-7')}>
-            {r.industry || r.sector}, {worth(r.worth)}{!ranked && failed > 0 && <span className="text-rose-300"> · {failed} {failed === 1 ? 'check' : 'checks'} not passed</span>}
+            {!ranked && failed > 0 && <><span className="text-rose-300">{failed} {failed === 1 ? 'check' : 'checks'} not passed</span> · </>}{place && `${r.place}, `}{r.industry || r.sector}, {worth(r.worth)}
           </span>
         </span>
         <span className="num text-right text-sm font-medium text-zinc-100 sm:hidden">{per100(r.profit_yield)}<span className="block text-xs font-normal text-zinc-500">profit per $100</span></span>
@@ -97,7 +101,7 @@ function Row({ r, names, ranked }: { r: CompanyValue; names: Record<string, stri
       {open && (
         <div className="grid gap-4 border-t border-zinc-800/60 bg-zinc-950/30 px-4 py-4 md:grid-cols-2">
           <div className="space-y-3">
-            <p className="text-sm text-zinc-300">${fmtPrice(r.price)} a share, cheaper than <b className="num text-zinc-100">{Math.floor(r.cheap ?? 0)}%</b> of all companies.{r.rising && ' It is above its average of the last 200 days and up over the year: the market has started to agree.'}</p>
+            <p className="text-sm text-zinc-300">{priced(r.price, r.currency)} a share, cheaper than <b className="num text-zinc-100">{Math.floor(r.cheap ?? 0)}%</b> of all companies.{r.rising && ' It is above its average of the last 200 days and up over the year: the market has started to agree.'}</p>
             <Dollars r={r} /><Peers r={r} />
             <Link to={`/look?symbol=${encodeURIComponent(r.symbol)}&market=stocks`} className={buttonClass('secondary', 'sm')}>Chart, risk and news of {r.symbol}</Link>
           </div>
@@ -125,22 +129,40 @@ function Tested({ t }: { t: Data['test'] }) {
   )
 }
 
+function TestedInEurope({ t }: { t: Data['test'] }) {
+  const e = t.europe
+  return (
+    <div className="space-y-3 text-sm text-zinc-300">
+      <p className="max-w-prose">What the large European companies cheapest for their book value made a year, in dollars and after costs, dead companies included:</p>
+      <table className="w-full max-w-md text-sm">
+        <thead className="text-xs text-zinc-500"><tr><th className="py-1.5 text-left font-medium">Years</th><th className="px-2 py-1.5 text-right font-medium">Cheap ones</th><th className="py-1.5 pl-2 text-right font-medium">All of Europe</th></tr></thead>
+        <tbody className="divide-y divide-zinc-800/60">{[...Object.entries(e.periods), ['Whole time', e.whole] as const].map(([label, p]) => (
+          <tr key={label}><td className="py-1.5 text-zinc-300">{label}</td>
+            <td className={clsx('num px-2 py-1.5 text-right', p.cheap.year > p.market.year ? 'font-semibold text-zinc-100' : 'text-zinc-400')}>{plain(p.cheap.year)}</td>
+            <td className={clsx('num py-1.5 pl-2 text-right', p.market.year > p.cheap.year ? 'font-semibold text-zinc-100' : 'text-zinc-400')}>{plain(p.market.year)}</td></tr>))}</tbody>
+      </table>
+      <p className="max-w-prose">They ended ahead in {plain(e.ahead, 0)} of all ten-year stretches, and their worst fall was {plain(-e.whole.cheap.worst, 0)} (all of Europe {plain(-e.whole.market.worst, 0)}). That fails our rule, so your plan buys none of them.</p>
+      <p className="text-xs text-zinc-500">Source: {t.source}, to {e.to}. It covers 16 western markets: Romania, Poland, Hungary and Czechia are not among them.</p>
+    </div>
+  )
+}
+
 function Followed({ f }: { f: Data['followed'] }) {
   const [shown, setShown] = useState(f.lists[0]?.month)
   const list = f.lists.find((l) => l.month === shown) ?? f.lists[0]
   const before = list && f.lists[f.lists.indexOf(list) + 1]
   const fresh = before ? list.symbols.filter((s) => !before.symbols.some((b) => b.symbol === s.symbol)).map((s) => s.symbol) : []
-  if (!f.lists.length) return <p className="max-w-prose text-sm text-zinc-300">The first list is written down with the next run of the US market. From then on you see here what each month’s list made, next to SPY. No list is ever changed afterwards.</p>
+  if (!f.lists.length) return <p className="max-w-prose text-sm text-zinc-300">The first list is written down with the next run of the US market. From then on you see here what each month’s list made, next to {f.beside === 'SPY' ? 'SPY' : `${f.beside}, a fund of all European stocks`}. No list is ever changed afterwards.</p>
   return (
     <div className="space-y-3 text-sm text-zinc-300">
       <table className="w-full max-w-xl text-sm">
-        <thead className="text-xs text-zinc-500"><tr><th className="py-1.5 text-left font-medium">List of</th><th className="px-2 py-1.5 text-right font-medium">Its stocks since</th><th className="py-1.5 pl-2 text-right font-medium">SPY</th></tr></thead>
+        <thead className="text-xs text-zinc-500"><tr><th className="py-1.5 text-left font-medium">List of</th><th className="px-2 py-1.5 text-right font-medium">Its stocks since</th><th className="py-1.5 pl-2 text-right font-medium">{f.beside}</th></tr></thead>
         <tbody className="divide-y divide-zinc-800/60">{f.lists.map((l) => (
           <tr key={l.month}><td className="py-1.5"><button type="button" aria-pressed={l === list} onClick={() => setShown(l.month)} className={clsx('rounded underline-offset-4 hover:underline', focusRing, l === list && 'font-semibold text-zinc-100')}>{month(l.month)}</button><span className="block text-xs text-zinc-500">from {fmtDate(l.on)}</span></td>
             <td className={clsx('num px-2 py-1.5 text-right', l.made == null ? 'text-zinc-500' : tone(l.made))}>{l.made == null ? 'no prices yet' : pct(l.made)}</td>
-            <td className="num py-1.5 pl-2 text-right text-zinc-300">{l.spy == null ? '–' : pct(l.spy)}</td></tr>))}</tbody>
+            <td className="num py-1.5 pl-2 text-right text-zinc-300">{l.beside == null ? '–' : pct(l.beside)}</td></tr>))}</tbody>
       </table>
-      <p className="text-xs text-zinc-500">{f.lists.length < f.judged_after ? `Too early to judge: it takes ${f.judged_after} monthly lists.` : `Ahead of SPY with ${f.ahead} of ${f.of} lists.`} In equal parts, dividends included, costs not.</p>
+      <p className="text-xs text-zinc-500">{f.lists.length < f.judged_after ? `Too early to judge: it takes ${f.judged_after} monthly lists.` : `Ahead of ${f.beside} with ${f.ahead} of ${f.of} lists.`} In equal parts, {f.beside === 'SPY' ? '' : 'in dollars, '}dividends included, costs not.</p>
       <div>
         <h3 className="mb-2 text-xs font-medium text-zinc-400">The stocks of {month(list.month)}{fresh.length > 0 && `, new on it: ${fresh.join(', ')}`}</h3>
         <ul className="flex flex-wrap gap-1.5">{list.symbols.map((s) => (
@@ -150,49 +172,69 @@ function Followed({ f }: { f: Data['followed'] }) {
   )
 }
 
+const REGION = 'tv2-find-region'
+function savedRegion(): ValueRegion {
+  try { return localStorage.getItem(REGION) === 'europe' ? 'europe' : 'us' } catch { return 'us' }
+}
+
+function Choice({ label, all, value, options, onChange }: { label: string; all: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-xs text-zinc-400">{label}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-44 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-accent">
+        <option value="">{all}</option>{options.map((o) => <option key={o}>{o}</option>)}
+      </select>
+    </label>
+  )
+}
+
 const COLS = ['Company', 'Profit per $100', 'Cash per $100', 'At its peers’ price', '1 year'] as const
 
 /** Cheap companies that are not broken, with what the past says about buying them. */
 export function Undervalued() {
+  const [region, setRegion] = useState<ValueRegion>(savedRegion)
+  const [place, setPlace] = useState('')
   const [view, setView] = useState<'list' | 'all'>('list')
   const [sector, setSector] = useState('')
   const [rising, setRising] = useState(false)
   const [more, setMore] = useState(40)
-  const q = useQuery({ queryKey: ['undervalued'], queryFn: getUndervalued, staleTime: 600_000, retry: 1 })
+  const q = useQuery({ queryKey: ['undervalued', region, place], queryFn: () => getUndervalued(region, place), placeholderData: (old) => (old?.region === region ? old : undefined), staleTime: 600_000, retry: 1 })
   const d = q.data
   const listed = useMemo(() => d?.rows.filter((r) => r.listed != null) ?? [], [d])
   const all = useMemo(() => [...(d?.rows ?? [])].sort((a, b) => (b.cheap ?? 0) - (a.cheap ?? 0)), [d])
   const sectors = useMemo(() => [...new Set(all.map((r) => r.sector))].sort(), [all])
-  if (q.isPending) return <Skeleton className="h-96" />
-  if (q.isError) return <Card><CardHeader title="Undervalued stocks" /><EmptyState title="The company figures could not be loaded">{(q.error as Error).message}</EmptyState></Card>
-  const t = q.data.test, last = Object.values(t.periods).at(-1)!
-  const chosen = (view === 'list' ? listed : all.filter((r) => !sector || r.sector === sector)).filter((r) => !rising || r.rising)
+  const goTo = (r: ValueRegion) => {
+    setRegion(r); setPlace(''); setSector(''); setMore(40)
+    try { localStorage.setItem(REGION, r) } catch { /* private window */ }
+  }
+  const where = <Segmented value={region} onChange={goTo} options={[{ value: 'us', label: 'US' }, { value: 'europe', label: 'Europe' }]} />
+  if (q.isPending) return <Card><CardHeader title="Undervalued stocks" right={where} /><Skeleton className="m-4 h-96" /></Card>
+  if (q.isError) return <Card><CardHeader title="Undervalued stocks" right={where} /><EmptyState title="The company figures could not be loaded">{(q.error as Error).message}</EmptyState></Card>
+  const t = q.data.test, last = Object.values(region === 'us' ? t.periods : t.europe.periods).at(-1)!
+  const chosen = (view === 'list' ? listed : all.filter((r) => (!sector || r.sector === sector) && (!place || r.place === place))).filter((r) => !rising || r.rising)
   const note = (label: string): ReactNode => <span key={label} className={label === 'Company' ? '' : 'text-right'}>{label}</span>
   return (
     <Card>
-      <CardHeader title="Undervalued stocks" sub={`${q.data.compared.toLocaleString('en-US')} US companies compared, figures of ${fmtDate(q.data.as_of.slice(0, 10))}.`}
-        right={<Segmented value={view} onChange={setView} options={[{ value: 'list', label: 'Cheap and sound' }, { value: 'all', label: 'All the cheapest' }]} />} />
+      <CardHeader title="Undervalued stocks" sub={`${q.data.compared.toLocaleString('en-US')} ${OF[region]} companies compared, figures of ${fmtDate(q.data.as_of.slice(0, 10))}.`} right={where} />
       <p role="note" className="border-b border-zinc-800/80 px-4 py-3 text-sm leading-relaxed text-zinc-300">
-        <span className="font-semibold text-zinc-100">A place to start your own research, not a part of your plan.</span> Cheap US stocks made {plain(t.whole.cheap.year)} a year since 1963 and all US stocks {plain(t.whole.market.year)}. Since 2007 it was the other way round: {plain(last.cheap.year)} against {plain(last.market.year)}. Buy several or none: a single one can stay cheap for years.
+        <span className="font-semibold text-zinc-100">A place to start your own research, not a part of your plan.</span> {region === 'us'
+          ? <>Cheap US stocks made {plain(t.whole.cheap.year)} a year since 1963 and all US stocks {plain(t.whole.market.year)}.</>
+          : <>Cheap European stocks made {plain(t.europe.whole.cheap.year)} a year since 1990 and all of Europe {plain(t.europe.whole.market.year)}.</>} Since 2007 it was the other way round: {plain(last.cheap.year)} against {plain(last.market.year)}. Buy several or none: a single one can stay cheap for years.
       </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3">
+        <Segmented value={view} onChange={(v) => { setView(v); if (v === 'list') setPlace('') }} options={[{ value: 'list', label: 'Cheap and sound' }, { value: 'all', label: 'All the cheapest' }]} />
+        {region === 'europe' && <Choice label="Exchange in" all="All of Europe" value={place} options={q.data.places} onChange={(p) => { setPlace(p); setMore(40); if (p) setView('all') }} />}
+        {view === 'all' && <Choice label="Sector" all="All" value={sector} options={sectors} onChange={(s) => { setSector(s); setMore(40) }} />}
+        <ToggleChip pressed={rising} onClick={() => setRising((x) => !x)} dot="green">Only those already rising</ToggleChip>
+      </div>
       {view === 'list'
-        ? <p className="max-w-prose px-4 pt-3 text-xs text-zinc-500">The {listed.length} cheapest that pass every health check, at most five from a sector. Cheap means a low price for the profit, the cash and the operating profit together. Tap one for its checks.</p>
-        : (
-          <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
-            <label className="flex items-center gap-2 text-xs text-zinc-400">Sector
-              <select value={sector} onChange={(e) => { setSector(e.target.value); setMore(40) }} className="max-w-56 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-accent">
-                <option value="">All</option>{sectors.map((s) => <option key={s}>{s}</option>)}
-              </select>
-            </label>
-            <span className="text-xs text-zinc-500">{chosen.length} companies, broken ones too: what fails says so.</span>
-          </div>)}
-      <div className="px-4 pt-3"><ToggleChip pressed={rising} onClick={() => setRising((x) => !x)} dot="green">Only those already rising</ToggleChip></div>
+        ? <p className="max-w-prose px-4 pt-3 text-xs text-zinc-500">The {listed.length} cheapest that pass every health check, at most five from a sector{region === 'europe' && ', worth $500 million or more'}. Cheap means a low price for the profit, the cash and the operating profit together. Tap one for its checks.</p>
+        : <p className="max-w-prose px-4 pt-3 text-xs text-zinc-500">{chosen.length} companies, the cheapest first, broken ones too: what fails says so.{place && ' Cheap or not is judged against all of Europe.'}</p>}
       <div aria-hidden className="mt-2 hidden gap-x-4 border-b border-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-500 sm:grid sm:grid-cols-[minmax(0,1fr)_6rem_6rem_7rem_4.5rem_1rem]">{COLS.map(note)}<span /></div>
-      {chosen.length ? <ul aria-label="Undervalued stocks" className="divide-y divide-zinc-800/60">{chosen.slice(0, view === 'list' ? undefined : more).map((r) => <Row key={`${view}${r.symbol}`} r={r} names={q.data.checks} ranked={view === 'list'} />)}</ul>
+      {chosen.length ? <ul aria-label="Undervalued stocks" className="divide-y divide-zinc-800/60">{chosen.slice(0, view === 'list' ? undefined : more).map((r) => <Row key={`${view}${r.symbol}`} r={r} names={q.data.checks} ranked={view === 'list'} place={region === 'europe' && !place} />)}</ul>
         : <EmptyState title={rising ? 'None of them is rising now' : 'No company passes every check today'} />}
       {view === 'all' && chosen.length > more && <div className="border-t border-zinc-800/60 p-3 text-center"><button type="button" onClick={() => setMore((m) => m + 60)} className={buttonClass('secondary', 'sm')}>Show more</button></div>}
-      <Fold title="Does buying cheap stocks work?" note="1963 to today"><Tested t={t} /></Fold>
-      <Fold title="How the lists did" note={q.data.followed.lists.length ? `${q.data.followed.lists.length} so far` : 'starts with the next run'}><Followed f={q.data.followed} /></Fold>
+      <Fold title="Does buying cheap stocks work?" note={region === 'us' ? '1963 to today' : '1990 to today'}>{region === 'us' ? <Tested t={t} /> : <TestedInEurope t={t} />}</Fold>
+      <Fold title="How the lists did" note={q.data.followed.lists.length ? `${q.data.followed.lists.length} so far` : 'starts with the next run'}><Followed key={region} f={q.data.followed} /></Fold>
     </Card>
   )
 }
@@ -207,7 +249,7 @@ export function ValuationCard({ symbol }: { symbol: string }) {
   return (
     <Card>
       <CardHeader title="Is it cheap?" sub={c == null ? 'Some of its figures are missing, so it has no rank.'
-        : `${word}: cheaper than ${Math.floor(c)}% of ${r.compared.toLocaleString('en-US')} US companies${r.cheap_in_sector != null ? `, and than ${Math.floor(r.cheap_in_sector)}% of its sector` : ''}.`} />
+        : `${word}: cheaper than ${Math.floor(c)}% of ${r.compared.toLocaleString('en-US')} ${OF[r.region]} companies${r.cheap_in_sector != null ? `, and than ${Math.floor(r.cheap_in_sector)}% of its sector` : ''}.`} />
       <div className="space-y-3 px-4 py-3">
         <Dollars r={r} /><Peers r={r} /><Checks r={r} names={r.checks_named} /><Notes r={r} />
         <p className="text-xs text-zinc-500">{r.listed != null ? <>Number {r.listed} on the list of <Link to="/look" className="text-zinc-300 underline underline-offset-2">undervalued stocks</Link>. </> : null}Growing companies look expensive here and can still be worth it. Since 2007 cheap stocks earned less than the rest.</p>

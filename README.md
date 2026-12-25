@@ -244,9 +244,12 @@ and compares the ~2,000 worth $1 billion or more:
 - Tap one for what $100 of it buys, what it would cost at the price of its peers (a comparison, not a forecast), and what to know first: a fallen price, a one-off profit, results due soon.
 - **Look up** any US stock and the card *Is it cheap?* says where it stands.
 
+- **Europe** (the switch at the top) does the same for ~2,100 companies on twenty exchanges, compared among themselves. Choose an exchange, Bucharest too, to see every company of it that is big enough,
+  with prices in its own currency and sizes in dollars. The list of twenty holds only those worth $500 million or more.
+
 **It is for your own research; the plan buys none of them.** Portfolios of cheap US stocks (Ken French's library, dead companies included, after costs) made 13.6% a year since July 1963 against
 10.8% for all stocks, but 8.9% against 10.9% since 2007. Half in them and half in the fastest-rising stocks did a little better (10.0% since 2007), still behind. All failed the rule written down before the test (`backend/scripts/value_lab.py`). Each month's list is written down once and followed next
-to SPY, so in a year you can see whether it was worth anything.
+to SPY (Europe: VGK), so in a year you can see whether it was worth anything. Large cheap European stocks failed the same rule: 4.7% a year since 2007 against 5.3% for all of Europe.
 
 ## Look up any stock, fund or coin
 
@@ -293,7 +296,7 @@ On **Stats → Whole-account test**. Rules were written down before each run; ev
 - **What to expect from your money** (Stats → Your plan): a starting sum and a monthly deposit in 4,000 futures made of whole years of the last forty, next to a simple 60/40, SPY and
   T-bills. A quarter of the past gain is taken away from each, your fee per order is taken off for as many orders as each one needs, coins are left out, before tax. In the middle case SPY ends with more; in a bad one the plan does, with about a third of the drop.
   **Always in SPY** (same card, or Admin → Strategies → Core book) is your own choice between the two: 0 is the tested plan, 100 is plain SPY. More of it has meant more money in the middle case and deeper drops.
-- **Every method tested, 135 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
+- **Every method tested, 136 versions of them,** is listed under *Stats → Which methods work?*, with what it made before and since 2024 and why it is in or out.
 - **The trades to place wait for good prices:** if one fund or coin the plan chooses from has no price from the check day, or one that can't be right, the list says so
   instead of asking for wrong trades.
 - **The Core book, which holds 90% of the money, also held up on twenty years nobody had tested it on** (1987–2007, older funds of the

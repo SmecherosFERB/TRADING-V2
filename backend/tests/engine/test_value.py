@@ -7,6 +7,8 @@ import pytest
 
 from app import db
 from app.engine import value
+from app.providers import fx
+from app.store import BarStore
 
 TODAY = date(2026, 12, 28)
 
@@ -118,12 +120,63 @@ def test_a_list_is_written_down_once_a_month_and_followed_next_to_spy(tmp_path):
     assert "LOW" in value.symbols(conn) and len(value.symbols(conn)) == 5                          # one sector: five
     got = value.followed(conn, Prices(LOW=[10.0, 11.0], C00=[10.0, 10.0], SPY=[100.0, 102.0]))
     first = got["lists"][0]
-    assert (first["month"], first["stocks"], first["priced"], first["made"], first["spy"]) == ("2026-12", 5, 2, 0.05, 0.02)
+    assert (first["month"], first["stocks"], first["priced"], first["made"], first["beside"]) == ("2026-12", 5, 2, 0.05, 0.02)
     assert got["ahead"] == got["of"] == 1 and first["symbols"][0] == {"symbol": "LOW", "name": "LOW Inc.", "made": 0.1}
+    conn.close()
+
+
+def abroad(symbol: str, place: str = "Romania", currency: str = "RON", rate: float = 0.2, **over) -> dict:
+    """The same company on a European exchange: 200 million shares, its price in the money of that exchange."""
+    c = company(symbol, **over)
+    return c | {"price": c["price"] / rate, "place": place, "currency": currency, "shares": c["worth"] / c["price"], "exchange": "X", "country": place}
+
+
+def test_in_europe_prices_are_local_and_sizes_in_dollars():
+    d = value.rate([*(abroad(f"C{i:02}.RO", worth=(10 + i) * 1e9, whole_value=(12 + i) * 1e9) for i in range(20)),
+                    abroad("PENNY.L", "United Kingdom", "GBX", 0.0128, price=0.5, volume=1e7, worth=9e9, whole_value=11e9),
+                    abroad("SMALL.RO", worth=0.2e9, whole_value=0.24e9, volume=2_000.0), abroad("NEVER.RO", volume=500.0)], value.EUROPE)
+    assert d.at["C00.RO", "price"] == pytest.approx(250) and d.at["C00.RO", "traded"] == pytest.approx(50e6)
+    assert "PENNY.L" in d.index and "NEVER.RO" not in d.index                    # a low price is normal there, no trading is not
+    small = d.loc["SMALL.RO"]
+    assert small["sound"] and "SMALL.RO" not in value.pick(d) and value.pick(d)[0] == "PENNY.L"
+    said = value.notes(small, TODAY)
+    assert said == ["Only about $100 thousand of it is traded a day: use a limit order, a large one moves the price."]
+
+
+def test_two_classes_of_one_company_are_one_company():
+    d = market(company("A.A", name="Same", worth=7e9), company("A.B", name="Same", worth=7e9, volume=2e6))
+    assert "A.B" in d.index and "A.A" not in d.index
+
+
+def test_europes_list_is_kept_apart_and_followed_in_dollars(tmp_path, monkeypatch):
+    conn = db.connect(tmp_path / "t.db")
+    d = value.rate([abroad("LOW.RO", worth=5e9, whole_value=6e9), *(abroad(f"C{i}.RO") for i in range(3))], value.EUROPE)
+    assert value.write_down(conn, market(), TODAY) and value.write_down(conn, d, TODAY, value.EUROPE) and not value.write_down(conn, d, TODAY, value.EUROPE)
+    assert "LOW.RO" in value.symbols(conn, value.EUROPE) and "LOW.RO" not in value.symbols(conn) and "VGK" in value.followed_in_us(conn)
+    monkeypatch.setattr(fx, "rates", lambda store, currency: pd.Series([5.0, 4.0], index=[date(2026, 12, 28), date(2026, 12, 29)]))
+    prices = Prices(**{"LOW.RO": [10.0, 10.0], "VGK": [50.0, 51.0]})
+    got = value.followed(conn, prices, value.EUROPE)
+    assert got["beside"] == "VGK" and got["lists"][0]["made"] == 0.25 and got["lists"][0]["beside"] == 0.02       # the leu rose, the price did not
+    assert value.followed(conn, prices)["lists"][0]["stocks"] == 5
+    conn.close()
+
+
+def test_prices_of_the_european_lists_are_downloaded_and_one_failure_stops_nothing(tmp_path):
+    conn, store = db.connect(tmp_path / "t.db"), BarStore(tmp_path / "bars")
+    value.write_down(conn, value.rate([abroad("BAD.RO"), abroad("GOOD.RO", worth=11e9)], value.EUROPE), TODAY, value.EUROPE)
+
+    def fetch(symbol, start):
+        if symbol == "BAD.RO":
+            raise ValueError("no answer")
+        return pd.DataFrame({k: 10.0 for k in ("open", "high", "low", "close", "volume")}, index=pd.bdate_range(start, TODAY))
+
+    assert value.refresh_europe(conn, store, datetime(2026, 12, 28, 22, tzinfo=UTC), TODAY, fetch) == ["BAD.RO"]
+    assert store.load("europe", "GOOD.RO").index[-1].date() == TODAY
     conn.close()
 
 
 def test_the_result_of_the_test_is_shown_as_it_was():
     t = value.test()
+    assert t["europe"]["passed"] is False and t["europe"]["periods"]["2007–now"]["cheap"]["year"] < t["europe"]["periods"]["2007–now"]["market"]["year"]
     assert t["passed"] == {"cheap": False, "profitable": False, "strong_too": False}
     assert t["whole"]["cheap"]["year"] > t["whole"]["market"]["year"] and t["periods"]["2007–now"]["cheap"]["year"] < t["periods"]["2007–now"]["market"]["year"]
