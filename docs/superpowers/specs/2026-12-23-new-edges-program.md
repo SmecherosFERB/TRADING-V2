@@ -1121,3 +1121,30 @@ back once a year; 0.4 to 1.0 orders a year. It is *Admin → Strategies → Core
 - The fee per order from the settings is taken from the money every month: for the plan its orders a year at the band in use (213 at 2.5%, 72 at 10%), for the mix one order a year, and for the mix
   and SPY one more for each deposit. The drop shown stays the one of the returns alone.
 - Description only: no rule depends on it, no version is added.
+
+## Undervalued stocks finder (rules committed before any result)
+
+Asked for by the user: find undervalued stocks. Two separate things: a tested question (does buying cheap stocks earn more?) and a list the user can read.
+
+### The question and its rule
+
+The exact list below can't be tested on the past: free company figures from before the last five years, as they were known then and with the companies that disappeared, don't exist. Ken French's data library does
+have the monthly returns of portfolios of cheap US stocks, dead ones included. So two versions, both value-weighted, both less 0.5% a year for trading:
+
+- **V1, cheap:** a third each in the cheapest tenth by earnings, by cash flow and by book value (E/P, CF/P, BE/ME deciles, highest).
+- **V2, cheap and profitable:** a quarter each in the four portfolios with the two highest book-to-market fifths and the two highest operating-profitability fifths (25 portfolios BE/ME × OP).
+
+Periods: Jul 1963–Dec 1989, 1990–2006, 2007–latest. Against the whole US market of the same library.
+**Rule:** a version goes on to the whole-account test only if its Sharpe ratio is above the market's in all three periods AND its yearly return is above the market's in the last one.
+Otherwise the finder is information: a list for the user's own research, outside the plan, and it says so in the first line. Two versions are added to the count of tested methods either way.
+
+### The list
+
+- **Which stocks:** main listing of common stocks on NASDAQ, NYSE and AMEX, price $5 or more, company worth $1 billion or more, $5 million or more traded a day.
+- **Cheap:** the mean of three ranks among all of them (0–100, 100 = cheapest): operating profit ÷ enterprise value; free cash flow ÷ market value; net profit ÷ market value, with the lower of the last twelve
+  months and the last fiscal year, so a one-off gain doesn't make a company look cheap. Banks, insurers and property (sector Finance): net profit and book value ÷ market value only.
+- **Sound (it isn't cheap because it is broken):** a profit in the last twelve months and in the last fiscal year; free cash flow above zero (not asked of Finance); return on assets in the upper half (of its own
+  sector for Finance); net debt at most 4 × EBITDA (not asked of Finance); sales not down by more than 10% in a year; Piotroski score 5 or more.
+- **The list:** the twenty with the highest cheap rank that are sound, at most five from a sector. All the others stay visible, with the checks they fail.
+- **"Priced like its sector":** the price at which its three measures would equal the middle of its sector; the middle of the three. A comparison, not a forecast.
+- **Tracked from now on:** on the first run of each month the twenty are written down with their prices and followed next to SPY. Judged after 12 months at the earliest.
