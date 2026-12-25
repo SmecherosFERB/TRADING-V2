@@ -395,6 +395,7 @@ export interface AccountEquity {
   start?: number; added?: number   // money before the first trade, and added (less taken out) since
   money?: { id: number; on: string; amount: number }[]
   spy?: { points: number[]; value: number; return_pct: number } | null   // the same money on the same days in SPY; one value per point
+  currency?: string; own?: { currency: string; rate: number; rate_on: string; value: number; profit?: number; return_pct?: number; dollar_pct?: number } | null
   tax_pct?: number | null; after_tax_value?: number | null   // after-tax estimate on realised profit (U5)
   tax?: { stocks_pct: number; crypto_pct: number; amount: number }   // per market (2026-12-23, G3)
   contributions?: { id: number; symbol: string; market: string; status: "open" | "closed"; day_change: number; total: number; portfolio?: string }[]

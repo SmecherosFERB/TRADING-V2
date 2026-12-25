@@ -60,6 +60,23 @@ def remove(conn, money_id: int) -> float | None:
     return capital
 
 
+def in_currency(currency: str, value: float, return_pct: float, since: date | None, start: float, paid: list[tuple[date, float]], rate: pd.Series | None) -> dict | None:
+    """The account in the money you live on. `rate`: units of it for a dollar. Each payment counts at the rate of its own day."""
+    if rate is None or rate.empty:
+        return None
+    now = float(rate.iloc[-1])
+    out = {"currency": currency, "rate": round(now, 4), "rate_on": rate.index[-1].isoformat(), "value": round(value * now, 2)}
+    if since is None or rate.index[0] > since:
+        return out
+
+    def on(d: date) -> float:
+        return float(rate[rate.index <= d].iloc[-1])
+
+    put_in = start * on(since) + sum(amount * on(max(d, since)) for d, amount in paid)
+    dollar = now / on(since) - 1
+    return out | {"profit": round(value * now - put_in, 2), "return_pct": ((1 + return_pct / 100) * (1 + dollar) - 1) * 100, "dollar_pct": dollar * 100}
+
+
 def in_spy(points: list[dict], start: float, paid: list[tuple[date, float]], spy: pd.Series | None) -> dict | None:
     """The same money on the same days in SPY, dividends included. Every payment buys (or sells) at the close before its day."""
     if not points or spy is None or spy.empty:

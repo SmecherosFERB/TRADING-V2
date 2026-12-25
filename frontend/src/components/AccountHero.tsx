@@ -8,6 +8,7 @@ import { fmtDate } from '../lib/format'
 import { AnimatedNumber } from './motion'
 import { Fold } from './Fold'
 import { MoneyMoved } from './MoneyMoved'
+import { OwnCurrency, inCurrency } from './OwnCurrency'
 import { TradesByYear } from './TradesByYear'
 import { Segmented, Skeleton } from './ui'
 
@@ -209,6 +210,7 @@ export function AccountHero() {
           <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <AnimatedNumber value={d.value} format={(v) => money(v)} duration={1.1}
               className="num text-5xl font-light tracking-tight text-zinc-50 sm:text-6xl" />
+            {d.own && <span className="num text-sm text-zinc-400">{inCurrency(d.own.value, d.own.currency)}</span>}
             {has && (
               <span className={clsx('num text-sm font-medium', tone(d.change_day))}>
                 <AnimatedNumber value={d.change_day} format={signedMoney} /> ({signedPct(d.change_day_pct)}) <span className="font-normal text-zinc-400">last day</span>
@@ -254,6 +256,7 @@ export function AccountHero() {
       {has && <WhatMoved d={d} />}
       {has && <MoneyMoved rows={d.money ?? []} />}
       {has && <TradesByYear />}
+      <OwnCurrency d={d} />
     </section>
   )
 }

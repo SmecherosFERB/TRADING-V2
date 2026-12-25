@@ -1,6 +1,7 @@
 # All tunable numbers. Crypto-specific values go under crypto_overrides with the same path.
 account:
   capital: 10000
+  currency: USD        # also show the account in this currency (shown only: prices, orders and sizes stay in dollars)
   whole_shares: false  # Trades to place in whole shares only (T-bills take what is left over)
   funds: us  # us | european: which ETFs the Core book's list names (EU and UK brokers don't sell US ETFs to retail clients)
   rebalance_band_pct: 20  # G13: leave a holding alone while within ±this % of its target weight (0 = exact)

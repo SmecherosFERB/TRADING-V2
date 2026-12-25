@@ -15,6 +15,7 @@ from app.engine import money, mybook, tradebook
 from app.engine.account import account_curve
 from app.engine.actions import open_risk
 from app.engine.expect import BILLS, expect
+from app.providers import fx
 from app.store import BarStore
 
 
@@ -54,6 +55,9 @@ def make_account_router(get_conn: Callable, store: BarStore) -> APIRouter:
         spy = store.load("stocks", "SPY")
         out["spy"] = money.in_spy(out["points"], out["start"], [f for f in paid if since and f[0] > since],
                                   None if spy is None else pd.Series(spy["close"].to_numpy(dtype=float), index=spy.index.date).dropna())
+        currency = get_param("account.currency")
+        out["currency"] = currency
+        out["own"] = money.in_currency(currency, out["value"], out["total_pct"], since, out["start"], [f for f in paid if since and f[0] > since], fx.rates(store, currency))
         out["money"] = rows
         out["contributions"] = mybook.grouped(out["contributions"], book)
         gains = mybook.realised(placed)                    # a holding sold in part counts with that part

@@ -1032,3 +1032,18 @@ to 5.01 lei. Two questions, on the monthly returns of "What to expect" (Core boo
   T-bills. For the plan, 1999–2012 and 2013–2026 apart: **hedged classes are recommended only if, in both halves, the hedged plan has a higher Sharpe
   above euro cash and a smaller worst fall than the unhedged one.** Otherwise the app says that hedging was not clearly better and nothing changes.
 - A question about the owner's currency, not a new strategy; but the hedged plan is one more version tried: trials 127 → 128.
+
+**Result (11:20 UTC).** Growth a year and worst fall between month ends:
+
+| | Counted in | Plan | SPY |
+|---|---|---|---|
+| Feb 1999 – Nov 2026 | euros | 7.7%, −23.9% | 8.5%, −60.7% |
+| | dollars | 7.6%, −15.3% | 8.3%, −50.8% |
+| Aug 2005 – Nov 2026 | lei | 10.0%, −12.8% | 13.4%, −31.7% |
+| | dollars | 7.3%, −15.3% | 10.7%, −50.8% |
+
+- For a euro account the dollar added nothing to the return over 28 years, and falls half as deep again. For lei it added 2.5% a year and softened the falls: the leu
+  weakened when markets fell. That is history of one currency, not a promise.
+- **Hedging: not recommended, by the rule.** 1999–2012 the hedged plan was better (Sharpe 0.71 against 0.43, worst fall −9.7% against −23.9%); 2013–2026 it was worse
+  (0.61 against 0.93, −16.4% against −10.3%). Trials: 128.
+- In the app: Positions shows the account in the currency you choose, each payment at the rate of its day, and says how much of the change was the dollar's.

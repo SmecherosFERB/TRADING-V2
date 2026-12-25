@@ -132,3 +132,12 @@ def test_a_payment_and_the_capital_are_saved_together_or_not_at_all(tmp_path, mo
     with pytest.raises(sqlite3.Error):
         money.add(conn, date(2026, 12, 1), 500)
     assert db.get_settings(conn)["capital"] == before
+
+
+def test_the_account_in_your_own_currency_splits_off_the_dollar():
+    rate = pd.Series([4.0, 4.4, 5.0], index=[date(2026, 11, 2), date(2026, 11, 10), date(2026, 12, 24)])
+    got = money.in_currency("RON", 2310.0, 10.0, date(2026, 11, 3), 1000.0, [(date(2026, 11, 12), 1100.0)], rate)
+    assert got["value"] == 11550 and got["profit"] == pytest.approx(11550 - 4000 - 4840)       # each payment at its own day's rate
+    assert got["dollar_pct"] == pytest.approx(25) and got["return_pct"] == pytest.approx(37.5) and got["rate_on"] == "2026-12-24"
+    assert "profit" not in money.in_currency("RON", 1000.0, 0.0, None, 1000.0, [], rate)
+    assert money.in_currency("RON", 1000.0, 0.0, None, 1000.0, [], None) is None

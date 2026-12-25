@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
 from app.config import _lookup, apply_overrides, load_defaults
+from app.providers.fx import CURRENCIES
 
 
 @dataclass(frozen=True)
@@ -119,6 +120,7 @@ SCHEMA: list[Field] = [
     F("crypto_overrides.scoring.weights.liquidity", "Signals: scoring & history", "Crypto weight: liquidity", "Points for liquidity on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
     F("crypto_overrides.scoring.weights.regime", "Signals: scoring & history", "Crypto weight: market regime", "Points for market regime on crypto signals (default same as stocks; kept separate so changing the stock weights does not change crypto).", "int", 0, 100, "pts"),
     F("account.funds", "Trade plan", "Funds you can buy", "Brokers in the EU and the UK don't sell US-listed ETFs (SPY, IEF, ...) to retail clients. Choose \"european\" to get the same portfolio in funds they do sell: US dollar lines in London, same markets, same decisions. Tested 2019-2026: about 0.5% a year less than with the US funds. A change takes effect at the next weekly check. Alpaca paper always trades the US funds.", "choice", choices=("us", "european")),
+    F("account.currency", "Trade plan", "Your currency", "Shows the account in the money you live on too, and how much of its change came from the dollar. Rates of the European Central Bank. Prices, orders and sizes stay in dollars.", "choice", choices=CURRENCIES),
     F("account.whole_shares", "Trade plan", "Whole shares only", "Turn on if your broker doesn't sell parts of a share. The list then asks for the nearest whole number of each fund and puts what is left in T-bills. Replayed 2018–2026 it cost about 0.7% a year with $2,000 and next to nothing from $5,000 up.", "bool"),
     F("account.cash_check", "Trade plan", "Cash check", "A BUY is never worth more than your free cash: capital minus the portfolios' shares, open positions and today's higher-ranked BUYs. It is resized, or waits.", "bool"),
     F("account.crypto_cap", "Trade plan", "Crypto cap", "Coins move together with Bitcoin, so several crypto BUYs are close to one bet: crypto signal positions plus the crypto portfolios stay under the cap below; a crypto BUY above it is cut or waits.", "bool"),

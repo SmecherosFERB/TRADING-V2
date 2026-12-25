@@ -718,7 +718,7 @@ Old links such as `/admin?tab=logs` still open the right section.
 ![Admin → Settings](docs/screenshots/admin-settings.png)
 ![Admin → Health](docs/screenshots/admin-health.png)
 
-There is no login: run it on your home network only.
+Without a password (Admin → Connections) anyone on your network can open it. Even with one, keep it on your home network or behind a VPN.
 
 ## Data sources (free, unofficial)
 
@@ -732,6 +732,7 @@ There is no login: run it on your home network only.
 | VIX | CBOE | Yahoo (^VIX) → FRED |
 | BTC dominance | CoinGecko | — (builds up daily) |
 | Funding | Binance Futures | OKX |
+| Exchange rates (your own currency) | European Central Bank, through frankfurter.dev | Yahoo |
 | News | Yahoo Finance RSS | Google News RSS (also dated search for big moves, 30-day dilution search) |
 | Insider trades, short interest, SEC filing list | Nasdaq | — (shown as unavailable; filings fall back to the headline check) |
 | Intraday (VWAP) | Yahoo 5-minute bars | — |
